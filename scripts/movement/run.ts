@@ -519,7 +519,7 @@ async function followRun(c: Ctx, _a: Arena, route: Route) {
   const ent = c.agent.players[tester.username]?.entity;
   if (!ent) throw new Error('agent cannot see tester');
   c.mover.follow(ent, { distance: 3 });
-  let leg = 0, legTicks = 0;
+  let leg = 0, legTicks = 0, stuckLegs = 0;
   const usePathfinder = route.drive !== undefined;
   const dists: number[] = [];
   const testerSpeeds: number[] = [];
@@ -544,7 +544,7 @@ async function followRun(c: Ctx, _a: Arena, route: Route) {
     if (L.mode === 'swim') {
       // sprint-swim along a 3D waypoint (patched physics), like a player diving with W + sprint
       const dx = L.to.x - p.x, dy = L.to.y - p.y, dz = L.to.z - p.z;
-      if (Math.hypot(dx, dy, dz) < 1.2 || legTicks > 600) { leg++; legTicks = 0; return; }
+      if (Math.hypot(dx, dy, dz) < 1.2 || legTicks > 600) { if (legTicks > 600) stuckLegs++; leg++; legTicks = 0; return; }
       void tester.look(yawTo(p.x, p.z, L.to.x, L.to.z), Math.atan2(dy, Math.hypot(dx, dz)), true);
       tester.setControlState('forward', true);
       tester.setControlState('sprint', true);
@@ -552,7 +552,7 @@ async function followRun(c: Ctx, _a: Arena, route: Route) {
       return;
     }
     const d = Math.hypot(L.to.x - p.x, L.to.z - p.z);
-    if (d < 0.7 || legTicks > 600) { leg++; legTicks = 0; return; }
+    if (d < 0.7 || legTicks > 600) { if (legTicks > 600) stuckLegs++; leg++; legTicks = 0; return; }
     if (usePathfinder) {
       if (pfGoalSet !== leg) {
         pfGoalSet = leg;
@@ -583,9 +583,10 @@ async function followRun(c: Ctx, _a: Arena, route: Route) {
       }
       const end = dists.at(-1) ?? 99;
       return {
-        pass: q(0.95) < 9 && end < 5,
-        reason: 'route_complete',
-        extra: { distP50: q(0.5), distP95: q(0.95), distMax: q(1), tooCloseTicks: tooClose, farTicks: far, lagStopTicks: lagStops, endDist: +end.toFixed(2) },
+        // a tester that never finished its route didn't test following (it stood still)
+        pass: q(0.95) < 9 && end < 5 && stuckLegs === 0,
+        reason: stuckLegs ? 'tester_stuck' : 'route_complete',
+        extra: { testerStuckLegs: stuckLegs, distP50: q(0.5), distP95: q(0.95), distMax: q(1), tooCloseTicks: tooClose, farTicks: far, lagStopTicks: lagStops, endDist: +end.toFixed(2) },
       };
     },
     cleanup: () => { tester.clearControlStates(); if (usePathfinder) tester.pathfinder.setGoal(null); c.mover.stop(); },
