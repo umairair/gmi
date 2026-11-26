@@ -20,7 +20,7 @@ import { BaselineLocomotion } from '../../adapter/src/locomotion/baseline.ts';
 import { computeMetrics, type MovementMetrics } from '../../adapter/src/locomotion/metrics.ts';
 import { startRecording, type TickSample } from '../../adapter/src/locomotion/telemetry.ts';
 import { yawTo } from '../../adapter/src/locomotion/motion.ts';
-import { ARENAS, arenaHash, builtStamps, fillCommands, saveStamp, world, type Arena } from './arenas.ts';
+import { ARENAS, buildArena, ensureArenas, fillCommands, world, type Arena } from './arenas.ts';
 
 const VERSION = '1.21.11';
 const PORT = Number(process.env.MC_PORT ?? 25565);
@@ -318,29 +318,8 @@ async function settle(bot: Bot, near?: Vec3) {
   throw new Error(`${bot.username} did not settle${near ? ` near ${near}` : ''} (at ${bot.entity?.position})`);
 }
 
-async function rebuild(c: Ctx, a: Arena) {
-  // fill needs loaded chunks: force-load the arena footprint while building
-  const [x1, , z1] = world(a, -2, 0, -2);
-  const [x2, , z2] = world(a, a.size.x + 1, 0, a.size.z + 1);
-  await c.cmd(`forceload add ${x1} ${z1} ${x2} ${z2}`);
-  for (const cmd of fillCommands(a)) {
-    const r = await c.cmd(cmd);
-    if (!/Successfully|No blocks were filled|filled/i.test(r)) throw new Error(`build ${a.name}: ${cmd} -> ${r}`);
-  }
-  await c.cmd(`forceload remove ${x1} ${z1} ${x2} ${z2}`);
-  saveStamp(a.name, arenaHash(a));
-}
-
-async function ensureBuilt(c: Ctx, names: string[]) {
-  const stamps = builtStamps();
-  for (const n of names) {
-    const a = ARENAS[n];
-    if (!a) continue;
-    if (stamps[n] === arenaHash(a)) continue;
-    console.log(`building arena ${n}...`);
-    await rebuild(c, a);
-  }
-}
+async function rebuild(c: Ctx, a: Arena) { await buildArena(c.cmd, a); }
+async function ensureBuilt(c: Ctx, names: string[]) { await ensureArenas(c.cmd, names); }
 
 function spawned(bot: Bot): Promise<void> {
   return new Promise((resolve, reject) => {

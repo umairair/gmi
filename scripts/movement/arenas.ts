@@ -198,3 +198,28 @@ export function saveStamp(name: string, hash: string) {
   s[name] = hash;
   writeFileSync(STAMP, JSON.stringify(s, null, 2));
 }
+
+type Cmd = (c: string) => Promise<string>;
+
+/** Build (or restore) an arena. `fill` needs loaded chunks, so the footprint is force-loaded meanwhile. */
+export async function buildArena(cmd: Cmd, a: Arena) {
+  const [x1, , z1] = world(a, -2, 0, -2);
+  const [x2, , z2] = world(a, a.size.x + 1, 0, a.size.z + 1);
+  await cmd(`forceload add ${x1} ${z1} ${x2} ${z2}`);
+  for (const c of fillCommands(a)) {
+    const r = await cmd(c);
+    if (!/Successfully|No blocks were filled|filled/i.test(r)) throw new Error(`build ${a.name}: ${c} -> ${r}`);
+  }
+  await cmd(`forceload remove ${x1} ${z1} ${x2} ${z2}`);
+  saveStamp(a.name, arenaHash(a));
+}
+
+export async function ensureArenas(cmd: Cmd, names: string[]) {
+  const stamps = builtStamps();
+  for (const n of names) {
+    const a = ARENAS[n];
+    if (!a || stamps[n] === arenaHash(a)) continue;
+    console.log(`building arena ${n}...`);
+    await buildArena(cmd, a);
+  }
+}

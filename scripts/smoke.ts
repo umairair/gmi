@@ -61,6 +61,7 @@ async function main() {
   };
 
   const agent = createAgent({
+    locomotion: process.env.LOCO === 'baseline' ? 'baseline' : 'ours',
     host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION,
     log: (event, data) => events.push({ t: Date.now(), event, ...data }),
   });
@@ -116,7 +117,7 @@ async function main() {
   // Stop: goal must clear and the agent must stop moving.
   t0 = Date.now();
   tester.chat('stop');
-  const stopped = await waitFor(() => !agent.pathfinder.goal && agent.entity.velocity.x === 0 && agent.entity.velocity.z === 0, 3000);
+  const stopped = await waitFor(() => agent.locomotion.state !== 'moving' && agent.entity.velocity.x === 0 && agent.entity.velocity.z === 0, 3000);
   checks.push({ name: 'stop_cancels', pass: stopped !== null, ms: Date.now() - t0 });
 
   agent.quit();

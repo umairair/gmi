@@ -27,9 +27,9 @@ export class BaselineLocomotion extends EventEmitter {
     });
     bot.on('path_reset', (reason) => this.emit('plan_start', { reason }));
   }
-  goTo(target: Vec3, opts: { range?: number } = {}) {
+  goTo(target: Vec3, opts: { range?: number; xz?: boolean } = {}) {
     this.state = 'moving';
-    this.bot.pathfinder.setGoal(new goals.GoalNear(target.x, target.y, target.z, opts.range ?? 1));
+    this.bot.pathfinder.setGoal(opts.xz ? new goals.GoalXZ(Math.floor(target.x), Math.floor(target.z)) : new goals.GoalNear(target.x, target.y, target.z, opts.range ?? 1));
   }
   approach(entity: Entity, opts: { distance?: number } = {}) {
     this.state = 'moving';

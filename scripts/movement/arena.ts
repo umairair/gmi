@@ -1,0 +1,29 @@
+/**
+ * Playtest helper: teleport yourself (and the bot, if online) to a movement arena.
+ *   npm run arena -- --player <YourName> --arena forest     (list: npm run arena -- --list)
+ * Builds the arena first if needed. Only touches the disposable local test world.
+ */
+import { readFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { Rcon } from 'rcon-client';
+import { ARENAS, ensureArenas, world } from './arenas.ts';
+
+const { values: args } = parseArgs({ options: { player: { type: 'string' }, arena: { type: 'string', default: 'field' }, bot: { type: 'string', default: 'Sol_AI' }, list: { type: 'boolean', default: false } } });
+if (args.list || !args.player) {
+  for (const a of Object.values(ARENAS)) console.log(`${a.name.padEnd(10)} ${a.note}`);
+  if (!args.player) console.log('\nusage: npm run arena -- --player <YourName> --arena <name>');
+  process.exit(args.player ? 0 : 2);
+}
+const a = ARENAS[String(args.arena)];
+if (!a) { console.error(`unknown arena ${args.arena}`); process.exit(2); }
+const rcon = await Rcon.connect({ host: '127.0.0.1', port: Number(process.env.MC_RCON_PORT ?? 25575), password: readFileSync('.local/rcon-password', 'utf8').trim() });
+const cmd = (c: string) => rcon.send(c);
+await ensureArenas(cmd, [a.name]);
+for (const c of ['gamerule advance_time false', 'time set 6000', 'gamerule advance_weather false', 'weather clear']) await cmd(c);
+const [sx, sy, sz] = world(a, a.start[0] + 0.5, a.start[1], a.start[2] + 0.5);
+const [gx, , gz] = world(a, a.goal[0] + 0.5, 0, a.goal[2] + 0.5);
+const yaw = (-Math.atan2(gx - sx, gz - sz) * 180) / Math.PI;
+console.log(await cmd(`tp ${args.player} ${sx} ${sy} ${sz} ${yaw.toFixed(1)} 0`));
+console.log(await cmd(`tp ${args.bot} ${sx} ${sy} ${sz + 2} ${yaw.toFixed(1)} 0`));
+console.log(`${a.name}: ${a.note}\nfar end is at ${Math.floor(gx)} ${sy} ${Math.floor(gz)} (say "go to ${Math.floor(gx)} ${sy} ${Math.floor(gz)}")`);
+await rcon.end();

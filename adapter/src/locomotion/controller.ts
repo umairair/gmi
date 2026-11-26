@@ -22,7 +22,7 @@ import { applyCoast, applyDrive, Simulator, type Body, type Drive, type JumpMode
 export type Pace = 'walk' | 'sprint' | 'sprintJump';
 export type LocoState = 'idle' | 'moving' | 'holding' | 'arrived' | 'failed';
 
-export interface GoToOptions { range?: number; /** stop facing this entity */ face?: Entity | null }
+export interface GoToOptions { range?: number; /** stop facing this entity */ face?: Entity | null; /** only x/z matter ("go to 100 200") */ xz?: boolean }
 export interface FollowOptions { distance?: number }
 
 interface Intent {
@@ -31,6 +31,7 @@ interface Intent {
   entity: Entity | null; // moving target, if any
   range: number;
   face: Entity | null;
+  xz?: boolean;
 }
 
 interface Plan {
@@ -87,6 +88,7 @@ export class Locomotion extends EventEmitter {
   private partialStalls = 0;
   private pushTicks = 0;
   private guardTicks = 0;
+  private direct: boolean | null = null; // follow: straight pursuit is currently safe
   private airPeakY = 0; // highest point of the current airborne phase (live) // final-approach ticks spent pressed against something
   private enabled = true;
   /** set to [] to emit 'decision' events with every candidate tried (diagnostics) */
@@ -160,7 +162,7 @@ export class Locomotion extends EventEmitter {
   // ---- public API -------------------------------------------------------------------------
 
   goTo(target: Vec3, opts: GoToOptions = {}): void {
-    this.setIntent({ kind: 'goto', target: target.clone(), entity: null, range: opts.range ?? 1, face: opts.face ?? null });
+    this.setIntent({ kind: 'goto', target: target.clone(), entity: null, range: opts.range ?? 1, face: opts.face ?? null, xz: opts.xz });
   }
 
   /** Walk up to a (possibly moving) entity and stop at a comfortable distance facing it. */
@@ -209,6 +211,7 @@ export class Locomotion extends EventEmitter {
     this.bestRemaining = Infinity;
     this.lastProgressTick = this.tick;
     this.targetHist = [];
+    this.direct = null;
     this.state = 'moving';
     this.requestReplan('new_goal');
   }
@@ -221,7 +224,7 @@ export class Locomotion extends EventEmitter {
     const it = this.intent!;
     const t = this.goalPoint();
     const range = it.kind === 'follow' ? Math.max(1, it.range - 1) : Math.max(0.5, it.range - 0.5);
-    const goal = new goals.GoalNear(t.x, t.y, t.z, range);
+    const goal = it.xz ? new goals.GoalXZ(Math.floor(t.x), Math.floor(t.z)) : new goals.GoalNear(t.x, t.y, t.z, range);
     const key = `${Math.floor(t.x)},${Math.floor(t.y)},${Math.floor(t.z)}:${range}`;
     this.planner.start({ goal, goalKey: key, timeoutMs: 2500 }, this.bot.entity.position);
     this.pendingPlanFor = t.clone();
@@ -381,18 +384,31 @@ export class Locomotion extends EventEmitter {
     const dist = Math.hypot(goal.x - me.x, goal.z - me.z);
     const dy = goal.y - me.y;
 
-    // follow: hold position near the target, resume when it moves away
+    // follow: match pace, keep a comfortable gap, pursue directly when the way is clear
     if (it.kind === 'follow') {
       const tgt = it.entity!.position;
       const d = Math.hypot(tgt.x - me.x, tgt.z - me.z);
-      const resume = it.range + 1.6;
-      if (this.state === 'holding' && d < resume && Math.abs(tgt.y - me.y) < 2.5) return this.holdTick(it.entity!, d);
-      if (d <= it.range && Math.abs(tgt.y - me.y) < 1.5 && this.bot.entity.onGround) {
+      const v = this.targetVelocity();
+      const vt = Math.hypot(v.x, v.z) * 20;
+      const ahead = new Vec3(tgt.x + v.x * 10, tgt.y, tgt.z + v.z * 10);
+      const dAhead = Math.hypot(ahead.x - me.x, ahead.z - me.z);
+      const levelish = Math.abs(tgt.y - me.y) < 1.5;
+      if (this.state === 'holding') {
+        if (d < it.range + 1.6 && dAhead < it.range + 0.8 && Math.abs(tgt.y - me.y) < 2.5) return this.holdTick(it.entity!, d);
+        this.state = 'moving';
+      } else if (d <= it.range && vt < 1.0 && levelish && this.bot.entity.onGround) {
         this.state = 'holding';
-        this.plan = null; this.decision = null; this.planner.cancel();
+        this.plan = null; this.decision = null; this.planner.cancel(); this.direct = null;
         return this.holdTick(it.entity!, d);
       }
       this.state = 'moving';
+      if (d < it.range - 0.6 && levelish) return this.holdTick(it.entity!, d); // let them get ahead
+      this.pace = this.choosePace(dist);
+      if (this.direct === null || this.tick % 4 === 0) this.direct = this.directClear(it.entity!, d);
+      if (this.direct) {
+        if (this.plan || this.planner.busy) { this.plan = null; this.decision = null; this.planner.cancel(); this.replanReason = null; }
+        return this.directTick(it.entity!, d);
+      }
       // replan when the target has drifted from where we planned to
       if (this.plan && !this.planner.busy && !this.replanReason && this.plan.goalAt.distanceTo(goal) > 2.5 && this.tick % 5 === 0) this.requestReplan('target_moved');
       if (!this.plan && !this.planner.busy && !this.replanReason) this.requestReplan('resume_follow');
@@ -400,7 +416,7 @@ export class Locomotion extends EventEmitter {
       // arrival for goto / approach
       const reach = it.entity ? it.entity.position : it.target;
       const dd = Math.hypot(reach.x - me.x, reach.z - me.z);
-      if (dd <= it.range && Math.abs(reach.y - me.y) < 1.6 && (this.bot.entity.onGround || this.ent.isInWater)) return this.arrive();
+      if (dd <= it.range && (it.xz || Math.abs(reach.y - me.y) < 1.6) && (this.bot.entity.onGround || this.ent.isInWater)) return this.arrive();
       if (it.entity && this.plan && !this.planner.busy && !this.replanReason && this.plan.goalAt.distanceTo(goal) > 2 && this.tick % 5 === 0) this.requestReplan('target_moved');
     }
 
@@ -415,7 +431,7 @@ export class Locomotion extends EventEmitter {
         else if (++this.partialStalls >= 2) return this.fail('unreachable');
         this.requestReplan('path_end');
       } else if (it.entity) { if (!this.planner.busy && !this.replanReason) this.requestReplan('path_end'); }
-      else if (dist > it.range + 1.5 || Math.abs(dy) > 2) { if (!this.planner.busy && !this.replanReason) this.requestReplan('path_end'); }
+      else if (dist > it.range + 1.5 || (!it.xz && Math.abs(dy) > 2)) { if (!this.planner.busy && !this.replanReason) this.requestReplan('path_end'); }
       this.finalApproach(goal);
       return;
     }
@@ -689,6 +705,53 @@ export class Locomotion extends EventEmitter {
     let len = 0, px = p.x, pz = p.z;
     for (let i = Math.max(0, this.cursor + 1); i <= j; i++) { const n = path[i]!; len += Math.hypot(n.cx - px, n.cz - pz); px = n.cx; pz = n.cz; }
     return len;
+  }
+
+  /** Aim point for direct pursuit: where the target will be shortly. */
+  private leadPoint(target: Entity): Vec3 {
+    const v = this.targetVelocity();
+    return new Vec3(target.position.x + v.x * 6, target.position.y, target.position.z + v.z * 6);
+  }
+
+  private directDrive(target: Entity, d: number): Drive {
+    const p = this.leadPoint(target);
+    const sprint = this.pace !== 'walk';
+    const me = this.bot.entity.position;
+    const lookYaw = this.pace === 'walk' && d < 7 ? yawTo(me.x, me.z, target.position.x, target.position.z) : null;
+    return { aimX: p.x, aimZ: p.z, sprint, jump: this.pace === 'sprintJump' ? 'hold' : 'auto', lookYaw };
+  }
+
+  /** Is running straight at the target safe for the next stretch? (simulated, ~1 s ahead) */
+  private directClear(target: Entity, d: number): boolean {
+    if (Math.abs(target.position.y - this.bot.entity.position.y) > 2.5) return false;
+    const drive = this.directDrive(target, d);
+    const body = this.sim.body();
+    const cam: Spring = { ...this.cam };
+    const world = this.sim.world;
+    let peak = body.pos.y, collisions = 0;
+    const startY = body.pos.y;
+    const ticks = Math.min(24, Math.ceil(d / 0.25) + 4);
+    for (let t = 0; t < ticks; t++) {
+      applyDrive(body, cam, drive, world, this.bot.food);
+      this.sim.step(body);
+      if (body.isInLava || body.isInWater) return false;
+      if (body.isCollidedHorizontally) { if (++collisions > 2) return false; }
+      if (!body.onGround) peak = Math.max(peak, body.pos.y);
+      else { if (peak - body.pos.y > 3) return false; peak = body.pos.y; }
+      if (body.onGround && body.pos.y < startY - 1.1 && body.pos.y < target.position.y - 1.1) return false; // dropped off something
+      if (Math.hypot(body.pos.x - target.position.x, body.pos.z - target.position.z) < 1.5) break;
+    }
+    return true;
+  }
+
+  private directTick(target: Entity, d: number): void {
+    const dec: Decision = { drive: this.directDrive(target, d), targetIndex: 0, predicted: [], madeAtTick: this.tick };
+    const body = this.liveBody();
+    applyDrive(body, this.cam, dec.drive, this.sim.world, this.bot.food);
+    if (this.ent.isCollidedHorizontally && !body.isInWater) body.control.sprint = false;
+    this.fallGuard(body, dec);
+    this.applyBody(body);
+    this.applyPitch(d < 8 ? (this.facePitch(target) ?? 0) * 0.6 : -8 * DEG);
   }
 
   /** While walking near the teammate we're following, keep them in view. */

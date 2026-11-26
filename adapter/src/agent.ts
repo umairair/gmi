@@ -1,23 +1,37 @@
 /**
- * Mineflayer baseline agent: joins, answers chat, comes to / follows the speaker.
- * One action owner: every movement goes through setMovement(), which replaces the
- * pathfinder goal, so stale goals cannot fight new ones.
+ * The agent: joins, answers chat, comes to / follows the speaker, goes to coordinates.
+ * One action owner: all movement goes through the locomotion controller, which owns the movement
+ * keys and camera; a new intent replaces the old one, so stale goals cannot fight new ones.
+ *
+ * LOCO=baseline selects the stock mineflayer-pathfinder executor for side-by-side comparison.
  */
 import mineflayer, { type Bot } from 'mineflayer';
-import pathfinderPkg from 'mineflayer-pathfinder';
+import { Vec3 } from 'vec3';
 import { parseIntent, type Intent } from './commands.ts';
-
-const { pathfinder, Movements, goals } = pathfinderPkg;
+import { Locomotion } from './locomotion/controller.ts';
+import { BaselineLocomotion } from './locomotion/baseline.ts';
 
 export interface AgentOptions {
   host: string;
   port: number;
   username: string;
   version: string;
+  locomotion?: 'ours' | 'baseline';
   log?: (event: string, data?: Record<string, unknown>) => void;
 }
 
-export function createAgent(opts: AgentOptions): Bot {
+export type Mover = Locomotion | BaselineLocomotion;
+export type AgentBot = Bot & { locomotion: Mover };
+
+const FAIL_LINES: Record<string, string> = {
+  no_path: "I can't find a way there",
+  unreachable: "I can't get any closer to that",
+  blocked: "something's blocking the way",
+  stuck: "I'm stuck, give me a hand?",
+  target_lost: 'I lost sight of you',
+};
+
+export function createAgent(opts: AgentOptions): AgentBot {
   const log = opts.log ?? ((event, data) => console.log(JSON.stringify({ t: Date.now(), event, ...data })));
   const bot = mineflayer.createBot({
     host: opts.host,
@@ -25,50 +39,57 @@ export function createAgent(opts: AgentOptions): Bot {
     username: opts.username,
     version: opts.version,
     auth: 'offline',
-  });
-  bot.loadPlugin(pathfinder);
+  }) as AgentBot;
+  const kind = opts.locomotion ?? (process.env.LOCO === 'baseline' ? 'baseline' : 'ours');
 
   bot.once('spawn', () => {
-    const movements = new Movements(bot);
-    movements.allowSprinting = true;
-    movements.canDig = false; // don't grief the world while following
-    bot.pathfinder.setMovements(movements);
-    log('spawn', { pos: bot.entity.position.toArray().map(Math.round) });
+    bot.locomotion = kind === 'baseline' ? new BaselineLocomotion(bot) : new Locomotion(bot);
+    bot.locomotion.on('arrived', () => log('arrived', { pos: bot.entity.position.toArray().map(Math.round) }));
+    bot.locomotion.on('failed', (reason: string) => {
+      log('move_failed', { reason });
+      say(FAIL_LINES[reason] ?? `I can't make it (${reason})`);
+    });
+    log('spawn', { pos: bot.entity.position.toArray().map(Math.round), locomotion: kind });
   });
 
   const say = (msg: string) => bot.chat(msg);
 
   function handle(username: string, intent: Intent) {
     const speaker = bot.players[username]?.entity;
+    const loco = bot.locomotion;
+    if (!loco) return;
     switch (intent.kind) {
       case 'greet':
         say(`hey ${username}`);
+        if (speaker) loco.attend(speaker);
         return;
       case 'stop':
-        bot.pathfinder.setGoal(null);
-        bot.clearControlStates();
+        loco.stop();
+        if (speaker) loco.attend(speaker);
         say('ok, stopping');
         return;
       case 'come':
       case 'follow':
         if (!speaker) {
+          // only entities the server sends us are visible; no peeking at far-away positions
           say(`I can't see you from here, ${username}. Send me coords?`);
           return;
         }
         if (intent.kind === 'come') {
-          const p = speaker.position;
-          bot.pathfinder.setGoal(new goals.GoalNear(p.x, p.y, p.z, 2));
+          loco.approach(speaker, { distance: 2.6 });
           say('on my way');
         } else {
-          bot.pathfinder.setGoal(new goals.GoalFollow(speaker, 3), true);
+          loco.follow(speaker, { distance: 3 });
           say('right behind you');
         }
         log('goal', { kind: intent.kind, target: username });
         return;
       case 'goto':
-        bot.pathfinder.setGoal(
-          intent.y === null ? new goals.GoalXZ(intent.x, intent.z) : new goals.GoalNear(intent.x, intent.y, intent.z, 1),
-        );
+        if (intent.y === null) {
+          loco.goTo(new Vec3(intent.x + 0.5, bot.entity.position.y, intent.z + 0.5), { range: 1.2, xz: true });
+        } else {
+          loco.goTo(new Vec3(intent.x + 0.5, intent.y, intent.z + 0.5), { range: 1 });
+        }
         say(`heading to ${intent.x}${intent.y === null ? '' : ' ' + intent.y} ${intent.z}`);
         log('goal', { ...intent });
         return;
@@ -82,14 +103,6 @@ export function createAgent(opts: AgentOptions): Bot {
     if (intent) handle(username, intent);
   });
 
-  bot.on('goal_reached', () => {
-    log('goal_reached', { pos: bot.entity.position.toArray().map(Math.round) });
-    const nearest = bot.nearestEntity((e) => e.type === 'player');
-    if (nearest) void bot.lookAt(nearest.position.offset(0, nearest.height, 0));
-  });
-  bot.on('path_update', (r) => {
-    if (r.status === 'noPath') log('no_path', {});
-  });
   bot.on('kicked', (reason) => log('kicked', { reason: String(reason) }));
   bot.on('error', (err) => log('error', { message: err.message }));
   bot.on('end', (reason) => log('end', { reason }));
