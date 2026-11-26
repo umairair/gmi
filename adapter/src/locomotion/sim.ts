@@ -107,15 +107,20 @@ export function stepAhead(world: World, pos: Vec3, yaw: number, speed = 0.22): b
 }
 
 /** Applies a drive to a body for one tick of input (camera spring + keys). Mutates body and spring. */
+/** Heading error beyond which travel stops holding plain W (see applyDrive). */
+const SHARP_TURN = 75 * DEG;
+
 export function applyDrive(body: Body, cam: Spring, drive: Drive, world: World, food: number): void {
   const heading = yawTo(body.pos.x, body.pos.z, drive.aimX, drive.aimZ);
   springStep(cam, drive.lookYaw ?? heading, CAMERA.omega, CAMERA.maxRate, CAMERA.maxAcc);
   body.yaw = cam.angle;
   const c = body.control;
-  if (drive.lookYaw === null) {
+  if (drive.lookYaw === null && Math.abs(wrap(heading - cam.angle)) < SHARP_TURN) {
     // travel: W and steer with the mouse, like a person
     c.forward = true; c.back = false; c.left = false; c.right = false;
   } else {
+    // a sharp turn (a tunnel corner, a reversal): holding W while the mouse swings round walks a
+    // loop; a player presses the keys that move them towards the aim until the view catches up
     Object.assign(c, keysFor(heading, cam.angle));
   }
   const aligned = c.forward && !c.back && Math.abs(wrap(heading - cam.angle)) < 50 * DEG;

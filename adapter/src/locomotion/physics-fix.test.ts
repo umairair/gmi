@@ -75,3 +75,32 @@ test('dive rule: fall speed after h blocks matches vanilla gravity and sets the 
   assert.ok(fallSpeedAfter(12) > 1.1 && fallSpeedAfter(12) < 1.3); // ~1.2 b/tick: needs 3 blocks of water
   assert.ok(fallSpeedAfter(200) < 3.93); // terminal velocity ~3.92 b/tick
 });
+
+test('a sharp turn in a 1-wide tunnel goes round the corner instead of walking a loop', async () => {
+  const { applyDrive } = await import('./sim.ts');
+  const r = createRequire(import.meta.url);
+  const mcData = r('minecraft-data')('1.21.11');
+  const Block = r('prismarine-block')('1.21.11');
+  const { Physics } = r('prismarine-physics');
+  const { Vec3 } = r('vec3');
+  const stone = Block.fromStateId(mcData.blocksByName.stone.defaultState, 0);
+  const air = Block.fromStateId(mcData.blocksByName.air.defaultState, 0);
+  // 1x2 tunnel: east along z=0 for x 0..5, then the corner cell (5, 0) turns north (-z) to z=-6
+  const open = (x: number, y: number, z: number) => (y === 1 || y === 2) && ((z === 0 && x >= 0 && x <= 5) || (x === 5 && z <= 0 && z >= -6));
+  const world = { getBlock: (p: { x: number; y: number; z: number }) => { const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z); const c = Object.create(open(x, y, z) ? air : stone); c.position = new Vec3(x, y, z); return c; } };
+  const physics = Physics(mcData, world);
+  // the overshoot seen in follow_tunnel: in the corner cell, pressed against its far wall and still
+  // facing the way we came in (+z here would be the wall; we face east), aim north down the tunnel
+  for (const startYaw of [-Math.PI / 2, Math.PI]) {
+    const body = {
+      pos: new Vec3(5.7, 1, 0.5), vel: new Vec3(0, 0, 0), yaw: startYaw, pitch: 0, onGround: true, isInWater: false, isInLava: false, isInWeb: false,
+      isCollidedHorizontally: false, isCollidedVertically: false, jumpTicks: 0, jumpQueued: false, sneakCollision: false,
+      attributes: {}, effects: {}, jumpBoost: 0, speed: 0, slowness: 0, dolphinsGrace: 0, slowFalling: 0, levitation: 0, depthStrider: 0, elytraFlying: false, elytraEquipped: false, fireworkRocketDuration: 0,
+      control: { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false },
+    };
+    const cam = { angle: startYaw, vel: 0 };
+    let t = 0;
+    for (; t < 60 && body.pos.z > -3; t++) { applyDrive(body as never, cam, { aimX: 5.5, aimZ: -5.5, sprint: false, jump: 'auto', lookYaw: null }, world as never, 20); physics.simulatePlayer(body, world); }
+    assert.ok(t < 25, `turned from yaw ${(startYaw * 180 / Math.PI).toFixed(0)} and walked 3.5 blocks in ${t} ticks`);
+  }
+});
