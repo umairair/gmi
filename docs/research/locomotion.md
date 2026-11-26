@@ -30,3 +30,15 @@ Measured with per-tick telemetry on the original smoke route (start on a hilltop
 
 ## Decision
 Reuse pathfinder's A* and terrain move generator; replace the executor, camera and follow logic with our controller (`adapter/src/locomotion`). See `docs/DECISIONS.md` (2026-11-26 locomotion) for alternatives and the Rust evaluation.
+
+## Upstream defects found while building the controller (candidates for PRs)
+Each was found with the harness, fixed locally and is covered by a scenario or unit test.
+| Component | Defect | Effect | Our fix |
+|---|---|---|---|
+| prismarine-physics 1.11.1 `AABB.computeOffset*` | exact comparisons, no epsilon | a player resting on a face (edge `2.3 - 0.3 = 1.9999999999999998`) slips 0.02 into the block; 1.21 servers reject every following move (endless rubber-band) | `physics-fix.ts` (1e-7 tolerance like vanilla) + test |
+| prismarine-physics `PlayerState` | calls `minecraft-data(version)` per construction, which rescans all versions before its cache | ~0.7 ms per physics tick per bot, more per simulation | memoised in `physics-fix.ts` |
+| mineflayer-pathfinder 2.4.5 `getLandingBlock` | scans to the world floor regardless of `maxDropDown` | 80-200 block lookups per node near ledges, ravines, sky platforms | bounded scan in `planner.ts` |
+| mineflayer-pathfinder defaults | `infiniteLiquidDropdownDistance: true` | plans any-height drops into 1-wide water; a one-block miss is lethal (seen on the seeded hillside) | disabled |
+| mineflayer-pathfinder `Movements` | cactus/magma are ordinary floors; avoid-list only fire, cobweb, lava | path used a cactus as a stepping stone; brushing cacti hurt | not floor, not passage; adjacency cost |
+| mineflayer-pathfinder diagonal move | allowed with one side cell blocked | corner-clipping steps nobody can execute cleanly | path post-processing inserts the free side cell |
+| mineflayer physics plugin | sent yaw capped at 3 rad/s | head visibly lags the body by 25-60 degrees in turns | cap raised; our camera spring limits rate |
