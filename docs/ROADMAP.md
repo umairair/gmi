@@ -1,6 +1,6 @@
 # Product roadmap and definition of done
 
-The single answer to "how close are we to a finished product?". Three release gates, each broken
+The single answer to "how close are we to a finished product?". Four gates (A Alpha, B v1.0, C competitive superiority, D mastery), each broken
 into milestones with acceptance criteria. `npm run roadmap` prints the readiness snapshot computed
 from this file (the SessionStart hook shows it); `npm run check` fails if the file is malformed.
 
@@ -137,6 +137,8 @@ terminal setup is acceptable.
   - [ ] Reflex interrupts a task and the task resumes from where it was in >= 95% of 20 runs. (auto) [P0]
   - [ ] `stop` releases all controls within 1 tick in every state; disconnect leaves neutral controls. (auto) [P0]
   - [ ] Stale or superseded commands are rejected (generation counter), tested. (auto) [P1]
+  - [ ] Tasks are goals with completion predicates (desired inventory/world state), decomposable into subgoals, with state that can be persisted and resumed; a skill that ran is not a completed goal. (auto) [P0]
+  - [ ] Execution reads a play-style profile (Human default; Expert and Unrestrained as parameter sets) for reaction delay, camera/aim limits, precision and deliberation; one code path, profiles differ only in parameters. (auto) [P1]
 - **Verification:** unit tests + interruption scenarios.
 - **Quality bar (subjective):** no visible fighting between behaviours (stutter, flip-flop).
 - **Dependencies:** A1.
@@ -166,10 +168,10 @@ terminal setup is acceptable.
 - **Status:** Not started
 - **Objective:** Does real survival work under normal rules: gather wood/stone/ore, craft and upgrade tools, mine safely, manage inventory, use chests, place and break blocks, build simple shelters, share items.
 - **Acceptance criteria:**
-  - [ ] From an empty inventory in a forest start: wooden -> stone -> iron pickaxe in <= 20 min game time in >= 4/5 seeds. (auto)
+  - [ ] From an empty inventory in a forest start: wooden -> stone -> iron pickaxe in <= 20 min game time in >= 4/5 seeds (Dragon Run stage 2 with a prepared start). (auto)
   - [ ] Mines a requested amount of a visible/known resource without cheating (no x-ray; only perceived blocks). (auto)
   - [ ] Gives requested items to a player ("give me 10 cobble") and deposits/withdraws from a named chest. (auto)
-  - [ ] Builds a simple enclosed shelter before night when asked or when needed. (auto)
+  - [ ] Builds a simple enclosed shelter before night when asked or when needed, from a blueprint through the general construction executor (the one later used for B10). (auto)
   - [ ] Underwater work with breath planning: carries and places a door to make an air pocket, drinks water breathing / wears a turtle helmet when a task needs long dives (uses the `breath` policy API). (auto)
   - [ ] Travel digs and places blocks when that is what a player would do (out of a pit, through a thin natural wall, short pillar or bridge), never on player-built or protected blocks. (auto)
   - [ ] Never breaks blocks it did not place or was not asked to, near a player's builds (protected-region test). (auto)
@@ -201,6 +203,7 @@ terminal setup is acceptable.
   - [ ] 30-minute unattended run: ends with more resources/better gear than it started, alive, with every goal choice logged with a reason. (auto)
   - [ ] Interrupts its own goal when a teammate asks for help and returns to it later. (auto)
   - [ ] Unprompted chat <= 1 message per 5 minutes unless something notable happens. (auto)
+  - [ ] Dragon Run stages 1-2 unattended on >= 5 unknown seeds: survives the first night and reaches iron tools and a shelter in >= 3/5. (auto)
   - [ ] Founder: its own activity looks sensible and makes the world feel shared. (founder)
 - **Verification:** long unattended scenario with goal log.
 - **Quality bar (subjective):** initiative is useful and legible, never annoying.
@@ -237,7 +240,8 @@ terminal setup is acceptable.
 
 ## Gate B — Public Release v1.0
 A polished, reliable, secure, accessible product that ordinary users install and use without
-technical expertise. Requires Gate A.
+technical expertise, whose flagship capabilities (goal-driven resource acquisition, original
+building, competent combat and progression, gameplay modes) work at L2-L3. Requires Gate A.
 
 **Gate B exit criteria**
 - [ ] All B milestones Done. (auto)
@@ -349,6 +353,63 @@ technical expertise. Requires Gate A.
 - **Evidence:** none.
 - **Known limitations:** —
 
+### B9 — Goal-driven resource acquisition (L2-L3)
+- **Status:** Not started
+- **Objective:** "Get me 12 diamonds / three stacks of iron / 500 dark oak logs / fill this chest with building materials / everything for a beacon" complete in unknown worlds: plans the method, gets prerequisites, does the work, delivers, verifies.
+- **Acceptance criteria:**
+  - [ ] Benchmark of >= 20 requests across >= 5 unknown seeds (ores, wood, crops, mob drops, smelted and crafted items, a trade, a structure loot item): >= 80% delivered in full, the rest report what's missing and why. (auto)
+  - [ ] General, not scripted: >= 60% success on a held-out set of items with no item-specific code, planned from game knowledge. (auto)
+  - [ ] Efficiency: median time within 2x of a recorded human reference on 5 common requests; sensible mining elevation, tool choice and inventory trips. (auto)
+  - [ ] Legitimate perception only (no X-ray; uses remembered and visible information), verified by a hidden-ore test. (auto)
+  - [ ] Founder: requests feel like asking a competent friend. (founder)
+- **Verification:** resource-request benchmark (EVALUATION).
+- **Quality bar (subjective):** purposeful, efficient, honest about shortfalls.
+- **Dependencies:** A4, A5, A6, A9 (world memory).
+- **Evidence:** none.
+- **Known limitations:** —
+
+### B10 — Architect: brief to finished building (L2)
+- **Status:** Not started
+- **Objective:** Natural-language brief -> survey -> original design -> materials -> legitimate acquisition -> construction -> inspection -> refinement, producing buildings that are coherent, functional and good-looking.
+- **Acceptance criteria:**
+  - [ ] 5 briefs across >= 3 styles (e.g. medieval house, modern villa, underground base) built in survival on varied terrain without flattening it: >= 97% blueprint match after self-inspection, every room reachable, lit and furnished as specified. (auto)
+  - [ ] Designs are original: generated per brief and site (schematics and components may be parts, not the whole). (review)
+  - [ ] Refinement: >= 4 of 5 natural-language change requests ("more dramatic roof", "dark oak instead of oak", "bigger storage") applied correctly to a finished build. (auto)
+  - [ ] Rendered-view rubric (proportion, silhouette, palette, depth, fit to site) scored by a multimodal evaluator and correlated with founder ratings. (review)
+  - [ ] Founder rates >= 3 of 5 builds >= 4/5 for beauty and fit. (founder)
+- **Verification:** build benchmark (EVALUATION); renders and ratings in `docs/benchmarks/`.
+- **Quality bar (subjective):** something a skilled builder would be proud of, not a box.
+- **Dependencies:** A6 (construction executor, blueprint IR), A5, B9.
+- **Evidence:** none.
+- **Known limitations:** —
+
+### B11 — Gameplay modes
+- **Status:** Not started
+- **Objective:** Human, Expert and Unrestrained profiles over one capability stack, chosen by chat or settings.
+- **Acceptance criteria:**
+  - [ ] Mode switch by chat or settings changes measurable behaviour (reaction latency, aim error, route efficiency, chat style) in the documented direction, same code path. (auto)
+  - [ ] Unrestrained uses no privileged mechanics (no commands, creative, teleport, X-ray, packet tricks): audit of a 1-hour run. (review)
+  - [ ] Founder: Human feels like a person, Expert like a strong player, Unrestrained visibly superhuman yet legitimate. (founder)
+- **Verification:** mode comparison runs on the movement, combat and resource benchmarks.
+- **Quality bar (subjective):** each mode is enjoyable for its purpose.
+- **Dependencies:** A4 (profile), B12.
+- **Evidence:** none.
+- **Known limitations:** —
+
+### B12 — Combat, traversal and progression (L3)
+- **Status:** Not started
+- **Objective:** Fights, moves and progresses like an experienced player: PvE including the Nether, competent PvP, standard parkour, and the Dragon Run through blaze rods.
+- **Acceptance criteria:**
+  - [ ] PvE: survives >= 90% of scripted Overworld and Nether encounters (incl. blazes, piglins, skeleton groups) with gear it obtained itself. (auto)
+  - [ ] PvP (Expert): beats a mineflayer-pvp baseline in >= 80% of 20 duels with equal gear, using spacing, crits, sprint resets, shields and bows. (auto)
+  - [ ] Parkour: completes >= 8/10 courses of standard jumps (sprint gaps up to 4, ladders, corners, neo-free) without per-course code. (auto)
+  - [ ] Dragon Run stage 5 (blaze rods) on >= 3/5 unknown seeds, unattended. (auto)
+- **Verification:** combat, parkour and Dragon Run benchmarks (EVALUATION).
+- **Quality bar (subjective):** fights look intentional; parkour looks confident.
+- **Dependencies:** A3, A4, A6, B9.
+- **Evidence:** none.
+- **Known limitations:** —
+
 ## Gate C — Competitive Superiority
 Demonstrably better overall Minecraft gameplay than Sei and other relevant competitors, measured
 under fair, documented, comparable conditions. No superiority claim before this gate passes.
@@ -406,6 +467,84 @@ under fair, documented, comparable conditions. No superiority claim before this 
 - **Evidence:** none.
 - **Known limitations:** —
 
+## Gate D — Mastery (continuous after v1.0)
+Per-discipline L4-L5: the expert-human-and-beyond ambition in `docs/VISION.md`. Each milestone
+is finite; when met, set the next target here with a criteria-changes entry.
+
+**Gate D exit criteria**
+- [ ] All D milestones Done. (auto)
+- [ ] Founder judges the agent an expert-level player across the disciplines in VISION "Comprehensive mastery". (founder)
+
+### D1 — The Dragon Run
+- **Status:** Not started
+- **Objective:** Beats Minecraft autonomously from unknown seeds, then fast.
+- **Acceptance criteria:**
+  - [ ] Kills the dragon on >= 50% of >= 10 unknown seeds, unattended, median <= 2 h game time. (auto)
+  - [ ] Competitive time: median within a target set from 1.21 RSG speedrun research (Unrestrained). (auto)
+- **Verification:** Dragon Run benchmark.
+- **Quality bar (subjective):** adapts instead of following one fragile route.
+- **Dependencies:** B12.
+- **Evidence:** none.
+- **Known limitations:** —
+
+### D2 — Post-game and bosses
+- **Status:** Not started
+- **Objective:** End cities and elytra, fully enchanted gear, the Wither, brewing and enchanting as means to ends.
+- **Acceptance criteria:**
+  - [ ] Obtains an elytra and kills the Wither on >= 3/5 seeds after D1, unattended. (auto)
+  - [ ] Reaches max-enchanted diamond/netherite tools and armour through trading and enchanting. (auto)
+- **Verification:** extended Dragon Run.
+- **Quality bar (subjective):** n/a.
+- **Dependencies:** D1.
+- **Evidence:** none.
+- **Known limitations:** —
+
+### D3 — Elite combat
+- **Status:** Not started
+- **Objective:** PvP and PvE at expert-human level (Expert) and beyond (Unrestrained).
+- **Acceptance criteria:**
+  - [ ] Expert mode wins >= 50% against experienced consenting human PvP players; Unrestrained >= 80%. (testers)
+- **Verification:** tester duels on an authorized server.
+- **Quality bar (subjective):** strong players call it a real opponent.
+- **Dependencies:** B12, B11.
+- **Evidence:** none.
+- **Known limitations:** —
+
+### D4 — Expert parkour
+- **Status:** Not started
+- **Objective:** Hard parkour (neo, ladder and corner tricks, momentum chains) fast and reliably, from the general movement system.
+- **Acceptance criteria:**
+  - [ ] Completes a hard course set >= 90% with times at or below a strong human reference. (auto)
+- **Verification:** parkour benchmark.
+- **Quality bar (subjective):** n/a.
+- **Dependencies:** B12.
+- **Evidence:** none.
+- **Known limitations:** —
+
+### D5 — Master architect
+- **Status:** Not started
+- **Objective:** Large original projects (the mountain castle, a settlement) designed, sourced and built over many sessions, alone or with other AI players.
+- **Acceptance criteria:**
+  - [ ] The VISION castle brief built in survival, interrupted and resumed across sessions, materials self-sourced; founder rates it >= 4/5. (founder)
+  - [ ] Two agents share a build with no conflicting placements and less wall time than one. (auto)
+- **Verification:** build benchmark, extended.
+- **Quality bar (subjective):** beautiful, coherent, fits the land.
+- **Dependencies:** B10, D6.
+- **Evidence:** none.
+- **Known limitations:** —
+
+### D6 — Technical Minecraft and multi-agent work
+- **Status:** Not started
+- **Objective:** Redstone, automated farms, villager trading halls, storage and logistics; several agents coordinating.
+- **Acceptance criteria:**
+  - [ ] Builds and uses a working automatic farm and a sorted storage system on request, from its own design or a known one. (auto)
+  - [ ] Three agents divide a large objective (e.g. beacon materials) with less wall time than one and no conflicts. (auto)
+- **Verification:** scenario set, extended.
+- **Quality bar (subjective):** n/a.
+- **Dependencies:** B9, B10.
+- **Evidence:** none.
+- **Known limitations:** —
+
 <!-- roadmap:end -->
 
 ## Sequencing: vertical slices
@@ -413,7 +552,12 @@ Milestones define done; slices define order. Each slice is a complete, observabl
 - **S1 — "Survive the night with me"** (Active: A4). The agent follows the player through a real night: eats when hungry, fights or flees zombies, skeletons, spiders and creepers, avoids hazards, dies and recovers sensibly, then resumes following. Closes: A0 general harness; A4 task interface, leases, reflex interrupt/resume, stop; A3 eating, mob encounters, hazard deaths, reflex latency, no friendly fire; A2 looks at threats. Before S1 ends, ask the founder to approve a model provider and budget so S2 isn't blocked.
 - **S2 — "Talk to me"** (Active: A5). Natural-language requests and roles through a provider-agnostic model gateway mapped to validated skills, with an offline fallback; it plans multi-step tasks from chat. Closes A5; A2 facing whoever talks.
 - **S3 — "Let's get iron"** (Active: A6). From an empty inventory, gathers, crafts and mines to an iron pickaxe with the player, digging and placing while travelling; shares items. Closes A6 core skills and A7 "let's mine".
-- **S4 — "Protect me / do your own thing"** (Active: A7, then A8, A9). Bodyguard trips, independent initiative and remembered bases. Then A10 stability and the Gate A session.
+- **S4 — "Protect me / do your own thing"** (Active: A7, then A8, A9). Bodyguard trips, independent initiative (Dragon Run stages 1-2) and remembered bases. Then A10 stability and the Gate A session.
+After Gate A (capability before packaging; B1-B8 product work interleaves as dependencies allow; C1 research runs during Alpha):
+- **S5 — "Get me 12 diamonds"** (B9): knowledge-driven acquisition planner, world memory, delivery.
+- **S6 — "Build us a house"** (B10): brief -> blueprint -> build -> refine, starting with small houses.
+- **S7 — "Into the Nether"** (B12, then B11 modes): combat, parkour, progression to blaze rods.
+- **S8 onward:** Gate B product milestones, Gate C comparison, Gate D mastery in dependency order.
 A slice's budget is set when it starts (rule 9). Reorder only with a criteria-changes entry saying why.
 
 ## Deferred refinements backlog
@@ -478,11 +622,12 @@ Work deferred under rule 10: still required by its gate, scheduled when its trig
 <!-- roadmap:backlog-end -->
 
 ## Parking lot (not scheduled; needs a gate to justify it)
-Multiple agents per world; voice / proximity chat; server-side hosting; learned motor policies;
+Voice / proximity chat; server-side hosting; learned motor policies;
 Fabric/Baritone client adapter; Rust planner (DECISIONS has triggers); live view / debug UI;
 CI on GitHub Actions; Windows build (decision due in B2).
 
 ## Criteria changes
+- 2026-11-26: Expanded vision (founder mandate, TASTE): added B9 resource acquisition, B10 architect pipeline, B11 gameplay modes, B12 combat/traversal/progression to Gate B; new Gate D Mastery (D1 Dragon Run, D2 post-game and bosses, D3 elite combat, D4 expert parkour, D5 master architect, D6 technical Minecraft and multi-agent); A4 gains goal-based tasks [P0] and the play-style profile [P1]; A6 shelter uses the blueprint executor and the iron-pickaxe criterion is marked Dragon Run stage 2; A8 gains Dragon Run stages 1-2 unattended; slices S5-S8; "multiple agents" moved from the Parking lot into D6. Only raised; nothing lowered or removed.
 - 2026-11-26: Founder approved the A1 deferrals R1-R3 (TASTE, "Approve deferrals").
 - 2026-11-26: Prioritization (founder standing instruction, TASTE): P0/P1/P2 tags, mission budgets, a deferral backlog and vertical-slice sequencing added (rules 8-10, "Sequencing", "Deferred refinements backlog"). A1 deferred to the backlog, all P2 and still required by Gate A: R1 head-vs-travel on `natural` (5.1 vs 5 deg), R2 planning p95 (time-sliced; to be measured in L1), R3 human reference runs (calibration; founder playtest judges human-likeness). A1 known limitations R4-R7 moved to the backlog. A1 underground criterion scoped to one concrete arena (not lowered: every listed feature kept). Raised: A6 travel digging and placing; Gate A exit requires the Gate A backlog closed or re-decided with the founder. Nothing deleted.
 - 2026-11-26: A0 raised: agent-independence and fresh-clone criteria added (founder instruction: the repo must outlive any one coding agent, provider or machine). Nothing lowered.

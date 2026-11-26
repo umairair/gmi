@@ -17,7 +17,12 @@ These are starting points, not a validated competitive audit. Inspect primary so
 | [Voyager](https://voyager.minedojo.org/) | Curriculum, skill reuse, feedback and recovery. |
 | [OpenAI VPT](https://github.com/openai/Video-Pre-Training) / [STEVE-1](https://github.com/Shalev-Lifshitz/STEVE-1) | Human demonstrations and learned motor policies. |
 | [MineRL](https://minerl.io/) | Human behavior datasets and action representation. |
+| GDMC (Generative Design in Minecraft competition) / GDPC library | Procedural settlement and architecture generation in Minecraft; evaluation criteria for adaptivity and aesthetics (for B10). |
+| mineflayer-pvp, mineflayer-collectblock, mineflayer-tool, prismarine-schematic, prismarine-viewer | Reusable baselines and tools for combat, gathering, schematics and headless rendering; check maintenance, versions and licences before use. |
+| Minecraft speedrunning (speedrun.com Java RSG any%, community route docs) | Legitimate routes and techniques for the pinned version (for D1); most RSG strategy targets 1.16, so check what transfers to 1.21. |
 | [Simple Voice Chat](https://github.com/henkelmax/simple-voice-chat) | Future optional proximity audio. |
+
+Research is time-boxed and starts with the slice that needs it (ARCHITECTURE "Reuse, build, research"); it serves a decision and doesn't delay implementation.
 
 ## Required outputs
 - Maintain `docs/research/landscape.md` with competitor claims, source evidence, firsthand observations and unknowns separated.

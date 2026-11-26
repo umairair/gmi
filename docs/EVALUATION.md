@@ -3,6 +3,41 @@
 ## Core standard
 We want enjoyable human-like multiplayer, not simply an optimal path or a high skill-count. Treat automated metrics as proxies, not the final judge of human-likeness. Founder observation and consenting playtests matter. Do not optimize to evade bot detection.
 
+## Capability levels (breadth before depth)
+| Level | Meaning |
+|---|---|
+| L1 Functional | Does it independently, in a prepared scenario. |
+| L2 Reliable | Succeeds consistently in representative situations, including unfamiliar seeds. |
+| L3 Skilled | Performs like an experienced player. |
+| L4 Exceptional | Approaches or beats expert humans. |
+| L5 Superhuman | Pushes the legitimate mechanical or strategic limits (Unrestrained Mode). |
+Get the major disciplines to L1-L2 and integrated before pushing any one to L4-L5, unless a weakness blocks progress elsewhere. Target levels per gate: Gate A, core survival breadth at L1-L2 (movement L2-L3); Gate B, flagship capabilities (resource acquisition, building, combat, progression, modes) at L2-L3; Gate D, per-discipline L4-L5.
+
+## Capability status vocabulary
+Use exactly these words in STATUS, ROADMAP evidence and reports: **Planned** (in the roadmap, no code), **Experimental** (research or spike), **Partial** (some code, not end to end), **Implemented** (code complete, not yet run in its scenario), **Tested** (passes automated checks or harness scenarios, with run ID), **Demonstrated** (shown in real play or a founder playtest, with notes). Never describe a Planned or Partial capability as working.
+
+## Benchmark set (keep it small; add a benchmark only for a real failure or a consequential risk)
+| Benchmark | Measures | Status |
+|---|---|---|
+| Movement suite (`npm run movement`) | travel, follow, swim, breath, dives; time, gaps, camera, safety | Tested |
+| Survive the night (S1) | food, mobs, hazards, death recovery, reflex latency, task resume | Planned |
+| Objective completion set (S2+) | natural-language requests -> delivered outcomes, request-to-action latency, cost per request | Planned |
+| Resource requests (B9) | "get me N X" on unknown seeds: success, delivered count, time, deaths, efficiency vs a human reference | Planned |
+| Builds (B10) | briefs -> built structures: blueprint match %, functional checks, founder aesthetic rating, multimodal rubric on renders | Planned |
+| Combat (B12, D3) | PvE encounter survival; PvP vs a mineflayer-pvp baseline, then consenting humans: win rate, damage ratio | Planned |
+| Parkour courses (B12, D4) | completion and time on a fixed course set | Planned |
+| The Dragon Run | autonomous game completion on unknown seeds (below) | Planned |
+| Soak and cost (A10, B3, B5) | crash-free hours, memory, event-loop lag, inference cost per play-hour | Planned |
+
+## The Dragon Run (permanent end-to-end benchmark)
+Fresh random seed the agent has never seen, normal survival, no privileged information, no human help (any intervention is counted). Stages, each recorded with its time: 1 first night survived; 2 iron tools and shelter; 3 diamonds or equivalent gear; 4 Nether entered; 5 blaze rods; 6 ender pearls/eyes; 7 stronghold found; 8 End entered; 9 dragon killed. Post-game extensions: elytra, Wither. Metrics per run: furthest stage, stage and completion times, success rate across seeds, deaths, interventions, resource efficiency, recoveries from setbacks, inference cost and model calls, planning and execution time. Report over N >= 5 seeds; record seeds. Milestone targets live in ROADMAP (A6/A8: stages 1-2; B12: stage 5; D1: completion, then competitive times). Advance it in finite steps; it is not a perpetual tuning target.
+
+## Proportionate testing
+Test effort follows importance and risk: representative real gameplay, critical and common paths, consequential regressions, end-to-end objective completion, and the reliability of foundational systems (task lifecycle, reflexes, safety). Reuse the harness rather than writing bespoke tests. Skip synthetic tests for obscure, low-impact cases; note them as untested instead. Never trade away correctness, safety, data integrity or essential reliability for speed.
+
+## Aesthetic and subjective evaluation
+Architecture and "feels like a player" are judged by the founder (and later consenting testers), supported by objective checks (blueprint match, structure and function checks) and a multimodal rubric scored on rendered views. Evaluate autonomy on unfamiliar seeds, not only curated demos.
+
 ## First scenarios (proposed; choose a feasible subset per milestone)
 | Scenario | Observe |
 |---|---|
