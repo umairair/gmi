@@ -29,6 +29,11 @@ Engineering defaults chosen for the locomotion milestone (2026-11-26); change th
 - Following: ~3 blocks behind; match the player's pace (walk with a walker, sprint/sprint-jump to catch up); stand still and face them when they stop; step back if they walk into its space. Looks at the player while walking close on open ground, looks where it goes among obstacles.
 - Camera: mouse-like turns (smooth start, ease-out, up to ~38 deg/tick), looking at chest height a few blocks down the path; no idle jitter or random looks.
 
+## Founder feedback: don't get caught up (2026-11-26)
+- Words: "if its not the bot swimming badly then we good, must u waste tokens and time on this" / "make sure to not do stuff like this where u get caught up in bullshit and take soooo long".
+- Context: a ladder fix took ~8 iterations in one session, and test-harness glitches were about to get their own investigation.
+- Applied as: AGENTS.md "Bounded attempts" tightened: harness or tooling glitches that don't reflect the bot's behaviour are logged and skipped; at most 2-3 attempts on any one problem in a session, then backlog it with what was learned.
+
 ## Founder standing instruction: autonomous session turnover (2026-11-26)
 - Words (excerpt): "set up automatic session turnover for AI Player on this Mac. Use my existing Claude Code login in Auto mode ... launches one fresh session per bounded mission ... Keep one writer per checkout ... back off on usage limits, and pause after repeated failures with a specific blocker. Keep a single readable status log and alert me for ready-to-join playtests and decisions requiring me."
 - Applied as: `scripts/agent/runner.ts` (`npm run runner`), AGENTS.md "Autonomous runner", DEVELOPMENT "Session runner".
