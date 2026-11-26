@@ -929,10 +929,12 @@ export class Locomotion extends EventEmitter {
     const topRank = allowed[0]!.jump === 'hold' ? 2 : allowed[0]!.sprint ? 1 : 0;
     const rankOf = (sprint: boolean, jump: JumpMode) => (jump === 'hold' && sprint ? 2 : sprint ? 1 : 0);
     const ledge = this.ledgeAhead();
+    const triedJ = new Set<number>();
     for (const ahead of LOOKAHEADS) {
       const j = Math.min(path.length - 1, ledge, this.cursor + 1 + ahead);
-      if (j <= this.cursor) continue;
+      if (j <= this.cursor || triedJ.has(j)) continue;
       if (ahead > 0 && j === this.cursor + 1) continue; // already covered by smaller lookahead
+      triedJ.add(j);
       if (chosen && (chosenStyleRank >= topRank || ahead < 4)) break;
       if (chosen && j === chosen.targetIndex) continue;
       // careful/narrow stretches restrict styles
@@ -1189,7 +1191,9 @@ export class Locomotion extends EventEmitter {
       if (this.touchesHazard(world, body.pos)) return this.simFail('hazard_contact', t);
       if (!body.onGround && !body.isInWater) peakY = Math.max(peakY, body.pos.y);
       else { if (body.onGround && peakY - body.pos.y > 3.0) return this.simFail('fall_damage', t); peakY = body.pos.y; }
-      if (body.isCollidedHorizontally && !body.isInWater) { collisions++; if (collisions > 1) return this.simFail('collide', t); }
+      // a stall against a wall fails; a walk sliding along one (round a corner in a 1-wide
+      // tunnel) doesn't. Sprints stay strict: vanilla drops sprint on contact, the sim doesn't.
+      if (body.isCollidedHorizontally && !body.isInWater && (drive.sprint || Math.hypot(body.vel.x, body.vel.z) < 0.1)) { collisions++; if (collisions > 1) return this.simFail('collide', t); }
       // falls are judged by landing height (fall_damage) and landing below the path, not speed
       if (body.pos.y < minY - 0.3 && body.onGround) return this.simFail('below', t); // landed below the path
       if (segDist(body.pos.x, body.pos.z) > corridor) return this.simFail('corridor', t);
