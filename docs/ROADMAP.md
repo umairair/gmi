@@ -138,12 +138,13 @@ terminal setup is acceptable.
   - [ ] `stop` releases all controls within 1 tick in every state; disconnect leaves neutral controls. (auto) [P0]
   - [ ] Stale or superseded commands are rejected (generation counter), tested. (auto) [P1]
   - [ ] Tasks are goals with completion predicates (desired inventory/world state), decomposable into subgoals, with state that can be persisted and resumed; a skill that ran is not a completed goal. (auto) [P0]
+  - [ ] Multi-agent ready: tasks, leases, goals and events carry an agent id; a goal's desired state is separate from its assignee; two agents in one process run independent tasks with their own controllers without interference (test). Rules: ARCHITECTURE "Multi-agent coordination". (auto) [P1]
   - [ ] Execution reads a play-style profile (Human default; Expert and Unrestrained as parameter sets) for reaction delay, camera/aim limits, precision and deliberation; one code path, profiles differ only in parameters. (auto) [P1]
 - **Verification:** unit tests + interruption scenarios.
 - **Quality bar (subjective):** no visible fighting between behaviours (stutter, flip-flop).
 - **Dependencies:** A1.
 - **Evidence:** `adapter/src/locomotion/controller.ts` single owner of keys/camera; follow/come/goto/stop routed through it.
-- **Known limitations:** only movement goals exist; no general task model.
+- **Known limitations:** only movement goals exist; no general task model. Two locomotion controllers in one process untested.
 
 ### A5 — Natural-language chat and roles
 - **Status:** Not started
@@ -171,7 +172,7 @@ terminal setup is acceptable.
   - [ ] From an empty inventory in a forest start: wooden -> stone -> iron pickaxe in <= 20 min game time in >= 4/5 seeds (Dragon Run stage 2 with a prepared start). (auto)
   - [ ] Mines a requested amount of a visible/known resource without cheating (no x-ray; only perceived blocks). (auto)
   - [ ] Gives requested items to a player ("give me 10 cobble") and deposits/withdraws from a named chest. (auto)
-  - [ ] Builds a simple enclosed shelter before night when asked or when needed, from a blueprint through the general construction executor (the one later used for B10). (auto)
+  - [ ] Builds a simple enclosed shelter before night when asked or when needed, from a blueprint through the general construction executor (the one later used for B10); the blueprint splits into sections and progress is read from the world, so an interrupted build resumes from what is actually placed. (auto)
   - [ ] Underwater work with breath planning: carries and places a door to make an air pocket, drinks water breathing / wears a turtle helmet when a task needs long dives (uses the `breath` policy API). (auto)
   - [ ] Travel digs and places blocks when that is what a player would do (out of a pit, through a thin natural wall, short pillar or bridge), never on player-built or protected blocks. (auto)
   - [ ] Never breaks blocks it did not place or was not asked to, near a player's builds (protected-region test). (auto)
@@ -189,10 +190,11 @@ terminal setup is acceptable.
   - [ ] "Let's mine": brings tools, picks complementary work, never blocks the player's tunnel, returns after a threat. (auto, scenario)
   - [ ] "Protect me": keeps 2-5 blocks, engages threats to the player within 1 s, resumes the trip. (auto, scenario)
   - [ ] Race rules: identical constraints, no privileged knowledge; logs prove it. (auto)
+  - [ ] First team task: two AI players given one request ("get 64 logs and 32 cobblestone into this chest") split it without duplicated work or interference and finish >= 1.5x faster than one agent on the same seed and start, median of 5; killing one mid-task, the other finishes its share. (auto)
   - [ ] Founder plays each of the three scenarios and rates it better than playing alone. (founder)
 - **Verification:** scripted cooperative scenarios plus founder sessions.
 - **Quality bar (subjective):** feels like a teammate who anticipates, not a servant awaiting orders.
-- **Dependencies:** A2, A3, A5, A6.
+- **Dependencies:** A2, A3, A5, A6 (team task: A4 multi-agent ready, A6 gathering).
 - **Evidence:** none.
 - **Known limitations:** —
 
@@ -217,7 +219,7 @@ terminal setup is acceptable.
 - **Acceptance criteria:**
   - [ ] After a restart, recalls named locations, the player's base and an unfinished shared task. (auto)
   - [ ] Memory questions on a scripted history: >= 90% correct, 0 fabricated events on a probe set. (auto)
-  - [ ] Memory stored locally, per world, inspectable and deletable by the user. (auto)
+  - [ ] Memory stored locally, per world, inspectable and deletable by the user; each record names the agent that observed it and when, so teammates can share it. (auto)
 - **Verification:** restart scenario and memory probe set.
 - **Quality bar (subjective):** remembering should feel natural, not like reciting a database.
 - **Dependencies:** A5.
@@ -410,6 +412,24 @@ building, competent combat and progression, gameplay modes) work at L2-L3. Requi
 - **Evidence:** none.
 - **Known limitations:** —
 
+### B13 — Team projects: 2-5 agents (L2)
+- **Status:** Not started
+- **Objective:** A small team of AI players takes one objective in natural language (a build, a resource target, a farm) and completes it together, measurably faster than one agent, through a shared plan, deterministic allocation and a persisted project ledger (ARCHITECTURE "Multi-agent coordination").
+- **Acceptance criteria:**
+  - [ ] Team benchmark (EVALUATION "Team scaling"): 3 objectives (a B10 house, a B9 resource request, a small farm) at N = 1, 2, 4 on the same seeds: speedup >= 1.7x at N=2 and >= 2.8x at N=4 (median), duplicated work <= 5%, 0 conflicting placements or breaks of a teammate's work. (auto)
+  - [ ] Dynamic allocation: tasks go to the agent best placed by location, tools, inventory and load; roles emerge (gatherer, hauler, builder) and change when the project's needs change, logged with reasons. (auto)
+  - [ ] Recovery: when an agent dies, disconnects or stalls, its task is reassigned or resumed within 30 s and the project still completes, in >= 9/10 injected failures. (auto)
+  - [ ] Logistics: materials reach the build site through shared chests and deliveries; no agent mines what the team already has in storage. (auto)
+  - [ ] Persistence: a project interrupted by a full restart resumes with the same assignments where valid, from world state. (auto)
+  - [ ] Instructions: individual ("Ana, help with the roof"), group and team-wide ("everyone, back to base") commands work and override assignments correctly. (auto)
+  - [ ] Model cost: model tokens per completed objective at N=4 <= 1.5x of N=1 (no per-agent planning loops, no agent-to-agent LLM chat). (auto)
+  - [ ] Founder: watching the team feels like a crew of players who know what they're doing, not bots swarming. (founder)
+- **Verification:** team scaling benchmark with injected failures; token accounting from the model gateway.
+- **Quality bar (subjective):** visible teamwork: complementary roles, handoffs, no one standing idle or in the way.
+- **Dependencies:** A7 (first team task), A9, B9, B10.
+- **Evidence:** none.
+- **Known limitations:** —
+
 ## Gate C — Competitive Superiority
 Demonstrably better overall Minecraft gameplay than Sei and other relevant competitors, measured
 under fair, documented, comparable conditions. No superiority claim before this gate passes.
@@ -523,25 +543,44 @@ is finite; when met, set the next target here with a criteria-changes entry.
 
 ### D5 — Master architect
 - **Status:** Not started
-- **Objective:** Large original projects (the mountain castle, a settlement) designed, sourced and built over many sessions, alone or with other AI players.
+- **Objective:** Large original projects (the mountain castle, a palace, a city district, a settlement) designed, sourced and built over many sessions, alone or by a team of AI players working from one design.
 - **Acceptance criteria:**
   - [ ] The VISION castle brief built in survival, interrupted and resumed across sessions, materials self-sourced; founder rates it >= 4/5. (founder)
   - [ ] Two agents share a build with no conflicting placements and less wall time than one. (auto)
+  - [ ] A team of >= 10 agents builds a city-scale project from one brief (a walled town: streets, >= 10 distinct buildings, infrastructure, landscaping) in survival with self-sourced materials; stylistic coherence held across builders; founder rates it >= 4/5. (founder)
+  - [ ] City project wall time at N=10 <= 1/5 of the extrapolated single-agent time, with no conflicting placements. (auto)
 - **Verification:** build benchmark, extended.
 - **Quality bar (subjective):** beautiful, coherent, fits the land.
-- **Dependencies:** B10, D6.
+- **Dependencies:** B10, B13, D6.
 - **Evidence:** none.
 - **Known limitations:** —
 
-### D6 — Technical Minecraft and multi-agent work
+### D6 — Technical Minecraft and team logistics (10-20 agents)
 - **Status:** Not started
-- **Objective:** Redstone, automated farms, villager trading halls, storage and logistics; several agents coordinating.
+- **Objective:** Redstone, automated farms, villager trading halls, storage and logistics; teams of 10-20 agents running a shared economy (production, transport, storage) toward large objectives, with specialization and hierarchical planning.
 - **Acceptance criteria:**
   - [ ] Builds and uses a working automatic farm and a sorted storage system on request, from its own design or a known one. (auto)
   - [ ] Three agents divide a large objective (e.g. beacon materials) with less wall time than one and no conflicts. (auto)
+  - [ ] 20 agents acquire a large target (e.g. 20 double chests of iron, or every item for a full beacon and netherite gear) via mining, farms and trading, with a logistics network delivering to central storage; efficiency (speedup/N) >= 0.6 against the same objective at N=1 extrapolated. (auto)
+  - [ ] Collective progression: a team beats the Ender Dragon from a fresh unknown seed in less wall time than the single-agent D1 median, splitting prerequisite branches (blaze rods, pearls, gear) in parallel. (auto)
+  - [ ] Coordination stays healthy at 20: coordinator decisions p95 <= 100 ms, no agent idle > 10% of the run without a reason logged, event-loop p99 < 20 ms per process. (auto)
 - **Verification:** scenario set, extended.
 - **Quality bar (subjective):** n/a.
-- **Dependencies:** B9, B10.
+- **Dependencies:** B9, B10, B13, D1.
+- **Evidence:** none.
+- **Known limitations:** —
+
+### D7 — Civilization scale and live visualization (up to 100 agents)
+- **Status:** Not started
+- **Objective:** Up to 100 AI players pursue a civilization-scale objective for many sessions (several towns, infrastructure between them, farms, trade, exploration), shown in a live view a spectator would find beautiful: agents, objectives, progress, task dependencies, resource flows, individual perspectives and collective accomplishments.
+- **Acceptance criteria:**
+  - [ ] 100 agents run a multi-session civilization objective on an authorized server for >= 8 hours of play: projects complete, failures recover, no runaway model spend (budget held), server and hosts stay within measured limits. (auto)
+  - [ ] Productivity keeps scaling: throughput (completed tasks per hour) at N=100 >= 25x N=1 on the team benchmark's large objectives. (auto)
+  - [ ] Live visualization: map of agents and projects, task-dependency graph, resource flows, per-agent view and status, collective timeline; updates live; works in a browser or the desktop app. (auto)
+  - [ ] Founder and testers: watching it is compelling, and the view makes the collective intelligence legible. (testers)
+- **Verification:** long-run swarm scenario with injected failures; visualization review.
+- **Quality bar (subjective):** a spectacle that is also honest: every visible accomplishment was done in survival by the agents.
+- **Dependencies:** D5, D6, B5 (observability).
 - **Evidence:** none.
 - **Known limitations:** —
 
@@ -552,12 +591,13 @@ Milestones define done; slices define order. Each slice is a complete, observabl
 - **S1 — "Survive the night with me"** (Active: A4). The agent follows the player through a real night: eats when hungry, fights or flees zombies, skeletons, spiders and creepers, avoids hazards, dies and recovers sensibly, then resumes following. Closes: A0 general harness; A4 task interface, leases, reflex interrupt/resume, stop; A3 eating, mob encounters, hazard deaths, reflex latency, no friendly fire; A2 looks at threats. Before S1 ends, ask the founder to approve a model provider and budget so S2 isn't blocked.
 - **S2 — "Talk to me"** (Active: A5). Natural-language requests and roles through a provider-agnostic model gateway mapped to validated skills, with an offline fallback; it plans multi-step tasks from chat. Closes A5; A2 facing whoever talks.
 - **S3 — "Let's get iron"** (Active: A6). From an empty inventory, gathers, crafts and mines to an iron pickaxe with the player, digging and placing while travelling; shares items. Closes A6 core skills and A7 "let's mine".
-- **S4 — "Protect me / do your own thing"** (Active: A7, then A8, A9). Bodyguard trips, independent initiative (Dragon Run stages 1-2) and remembered bases. Then A10 stability and the Gate A session.
+- **S4 — "Protect me / do your own thing"** (Active: A7, then A8, A9). Bodyguard trips, independent initiative (Dragon Run stages 1-2) and remembered bases, plus the first team task: a second AI player joins and two agents split a gathering request faster than one (A7). Then A10 stability and the Gate A session.
 After Gate A (capability before packaging; B1-B8 product work interleaves as dependencies allow; C1 research runs during Alpha):
 - **S5 — "Get me 12 diamonds"** (B9): knowledge-driven acquisition planner, world memory, delivery.
 - **S6 — "Build us a house"** (B10): brief -> blueprint -> build -> refine, starting with small houses.
-- **S7 — "Into the Nether"** (B12, then B11 modes): combat, parkour, progression to blaze rods.
-- **S8 onward:** Gate B product milestones, Gate C comparison, Gate D mastery in dependency order.
+- **S7 — "Build it together"** (B13): a crew of 2-5 AI players takes one objective (house, resource target, farm) through the shared planner, coordinator and project ledger; measure scaling against one agent. Can start once S5 and S6 work for one agent.
+- **S8 — "Into the Nether"** (B12, then B11 modes): combat, parkour, progression to blaze rods.
+- **S9 onward:** Gate B product milestones, Gate C comparison, Gate D mastery in dependency order (swarm scale in D5-D7).
 A slice's budget is set when it starts (rule 9). Reorder only with a criteria-changes entry saying why.
 
 ## Deferred refinements backlog
@@ -625,9 +665,10 @@ Work deferred under rule 10: still required by its gate, scheduled when its trig
 ## Parking lot (not scheduled; needs a gate to justify it)
 Voice / proximity chat; server-side hosting; learned motor policies;
 Fabric/Baritone client adapter; Rust planner (DECISIONS has triggers); live view / debug UI;
-CI on GitHub Actions; Windows build (decision due in B2).
+CI on GitHub Actions; Windows build (decision due in B2). (Live view moved into D7 as the swarm visualization; a minimal debug view may be added earlier when a slice needs it.)
 
 ## Criteria changes
+- 2026-11-26: Multi-agent swarms made a flagship (founder direction, TASTE). Raised only: A4 gains a multi-agent-ready criterion [P1]; A6 shelter blueprint is sectioned with progress read from the world; A7 gains a first team task (two agents, >= 1.5x faster than one, survives losing one); A9 memory records observer and time; new B13 team projects (2-5 agents, scaling, recovery, logistics, persistence, instructions, model cost); D5 gains a 10-agent city build; D6 widened to 10-20 agent logistics and collective progression; new D7 civilization scale (100 agents) and live visualization; slice S7 "Build it together" inserted (Nether becomes S8). Nothing lowered or removed. Targets (speedups, token ratios) are initial hypotheses to be re-set with evidence by S7's benchmark.
 - 2026-11-26: A1 "Every movement scenario passes 5/5" unticked (evidence no longer holds at f74d562: `natural` regression, new underground follow scenarios); dive criterion ticked; swim-pose criterion now has a saved run. Nothing lowered.
 - 2026-11-26: Expanded vision (founder mandate, TASTE): added B9 resource acquisition, B10 architect pipeline, B11 gameplay modes, B12 combat/traversal/progression to Gate B; new Gate D Mastery (D1 Dragon Run, D2 post-game and bosses, D3 elite combat, D4 expert parkour, D5 master architect, D6 technical Minecraft and multi-agent); A4 gains goal-based tasks [P0] and the play-style profile [P1]; A6 shelter uses the blueprint executor and the iron-pickaxe criterion is marked Dragon Run stage 2; A8 gains Dragon Run stages 1-2 unattended; slices S5-S8; "multiple agents" moved from the Parking lot into D6. Only raised; nothing lowered or removed.
 - 2026-11-26: Founder approved the A1 deferrals R1-R3 (TASTE, "Approve deferrals").
