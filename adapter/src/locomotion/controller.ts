@@ -60,6 +60,16 @@ const TICK_BUDGET_PLAN_MS = 6;
 const TICK_BUDGET_PLAN_IDLE_MS = 18;
 const DECISION_BUDGET_MS = 5;
 const LOOKAHEADS = [18, 14, 10, 7, 5, 4, 3, 2, 1, 0];
+/** Point to steer at: `lead` as seen from (x, z), rotated by `steer` rad, at most 5 blocks out. */
+function steerAim(x: number, z: number, leadX: number, leadZ: number, steer: number): [number, number] {
+  if (steer === 0) return [leadX, leadZ];
+  const dx = leadX - x, dz = leadZ - z;
+  const len = Math.hypot(dx, dz) || 1;
+  const L = Math.min(len, 5) / len, c = Math.cos(steer), s = Math.sin(steer);
+  return [x + (dx * c - dz * s) * L, z + (dx * s + dz * c) * L];
+}
+/** Heading offsets tried when weaving round obstacles in direct pursuit. */
+const STEER_FAN = [15, 30, 45, 60].map((a) => (a * Math.PI) / 180);
 
 const CONTACT_HURT = new Set(['cactus', 'sweet_berry_bush', 'fire', 'soul_fire', 'lava', 'campfire', 'soul_campfire', 'wither_rose', 'powder_snow']);
 const HAZARD_NAMES = new Set(['lava', 'fire', 'soul_fire', 'magma_block', 'cactus', 'sweet_berry_bush', 'powder_snow', 'wither_rose', 'campfire', 'soul_campfire']);
@@ -80,6 +90,7 @@ export class Locomotion extends EventEmitter {
   private stuckLevel = 0;
   private replanReason: string | null = null;
   private pendingPlanFor: Vec3 | null = null;
+  private pendingFrom: Vec3 | null = null; // where the search started (feet)
   private targetHist: Array<{ t: number; p: Vec3 }> = [];
   private pace: Pace = 'sprintJump';
   private paceHoldUntil = 0;
@@ -92,6 +103,8 @@ export class Locomotion extends EventEmitter {
   private stuckReplans = 0; // 'stuck' replans since we last got meaningfully closer to the goal
   private bestStuckGoalDist = Infinity;
   private direct: boolean | null = null; // follow: straight pursuit is currently safe
+  private steer = 0; // follow: heading offset (rad) used to weave round trunks in direct pursuit
+  private noHop = false; // follow: sprint-jumping is blocked (low leaves/branches); plain sprint instead
   private airPeakY = 0; // highest point of the current airborne phase (live) // final-approach ticks spent pressed against something
   private enabled = true;
   /** set to [] to emit 'decision' events with every candidate tried (diagnostics) */
@@ -219,6 +232,7 @@ export class Locomotion extends EventEmitter {
     this.lastProgressTick = this.tick;
     this.targetHist = [];
     this.direct = null;
+    this.steer = 0; this.noHop = false;
     this.state = 'moving';
     this.requestReplan('new_goal');
   }
@@ -235,6 +249,7 @@ export class Locomotion extends EventEmitter {
     const key = `${Math.floor(t.x)},${Math.floor(t.y)},${Math.floor(t.z)}:${range}`;
     this.planner.start({ goal, goalKey: key, timeoutMs: 2500 }, this.bot.entity.position);
     this.pendingPlanFor = t.clone();
+    this.pendingFrom = this.bot.entity.position.clone();
     const reason = this.replanReason ?? 'unknown';
     this.stats.replans[reason] = (this.stats.replans[reason] ?? 0) + 1;
     this.emit('plan_start', { reason, goal: t });
@@ -253,7 +268,7 @@ export class Locomotion extends EventEmitter {
       return;
     }
     const world = this.sim.world;
-    const path = this.fixDiagonals(r.path);
+    const path = this.withStart(this.fixDiagonals(r.path));
     const careful = path.map((n) => this.isCareful(world, n));
     const narrow = path.map((n, i) => this.isNarrow(world, n, path[i + 1] ?? path[i - 1] ?? n));
     this.plan = { path, careful, narrow, goalKey: r.goalKey, status: r.status, goalAt };
@@ -286,10 +301,31 @@ export class Locomotion extends EventEmitter {
     return out;
   }
 
+  /**
+   * Pathfinder's path omits the block the search started from. Keep it as node 0 so that when
+   * momentum carried us off it while the plan was computed, the executor walks back to the
+   * route (instead of cutting a corner into whatever made us replan).
+   */
+  private withStart(path: PathNode[]): PathNode[] {
+    const from = this.pendingFrom;
+    const first = path[0];
+    if (!from || !first) return path;
+    const s = this.nodeAt(from);
+    if (s.x === first.x && s.z === first.z && s.y === first.y) return path;
+    if (Math.abs(s.x - first.x) > 1 || Math.abs(s.z - first.z) > 1 || Math.abs(s.y - first.y) > 1) return path;
+    if (!this.bot.entity.onGround || !this.standable(s)) return path;
+    return [s, ...path];
+  }
+
+  private nodeAt(p: Vec3): PathNode {
+    const x = Math.floor(p.x), y = Math.floor(p.y + 0.01), z = Math.floor(p.z);
+    return { x, y, z, cx: x + 0.5, cz: z + 0.5, parkour: false };
+  }
+
   private adoptPartial(path: PathNode[]): void {
     const world = this.sim.world;
     // drop the last few nodes: the frontier of an unfinished search is the least trustworthy part
-    const p = this.fixDiagonals(path.slice(0, path.length - 3));
+    const p = this.withStart(this.fixDiagonals(path.slice(0, path.length - 3)));
     this.plan = {
       path: p, careful: p.map((n) => this.isCareful(world, n)), narrow: p.map((n, i) => this.isNarrow(world, n, p[i + 1] ?? p[i - 1] ?? n)),
       goalKey: this.planner.pendingKey ?? '', status: 'timeout', goalAt: this.pendingPlanFor ?? this.goalPoint(),
@@ -456,13 +492,13 @@ export class Locomotion extends EventEmitter {
         this.state = 'moving';
       } else if (d <= it.range && vt < 1.0 && levelish && this.bot.entity.onGround) {
         this.state = 'holding';
-        this.plan = null; this.decision = null; this.planner.cancel(); this.direct = null;
+        this.plan = null; this.decision = null; this.planner.cancel(); this.direct = null; this.steer = 0; this.noHop = false;
         return this.holdTick(it.entity!, d);
       }
       this.state = 'moving';
       if (d < it.range - 0.6 && levelish) return this.holdTick(it.entity!, d); // let them get ahead
       this.pace = this.choosePace(dist);
-      if (this.direct === null || this.tick % 4 === 0) {
+      if (this.direct === null || this.tick % 2 === 0) {
         const was = this.direct;
         this.direct = this.directClear(it.entity!, d);
         if (was !== this.direct) this.emit('mode', { direct: this.direct, why: this.lastSimFail });
@@ -772,7 +808,9 @@ export class Locomotion extends EventEmitter {
     this.stats.fallbacks++;
     let n = path[Math.min(path.length - 1, this.cursor + 1)]!;
     const me = this.bot.entity.position;
-    const here = path[this.cursor];
+    // before the first node (cursor -1) the block we stand on is "here"
+    const own = this.nodeAt(me);
+    const here = path[this.cursor] ?? (this.bot.entity.onGround && this.standable(own) ? own : undefined);
     // the straight line would clip a corner (block or hazard): go via this node's centre, or via
     // a free side cell when the step is diagonal (how a person steps round a cactus)
     if (here && !this.clearLine(me, n)) {
@@ -801,36 +839,81 @@ export class Locomotion extends EventEmitter {
     return new Vec3(target.position.x + v.x * 6, target.position.y, target.position.z + v.z * 6);
   }
 
-  private directDrive(target: Entity, d: number): Drive {
-    const p = this.leadPoint(target);
-    const sprint = this.pace !== 'walk';
+  private directDrive(target: Entity, d: number, steer = this.steer, noHop = this.noHop): Drive {
+    const lead = this.leadPoint(target);
     const me = this.bot.entity.position;
-    const lookYaw = this.pace === 'walk' && d < 7 ? yawTo(me.x, me.z, target.position.x, target.position.z) : null;
-    return { aimX: p.x, aimZ: p.z, sprint, jump: this.pace === 'sprintJump' ? 'hold' : 'auto', lookYaw };
+    const [aimX, aimZ] = steerAim(me.x, me.z, lead.x, lead.z, steer);
+    const lookYaw = this.pace === 'walk' && d < 7 && steer === 0 ? yawTo(me.x, me.z, target.position.x, target.position.z) : null;
+    return { aimX, aimZ, sprint: this.pace !== 'walk', jump: this.pace === 'sprintJump' && !noHop ? 'hold' : 'auto', lookYaw };
   }
 
-  /** Is running straight at the target safe for the next stretch? (simulated, ~1 s ahead) */
+  /**
+   * Can we pursue directly? Tries running straight at the target, then weaving at growing
+   * angles (like a player stepping round a trunk), and keeps the gentlest heading that stays
+   * clear. Path mode is only for when no heading works (walls, gaps, height changes).
+   */
   private directClear(target: Entity, d: number): boolean {
-    if (Math.abs(target.position.y - this.bot.entity.position.y) > 2.5) return false;
-    const drive = this.directDrive(target, d);
+    if (Math.abs(target.position.y - this.bot.entity.position.y) > 2.5) { this.steer = 0; this.noHop = false; return false; }
+    const prev = this.steer;
+    const sign = prev < 0 ? -1 : 1;
+    const order = [0, prev];
+    for (const a of STEER_FAN) order.push(sign * a, -sign * a);
+    // under low leaves a sprint-jump hits its head and hangs in the air: drop the hop first
+    const hops = this.pace === 'sprintJump' ? [false, true] : [false];
+    let firstFail = '';
+    for (const o of new Set(order)) {
+      for (const noHop of hops) {
+        const r = this.simDirect(target, d, o, noHop);
+        if (!firstFail) firstFail = this.lastSimFail;
+        if (r && r.collisions === 0) {
+          if (this.trace && (o !== prev || noHop !== this.noHop)) this.emit('steer', { deg: Math.round((o * 180) / Math.PI), noHop, straightFail: firstFail });
+          this.steer = o; this.noHop = noHop; this.lastSimFail = ''; return true;
+        }
+      }
+    }
+    // nothing collision-free: brushing past is still better than stopping to plan
+    this.steer = 0; this.noHop = hops.length > 1;
+    const r = this.simDirect(target, d, 0, this.noHop);
+    this.lastSimFail = firstFail;
+    return !!r && r.collisions <= 2;
+  }
+
+  /**
+   * Simulate direct pursuit with a heading offset for ~0.8 s, chasing where the target is
+   * going (a close follower must look past the target's current spot, or it sees trunks too
+   * late to steer round them). null = unsafe, or a weave that doesn't close on the target.
+   */
+  private simDirect(target: Entity, d: number, steer: number, noHop: boolean): { collisions: number } | null {
+    const drive = this.directDrive(target, d, steer, noHop);
     this.lastSimFail = '';
     const body = this.sim.body();
     const cam: Spring = { ...this.cam };
     const world = this.sim.world;
-    let peak = body.pos.y, collisions = 0;
+    const v = this.targetVelocity();
+    let peak = body.pos.y, collisions = 0, travelled = 0, toward = 0;
     const startY = body.pos.y;
-    const ticks = Math.min(24, Math.ceil(d / 0.25) + 4);
-    for (let t = 0; t < ticks; t++) {
+    const HORIZON = 16;
+    for (let t = 0; t < HORIZON; t++) {
+      const tx = target.position.x + v.x * t, tz = target.position.z + v.z * t;
+      const [ax, az] = steerAim(body.pos.x, body.pos.z, tx + v.x * 6, tz + v.z * 6, steer);
+      drive.aimX = ax; drive.aimZ = az;
+      const px = body.pos.x, pz = body.pos.z;
       applyDrive(body, cam, drive, world, this.bot.food);
       this.sim.step(body);
-      if (body.isInLava || body.isInWater) return this.simFail('liquid', t) ?? false;
-      if (body.isCollidedHorizontally) { if (++collisions > 2) return this.simFail('collide', t) ?? false; }
+      const mx = body.pos.x - px, mz = body.pos.z - pz;
+      travelled += Math.hypot(mx, mz);
+      const rx = tx - px, rz = tz - pz, rl = Math.hypot(rx, rz) || 1;
+      toward += (mx * rx + mz * rz) / rl;
+      if (body.isInLava || body.isInWater) return this.simFail('liquid', t);
+      if (body.isCollidedHorizontally) { if (++collisions > 2) return this.simFail('collide', t); }
       if (!body.onGround) peak = Math.max(peak, body.pos.y);
-      else { if (peak - body.pos.y > 3) return this.simFail('fall', t) ?? false; peak = body.pos.y; }
-      if (body.onGround && body.pos.y < startY - 1.1 && body.pos.y < target.position.y - 1.1) return this.simFail('drop', t) ?? false; // dropped off something
-      if (Math.hypot(body.pos.x - target.position.x, body.pos.z - target.position.z) < 1.5) break;
+      else { if (peak - body.pos.y > 3) return this.simFail('fall', t); peak = body.pos.y; }
+      if (body.onGround && body.pos.y < startY - 1.1 && body.pos.y < target.position.y - 1.1) return this.simFail('drop', t); // dropped off something
+      if (Math.hypot(body.pos.x - tx, body.pos.z - tz) < 1.5) break;
     }
-    return true;
+    // a weave must still mostly head for the target, not just run off somewhere clear
+    if (steer !== 0 && toward < 0.4 * travelled) return this.simFail('no_progress', HORIZON);
+    return { collisions };
   }
 
   private directTick(target: Entity, d: number): void {
