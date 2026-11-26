@@ -31,5 +31,12 @@ One action arbiter owns execution at a time. Define exclusive control leases for
 3. Measure comparable runs: bridge/tick latency distribution, CPU/RSS, event-loop lag, failures/cancellation, lost targets, collisions and observed motion. Follow EVALUATION. No invented targets or benchmark results.
 4. Keep project small (one Rust crate and one Node package is enough if selected). Add workspace crates, UI, cloud services or additional adapters when concrete requirements justify them. Keep Cargo.lock and npm lockfile for reproducible app builds.
 
+## Breath (implemented 2026-11-26, `adapter/src/locomotion/breath.ts`)
+Survival-critical, so it is a reflex inside locomotion, not a model decision. Every tick, before any task, the controller asks `Breath.decide()`; when it says `going_for_air` or `refilling` it owns the controls, then hands back to the task.
+- Perception: ticks of air left (oxygen x 15, x (Respiration + 1); unlimited under Water Breathing / Conduit Power, which also covers a turtle helmet's effect) and air sources found by a bounded flood fill through swimmable water: open surface, sealed pockets, the inside of a door, bubble columns, plus a straight-up probe for deep open water. Sources are ranked by estimated swim time along the fill's route (rising and sinking budgeted separately), so a pocket 9 blocks up beats a surface 30 blocks round a roof.
+- Rule: go when air left <= route time x 1.25 + reserve; refill to a target; re-pick if a clearly cheaper source appears.
+- Contract for higher layers (task planner / model, later): `breath.status()` (oxygen, ticks left, protection, ranked sources with routes, mode) for reasoning about underwater work, and `breath.setPolicy({ reserveTicks, refillTo, allowed, searchRadius })` for a mission, clamped by `sanitizePolicy` (reserve >= 1.5 s, refill >= 8). A planner can choose to bring doors or potions, pick a route that passes pockets, or refill partly between dives; it cannot switch the reflex off.
+- Extension points, not built yet (need item and placement skills, roadmap A6): place a door against a wall to make a pocket, drink water breathing, equip a turtle helmet, use a conduit.
+
 ## Migration triggers
 Revisit the adapter if game-version lag, unacceptable physics limitations, resource consumption, distribution complexity or measured overhead demonstrably blocks product quality. Revisit Rust/IPC decisions if the integration impairs reliability or iteration. Do not migrate just because another language is fashionable.

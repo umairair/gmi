@@ -79,6 +79,7 @@ terminal setup is acceptable.
   - [ ] Follow gap p95 <= 6 blocks and 0 lag-stop ticks in both field and forest (current forest p95 7.9). (auto)
   - [ ] Route planning p95 <= 100 ms for 30-120 block natural routes (current median ~100, max 354). (auto)
   - [ ] Swimming: follows a diving player underwater by sprint-swimming, keeps up, surfaces for air on its own and never drowns (`follow_swim` 5/5). (auto)
+  - [ ] Breath reflex works with or without a task and uses the cheapest air source by swim time (sealed pocket over a farther surface): `breath_pocket` 5/5, no drowning damage in any water scenario. (auto)
   - [ ] Founder: swimming after a teammate looks like a player using the swim mechanic, and breath management looks intelligent. (founder)
   - [ ] Underground and interior navigation arenas pass: 1x2 tunnels, staircases down, doors, ladders, cave floors. (auto)
   - [ ] Human reference runs recorded on >= 3 arenas; our time within 15% of the human and camera yaw p95 within the human's range. (auto, needs founder recording)
@@ -163,6 +164,7 @@ terminal setup is acceptable.
   - [ ] Mines a requested amount of a visible/known resource without cheating (no x-ray; only perceived blocks). (auto)
   - [ ] Gives requested items to a player ("give me 10 cobble") and deposits/withdraws from a named chest. (auto)
   - [ ] Builds a simple enclosed shelter before night when asked or when needed. (auto)
+  - [ ] Underwater work with breath planning: carries and places a door to make an air pocket, drinks water breathing / wears a turtle helmet when a task needs long dives (uses the `breath` policy API). (auto)
   - [ ] Never breaks blocks it did not place or was not asked to, near a player's builds (protected-region test). (auto)
   - [ ] Founder: work looks purposeful and efficient, like a competent player. (founder)
 - **Verification:** skill scenarios in the general harness across seeds.
@@ -406,4 +408,5 @@ CI on GitHub Actions; Windows build (decision due in B2).
 
 ## Criteria changes
 - 2026-11-26: roadmap created. Baseline criteria set; nothing lowered.
+- 2026-11-26: A1 raised again: breath reflex + air-source criterion; A6 gains an underwater-work criterion (founder asked for breath handling that scales to underwater missions).
 - 2026-11-26: A1 raised: swimming criteria added (auto + founder) after founder playtest feedback (TASTE 2026-11-26).
