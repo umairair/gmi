@@ -258,7 +258,10 @@ export class Locomotion extends EventEmitter {
   private startPlan(): void {
     const it = this.intent!;
     const t = this.goalPoint();
-    const range = it.kind === 'follow' ? Math.max(1, it.range - 1) : Math.max(0.5, it.range - 0.5);
+    // following someone up or down a ladder or stairs: a 3D "near" would count them as reached while
+    // they're straight above us, so we'd wait at the foot instead of climbing right behind
+    const offLevel = Math.abs(t.y - this.bot.entity.position.y) > 1.5;
+    const range = it.kind === 'follow' ? (offLevel ? 1 : Math.max(1, it.range - 1)) : Math.max(0.5, it.range - 0.5);
     const goal = it.xz ? new goals.GoalXZ(Math.floor(t.x), Math.floor(t.z)) : new goals.GoalNear(t.x, t.y, t.z, range);
     const key = `${Math.floor(t.x)},${Math.floor(t.y)},${Math.floor(t.z)}:${range}`;
     this.planner.start({ goal, goalKey: key, timeoutMs: 2500 }, this.bot.entity.position);
@@ -720,20 +723,44 @@ export class Locomotion extends EventEmitter {
    */
   private ladderTick(plan: Plan): boolean {
     const e = this.bot.entity;
-    if (!this.onClimbable() && !(this.bot.blockAt(e.position.offset(0, -0.2, 0).floored())?.name === 'ladder' && !e.onGround)) return false;
+    const below = this.bot.blockAt(e.position.offset(0, -0.2, 0).floored());
+    const onTop = !!below && CLIMBABLE.has(below.name); // standing on (or just above) a ladder's top
+    if (!this.onClimbable() && !onTop) return false;
+    // the run of path nodes in the column we're actually in (the cursor runs ahead on vertical
+    // segments, so it can't tell how far up or down we still are)
     const path = plan.path;
-    const i0 = Math.max(0, this.cursor);
-    const col = path[i0]!;
-    let j = i0;
-    while (j + 1 < path.length && path[j + 1]!.x === col.x && path[j + 1]!.z === col.z) j++;
-    if (j === i0) return false; // the next step leaves the column: normal execution
-    const up = path[j]!.y > col.y;
-    const exit = path[Math.min(path.length - 1, j + 1)]!;
+    const fx = Math.floor(e.position.x), fz = Math.floor(e.position.z);
+    let a = -1, b = -1;
+    for (let i = Math.max(0, this.cursor - 8); i < Math.min(path.length, this.cursor + 12); i++) {
+      if (path[i]!.x === fx && path[i]!.z === fz) { if (a < 0) a = i; b = i; } else if (a >= 0) break;
+    }
+    if (a < 0) return false;
+    const col = path[a]!;
+    let up: boolean;
+    if (a !== b) up = path[b]!.y > col.y;
+    else if (this.onClimbable() && e.position.y > col.y + 0.35) up = false; // a replan from mid-ladder
+    else if (this.onClimbable() && e.position.y < col.y - 0.35) up = true;
+    else return false;
+    // finished: at the top we step out over the edge (normal execution), at the bottom we walk out
+    if (!up && e.position.y < path[b]!.y + 0.35) return false;
+    const exit = path[Math.min(path.length - 1, b + 1)]!;
     const body = this.liveBody();
-    const aim = up && (exit.x !== col.x || exit.z !== col.z) ? exit : col;
-    const drive: Drive = { aimX: aim.cx, aimZ: aim.cz, sprint: false, jump: up ? 'hold' : 'never', lookYaw: null };
+    let aimX = col.cx, aimZ = col.cz;
+    if (up && (exit.x !== col.x || exit.z !== col.z)) { aimX = exit.cx; aimZ = exit.cz; }
+    const onRungs = this.onClimbable();
+    if (!up && !onRungs && e.onGround && below && CLIMBABLE.has(below.name)) {
+      // the ladder's thin top edge can hold us up: lean away from its wall to drop onto the rungs
+      const f = (below.getProperties() as { facing?: string }).facing;
+      const off: Record<string, [number, number]> = { east: [1, 0], west: [-1, 0], south: [0, 1], north: [0, -1] };
+      const [ox, oz] = off[f ?? ''] ?? [0, 0];
+      aimX += ox * 0.3; aimZ += oz * 0.3;
+    }
+    // going down, keep the view and step with WASD (turning round on a ladder would push us into walls)
+    const drive: Drive = { aimX, aimZ, sprint: false, jump: up ? 'hold' : 'never', lookYaw: up ? null : this.cam.angle };
     applyDrive(body, this.cam, drive, this.sim.world, this.bot.food);
     if (up) { body.control.forward = true; body.control.jump = true; }
+    // on the rungs going down, pushing into any wall would climb: keep off the walls
+    else if (onRungs && Math.hypot(e.position.x - aimX, e.position.z - aimZ) < 0.12) Object.assign(body.control, { forward: false, back: false, left: false, right: false });
     body.control.sneak = false;
     this.applyBody(body);
     this.applyPitch(up ? 0.5 : -0.6); // look up the ladder climbing, down it descending
