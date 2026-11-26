@@ -39,3 +39,17 @@ for (const sc of scenarios) for (const im of impls) {
   console.log(`| ${sc} | ${im} | ${rs.filter((r) => r.pass).length}/${rs.length} | ${cols.map(([, f]) => fmt(med(rs.map(f)))).join(' | ')} | ${notes.join('; ')} |`);
 }
 void extra;
+
+// Route planning cost pooled over every plan in every repetition (A* compute time, which is spread
+// over ticks; a tick never spends more than the planner's per-tick budget on it).
+const planRows = scenarios.flatMap((sc) => impls.map((im) => {
+  const ms = rows.filter((r) => r.scenario === sc && r.impl === im).flatMap((r) => ((r.loco as { planMs?: number[] } | undefined)?.planMs ?? []));
+  return { sc, im, ms: ms.sort((a, b) => a - b) };
+})).filter((x) => x.ms.length);
+if (planRows.length) {
+  const q = (a: number[], p: number) => a[Math.min(a.length - 1, Math.floor(p * a.length))]!;
+  console.log('\nRoute planning compute ms, pooled over all plans and repetitions:\n');
+  console.log('| scenario | impl | plans | p50 | p95 | max |');
+  console.log('|---|---|---|---|---|---|');
+  for (const { sc, im, ms } of planRows) console.log(`| ${sc} | ${im} | ${ms.length} | ${fmt(q(ms, 0.5))} | ${fmt(q(ms, 0.95))} | ${fmt(ms[ms.length - 1]!)} |`);
+}

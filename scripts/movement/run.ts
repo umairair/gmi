@@ -602,7 +602,8 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
   const lava = samples.some((s) => s.inLava);
   const loco = c.mover instanceof Locomotion ? {
     decisions: c.mover.stats.decisions, fallbacks: c.mover.stats.fallbacks, replans: { ...c.mover.stats.replans }, stuck: c.mover.stats.stuckRecoveries,
-    planMsMax: +Math.max(0, ...c.mover.stats.planMs).toFixed(1), decisionMsP95: +pct(c.mover.stats.decisionMs, 0.95).toFixed(2),
+    planMsMax: +Math.max(0, ...c.mover.stats.planMs).toFixed(1), planMsP95: +pct(c.mover.stats.planMs, 0.95).toFixed(1),
+    planMs: c.mover.stats.planMs.map((x) => +x.toFixed(1)), decisionMsP95: +pct(c.mover.stats.decisionMs, 0.95).toFixed(2),
   } : undefined;
   if (c.mover instanceof Locomotion) { c.mover.stats.decisions = 0; c.mover.stats.fallbacks = 0; c.mover.stats.replans = {}; c.mover.stats.stuckRecoveries = 0; c.mover.stats.planMs = []; c.mover.stats.decisionMs = []; }
   const plans = events.filter((e) => e.ev === 'plan').length;
