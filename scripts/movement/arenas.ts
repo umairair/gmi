@@ -1,0 +1,200 @@
+/**
+ * Deterministic movement test arenas, built with RCON `fill` commands in a far corner of the
+ * disposable world (sky platforms, so natural terrain never interferes). Rebuilt whenever the
+ * definition changes; each run can also restore an arena to its clean state.
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+
+export type Op = [number, number, number, number, number, number, string];
+export interface Arena {
+  name: string;
+  origin: { x: number; y: number; z: number }; // world coordinates of local (0,0,0) = floor block
+  size: { x: number; z: number };
+  ops: Op[]; // in local coordinates; floor is y = 0, standing feet at y = 1
+  start: [number, number, number];
+  goal: [number, number, number];
+  note: string;
+}
+
+const BASE = { x: 3000, y: 140, z: 3000 };
+const SPACING = 80;
+
+function rng(seed: number) {
+  return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+function frame(L: number, W: number): Op[] {
+  return [
+    [-2, -10, -2, L + 1, 16, W + 1, 'air'], // clear volume (split later if large)
+    [0, 0, 0, L - 1, 0, W - 1, 'grass_block'],
+    [-1, 1, -1, L, 14, -1, 'barrier'],
+    [-1, 1, W, L, 14, W, 'barrier'],
+    [-1, 1, -1, -1, 14, W, 'barrier'],
+    [L, 1, -1, L, 14, W, 'barrier'],
+  ];
+}
+
+function flat(): Omit<Arena, 'origin'> {
+  return { name: 'flat', size: { x: 100, z: 13 }, ops: frame(100, 13), start: [3, 1, 6], goal: [94, 1, 6], note: '91-block open straight: sustained sprint-jumping, arrival' };
+}
+
+function field(): Omit<Arena, 'origin'> {
+  return { name: 'field', size: { x: 64, z: 64 }, ops: frame(64, 64), start: [4, 1, 4], goal: [58, 1, 58], note: 'open 64x64: diagonal travel, turnarounds, following' };
+}
+
+function corridor(): Omit<Arena, 'origin'> {
+  const N = 40;
+  const ops = frame(N, N);
+  ops.push([0, 1, 0, N - 1, 3, N - 1, 'stone_bricks']);
+  // S-shaped 3-wide corridor with four 90-degree turns
+  ops.push([2, 1, 2, 37, 3, 4, 'air']);
+  ops.push([35, 1, 2, 37, 3, 20, 'air']);
+  ops.push([2, 1, 18, 37, 3, 20, 'air']);
+  ops.push([2, 1, 18, 4, 3, 37, 'air']);
+  ops.push([2, 1, 35, 37, 3, 37, 'air']);
+  return { name: 'corridor', size: { x: N, z: N }, ops, start: [3, 1, 3], goal: [36, 1, 36], note: '3-wide S corridor: smooth 90-degree turns, wall scraping' };
+}
+
+function forest(): Omit<Arena, 'origin'> {
+  const L = 100, W = 31;
+  const ops = frame(L, W);
+  const r = rng(42);
+  for (let x = 8, col = 0; x <= 92; x += 5, col++) {
+    for (let z = col % 2 ? 5 : 2; z <= 28; z += 5) { // staggered rows: no clear lane
+      if (r() < 0.25) continue;
+      const tx = x + Math.floor(r() * 3) - 1, tz = z + Math.floor(r() * 3) - 1;
+      if (Math.abs(tz - 15) <= 1 && (tx < 6 || tx > 94)) continue;
+      const h = 4 + Math.floor(r() * 3);
+      ops.push([tx - 2, h - 1, tz - 2, tx + 2, h, tz + 2, 'oak_leaves[persistent=true]']);
+      ops.push([tx - 1, h + 1, tz - 1, tx + 1, h + 1, tz + 1, 'oak_leaves[persistent=true]']);
+      ops.push([tx, 1, tz, tx, h, tz, 'oak_log']);
+    }
+  }
+  for (let k = 0; k < 40; k++) {
+    const x = 6 + Math.floor(r() * 88), z = 1 + Math.floor(r() * 29);
+    ops.push([x, 1, z, x, 1, z, r() < 0.3 ? 'oak_leaves[persistent=true]' : 'short_grass']);
+  }
+  return { name: 'forest', size: { x: L, z: W }, ops, start: [2, 1, 15], goal: [97, 1, 15], note: 'oak forest with low canopy and bushes: weaving, head-bonk risk' };
+}
+
+function hills(): Omit<Arena, 'origin'> {
+  const L = 100, W = 13;
+  const ops = frame(L, W);
+  const h = (x: number): number => {
+    if (x < 10) return 0;
+    if (x < 22) return Math.min(6, Math.floor((x - 10) / 2) + 1); // 1-up every 2 blocks
+    if (x < 30) return 6;
+    if (x < 42) return Math.max(1, 6 - Math.floor((x - 30) / 2)); // 1-down every 2
+    if (x < 48) return 1;
+    if (x < 51) return x - 46; // steep 1-per-block stairs: 2,3,4
+    if (x < 58) return 5;
+    if (x < 64) return 3; // 2-block drop
+    return 0; // 3-block drop at 64
+  };
+  for (let x = 0; x < L; x++) {
+    const y = h(x);
+    if (y > 0) { ops.push([x, 1, 0, x, y, W - 1, 'dirt']); ops.push([x, y, 0, x, y, W - 1, 'grass_block']); }
+  }
+  // irregular bumpy ground 70..89
+  const r = rng(7);
+  for (let x = 70; x < 90; x += 2) for (let z = 0; z < W; z += 2) {
+    const v = r();
+    if (v < 0.45) continue;
+    const y = v > 0.9 ? 2 : 1;
+    ops.push([x, 1, z, x + 1, y, Math.min(W - 1, z + 1), y === 2 ? 'stone' : 'grass_block']);
+  }
+  return { name: 'hills', size: { x: L, z: W }, ops, start: [3, 1, 6], goal: [96, 1, 6], note: 'staircases, slopes, 2- and 3-block drops, bumpy ground' };
+}
+
+function obstacles(): Omit<Arena, 'origin'> {
+  const L = 100, W = 15;
+  const ops = frame(L, W);
+  ops.push([14, 1, 2, 14, 3, 14, 'stone_bricks']); // wall, gap at z 0..1
+  ops.push([28, 1, 0, 28, 3, 12, 'stone_bricks']); // wall, gap at z 13..14
+  for (const x of [42, 47, 52]) ops.push([x, 1, 0, x, 1, W - 1, 'cobblestone']); // hurdles
+  const r = rng(11);
+  for (let x = 58; x <= 72; x += 3) for (let z = 1; z < W; z += 3) {
+    const px = x + Math.floor(r() * 2), pz = z + Math.floor(r() * 2);
+    ops.push([px, 1, pz, px, 2, pz, 'stone_bricks']);
+  }
+  ops.push([80, 3, 0, 90, 3, W - 1, 'stone_bricks']); // low ceiling: 2-block headroom
+  return { name: 'obstacles', size: { x: L, z: W }, ops, start: [3, 1, 7], goal: [96, 1, 7], note: 'detour walls, 1-block hurdles, pillar field, low ceiling tunnel' };
+}
+
+function water(): Omit<Arena, 'origin'> {
+  const L = 60, W = 13;
+  const ops = frame(L, W);
+  ops.push([18, -1, 0, 34, -1, W - 1, 'dirt']);
+  ops.push([18, 0, 0, 34, 0, W - 1, 'water']);
+  return { name: 'water', size: { x: L, z: W }, ops, start: [3, 1, 6], goal: [55, 1, 6], note: '17-wide pond (1 deep): swim, climb out without stalling' };
+}
+
+function gaps(): Omit<Arena, 'origin'> {
+  const L = 70, W = 7;
+  const ops = frame(L, W);
+  ops.push([0, -1, 0, L - 1, -1, W - 1, 'stone']); // catch floor: a missed jump costs a 1-block dip
+  for (const [a, b] of [[15, 15], [26, 27], [38, 40]] as const) ops.push([a, 0, 0, b, 0, W - 1, 'air']);
+  return { name: 'gaps', size: { x: L, z: W }, ops, start: [3, 1, 3], goal: [66, 1, 3], note: '1-, 2- and 3-block gaps over a 1-deep catch trench (sprint-jump vs dip)' };
+}
+
+function hazards(): Omit<Arena, 'origin'> {
+  const L = 80, W = 11;
+  const ops = frame(L, W);
+  ops.push([10, 0, 0, 22, 0, 3, 'lava']);
+  ops.push([10, 0, 7, 22, 0, 10, 'lava']);
+  ops.push([32, 0, 0, 34, 0, W - 1, 'lava']);
+  ops.push([32, 0, 5, 34, 0, 5, 'stone_bricks']); // 1-wide bridge over lava
+  ops.push([45, -8, 0, 60, 0, 4, 'air']); // cliff: 8-deep drop beside the path
+  ops.push([45, -9, 0, 60, -9, 4, 'stone']);
+  return { name: 'hazards', size: { x: L, z: W }, ops, start: [3, 1, 5], goal: [76, 1, 5], note: 'lava pools either side, 1-wide lava bridge, cliff edge' };
+}
+
+function blocked(): Omit<Arena, 'origin'> {
+  const a = flat();
+  return { ...a, name: 'blocked', note: 'flat lane; a wall is dropped across the route mid-run (gap at one side)' };
+}
+
+const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked];
+
+export const ARENAS: Record<string, Arena> = Object.fromEntries(
+  DEFS.map((f, i) => {
+    const a = f();
+    return [a.name, { ...a, origin: { x: BASE.x, y: BASE.y, z: BASE.z + i * SPACING } }];
+  }),
+);
+
+export function world(a: Arena, x: number, y: number, z: number): [number, number, number] {
+  return [a.origin.x + x, a.origin.y + y, a.origin.z + z];
+}
+
+/** Split fills over the vanilla 32768-block limit along x. */
+export function fillCommands(a: Arena, ops: Op[] = a.ops): string[] {
+  const cmds: string[] = [];
+  for (const [x1, y1, z1, x2, y2, z2, block] of ops) {
+    const [ax, bx] = [Math.min(x1, x2), Math.max(x1, x2)];
+    const vol = (Math.abs(y2 - y1) + 1) * (Math.abs(z2 - z1) + 1);
+    const step = Math.max(1, Math.floor(32768 / vol));
+    for (let x = ax; x <= bx; x += step) {
+      const xe = Math.min(bx, x + step - 1);
+      const [wx1, wy1, wz1] = world(a, x, y1, z1);
+      const [wx2, wy2, wz2] = world(a, xe, y2, z2);
+      cmds.push(`fill ${wx1} ${wy1} ${wz1} ${wx2} ${wy2} ${wz2} minecraft:${block}`);
+    }
+  }
+  return cmds;
+}
+
+export function arenaHash(a: Arena): string {
+  return createHash('sha1').update(JSON.stringify([a.origin, a.ops])).digest('hex').slice(0, 12);
+}
+
+const STAMP = '.local/arenas.json';
+export function builtStamps(): Record<string, string> {
+  return existsSync(STAMP) ? JSON.parse(readFileSync(STAMP, 'utf8')) : {};
+}
+export function saveStamp(name: string, hash: string) {
+  const s = builtStamps();
+  s[name] = hash;
+  writeFileSync(STAMP, JSON.stringify(s, null, 2));
+}

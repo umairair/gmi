@@ -35,15 +35,33 @@ export interface PlanRequest {
   timeoutMs?: number;
 }
 
+/**
+ * Movements with a per-search block cache. A* asks for the same neighbouring blocks many times
+ * and each `bot.blockAt` builds a fresh Block (plus a block-entity lookup); profiling showed that
+ * dominated planning time. The derived fields depend only on absolute position, so caching by
+ * position is exact for the lifetime of one search.
+ */
+class CachedMovements extends Movements {
+  private cache = new Map<string, unknown>();
+  clearBlockCache() { this.cache.clear(); }
+  override getBlock(pos: { x: number; y: number; z: number } | null, dx: number, dy: number, dz: number) {
+    if (!pos) return super.getBlock(pos as never, dx, dy, dz);
+    const k = `${pos.x + dx},${pos.y + dy},${pos.z + dz}`;
+    let b = this.cache.get(k);
+    if (b === undefined) { b = super.getBlock(pos as never, dx, dy, dz); this.cache.set(k, b); }
+    return b as ReturnType<InstanceType<typeof Movements>['getBlock']>;
+  }
+}
+
 export function createMovements(bot: Bot) {
-  const m = new Movements(bot);
+  const m = new CachedMovements(bot);
   m.canDig = false; // never grief while travelling
   m.allow1by1towers = false;
   m.scafoldingBlocks = [];
   m.allowParkour = true;
   m.allowSprinting = true;
   m.maxDropDown = 3; // 3 blocks is the most a player can drop without fall damage
-  m.liquidCost = 3; // prefer staying dry; swimming is slow
+  (m as unknown as { liquidCost: number }).liquidCost = 3; // prefer staying dry; swimming is slow
   m.allowEntityDetection = true;
   return m;
 }
@@ -69,6 +87,7 @@ export class Planner {
     // standing on a partial-height solid block (slab, path) counts as the block above
     const offset = b && from.y - p.y > 0.001 && this.bot.entity.onGround && !this.movements.emptyBlocks.has(b.type) ? 1 : 0;
     const startMove = new Move(p.x, p.y + offset, p.z, 0, 0);
+    this.movements.clearBlockCache();
     this.movements.clearCollisionIndex();
     this.movements.updateCollisionIndex();
     this.ctx = new AStar(startMove, this.movements, req.goal, req.timeoutMs ?? 2500, 10, -1);

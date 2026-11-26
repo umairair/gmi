@@ -1,0 +1,762 @@
+/**
+ * Locomotion controller: the single owner of movement keys and camera for one bot.
+ *
+ * Planning uses mineflayer-pathfinder's A* (see planner.ts). Execution is ours:
+ *  - each decision simulates candidate inputs (aim N nodes ahead x sprint/sprint-jump/walk) with
+ *    prismarine-physics and commits to the fastest safe one, so the bot cuts corners like a
+ *    player, keeps momentum through drops and steps, and sprint-jumps only where it lands safely;
+ *  - the camera is a smoothed "hand on a mouse": travel looks where it goes with a slight lead,
+ *    attention can decouple the camera from travel (watching a teammate while walking);
+ *  - context policy caps pace: arrival braking, hazards nearby, hunger, follow pace matching;
+ *  - replans happen in the background while the current path keeps executing (no stop-and-think),
+ *    with stuck/off-path detection and recovery.
+ */
+import { EventEmitter } from 'node:events';
+import type { Bot } from 'mineflayer';
+import type { Entity } from 'prismarine-entity';
+import { Vec3 } from 'vec3';
+import { DEG, distToSegmentXZ, pitchTo, springStepLinear, wrap, yawTo, canSprintWithFood, type Spring } from './motion.ts';
+import { Planner, goals, type PathNode, type PlanResult } from './planner.ts';
+import { applyCoast, applyDrive, Simulator, type Body, type Drive, type JumpMode, type World, type BlockLike } from './sim.ts';
+
+export type Pace = 'walk' | 'sprint' | 'sprintJump';
+export type LocoState = 'idle' | 'moving' | 'holding' | 'arrived' | 'failed';
+
+export interface GoToOptions { range?: number; /** stop facing this entity */ face?: Entity | null }
+export interface FollowOptions { distance?: number }
+
+interface Intent {
+  kind: 'goto' | 'follow';
+  target: Vec3; // goal point (updated live for entities)
+  entity: Entity | null; // moving target, if any
+  range: number;
+  face: Entity | null;
+}
+
+interface Plan {
+  path: PathNode[];
+  careful: boolean[]; // hazard nearby: no sprint-jumping
+  narrow: boolean[]; // hazard on both sides: walk
+  goalKey: string;
+  status: PlanResult['status'];
+  goalAt: Vec3; // goal position this plan was computed for
+}
+
+interface Decision {
+  drive: Drive;
+  targetIndex: number; // path index the drive aims at
+  predicted: Vec3[]; // simulated positions, tick by tick
+  madeAtTick: number;
+}
+
+export interface LocoStats {
+  decisions: number; simTicks: number; plans: number; replans: Record<string, number>;
+  planMs: number[]; decisionMs: number[]; fallbacks: number; stuckRecoveries: number;
+}
+
+const TICK_BUDGET_PLAN_MS = 6;
+const TICK_BUDGET_PLAN_IDLE_MS = 18;
+const DECISION_BUDGET_MS = 5;
+const LOOKAHEADS = [18, 14, 10, 7, 5, 4, 3, 2, 1, 0];
+
+const HAZARD_NAMES = new Set(['lava', 'fire', 'soul_fire', 'magma_block', 'cactus', 'sweet_berry_bush', 'powder_snow', 'wither_rose', 'campfire', 'soul_campfire']);
+
+export class Locomotion extends EventEmitter {
+  state: LocoState = 'idle';
+  private intent: Intent | null = null;
+  private plan: Plan | null = null;
+  private cursor = -1; // index of last reached path node
+  private decision: Decision | null = null;
+  private planner: Planner;
+  private sim: Simulator;
+  private cam: Spring;
+  private pitch: Spring;
+  private tick = 0;
+  private lastProgressTick = 0;
+  private bestRemaining = Infinity;
+  private stuckLevel = 0;
+  private replanReason: string | null = null;
+  private pendingPlanFor: Vec3 | null = null;
+  private targetHist: Array<{ t: number; p: Vec3 }> = [];
+  private pace: Pace = 'sprintJump';
+  private paceHoldUntil = 0;
+  private attention: Entity | null = null;
+  private failCount = 0;
+  private enabled = true;
+  /** set to [] to emit 'decision' events with every candidate tried (diagnostics) */
+  trace: Array<Record<string, unknown>> | null = null;
+  private lastSimFail = '';
+  readonly stats: LocoStats = { decisions: 0, simTicks: 0, plans: 0, replans: {}, planMs: [], decisionMs: [], fallbacks: 0, stuckRecoveries: 0 };
+
+  constructor(private bot: Bot) {
+    super();
+    this.planner = new Planner(bot);
+    this.sim = new Simulator(bot);
+    this.cam = { angle: bot.entity?.yaw ?? 0, vel: 0 };
+    this.pitch = { angle: bot.entity?.pitch ?? 0, vel: 0 };
+    // Let our camera model be the only rate limit on what the server sees.
+    const phys = bot.physics as unknown as { yawSpeed: number; pitchSpeed: number };
+    phys.yawSpeed = 60;
+    phys.pitchSpeed = 60;
+    this.onTick = this.onTick.bind(this);
+    bot.on('physicsTick', this.onTick);
+    bot.on('forcedMove', () => { this.cam.angle = bot.entity.yaw; this.cam.vel = 0; this.pitch.angle = bot.entity.pitch; this.pitch.vel = 0; if (this.intent) this.requestReplan('teleported'); });
+    bot.on('blockUpdate', (oldB: unknown, newB: unknown) => this.onBlockUpdate(oldB as BlockLike | null, newB as BlockLike | null));
+  }
+
+  // ---- public API -------------------------------------------------------------------------
+
+  goTo(target: Vec3, opts: GoToOptions = {}): void {
+    this.setIntent({ kind: 'goto', target: target.clone(), entity: null, range: opts.range ?? 1, face: opts.face ?? null });
+  }
+
+  /** Walk up to a (possibly moving) entity and stop at a comfortable distance facing it. */
+  approach(entity: Entity, opts: { distance?: number } = {}): void {
+    this.setIntent({ kind: 'goto', target: entity.position.clone(), entity, range: opts.distance ?? 2.6, face: entity });
+  }
+
+  follow(entity: Entity, opts: FollowOptions = {}): void {
+    this.setIntent({ kind: 'follow', target: entity.position.clone(), entity, range: opts.distance ?? 3, face: entity });
+  }
+
+  stop(): void {
+    this.intent = null;
+    this.plan = null;
+    this.decision = null;
+    this.planner.cancel();
+    this.state = 'idle';
+    this.releaseKeys();
+  }
+
+  /** Who to look at when not travelling (or while walking close by). */
+  attend(entity: Entity | null): void { this.attention = entity; }
+
+  destroy(): void {
+    this.stop();
+    this.enabled = false;
+    this.bot.removeListener('physicsTick', this.onTick);
+  }
+
+  get currentPace(): Pace { return this.pace; }
+  private get ent() { return this.bot.entity as unknown as { isInWater: boolean; isCollidedHorizontally: boolean }; }
+  get pathLength(): number { return this.plan ? this.plan.path.length - this.cursor - 1 : 0; }
+
+  // ---- intent and planning ----------------------------------------------------------------
+
+  private setIntent(intent: Intent): void {
+    this.intent = intent;
+    this.plan = null;
+    this.decision = null;
+    this.cursor = -1;
+    this.failCount = 0;
+    this.stuckLevel = 0;
+    this.bestRemaining = Infinity;
+    this.lastProgressTick = this.tick;
+    this.targetHist = [];
+    this.state = 'moving';
+    this.requestReplan('new_goal');
+  }
+
+  private requestReplan(reason: string): void {
+    this.replanReason = reason;
+  }
+
+  private startPlan(): void {
+    const it = this.intent!;
+    const t = this.goalPoint();
+    const range = it.kind === 'follow' ? Math.max(1, it.range - 1) : Math.max(0.5, it.range - 0.5);
+    const goal = new goals.GoalNear(t.x, t.y, t.z, range);
+    const key = `${Math.floor(t.x)},${Math.floor(t.y)},${Math.floor(t.z)}:${range}`;
+    this.planner.start({ goal, goalKey: key, timeoutMs: 2500 }, this.bot.entity.position);
+    this.pendingPlanFor = t.clone();
+    const reason = this.replanReason ?? 'unknown';
+    this.stats.replans[reason] = (this.stats.replans[reason] ?? 0) + 1;
+    this.emit('plan_start', { reason, goal: t });
+    this.replanReason = null;
+  }
+
+  private acceptPlan(r: PlanResult): void {
+    this.stats.plans++;
+    this.stats.planMs.push(r.computeMs);
+    const goalAt = this.pendingPlanFor ?? this.goalPoint();
+    this.pendingPlanFor = null;
+    this.emit('plan', { status: r.status, nodes: r.path.length, ms: +r.ms.toFixed(1), computeMs: +r.computeMs.toFixed(1), visited: r.visited, path: this.trace ? r.path.map((n) => [n.x, n.y, n.z, n.parkour ? 1 : 0]) : undefined });
+    if (r.status === 'noPath' && r.path.length === 0) {
+      this.failCount++;
+      if (this.failCount >= 3 || !this.plan) return this.fail('no_path');
+      return;
+    }
+    const world = this.sim.world;
+    const careful = r.path.map((n) => this.isCareful(world, n));
+    const narrow = r.path.map((n, i) => this.isNarrow(world, n, r.path[i + 1] ?? r.path[i - 1] ?? n));
+    this.plan = { path: r.path, careful, narrow, goalKey: r.goalKey, status: r.status, goalAt };
+    this.cursor = this.closestCursor(r.path);
+    this.decision = null;
+    this.bestRemaining = Infinity;
+    if (r.status === 'success') this.failCount = 0;
+  }
+
+  /** Where are we along a freshly planned path? Index of the last node already behind us. */
+  private closestCursor(path: PathNode[]): number {
+    const p = this.bot.entity.position;
+    let best = -1, bestD = 1.5; // must be within 1.5 blocks to count as "on" a node
+    for (let i = 0; i < Math.min(path.length, 8); i++) {
+      const n = path[i]!;
+      const d = Math.hypot(n.cx - p.x, n.cz - p.z) + Math.abs(n.y - p.y) * 0.5;
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    // the closest node counts as reached only if we're basically on it
+    if (best >= 0 && bestD > 0.6) best--;
+    return best;
+  }
+
+  private goalPoint(): Vec3 {
+    const it = this.intent!;
+    if (!it.entity) return it.target;
+    const p = it.entity.position;
+    if (it.kind === 'follow') {
+      // lead a moving target a little so we path to where it's going
+      const v = this.targetVelocity();
+      const lead = Math.min(12, Math.hypot(v.x, v.z) > 0.05 ? 8 : 0);
+      const ahead = new Vec3(p.x + v.x * lead, p.y, p.z + v.z * lead);
+      const b = this.bot.blockAt(ahead.offset(0, -0.5, 0));
+      return b && b.boundingBox === 'block' ? ahead : p.clone();
+    }
+    return p.clone();
+  }
+
+  private targetVelocity(): Vec3 {
+    const h = this.targetHist;
+    if (h.length < 2) return new Vec3(0, 0, 0);
+    const a = h[0]!, b = h[h.length - 1]!;
+    const dt = b.t - a.t;
+    return dt > 0 ? b.p.minus(a.p).scaled(1 / dt) : new Vec3(0, 0, 0); // blocks per tick
+  }
+
+  private fail(reason: string): void {
+    this.emit('failed', reason);
+    this.intent = null;
+    this.plan = null;
+    this.decision = null;
+    this.planner.cancel();
+    this.state = 'failed';
+    this.releaseKeys();
+  }
+
+  private isCareful(world: World, n: PathNode): boolean {
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      for (let dy = -1; dy <= 0; dy++) {
+        const b = world.getBlock(new Vec3(n.x + dx, n.y + dy, n.z + dz));
+        if (b && HAZARD_NAMES.has(b.name)) return true;
+      }
+      if ((dx || dz) && this.dropDepth(world, n.x + dx, n.y, n.z + dz) >= 4) return true;
+    }
+    return false;
+  }
+
+  private isNarrow(world: World, n: PathNode, next: PathNode): boolean {
+    const dx = Math.sign(next.x - n.x), dz = Math.sign(next.z - n.z);
+    if (dx && dz) return false; // diagonal moves aren't bridges
+    const side = dx ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]];
+    const bad = side.filter(([sx, sz]) => {
+      const x = n.x + sx!, z = n.z + sz!;
+      const floor = world.getBlock(new Vec3(x, n.y - 1, z));
+      return (floor && HAZARD_NAMES.has(floor.name)) || this.dropDepth(world, x, n.y, z) >= 4;
+    });
+    return bad.length === 2;
+  }
+
+  private dropDepth(world: World, x: number, y: number, z: number): number {
+    for (let d = 0; d < 6; d++) {
+      const b = world.getBlock(new Vec3(x, y - 1 - d, z));
+      if (b && (b.boundingBox === 'block' || b.name === 'water')) return d;
+    }
+    return 6;
+  }
+
+  private onBlockUpdate(oldB: BlockLike | null, newB: BlockLike | null): void {
+    if (!this.plan || !oldB || !newB || oldB.type === newB.type) return;
+    // only changes that affect walking matter (grass spreading/decaying, crops growing don't)
+    const walk = (b: BlockLike) => `${b.boundingBox}:${HAZARD_NAMES.has(b.name)}:${b.name === 'water'}:${JSON.stringify(b.shapes)}`;
+    if (walk(oldB) === walk(newB)) return;
+    const p = oldB.position;
+    const path = this.plan.path;
+    for (let i = Math.max(0, this.cursor); i < Math.min(path.length, this.cursor + 40); i++) {
+      const n = path[i]!;
+      if (Math.abs(n.x - p.x) <= 1 && Math.abs(n.z - p.z) <= 1 && p.y >= n.y - 1 && p.y <= n.y + 2) {
+        this.emit('block_changed', { pos: [p.x, p.y, p.z], from: oldB.name, to: newB.name });
+        this.requestReplan('block_changed');
+        this.decision = null;
+        return;
+      }
+    }
+  }
+
+  // ---- the tick ---------------------------------------------------------------------------
+
+  private onTick(): void {
+    if (!this.enabled || !this.bot.entity) return;
+    this.tick++;
+    this.sim.reset();
+    const it = this.intent;
+    if (!it) { this.idleLook(); return; }
+
+    if (it.entity) {
+      if (!it.entity.isValid && !(this.bot.entities[it.entity.id])) return this.fail('target_lost');
+      this.targetHist.push({ t: this.tick, p: it.entity.position.clone() });
+      if (this.targetHist.length > 6) this.targetHist.shift();
+    }
+
+    // planning (time-sliced)
+    if (this.replanReason && !this.planner.busy) this.startPlan();
+    if (this.planner.busy) {
+      // nothing else to do while standing still, so think harder; stay light while moving
+      const moving = Math.hypot(this.bot.entity.velocity.x, this.bot.entity.velocity.z) > 0.02 || !!this.plan;
+      const r = this.planner.step(moving ? TICK_BUDGET_PLAN_MS : TICK_BUDGET_PLAN_IDLE_MS);
+      if (r) this.acceptPlan(r);
+      if (!this.intent) return; // failed
+    }
+
+    const me = this.bot.entity.position;
+    const goal = this.goalPoint();
+    const dist = Math.hypot(goal.x - me.x, goal.z - me.z);
+    const dy = goal.y - me.y;
+
+    // follow: hold position near the target, resume when it moves away
+    if (it.kind === 'follow') {
+      const tgt = it.entity!.position;
+      const d = Math.hypot(tgt.x - me.x, tgt.z - me.z);
+      const resume = it.range + 1.6;
+      if (this.state === 'holding' && d < resume && Math.abs(tgt.y - me.y) < 2.5) return this.holdTick(it.entity!, d);
+      if (d <= it.range && Math.abs(tgt.y - me.y) < 1.5 && this.bot.entity.onGround) {
+        this.state = 'holding';
+        this.plan = null; this.decision = null; this.planner.cancel();
+        return this.holdTick(it.entity!, d);
+      }
+      this.state = 'moving';
+      // replan when the target has drifted from where we planned to
+      if (this.plan && !this.planner.busy && !this.replanReason && this.plan.goalAt.distanceTo(goal) > 2.5 && this.tick % 5 === 0) this.requestReplan('target_moved');
+      if (!this.plan && !this.planner.busy && !this.replanReason) this.requestReplan('resume_follow');
+    } else {
+      // arrival for goto / approach
+      const reach = it.entity ? it.entity.position : it.target;
+      const dd = Math.hypot(reach.x - me.x, reach.z - me.z);
+      if (dd <= it.range && Math.abs(reach.y - me.y) < 1.6 && (this.bot.entity.onGround || this.ent.isInWater)) return this.arrive();
+      if (it.entity && this.plan && !this.planner.busy && !this.replanReason && this.plan.goalAt.distanceTo(goal) > 2 && this.tick % 5 === 0) this.requestReplan('target_moved');
+    }
+
+    if (!this.plan) { this.waitingTick(goal); return; }
+    this.updateCursor();
+    if (this.cursor >= this.plan.path.length - 1) {
+      // end of this plan; partial plans continue, complete plans finish in the arrival check above
+      if (this.plan.status !== 'success' || it.entity) { if (!this.planner.busy && !this.replanReason) this.requestReplan('path_end'); }
+      else if (dist > it.range + 1.5 || Math.abs(dy) > 2) { if (!this.planner.busy && !this.replanReason) this.requestReplan('path_end'); }
+      this.finalApproach(goal);
+      return;
+    }
+    this.checkStuck();
+    this.pace = this.choosePace(dist);
+    this.executePath(goal);
+  }
+
+  private updateCursor(): void {
+    const plan = this.plan!;
+    const p = this.bot.entity.position;
+    const path = plan.path;
+    // Progress = the furthest path segment we're alongside. The executor cuts corners and runs
+    // beside node centres, so "standing on a node block" is the wrong test.
+    let bestK = -2, bestD = 1.3;
+    let ax = p.x, az = p.z;
+    for (let k = Math.max(0, this.cursor); k < Math.min(path.length - 1, this.cursor + 24); k++) {
+      const a = path[k]!, b = path[k + 1]!;
+      if (p.y < Math.min(a.y, b.y) - 0.8 || p.y > Math.max(a.y, b.y) + 1.7) continue;
+      const d = distToSegmentXZ(p.x, p.z, a.cx, a.cz, b.cx, b.cz);
+      if (d <= bestD + 0.25) { // prefer later segments when about equally close
+        const dx = b.cx - a.cx, dz = b.cz - a.cz;
+        const len2 = dx * dx + dz * dz;
+        const t = len2 > 0 ? ((p.x - a.cx) * dx + (p.z - a.cz) * dz) / len2 : 1;
+        bestK = t >= 0.5 ? k + 1 : k; bestD = Math.min(bestD, d);
+      }
+      void ax; void az;
+    }
+    // exactly on a node block also counts
+    const fx = Math.floor(p.x), fz = Math.floor(p.z);
+    for (let i = Math.min(path.length - 1, this.cursor + 24); i > this.cursor && i > bestK; i--) {
+      const n = path[i]!;
+      if (n.x === fx && n.z === fz && p.y >= n.y - 0.7 && p.y <= n.y + 1.6) { bestK = i; break; }
+    }
+    if (bestK > this.cursor) { this.cursor = bestK; this.lastProgressTick = this.tick; this.stuckLevel = 0; }
+    // off path? (fell, got pushed, knocked back). Measured against the next stretch of path,
+    // since the executor deliberately cuts corners between nodes.
+    let off = Infinity, lowY = Infinity;
+    for (let i = Math.max(0, this.cursor); i < Math.min(plan.path.length - 1, this.cursor + 12); i++) {
+      const a = plan.path[i]!, b = plan.path[i + 1]!;
+      off = Math.min(off, distToSegmentXZ(p.x, p.z, a.cx, a.cz, b.cx, b.cz));
+      lowY = Math.min(lowY, a.y, b.y);
+    }
+    if (plan.path.length === 1) { const a = plan.path[0]!; off = Math.hypot(p.x - a.cx, p.z - a.cz); lowY = a.y; }
+    if ((off > 2.5 || p.y < lowY - 2.5) && !this.replanReason && !this.planner.busy) this.requestReplan('off_path');
+  }
+
+  private remainingLength(fromIndex: number): number {
+    const path = this.plan!.path;
+    const p = this.bot.entity.position;
+    let len = 0;
+    let px = p.x, pz = p.z;
+    for (let i = Math.max(0, fromIndex); i < path.length; i++) {
+      const n = path[i]!;
+      len += Math.hypot(n.cx - px, n.cz - pz);
+      px = n.cx; pz = n.cz;
+    }
+    return len;
+  }
+
+  private choosePace(goalDist: number): Pace {
+    const it = this.intent!;
+    const food = this.bot.food;
+    let want: Pace;
+    if (it.kind === 'follow') {
+      const tgt = it.entity!;
+      const d = Math.hypot(tgt.position.x - this.bot.entity.position.x, tgt.position.z - this.bot.entity.position.z);
+      const v = this.targetVelocity();
+      const vt = Math.hypot(v.x, v.z) * 20; // blocks/s
+      const desired = vt + 1.1 * (d - it.range);
+      want = desired > 6.2 || d > 12 ? 'sprintJump' : desired > 4.6 || d > 7 ? 'sprint' : 'walk';
+    } else {
+      const remaining = this.remainingLength(this.cursor + 1);
+      // a sprint stops within ~0.35 blocks once W is released, so run right up to the goal;
+      // finalApproach releases at the coasting distance
+      want = remaining > 6 ? 'sprintJump' : remaining > 1.2 ? 'sprint' : 'walk';
+      if (it.face && remaining < 4) want = 'sprint';
+      void goalDist;
+    }
+    // energy: no sprinting at <= 6 food (vanilla rule); conserve when low and nothing to eat
+    if (!canSprintWithFood(food)) want = 'walk';
+    else if (food < 12 && want === 'sprintJump' && !this.hasFood()) want = 'sprint';
+    // hysteresis so pace doesn't flap tick to tick
+    const rank = { walk: 0, sprint: 1, sprintJump: 2 } as const;
+    if (want !== this.pace) {
+      if (rank[want] < rank[this.pace] || this.tick >= this.paceHoldUntil) { this.paceHoldUntil = this.tick + 8; return want; }
+      return this.pace;
+    }
+    return want;
+  }
+
+  private hasFood(): boolean {
+    const foods = (this.bot.registry as unknown as { foodsByName?: Record<string, unknown> }).foodsByName ?? {};
+    return this.bot.inventory.items().some((i) => i.name in foods);
+  }
+
+  // ---- execution --------------------------------------------------------------------------
+
+  private executePath(goal: Vec3): void {
+    const plan = this.plan!;
+    const t0 = performance.now();
+    const d = this.decision;
+    const me = this.bot.entity.position;
+    let needDecision = !d || this.cursor >= d.targetIndex || this.tick - d.madeAtTick >= 6;
+    if (d && !needDecision) {
+      const k = this.tick - d.madeAtTick;
+      const pred = d.predicted[Math.min(k, d.predicted.length - 1)];
+      if (pred && pred.distanceTo(me) > 0.45) needDecision = true; // reality diverged from the plan
+    }
+    if (needDecision) {
+      this.decision = this.decide();
+      this.stats.decisions++;
+      this.stats.decisionMs.push(performance.now() - t0);
+      this.stats.simTicks += this.sim.simTicks;
+    }
+    const dec = this.decision!;
+    const body = this.liveBody();
+    applyDrive(body, this.cam, dec.drive, this.sim.world, this.bot.food);
+    // vanilla stops sprinting on a real horizontal collision
+    if (this.ent.isCollidedHorizontally && !body.isInWater) body.control.sprint = false;
+    this.applyBody(body);
+    this.applyPitch(this.travelPitch(plan, goal));
+  }
+
+  /** The live bot as a Body view: applyDrive writes controls and yaw into it. */
+  private liveBody(): Body {
+    const b = this.sim.body();
+    return b;
+  }
+
+  private applyBody(body: Body): void {
+    const c = body.control;
+    for (const k of ['forward', 'back', 'left', 'right', 'jump', 'sprint', 'sneak'] as const) this.bot.setControlState(k, c[k]);
+    this.bot.entity.yaw = body.yaw;
+  }
+
+  private releaseKeys(): void {
+    for (const k of ['forward', 'back', 'left', 'right', 'jump', 'sprint', 'sneak'] as const) this.bot.setControlState(k, false);
+  }
+
+  private applyPitch(target: number): void {
+    springStepLinear(this.pitch, target, 0.3, 10 * DEG, 3 * DEG);
+    this.pitch.angle = Math.max(-80 * DEG, Math.min(80 * DEG, this.pitch.angle));
+    this.bot.entity.pitch = this.pitch.angle;
+  }
+
+  /** Look a few blocks down the path at chest height: slightly down on flats, down on descents. */
+  private travelPitch(plan: Plan, goal: Vec3): number {
+    const me = this.bot.entity.position;
+    const eyeY = me.y + 1.62;
+    const ahead = this.pace === 'walk' ? 4 : 7;
+    let idx = this.cursor + 1, acc = 0, px = me.x, pz = me.z;
+    while (idx < plan.path.length - 1 && acc < ahead) {
+      const n = plan.path[idx]!;
+      acc += Math.hypot(n.cx - px, n.cz - pz); px = n.cx; pz = n.cz; idx++;
+    }
+    const n = plan.path[Math.min(idx, plan.path.length - 1)]!;
+    const careful = plan.careful[Math.min(this.cursor + 2, plan.careful.length - 1)];
+    const lookY = n.y + (careful ? 0.2 : 1.0);
+    const target = pitchTo(n.cx - me.x, lookY - eyeY, n.cz - me.z);
+    void goal;
+    return Math.max(-50 * DEG, Math.min(25 * DEG, target));
+  }
+
+  /**
+   * Pick a drive: aim as far ahead along the path as a simulated run safely reaches, using the
+   * fastest input style the current pace allows. Falls back to the next node at walking pace.
+   */
+  private decide(): Decision {
+    const plan = this.plan!;
+    const path = plan.path;
+    const start = performance.now();
+    const allowed: Array<{ sprint: boolean; jump: JumpMode }> = [];
+    if (this.pace === 'sprintJump') allowed.push({ sprint: true, jump: 'hold' });
+    if (this.pace !== 'walk') allowed.push({ sprint: true, jump: 'auto' });
+    allowed.push({ sprint: false, jump: 'auto' });
+    const lookYaw = this.decoupledLook();
+
+    // Score candidates by progress rate (path distance per tick). Take the farthest lookahead
+    // that works, but keep looking at nearer targets while a faster style is still untried there
+    // (e.g. a sprint-jump that would overshoot the final node, but not an earlier one).
+    let chosen: Decision | null = null;
+    let chosenRate = 0;
+    let chosenStyleRank = -1;
+    const topRank = allowed[0]!.jump === 'hold' ? 2 : allowed[0]!.sprint ? 1 : 0;
+    const rankOf = (sprint: boolean, jump: JumpMode) => (jump === 'hold' && sprint ? 2 : sprint ? 1 : 0);
+    for (const ahead of LOOKAHEADS) {
+      const j = Math.min(path.length - 1, this.cursor + 1 + ahead);
+      if (j <= this.cursor) continue;
+      if (ahead > 0 && j === this.cursor + 1) continue; // already covered by smaller lookahead
+      if (chosen && (chosenStyleRank >= topRank || ahead < 4)) break;
+      if (chosen && j === chosen.targetIndex) continue;
+      // careful/narrow stretches restrict styles
+      let anyCareful = false, anyNarrow = false;
+      for (let i = Math.max(0, this.cursor); i <= Math.min(path.length - 1, j + 2); i++) { anyCareful ||= plan.careful[i]!; anyNarrow ||= plan.narrow[i]!; }
+      const dist = this.pathDistance(j);
+      let foundHere = false;
+      for (const style of allowed) {
+        if (!style.sprint && foundHere) continue; // walking is never faster than a sprint that worked
+        if (chosen && rankOf(style.sprint, style.jump) <= chosenStyleRank) continue; // nearer + same style can't be better
+        if (anyCareful && style.jump === 'hold') continue;
+        if (anyNarrow && style.sprint) continue;
+        const n = path[j]!;
+        const drive: Drive = { aimX: n.cx, aimZ: n.cz, sprint: style.sprint, jump: path[j]!.parkour || path[Math.min(j, this.cursor + 1)]!.parkour ? 'hold' : style.jump, lookYaw };
+        const res = this.simulate(drive, j, anyCareful || anyNarrow);
+        if (this.trace) this.trace.push({ j, ahead, sprint: style.sprint, jump: drive.jump, ticks: res?.ticks ?? null, why: this.lastSimFail });
+        if (res) {
+          foundHere = true;
+          const rate = dist / Math.max(1, res.ticks);
+          if (!chosen || rate > chosenRate * 1.03) {
+            chosen = { drive, targetIndex: j, predicted: res.predicted, madeAtTick: this.tick };
+            chosenRate = rate;
+            chosenStyleRank = rankOf(style.sprint, drive.jump);
+          }
+        }
+        if (performance.now() - start > DECISION_BUDGET_MS && chosen) break;
+      }
+      if (performance.now() - start > DECISION_BUDGET_MS * 2) break;
+    }
+    if (chosen) {
+      if (this.trace) { this.emit('decision', { cursor: this.cursor, chosen: { j: chosen.targetIndex, sprint: chosen.drive.sprint, jump: chosen.drive.jump, rate: +chosenRate.toFixed(3) }, tried: this.trace }); this.trace = []; }
+      return chosen;
+    }
+    // fallback: walk at the next node, jumping only where a step needs it
+    this.stats.fallbacks++;
+    const n = path[Math.min(path.length - 1, this.cursor + 1)]!;
+    return { drive: { aimX: n.cx, aimZ: n.cz, sprint: false, jump: n.parkour ? 'hold' : 'auto', lookYaw: null }, targetIndex: this.cursor + 1, predicted: [], madeAtTick: this.tick };
+  }
+
+  private pathDistance(j: number): number {
+    const path = this.plan!.path;
+    const p = this.bot.entity.position;
+    let len = 0, px = p.x, pz = p.z;
+    for (let i = Math.max(0, this.cursor + 1); i <= j; i++) { const n = path[i]!; len += Math.hypot(n.cx - px, n.cz - pz); px = n.cx; pz = n.cz; }
+    return len;
+  }
+
+  /** While walking near the teammate we're following, keep them in view. */
+  private decoupledLook(): number | null {
+    const it = this.intent;
+    if (!it || it.kind !== 'follow' || this.pace !== 'walk' || !it.entity) return null;
+    const me = this.bot.entity.position, t = it.entity.position;
+    const d = Math.hypot(t.x - me.x, t.z - me.z);
+    if (d > 7) return null;
+    return yawTo(me.x, me.z, t.x, t.z);
+  }
+
+  /** Simulate a drive towards path[j]; returns ticks and trajectory if it gets there safely. */
+  private simulate(drive: Drive, j: number, careful: boolean): { ticks: number; predicted: Vec3[] } | null {
+    const plan = this.plan!;
+    const path = plan.path;
+    const body = this.sim.body();
+    const cam: Spring = { ...this.cam };
+    const world = this.sim.world;
+    const food = this.bot.food;
+    const lo = Math.max(0, this.cursor);
+    const hi = Math.min(path.length - 1, j + 4); // landing follow-through may carry past j
+    let minY = Infinity;
+    for (let i = lo; i <= hi; i++) minY = Math.min(minY, path[i]!.y);
+    const me = this.bot.entity.position;
+    minY = Math.min(minY, Math.floor(me.y + 0.01));
+    const corridor = careful ? 0.55 : 1.15;
+    const maxTicks = 14 + 6 * (j - this.cursor);
+    const target = path[j]!;
+    const predicted: Vec3[] = [body.pos.clone()];
+    let collisions = 0;
+    let reachedAt = -1;
+    const segDist = (x: number, z: number) => {
+      let best = Infinity;
+      let ax = me.x, az = me.z;
+      for (let i = lo; i <= hi; i++) {
+        const n = path[i]!;
+        best = Math.min(best, distToSegmentXZ(x, z, ax, az, n.cx, n.cz));
+        ax = n.cx; az = n.cz;
+      }
+      return best;
+    };
+    const next = path[j + 1];
+    this.lastSimFail = '';
+    for (let t = 1; t <= maxTicks + 12; t++) {
+      if (reachedAt >= 0 && next) applyDrive(body, cam, { ...drive, aimX: next.cx, aimZ: next.cz }, world, food);
+      else applyDrive(body, cam, drive, world, food);
+      this.sim.step(body);
+      predicted.push(body.pos.clone());
+      if (body.isInLava) return this.simFail('lava', t);
+      if (body.isCollidedHorizontally && !body.isInWater) { collisions++; if (collisions > 1) return this.simFail('collide', t); }
+      if (body.vel.y < -0.75 && !body.isInWater) return this.simFail('fall', t); // unplanned fall
+      if (body.pos.y < minY - 0.3 && body.onGround) return this.simFail('below', t); // landed below the path
+      if (segDist(body.pos.x, body.pos.z) > corridor) return this.simFail('corridor', t);
+      if (reachedAt < 0) {
+        const fx = Math.floor(body.pos.x), fz = Math.floor(body.pos.z);
+        if (fx === target.x && fz === target.z && body.pos.y >= target.y - 0.6 && body.pos.y <= target.y + 1.4) {
+          reachedAt = t;
+          if (!next && (body.onGround || body.isInWater)) return { ticks: t, predicted };
+        } else if (t >= maxTicks) return this.simFail('slow', t);
+      } else {
+        // follow-through: must land safely on the path within a few ticks
+        if ((body.onGround || body.isInWater) && t - reachedAt >= 2) {
+          const fy = body.pos.y;
+          if (fy < minY - 0.3) return this.simFail('land_below', t);
+          return { ticks: reachedAt, predicted };
+        }
+        if (t - reachedAt > 12) return this.simFail('no_land', t);
+      }
+    }
+    return null;
+  }
+
+  private simFail(why: string, t: number): null { this.lastSimFail = `${why}@${t}`; return null; }
+
+  /** Near the end of a plan: brake so we stop on the spot instead of sliding past. */
+  private finalApproach(goal: Vec3): void {
+    const it = this.intent!;
+    const me = this.bot.entity.position;
+    const target = it.entity ? it.entity.position : goal;
+    const d = Math.hypot(target.x - me.x, target.z - me.z);
+    const body = this.sim.body();
+    const lookYaw = it.face && d < 6 ? yawTo(me.x, me.z, it.face.position.x, it.face.position.z) : null;
+    // would coasting from here stop within range?
+    const coast = this.sim.body();
+    const cam: Spring = { ...this.cam };
+    for (let t = 0; t < 12; t++) { applyCoast(coast, cam, null); this.sim.step(coast); }
+    const coastD = Math.hypot(target.x - coast.pos.x, target.z - coast.pos.z);
+    if (coastD <= it.range && this.bot.entity.onGround) {
+      applyCoast(body, this.cam, lookYaw);
+    } else {
+      applyDrive(body, this.cam, { aimX: target.x, aimZ: target.z, sprint: d > 4, jump: 'auto', lookYaw: d < 3.5 ? lookYaw : null }, this.sim.world, this.bot.food);
+    }
+    this.applyBody(body);
+    this.applyPitch(this.facePitch(it.face) ?? 0);
+  }
+
+  private arrive(): void {
+    const it = this.intent!;
+    const face = it.face;
+    this.intent = null;
+    this.plan = null;
+    this.decision = null;
+    this.planner.cancel();
+    this.state = 'arrived';
+    this.releaseKeys();
+    if (face) this.attention = face;
+    this.emit('arrived');
+  }
+
+  /** Waiting for the first plan: start moving towards the goal if the way is obviously clear. */
+  private waitingTick(goal: Vec3): void {
+    const body = this.sim.body();
+    const me = this.bot.entity.position;
+    const yaw = yawTo(me.x, me.z, goal.x, goal.z);
+    // Turn towards the goal while thinking, like a person orienting; don't walk blind.
+    applyCoast(body, this.cam, yaw);
+    this.applyBody(body);
+    this.applyPitch(0);
+  }
+
+  private holdTick(target: Entity, d: number): void {
+    const body = this.sim.body();
+    const me = this.bot.entity.position;
+    const yaw = yawTo(me.x, me.z, target.position.x, target.position.z);
+    if (d < 1.4) {
+      // they walked into our space: step back while keeping them in view
+      const away = yawTo(target.position.x, target.position.z, me.x, me.z);
+      applyDrive(body, this.cam, { aimX: me.x - Math.sin(away) * 2, aimZ: me.z - Math.cos(away) * 2, sprint: false, jump: 'never', lookYaw: yaw }, this.sim.world, this.bot.food);
+    } else {
+      applyCoast(body, this.cam, yaw);
+    }
+    this.applyBody(body);
+    this.applyPitch(this.facePitch(target) ?? 0);
+  }
+
+  private idleLook(): void {
+    const a = this.attention;
+    if (!a || !this.bot.entities[a.id]) return;
+    const me = this.bot.entity.position;
+    if (a.position.distanceTo(me) > 16) return;
+    const body = this.sim.body();
+    applyCoast(body, this.cam, yawTo(me.x, me.z, a.position.x, a.position.z));
+    this.bot.entity.yaw = body.yaw;
+    this.applyPitch(this.facePitch(a) ?? 0);
+  }
+
+  private facePitch(e: Entity | null): number | null {
+    if (!e) return null;
+    const me = this.bot.entity.position;
+    const eye = me.y + 1.62;
+    const h = (e as unknown as { height?: number }).height ?? 1.8;
+    return pitchTo(e.position.x - me.x, e.position.y + h * 0.9 - eye, e.position.z - me.z);
+  }
+
+  private checkStuck(): void {
+    const remaining = this.remainingLength(this.cursor + 1);
+    if (remaining < this.bestRemaining - 0.3) { this.bestRemaining = remaining; this.lastProgressTick = this.tick; this.stuckLevel = 0; return; }
+    const stalled = this.tick - this.lastProgressTick;
+    if (stalled > 30 && this.stuckLevel === 0) {
+      this.stuckLevel = 1; this.stats.stuckRecoveries++;
+      this.decision = null; // re-decide; fallback walks straight at next node with step jumps
+      this.emit('stuck', { level: 1 });
+    } else if (stalled > 60 && this.stuckLevel === 1) {
+      this.stuckLevel = 2; this.stats.stuckRecoveries++;
+      this.emit('stuck', { level: 2 });
+      this.requestReplan('stuck');
+    } else if (stalled > 140) {
+      this.fail('stuck');
+    }
+  }
+}
+
+export function wrapYawDeg(a: number) { return wrap(a) / DEG; }

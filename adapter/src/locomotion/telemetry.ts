@@ -20,6 +20,8 @@ export interface TickSample {
   sentYaw: number | null; sentPitch: number | null; // last look sent to the server this tick (radians)
   tickMs: number; // time spent in physicsTick listeners (all plugins + controller)
   food: number;
+  hp: number;
+  inLava: boolean;
 }
 
 export interface Mark { t: number; kind: string; data?: Record<string, unknown> }
@@ -93,7 +95,8 @@ export function startRecording(bot: Bot) {
       collidedH: Boolean((e as unknown as { isCollidedHorizontally?: boolean }).isCollidedHorizontally),
       inWater: Boolean((e as unknown as { isInWater?: boolean }).isInWater),
       ctl: controlMask(bot), yaw: e.yaw, pitch: e.pitch,
-      sentYaw, sentPitch, tickMs, food: bot.food,
+      sentYaw, sentPitch, tickMs, food: bot.food, hp: bot.health,
+      inLava: Boolean((e as unknown as { isInLava?: boolean }).isInLava),
     });
     return r;
   };
