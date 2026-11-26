@@ -142,3 +142,80 @@ See `docs/research/locomotion.md`. Summary: route shape (efficiency 0.46 over a 
 - Two to three repetitions per scenario; the server and bots share one machine.
 - The follow "human" is a scripted tester (direct steering in the field, stock pathfinder in the forest).
 - Speed and smoothness are proxies: founder playtest is the judge of feel.
+
+## 2026-11-26 L1 full suite (33 scenarios x 5)
+
+Run `2026-11-26T20-02-06-390Z-full5` at commit `f74d562`, darwin-arm64, Node v24.13.0, Minecraft 1.21.11. Medians over repetitions.
+
+| scenario | impl | pass | time s | progress b/s | stops | collision ticks | sprint-jump % | cam yaw p95 deg/t | head-vs-travel p50 deg | tick ms p95 | hp lost | notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| flat | ours | 5/5 | 12.9 | 6.7 | 0 | 0 | 84 | 0 | 0 | 1.6 | 0 |  |
+| follow_dive | ours | 5/5 | 8.4 | 1.1 | 1 | 0 | 1 | 0 | 0 | 4.1 | 0 | gap p50 2.0 / p95 3.8, lag-stop 0 ticks |
+| cliff_dive | ours | 5/5 | 3.5 | 2.5 | 0 | 0 | 0 | 21.4 | 0 | 4.8 | 0 |  |
+| cliff_shallow | ours | 5/5 | 8.8 | 1.1 | 0 | 0 | 19 | 7.5 | 5.0 | 3.0 | 0 |  |
+| turnaround | ours | 5/5 | 13.7 | 6.4 | 0 | 0 | 77 | 1.5 | 0.3 | 1.9 | 0 |  |
+| diagonal | ours | 5/5 | 11 | 6.6 | 0 | 0 | 79 | 0 | 0 | 2.6 | 0 |  |
+| corridor | ours | 5/5 | 19.6 | 2.3 | 0 | 2 | 50 | 8 | 0.9 | 3.0 | 0 |  |
+| forest | ours | 5/5 | 13.4 | 6.9 | 0 | 1 | 83 | 0.5 | 0.2 | 2.0 | 0 |  |
+| hills | ours | 5/5 | 16.8 | 5.3 | 0 | 3 | 30 | 0 | 0 | 3.6 | 0 |  |
+| obstacles | ours | 5/5 | 16.4 | 5.5 | 0 | 5 | 40 | 4.4 | 0.8 | 3.4 | 0 |  |
+| water | ours | 5/5 | 12.2 | 4.1 | 1 | 10 | 23 | 0 | 0 | 3.8 | 0 |  |
+| gaps | ours | 5/5 | 9.2 | 6.5 | 0 | 0 | 72 | 0 | 0 | 2.7 | 0 |  |
+| hazards | ours | 5/5 | 12.4 | 5.6 | 0 | 0 | 25 | 0 | 0 | 1.9 | 0 |  |
+| hungry | ours | 5/5 | 21 | 4.2 | 0 | 0 | 0 | 0 | 0 | 1.6 | 0 |  |
+| approach | ours | 5/5 | 7.2 | 6.1 | 0 | 0 | 70 | 6.8 | 0.1 | 2.6 | 0 |  |
+| follow_field | ours | 5/5 | 35.0 | 0.3 | 3 | 0 | 7.0 | 3.5 | 0.5 | 1.2 | 0 | gap p50 3.1 / p95 5.6, lag-stop 0 ticks |
+| follow_forest | ours | 5/5 | 24.6 | 3.6 | 3 | 5 | 6 | 5.4 | 1.9 | 1.4 | 0 | gap p50 3.4 / p95 4.9, lag-stop 0 ticks |
+| follow_swim | ours | 2/5 | 29.3 | 1.1 | 4 | 3 | 0 | 4.9 | 3.1 | 7.3 | 0 | gap p50 5.1 / p95 15.1, lag-stop 40 ticks; fail: error: agent cannot see tester |
+| breath_pocket | ours | 5/5 | 14 | 0 | 1 | 0 | 0 | 18.5 | 0 | 8.0 | 0 |  |
+| blocked | ours | 5/5 | 13.8 | 6.3 | 0 | 1 | 72 | 3.0 | 0.2 | 6.7 | 0 |  |
+| unreachable | ours | 5/5 | 8.2 | 5.4 | 1 | 21 | 61 | 0 | 0 | 8.1 | 0 |  |
+| natural_long | ours | 5/5 | 24.6 | 4.7 | 0 | 4 | 31 | 6.1 | 4.6 | 4.5 | 0 |  |
+| natural | ours | 2/5 | 19.1 | 0.4 | 2 | 157 | 1 | 20.0 | 13.4 | 2.7 | 0 | fail: timeout, failed:stuck |
+| under_tunnel | ours | 5/5 | 11.5 | 4.5 | 0 | 61 | 43 | 28.3 | 0.2 | 2.3 | 0 |  |
+| follow_tunnel | ours | 2/5 | 13.9 | 3.6 | 1 | 59 | 17 | 17.1 | 0.5 | 1.9 | 0 | gap p50 4.1 / p95 12.3, lag-stop 3 ticks; fail: route_complete |
+| under_stairs | ours | 5/5 | 9.2 | 3.1 | 5 | 68 | 12 | 21.1 | 0.2 | 2.4 | 0 |  |
+| follow_stairs | ours | 5/5 | 13 | 2.0 | 6 | 41 | 2 | 12.3 | 0.6 | 1.7 | 0 | gap p50 2.9 / p95 7.8, lag-stop 6 ticks |
+| under_door | ours | 5/5 | 3.4 | 7.3 | 0 | 0 | 73 | 0 | 0 | 2.8 | 0 |  |
+| follow_door | ours | 5/5 | 8.8 | 2.8 | 1 | 0 | 1 | 0 | 0 | 0.8 | 0 | gap p50 2.9 / p95 3.5, lag-stop 0 ticks |
+| under_ladder | ours | 5/5 | 9 | 2.9 | 2 | 51 | 22 | 0 | 0 | 1.3 | 0 |  |
+| follow_ladder | ours | 4/5 | 14.8 | 1.7 | 7 | 47 | 6 | 17.1 | 0.2 | 1.0 | 0 | gap p50 2.7 / p95 7.4, lag-stop 20 ticks; fail: route_complete |
+| under_cave | ours | 5/5 | 14.8 | 3.5 | 0 | 32 | 12 | 21.9 | 1.6 | 5.7 | 0 |  |
+| follow_cave | ours | 5/5 | 19.9 | 2.5 | 7 | 34 | 4 | 10.8 | 0.8 | 3.5 | 0 | gap p50 3.2 / p95 5.1, lag-stop 1 ticks |
+
+Route planning compute ms, pooled over all plans and repetitions:
+
+| scenario | impl | plans | p50 | p95 | max |
+|---|---|---|---|---|---|
+| flat | ours | 5 | 11.2 | 16.8 | 16.8 |
+| follow_dive | ours | 19 | 0.9 | 19 | 19 |
+| cliff_dive | ours | 5 | 7 | 7.3 | 7.3 |
+| cliff_shallow | ours | 5 | 34.2 | 40.9 | 40.9 |
+| turnaround | ours | 5 | 14.8 | 16.7 | 16.7 |
+| diagonal | ours | 5 | 11 | 13.8 | 13.8 |
+| corridor | ours | 5 | 30.8 | 32.7 | 32.7 |
+| forest | ours | 10 | 7.7 | 25.6 | 25.6 |
+| hills | ours | 5 | 40.7 | 44.7 | 44.7 |
+| obstacles | ours | 5 | 40.5 | 47.4 | 47.4 |
+| water | ours | 5 | 41.4 | 166 | 166 |
+| gaps | ours | 5 | 7.3 | 12.4 | 12.4 |
+| hazards | ours | 5 | 9.2 | 11.8 | 11.8 |
+| hungry | ours | 5 | 10.9 | 15.1 | 15.1 |
+| approach | ours | 5 | 13.7 | 16.8 | 16.8 |
+| follow_field | ours | 16 | 2.1 | 4.6 | 4.6 |
+| follow_forest | ours | 12 | 0.7 | 4 | 4 |
+| follow_swim | ours | 17 | 5.8 | 13.5 | 13.5 |
+| blocked | ours | 10 | 35.1 | 75.2 | 75.2 |
+| unreachable | ours | 5 | 218 | 338 | 338 |
+| natural_long | ours | 7 | 270 | 423 | 423 |
+| natural | ours | 989 | 0.7 | 1.6 | 22.9 |
+| under_tunnel | ours | 5 | 4.5 | 13.3 | 13.3 |
+| follow_tunnel | ours | 66 | 0.9 | 2.1 | 2.8 |
+| under_stairs | ours | 5 | 6.5 | 9.5 | 9.5 |
+| follow_stairs | ours | 61 | 1 | 4.2 | 7.7 |
+| under_door | ours | 5 | 3.8 | 4.8 | 4.8 |
+| follow_door | ours | 8 | 0.3 | 0.5 | 0.5 |
+| under_ladder | ours | 5 | 4.4 | 8.6 | 8.6 |
+| follow_ladder | ours | 70 | 0.6 | 1.8 | 2.5 |
+| under_cave | ours | 5 | 37.8 | 44.1 | 44.1 |
+| follow_cave | ours | 74 | 1.7 | 7.3 | 21.9 |
