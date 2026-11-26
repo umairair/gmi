@@ -112,6 +112,8 @@ export class Locomotion extends EventEmitter {
     this.onTick = this.onTick.bind(this);
     bot.on('physicsTick', this.onTick);
     bot.on('forcedMove', () => this.onForcedMove());
+    // dying (or being kicked to the spawn) invalidates whatever we were doing
+    bot.on('death', () => { if (this.intent) this.fail('died'); });
     bot.on('blockUpdate', (oldB: unknown, newB: unknown) => this.onBlockUpdate(oldB as BlockLike | null, newB as BlockLike | null));
   }
 

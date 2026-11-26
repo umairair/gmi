@@ -29,6 +29,8 @@ const FAIL_LINES: Record<string, string> = {
   blocked: "something's blocking the way",
   stuck: "I'm stuck, give me a hand?",
   target_lost: 'I lost sight of you',
+  died: 'ugh, I died',
+  internal_error: 'something went wrong with my movement, stopping',
 };
 
 export function createAgent(opts: AgentOptions): AgentBot {
