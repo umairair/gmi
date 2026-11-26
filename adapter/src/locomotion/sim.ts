@@ -6,8 +6,8 @@
 import { createRequire } from 'node:module';
 import type { Bot } from 'mineflayer';
 import { Vec3 } from 'vec3';
-import './physics-fix.ts';
-import { canSprintWithFood, keysFor, springStep, wrap, yawTo, DEG, type Spring } from './motion.ts';
+import { isWaterAt, SWIM_EYE } from './physics-fix.ts';
+import { canSprintWithFood, keysFor, pitchTo, springStep, springStepLinear, wrap, yawTo, DEG, type Spring } from './motion.ts';
 
 const require = createRequire(import.meta.url);
 const { PlayerState } = require('prismarine-physics') as { PlayerState: new (bot: Bot, control: Controls) => Body };
@@ -101,6 +101,28 @@ export function applyDrive(body: Body, cam: Spring, drive: Drive, world: World, 
   else if (drive.jump === 'hold') c.jump = body.onGround && c.forward;
   else if (drive.jump === 'auto') c.jump = body.onGround && stepAhead(world, body.pos, body.yaw, Math.hypot(body.vel.x, body.vel.z) / 0.546);
   else c.jump = false;
+}
+
+/** Swimming input: steer yaw and pitch at a 3D point (the look direction sets vertical speed). */
+export interface SwimDrive { aimX: number; aimY: number; aimZ: number; forward: boolean; sprint: boolean; jump: boolean }
+export const STAND_EYE = 1.62;
+
+export function applySwim(body: Body, cam: Spring, pitch: Spring, d: SwimDrive, world: World, food: number): void {
+  const heading = yawTo(body.pos.x, body.pos.z, d.aimX, d.aimZ);
+  springStep(cam, heading, CAMERA.omega, CAMERA.maxRate, CAMERA.maxAcc);
+  body.yaw = cam.angle;
+  // aim from the swim-pose body centre; the spring keeps pitch changes mouse-like
+  const want = Math.max(-80 * DEG, Math.min(80 * DEG, pitchTo(d.aimX - body.pos.x, d.aimY - (body.pos.y + 0.3), d.aimZ - body.pos.z)));
+  springStepLinear(pitch, want, 0.3, 10 * DEG, 3 * DEG);
+  body.pitch = pitch.angle;
+  const c = body.control;
+  const wasSprinting = c.sprint;
+  c.forward = d.forward; c.back = false; c.left = false; c.right = false; c.sneak = false;
+  const aligned = Math.abs(wrap(heading - cam.angle)) < 50 * DEG;
+  // vanilla: sprint starts only with the eyes under water and stops once the swim-pose eye is out
+  const submerged = isWaterAt(world as never, body.pos as never, wasSprinting ? SWIM_EYE : STAND_EYE);
+  c.sprint = d.sprint && d.forward && aligned && canSprintWithFood(food) && body.isInWater && submerged;
+  c.jump = d.jump;
 }
 
 /** Releases movement keys (camera keeps settling towards lookYaw if given). */

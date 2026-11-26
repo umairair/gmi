@@ -155,7 +155,19 @@ function blocked(): Omit<Arena, 'origin'> {
   return { ...a, name: 'blocked', note: 'flat lane; a wall is dropped across the route mid-run (gap at one side)' };
 }
 
-const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked];
+function pool(): Omit<Arena, 'origin'> {
+  const L = 40, W = 24;
+  const ops = frame(L, W);
+  ops.push([6, -10, 2, 33, -10, 21, 'stone']); // pool floor
+  ops.push([5, -9, 1, 34, 0, 1, 'stone']); ops.push([5, -9, 22, 34, 0, 22, 'stone']); // walls
+  ops.push([5, -9, 1, 5, 0, 22, 'stone']); ops.push([34, -9, 1, 34, 0, 22, 'stone']);
+  ops.push([6, -9, 2, 33, 0, 21, 'water']);
+  ops.push([20, 0, 2, 26, 0, 21, 'stone']); // a slab of roof: no air straight up under it
+  ops.push([5, 0, 10, 5, 0, 14, 'water']); ops.push([34, 0, 10, 34, 0, 14, 'water']); // shallow way in and out
+  return { name: 'pool', size: { x: L, z: W }, ops, start: [2, 1, 12], goal: [37, 1, 12], note: '28x20 pool, 10 deep, with a roofed strip: diving, sprint-swimming, surfacing for air' };
+}
+
+const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool];
 
 export const ARENAS: Record<string, Arena> = Object.fromEntries(
   DEFS.map((f, i) => {

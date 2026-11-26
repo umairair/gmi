@@ -31,3 +31,37 @@ test('minecraft-data memoisation returns the same data object', async () => {
   assert.equal(mc('1.21.11'), mc('1.21.11'));
   assert.ok(mc('1.21.11').blocksByName.stone);
 });
+
+test('swimming: sprint-swims level at ~3.9 b/s, dives looking down, surfaces looking up', async () => {
+  const { patchSwimming } = await import('./physics-fix.ts');
+  const r = createRequire(import.meta.url);
+  const mcData = r('minecraft-data')('1.21.11');
+  const Block = r('prismarine-block')('1.21.11');
+  const { Physics } = r('prismarine-physics');
+  const { Vec3 } = r('vec3');
+  const water = Block.fromStateId(mcData.blocksByName.water.defaultState, 0);
+  const air = Block.fromStateId(mcData.blocksByName.air.defaultState, 0);
+  // ocean from y=0 to y=40, air above, no floor reached in these runs
+  const world = { getBlock: (p: { x: number; y: number; z: number }) => { const b = Math.floor(p.y) < 40 ? water : air; const c = Object.create(b); c.position = new Vec3(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)); return c; } };
+  const physics = Physics(mcData, world);
+  patchSwimming(physics);
+  const body = (pitch: number, sprint: boolean, jump = false) => ({
+    pos: new Vec3(0.5, 20, 0.5), vel: new Vec3(0, 0, 0), yaw: 0, pitch, onGround: false, isInWater: true, isInLava: false, isInWeb: false,
+    isCollidedHorizontally: false, isCollidedVertically: false, jumpTicks: 0, jumpQueued: false, sneakCollision: false,
+    attributes: {}, effects: {}, jumpBoost: 0, speed: 0, slowness: 0, dolphinsGrace: 0, slowFalling: 0, levitation: 0, depthStrider: 0, elytraFlying: false, elytraEquipped: false, fireworkRocketDuration: 0,
+    control: { forward: true, back: false, left: false, right: false, jump, sprint, sneak: false },
+  });
+  const run = (b: ReturnType<typeof body>, n: number) => { for (let i = 0; i < n; i++) physics.simulatePlayer(b, world); return b; };
+  const level = run(body(0, true), 60);
+  const z0 = level.pos.z; run(level, 20);
+  const hs = Math.abs(level.pos.z - z0); // blocks per second (20 ticks)
+  assert.ok(hs > 3.6 && hs < 4.2, `sprint-swim speed ${hs.toFixed(2)} b/s`);
+  assert.ok(Math.abs(level.pos.y - 20) < 0.3, `level swim holds depth (y=${level.pos.y.toFixed(2)})`);
+  const slow = run(body(0, false), 60);
+  const s0 = slow.pos.z; run(slow, 20);
+  assert.ok(Math.abs(slow.pos.z - s0) < hs * 0.6, 'swimming without sprint is much slower');
+  const dive = run(body(-60 * Math.PI / 180, true), 40);
+  assert.ok(dive.pos.y < 17, `dives when looking down (y=${dive.pos.y.toFixed(2)})`);
+  const up = run(body(80 * Math.PI / 180, true, true), 40);
+  assert.ok(up.pos.y > 24, `rises when looking up with jump (y=${up.pos.y.toFixed(2)})`);
+});

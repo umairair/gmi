@@ -10,7 +10,12 @@
 ## Feedback log
 For each actual founder observation, record date, build/commit or demo, verbatim or faithful feedback, interpretation, proposed improvement, and how it will be verified. Do not invent founder opinions. Distinguish a proposed taste choice from an approved one.
 
-No playtest feedback recorded yet.
+### 2026-11-26 — founder playtest of locomotion build (commits up to d2572e4)
+- Feedback (verbatim): "it worked great when i tried it earlier. one issue i found was swimming. it cant swim. when its following u and u go swim underewater it stays above the surface and slowly floats to you like a player would holding space and forward. but minecraft has that newish swimming feature nowadays and it should be able to do it. now it should intelligently come back up for air and stuff of course"
+- Interpretation: overall movement and following are acceptable to the founder; not yet an explicit sign-off on every A1 quality point. Swimming is a defect: an experienced player sprint-swims (1.13+ swimming pose) after a teammate who dives, rather than paddling on the surface, and manages breath by surfacing before drowning.
+- Root cause: prismarine-physics 1.11.1 has no sprint-swimming, and our controller held jump whenever in water.
+- Improvement: vanilla swim physics patch + 3D swim pursuit with air budgeting (surface when remaining air is barely enough to reach the nearest breathable spot, with margin; look sideways for open water under a roof).
+- Verification: `follow_swim` harness scenario (pool arena, tester dives and stays under longer than one breath); founder retest by diving in the pool arena (`npm run arena -- --player <Name> --arena pool`).
 
 ## Proposed taste choices awaiting founder review (not approved)
 Engineering defaults chosen for the locomotion milestone (2026-11-26); change them on feedback.

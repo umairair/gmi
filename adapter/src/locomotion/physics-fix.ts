@@ -66,3 +66,56 @@ export function memoizeMinecraftData(): void {
   mod.exports = wrapped;
 }
 memoizeMinecraftData();
+
+/**
+ * Swimming (1.13+), which prismarine-physics 1.11.1 does not model: it only has surface
+ * paddling, so a simulated (and live) player can never sprint-swim or dive. Vanilla rules,
+ * applied around each simulatePlayer call on one Physics instance:
+ * - sprinting in water: horizontal water inertia 0.9 instead of 0.8 and no gravity/16 sink
+ *   (LivingEntity.travelInFluid / getFluidFallingAdjustedMovement; matches azalea-physics
+ *   0.16.0 travel.rs, MIT). Vertical inertia stays 0.8, so we rescale the 0.9 stock applies.
+ * - swimming (sprinting with the swim-pose eye, 0.4 above the feet, under water): vertical
+ *   velocity eases towards the look direction's y, 0.085/tick when diving steeper than
+ *   sin(pitch) < -0.2, otherwise 0.06, rising only with water above the head or jump held
+ *   (Player.travel). Upstream azalea leaves this as a TODO; source is the vanilla method.
+ * Known gaps: the swim-pose 0.6-tall hitbox is not modelled (collisions use 1.8, which is
+ * conservative), and sneaking does not sink.
+ */
+interface SwimBody {
+  pos: { x: number; y: number; z: number; offset(x: number, y: number, z: number): unknown };
+  vel: { x: number; y: number; z: number };
+  pitch: number; isInWater: boolean;
+  control: { sprint: boolean; jump: boolean };
+  swimming?: boolean;
+}
+interface PhysicsLike { simulatePlayer(e: SwimBody, w: BlockWorld): SwimBody; waterInertia: number; waterGravity: number; __swim?: boolean }
+interface BlockWorld { getBlock(p: unknown): { name?: string; isWaterlogged?: boolean } | null }
+
+const WATERY = new Set(['water', 'flowing_water', 'kelp', 'kelp_plant', 'seagrass', 'tall_seagrass', 'bubble_column']);
+export function isWaterAt(world: BlockWorld, pos: { offset(x: number, y: number, z: number): unknown }, dy: number): boolean {
+  const b = world.getBlock(pos.offset(0, dy, 0));
+  return !!b && (WATERY.has(b.name ?? '') || !!b.isWaterlogged);
+}
+export const SWIM_EYE = 0.4;
+
+export function patchSwimming(physics: PhysicsLike): void {
+  if (physics.__swim) return;
+  physics.__swim = true;
+  const orig = physics.simulatePlayer.bind(physics);
+  const inertia0 = physics.waterInertia, gravity0 = physics.waterGravity;
+  physics.simulatePlayer = (e, world) => {
+    const sprint = !!e.control.sprint;
+    const swimming = sprint && e.isInWater && isWaterAt(world, e.pos, SWIM_EYE);
+    if (swimming) {
+      const lookY = Math.sin(e.pitch);
+      const k = lookY < -0.2 ? 0.085 : 0.06;
+      if (lookY <= 0 || e.control.jump || isWaterAt(world, e.pos, 0.9)) e.vel.y += (lookY - e.vel.y) * k;
+    }
+    if (sprint) { physics.waterInertia = 0.9; physics.waterGravity = 0; }
+    try { orig(e, world); } finally { physics.waterInertia = inertia0; physics.waterGravity = gravity0; }
+    // stock applied the 0.9 to y as well; vanilla keeps 0.8 (skip the jump-out-of-water impulse)
+    if (sprint && e.isInWater && e.vel.y !== 0.3) e.vel.y *= 0.8 / 0.9;
+    e.swimming = swimming;
+    return e;
+  };
+}

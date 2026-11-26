@@ -78,6 +78,8 @@ terminal setup is acceptable.
   - [ ] Every movement scenario passes 5/5 repetitions (current: follow_forest 1/2). (auto)
   - [ ] Follow gap p95 <= 6 blocks and 0 lag-stop ticks in both field and forest (current forest p95 7.9). (auto)
   - [ ] Route planning p95 <= 100 ms for 30-120 block natural routes (current median ~100, max 354). (auto)
+  - [ ] Swimming: follows a diving player underwater by sprint-swimming, keeps up, surfaces for air on its own and never drowns (`follow_swim` 5/5). (auto)
+  - [ ] Founder: swimming after a teammate looks like a player using the swim mechanic, and breath management looks intelligent. (founder)
   - [ ] Underground and interior navigation arenas pass: 1x2 tunnels, staircases down, doors, ladders, cave floors. (auto)
   - [ ] Human reference runs recorded on >= 3 arenas; our time within 15% of the human and camera yaw p95 within the human's range. (auto, needs founder recording)
   - [ ] Founder playtest: running, turning and following read as a player who knows the game, distance comfortable. (founder)
@@ -404,3 +406,4 @@ CI on GitHub Actions; Windows build (decision due in B2).
 
 ## Criteria changes
 - 2026-11-26: roadmap created. Baseline criteria set; nothing lowered.
+- 2026-11-26: A1 raised: swimming criteria added (auto + founder) after founder playtest feedback (TASTE 2026-11-26).

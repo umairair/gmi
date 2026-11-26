@@ -17,7 +17,8 @@ import type { Entity } from 'prismarine-entity';
 import { Vec3 } from 'vec3';
 import { DEG, distToSegmentXZ, pitchTo, springStepLinear, wrap, yawTo, canSprintWithFood, type Spring } from './motion.ts';
 import { Planner, goals, type PathNode, type PlanResult } from './planner.ts';
-import { applyCoast, applyDrive, Simulator, type Body, type Drive, type JumpMode, type World, type BlockLike } from './sim.ts';
+import { applyCoast, applyDrive, applySwim, Simulator, STAND_EYE, type Body, type Drive, type JumpMode, type World, type BlockLike, type SwimDrive } from './sim.ts';
+import { isWaterAt, patchSwimming, SWIM_EYE } from './physics-fix.ts';
 
 export type Pace = 'walk' | 'sprint' | 'sprintJump';
 export type LocoState = 'idle' | 'moving' | 'holding' | 'arrived' | 'failed';
@@ -104,7 +105,8 @@ export class Locomotion extends EventEmitter {
   private bestStuckGoalDist = Infinity;
   private direct: boolean | null = null; // follow: straight pursuit is currently safe
   private steer = 0; // follow: heading offset (rad) used to weave round trunks in direct pursuit
-  private noHop = false; // follow: sprint-jumping is blocked (low leaves/branches); plain sprint instead
+  private noHop = false;
+  private swim: { active: boolean; surfacing: boolean; yawOff: number; pitchOff: number; lastAir: Vec3 | null } = { active: false, surfacing: false, yawOff: 0, pitchOff: 0, lastAir: null }; // follow: sprint-jumping is blocked (low leaves/branches); plain sprint instead
   private airPeakY = 0; // highest point of the current airborne phase (live) // final-approach ticks spent pressed against something
   private enabled = true;
   /** set to [] to emit 'decision' events with every candidate tried (diagnostics) */
@@ -122,6 +124,8 @@ export class Locomotion extends EventEmitter {
     const phys = bot.physics as unknown as { yawSpeed: number; pitchSpeed: number };
     phys.yawSpeed = 60;
     phys.pitchSpeed = 60;
+    // 1.13+ swimming for the live bot and every simulation (prismarine-physics lacks it)
+    patchSwimming(bot.physics as never);
     this.onTick = this.onTick.bind(this);
     bot.on('physicsTick', this.onTick);
     bot.on('forcedMove', () => this.onForcedMove());
@@ -477,6 +481,10 @@ export class Locomotion extends EventEmitter {
     const goal = this.goalPoint();
     const dist = Math.hypot(goal.x - me.x, goal.z - me.z);
     const dy = goal.y - me.y;
+
+    // in the water with a goal under the surface: swim for it (3D, with breath management)
+    if (this.swimWanted(goal)) return this.swimTick(goal);
+    if (this.swim.active) { this.swim.active = false; this.plan = null; this.decision = null; this.direct = null; this.emit('swim', { active: false }); }
 
     // follow: match pace, keep a comfortable gap, pursue directly when the way is clear
     if (it.kind === 'follow') {
@@ -890,6 +898,7 @@ export class Locomotion extends EventEmitter {
     const cam: Spring = { ...this.cam };
     const world = this.sim.world;
     const v = this.targetVelocity();
+    const targetWet = this.submerged(target.position);
     let peak = body.pos.y, collisions = 0, travelled = 0, toward = 0;
     const startY = body.pos.y;
     const HORIZON = 16;
@@ -904,7 +913,8 @@ export class Locomotion extends EventEmitter {
       travelled += Math.hypot(mx, mz);
       const rx = tx - px, rz = tz - pz, rl = Math.hypot(rx, rz) || 1;
       toward += (mx * rx + mz * rz) / rl;
-      if (body.isInLava || body.isInWater) return this.simFail('liquid', t);
+      if (body.isInLava || (body.isInWater && !targetWet)) return this.simFail('liquid', t);
+      if (body.isInWater) return { collisions }; // in we go: swimming takes over
       if (body.isCollidedHorizontally) { if (++collisions > 2) return this.simFail('collide', t); }
       if (!body.onGround) peak = Math.max(peak, body.pos.y);
       else { if (peak - body.pos.y > 3) return this.simFail('fall', t); peak = body.pos.y; }
@@ -1089,6 +1099,147 @@ export class Locomotion extends EventEmitter {
     applyCoast(body, this.cam, yaw);
     this.applyBody(body);
     this.applyPitch(0);
+  }
+
+  // ---- swimming -------------------------------------------------------------------------
+
+  /** Chest under water: someone (or a goal) we have to swim to, not walk to. */
+  private submerged(p: Vec3): boolean { return isWaterAt(this.sim.world as never, p as never, 0.5); }
+
+  private swimWanted(goal: Vec3): boolean {
+    if (!this.ent.isInWater) return false;
+    const me = this.bot.entity.position;
+    const eyeUnder = isWaterAt(this.sim.world as never, me as never, STAND_EYE);
+    // stay in swim mode while under water (even if they climbed out) until we're back at the top
+    return this.submerged(goal) || (this.swim.active && eyeUnder);
+  }
+
+  /** Ticks of air we need to reach a breathable spot from here, with margin (1 oxygen = 15 ticks). */
+  private airNeeded(air: Vec3 | null): number {
+    if (!air) return 10;
+    const me = this.bot.entity.position;
+    const d = Math.hypot(air.x - me.x, air.y - me.y, air.z - me.z);
+    return Math.ceil(d / 0.15 / 15) + 3; // ascend at least ~3 b/s; 3 levels (~2 s) spare
+  }
+
+  /** Nearest place to breathe: straight up, else a nearby open column, else where we last breathed. */
+  private findAir(): Vec3 | null {
+    const w = this.sim.world;
+    const me = this.bot.entity.position;
+    const fx = Math.floor(me.x), fz = Math.floor(me.z), fy = Math.floor(me.y + STAND_EYE);
+    const column = (x: number, z: number): Vec3 | null => {
+      for (let y = fy; y <= fy + 24; y++) {
+        const b = w.getBlock(new Vec3(x, y, z));
+        if (!b) return null;
+        if (isWaterAt(w as never, new Vec3(x + 0.5, y, z + 0.5) as never, 0)) continue;
+        if (b.boundingBox === 'block') return null; // ceiling
+        return new Vec3(x + 0.5, y - STAND_EYE + 0.3, z + 0.5); // feet height that puts our eyes in this air block
+      }
+      return null;
+    };
+    const up = column(fx, fz);
+    if (up) return up;
+    let best: Vec3 | null = null;
+    for (let r = 1; r <= 5 && !best; r++) {
+      for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        const c = column(fx + dx, fz + dz);
+        if (c && (!best || c.distanceTo(me) < best.distanceTo(me))) best = c;
+      }
+    }
+    return best ?? this.swim.lastAir;
+  }
+
+  private swimTick(goal: Vec3): void {
+    const it = this.intent!;
+    const me = this.bot.entity.position;
+    const w = this.sim.world;
+    const sw = this.swim;
+    if (!sw.active) { sw.active = true; sw.surfacing = false; sw.yawOff = 0; sw.pitchOff = 0; this.plan = null; this.decision = null; this.planner.cancel(); this.replanReason = null; this.emit('swim', { active: true }); }
+    const eyeOut = !isWaterAt(w as never, me as never, STAND_EYE);
+    if (eyeOut) sw.lastAir = me.clone();
+    // breath: head up while there is still enough air to get there comfortably
+    const oxygen = this.bot.oxygenLevel ?? 20;
+    const air = sw.surfacing || oxygen < 20 ? this.findAir() : null;
+    if (!sw.surfacing && !eyeOut && oxygen <= this.airNeeded(air)) { sw.surfacing = true; this.emit('swim', { surfacing: true, oxygen }); }
+    if (sw.surfacing && eyeOut && oxygen >= 19) { sw.surfacing = false; this.emit('swim', { surfacing: false, oxygen }); }
+
+    const tgt = it.entity?.position ?? goal;
+    const v = it.entity ? this.targetVelocity() : new Vec3(0, 0, 0);
+    const d3 = Math.hypot(tgt.x - me.x, tgt.y - me.y, tgt.z - me.z);
+
+    if (sw.surfacing && eyeOut) {
+      // catching breath: tread water at the top, drift towards them without diving
+      const body = this.liveBody();
+      applySwim(body, this.cam, this.pitch, { aimX: tgt.x, aimY: me.y + 0.6, aimZ: tgt.z, forward: Math.hypot(tgt.x - me.x, tgt.z - me.z) > it.range, sprint: false, jump: true }, w, this.bot.food);
+      this.applyBody(body); this.bot.entity.pitch = this.pitch.angle;
+      return;
+    }
+    if (!sw.surfacing && d3 <= it.range) {
+      if (it.kind !== 'follow') return this.arrive();
+      // close enough: hover, watching them; tap jump so we don't sink below them
+      const body = this.liveBody();
+      applySwim(body, this.cam, this.pitch, { aimX: tgt.x, aimY: tgt.y + 1.2, aimZ: tgt.z, forward: false, sprint: false, jump: me.y < tgt.y - 0.6 }, w, this.bot.food);
+      this.applyBody(body); this.bot.entity.pitch = this.pitch.angle;
+      return;
+    }
+    let aim: Vec3;
+    if (sw.surfacing) aim = air ?? new Vec3(me.x, me.y + 4, me.z);
+    else aim = new Vec3(tgt.x + v.x * 6, tgt.y + 0.3, tgt.z + v.z * 6);
+    const drive: SwimDrive = { aimX: aim.x, aimY: aim.y, aimZ: aim.z, forward: true, sprint: true, jump: sw.surfacing || aim.y > me.y + 1.5 };
+    if (this.tick % 2 === 0) this.chooseSwimOffsets(drive, aim);
+    const body = this.liveBody();
+    applySwim(body, this.cam, this.pitch, this.offsetSwim(drive, me, sw.yawOff, sw.pitchOff), w, this.bot.food);
+    this.applyBody(body); this.bot.entity.pitch = this.pitch.angle;
+  }
+
+  /** Rotate the aim about us: yaw offset round the vertical, pitch offset up/down. */
+  private offsetSwim(d: SwimDrive, from: Vec3, yawOff: number, pitchOff: number): SwimDrive {
+    if (yawOff === 0 && pitchOff === 0) return d;
+    const dx = d.aimX - from.x, dy = d.aimY - from.y, dz = d.aimZ - from.z;
+    const h = Math.hypot(dx, dz) || 1e-6;
+    const L = Math.min(Math.hypot(h, dy), 5);
+    const yaw = Math.atan2(dz, dx) + yawOff;
+    const pitch = Math.max(-80 * DEG, Math.min(80 * DEG, Math.atan2(dy, h) + pitchOff));
+    return { ...d, aimX: from.x + Math.cos(yaw) * Math.cos(pitch) * L, aimY: from.y + Math.sin(pitch) * L, aimZ: from.z + Math.sin(yaw) * Math.cos(pitch) * L };
+  }
+
+  /** Like directClear for swimming: keep the gentlest heading that stays clear of walls and lava. */
+  private chooseSwimOffsets(drive: SwimDrive, aim: Vec3): void {
+    const sw = this.swim;
+    const order: Array<[number, number]> = [[0, 0], [sw.yawOff, sw.pitchOff]];
+    for (const a of [20, 40, 60].map((x) => x * DEG)) for (const p of [0, 30 * DEG, -30 * DEG]) { order.push([a, p], [-a, p]); }
+    order.splice(2, 0, [0, 30 * DEG], [0, -30 * DEG]);
+    const seen = new Set<string>();
+    for (const [yo, po] of order) {
+      const key = `${yo.toFixed(3)},${po.toFixed(3)}`;
+      if (seen.has(key)) continue; seen.add(key);
+      if (this.simSwim(drive, aim, yo, po)) {
+        if (this.trace && (yo !== sw.yawOff || po !== sw.pitchOff)) this.emit('swim_steer', { yaw: Math.round(yo / DEG), pitch: Math.round(po / DEG) });
+        sw.yawOff = yo; sw.pitchOff = po; return;
+      }
+    }
+    sw.yawOff = 0; sw.pitchOff = 0; // nothing clear: push on (the climb-out impulse handles ledges)
+  }
+
+  private simSwim(drive: SwimDrive, aim: Vec3, yawOff: number, pitchOff: number): boolean {
+    const body = this.sim.body();
+    const cam: Spring = { ...this.cam }, pitch: Spring = { ...this.pitch };
+    const w = this.sim.world;
+    let collisions = 0, travelled = 0, toward = 0;
+    for (let t = 0; t < 16; t++) {
+      const px = body.pos.x, py = body.pos.y, pz = body.pos.z;
+      applySwim(body, cam, pitch, this.offsetSwim(drive, body.pos, yawOff, pitchOff), w, this.bot.food);
+      this.sim.step(body);
+      if (body.isInLava || this.touchesHazard(w, body.pos)) return false;
+      if (body.isCollidedHorizontally && ++collisions > 1) return false;
+      const mx = body.pos.x - px, my = body.pos.y - py, mz = body.pos.z - pz;
+      travelled += Math.hypot(mx, my, mz);
+      const rx = aim.x - px, ry = aim.y - py, rz = aim.z - pz, rl = Math.hypot(rx, ry, rz) || 1;
+      toward += (mx * rx + my * ry + mz * rz) / rl;
+      if (rl < 1) break;
+    }
+    return yawOff === 0 && pitchOff === 0 ? true : toward >= 0.4 * travelled;
   }
 
   private holdTick(target: Entity, d: number): void {

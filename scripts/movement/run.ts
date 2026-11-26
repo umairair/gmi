@@ -20,6 +20,7 @@ import { BaselineLocomotion } from '../../adapter/src/locomotion/baseline.ts';
 import { computeMetrics, type MovementMetrics } from '../../adapter/src/locomotion/metrics.ts';
 import { startRecording, type TickSample } from '../../adapter/src/locomotion/telemetry.ts';
 import { yawTo } from '../../adapter/src/locomotion/motion.ts';
+import { patchSwimming } from '../../adapter/src/locomotion/physics-fix.ts';
 import { ARENAS, buildArena, ensureArenas, fillCommands, world, type Arena } from './arenas.ts';
 
 const VERSION = '1.21.11';
@@ -155,6 +156,17 @@ const SCENARIOS: Scenario[] = [
     async run(c, a) { return followRun(c, a, forestRoute(c, a)); },
   },
   {
+    name: 'follow_swim', arena: 'pool', timeoutS: 90,
+    async setup(c, a) {
+      patchSwimming(c.tester.physics as never);
+      await c.cmd(`effect give ${c.tester.username} minecraft:water_breathing 120 0 true`); // only the agent must manage air
+      await c.cmd(`effect give ${c.tester.username} minecraft:saturation 1 20 true`);
+      await place(c, c.tester.username, v(a, [3, 1, 12]), v(a, [20, 1, 12]));
+      await place(c, c.agent.username, v(a, [1, 1, 12]), v(a, [20, 1, 12]));
+    },
+    async run(c, a) { return swimFollowRun(c, a); },
+  },
+  {
     name: 'blocked', arena: 'blocked', timeoutS: 50,
     async setup(c, a) {
       await rebuild(c, a);
@@ -256,7 +268,7 @@ const SCENARIOS: Scenario[] = [
 
 // ---- tester routes for follow scenarios ----------------------------------------------------
 
-interface Leg { to: Vec3; mode: 'walk' | 'sprint' | 'sprintJump' | 'pause'; ticks?: number }
+interface Leg { to: Vec3; mode: 'walk' | 'sprint' | 'sprintJump' | 'pause' | 'swim'; ticks?: number }
 interface Route { legs: Leg[]; drive?: (tester: Bot) => void }
 
 function fieldRoute(a: Arena): Route {
@@ -285,6 +297,53 @@ function forestRoute(c: Ctx, a: Arena): Route {
   ], drive: (tester) => { void tester; void c; } };
 }
 
+function swimRoute(a: Arena): Route {
+  const P = (x: number, y: number, z: number) => new Vec3(...world(a, x + 0.5, y, z + 0.5));
+  return { legs: [
+    { to: P(4, 1, 12), mode: 'sprint' },
+    { to: P(10, -4, 12), mode: 'swim' },
+    { to: P(29, -7, 5), mode: 'swim' },
+    { to: P(29, -7, 18), mode: 'swim' },
+    { to: P(11, -7, 18), mode: 'swim' },
+    { to: P(23, -4, 12), mode: 'swim' }, // under the roofed strip
+    { to: P(23, -4, 12), mode: 'pause', ticks: 60 },
+    { to: P(31, -1, 12), mode: 'swim' },
+    { to: P(37, 1, 12), mode: 'sprint' },
+    { to: P(37, 1, 12), mode: 'pause', ticks: 60 },
+  ] };
+}
+
+/** Follow a diving swimmer: the agent must swim under, keep up, and come up for air itself. */
+async function swimFollowRun(c: Ctx, a: Arena) {
+  const base = await followRun(c, a, swimRoute(a));
+  const wet = (b: Bot, dy: number) => {
+    const blk = b.blockAt(b.entity.position.offset(0, dy, 0));
+    return !!blk && (['water', 'kelp', 'kelp_plant', 'seagrass', 'tall_seagrass', 'bubble_column'].includes(blk.name) || !!(blk as unknown as { isWaterlogged?: boolean }).isWaterlogged);
+  };
+  let testerUnder = 0, bothUnder = 0, swimTicks = 0, minOxygen = 20, surfacings = 0, wasLow = false;
+  const onTick = () => {
+    base.onTick();
+    const tu = wet(c.tester, 1.0), au = wet(c.agent, 1.0);
+    if (tu) { testerUnder++; if (au) bothUnder++; }
+    if (c.agent.controlState.sprint && (c.agent.entity as unknown as { isInWater?: boolean }).isInWater && wet(c.agent, 0.4)) swimTicks++;
+    minOxygen = Math.min(minOxygen, c.agent.oxygenLevel ?? 20);
+    const low = (c.agent.oxygenLevel ?? 20) < 20;
+    if (wasLow && (c.agent.oxygenLevel ?? 20) >= 19 && !wet(c.agent, 1.62)) { surfacings++; wasLow = false; }
+    if (low) wasLow = true;
+  };
+  return {
+    ...base, onTick,
+    evaluate: (samples: TickSample[]): Outcome => {
+      const o = base.evaluate(samples);
+      const underShare = testerUnder ? bothUnder / testerUnder : 0;
+      const extra = { ...o.extra, underShare: +underShare.toFixed(2), swimTicks, minOxygen, surfacings, testerUnderS: +(testerUnder / 20).toFixed(1) };
+      // dove with them most of the time, sprint-swam, never ran out of air (hp loss is checked by the harness)
+      const pass = o.pass && underShare >= 0.6 && swimTicks >= 100 && minOxygen >= 1;
+      return { pass, reason: o.reason, extra };
+    },
+  };
+}
+
 async function followRun(c: Ctx, _a: Arena, route: Route) {
   const tester = c.tester;
   const ent = c.agent.players[tester.username]?.entity;
@@ -309,6 +368,16 @@ async function followRun(c: Ctx, _a: Arena, route: Route) {
       tester.clearControlStates();
       if (usePathfinder) tester.pathfinder.setGoal(null);
       if (legTicks >= (L.ticks ?? 40)) { leg++; legTicks = 0; }
+      return;
+    }
+    if (L.mode === 'swim') {
+      // sprint-swim along a 3D waypoint (patched physics), like a player diving with W + sprint
+      const dx = L.to.x - p.x, dy = L.to.y - p.y, dz = L.to.z - p.z;
+      if (Math.hypot(dx, dy, dz) < 1.2 || legTicks > 600) { leg++; legTicks = 0; return; }
+      void tester.look(yawTo(p.x, p.z, L.to.x, L.to.z), Math.atan2(dy, Math.hypot(dx, dz)), true);
+      tester.setControlState('forward', true);
+      tester.setControlState('sprint', true);
+      tester.setControlState('jump', dy > 1.5);
       return;
     }
     const d = Math.hypot(L.to.x - p.x, L.to.z - p.z);
@@ -396,7 +465,7 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
   if (sc.setup) await sc.setup(c, a);
   const events: Array<{ t: number; ev: string; data?: unknown }> = [];
   const rec = startRecording(c.agent);
-  const evNames = ['plan', 'plan_start', 'stuck', 'failed', 'arrived', 'decision', 'block_changed', 'rubber_band', 'forced', 'guard', 'mode', 'plan_partial', 'error_tick'];
+  const evNames = ['swim', 'swim_steer', 'steer', 'plan', 'plan_start', 'stuck', 'failed', 'arrived', 'decision', 'block_changed', 'rubber_band', 'forced', 'guard', 'mode', 'plan_partial', 'error_tick'];
   if (c.mover instanceof Locomotion && process.env.LOCO_TRACE) c.mover.trace = [];
   const handlers = evNames.map((ev) => { const h = (data?: unknown) => { events.push({ t: rec.samples.length, ev, data }); rec.mark(ev, data as Record<string, unknown>); }; c.mover.on(ev, h); return [ev, h] as const; });
   const hp0 = c.agent.health;
