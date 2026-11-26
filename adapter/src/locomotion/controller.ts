@@ -404,7 +404,11 @@ export class Locomotion extends EventEmitter {
       this.state = 'moving';
       if (d < it.range - 0.6 && levelish) return this.holdTick(it.entity!, d); // let them get ahead
       this.pace = this.choosePace(dist);
-      if (this.direct === null || this.tick % 4 === 0) this.direct = this.directClear(it.entity!, d);
+      if (this.direct === null || this.tick % 4 === 0) {
+        const was = this.direct;
+        this.direct = this.directClear(it.entity!, d);
+        if (was !== this.direct) this.emit('mode', { direct: this.direct, why: this.lastSimFail });
+      }
       if (this.direct) {
         if (this.plan || this.planner.busy) { this.plan = null; this.decision = null; this.planner.cancel(); this.replanReason = null; }
         return this.directTick(it.entity!, d);
@@ -693,8 +697,11 @@ export class Locomotion extends EventEmitter {
     }
     // fallback: walk at the next node, jumping only where a step needs it
     this.stats.fallbacks++;
-    const n = path[Math.min(path.length - 1, this.cursor + 1)]!;
+    let n = path[Math.min(path.length - 1, this.cursor + 1)]!;
     const me = this.bot.entity.position;
+    const here = path[this.cursor];
+    // the straight line from an off-centre spot would clip a corner: go via this node's centre
+    if (here && !this.clearLine(me, n) && Math.hypot(me.x - here.cx, me.z - here.cz) > 0.2) n = here;
     const dropping = n.y < Math.floor(me.y + 0.01);
     return { drive: { aimX: n.cx, aimZ: n.cz, sprint: false, jump: n.parkour ? 'hold' : dropping ? 'never' : 'auto', lookYaw: null }, targetIndex: this.cursor + 1, predicted: [], madeAtTick: this.tick, fallback: true };
   }
@@ -725,6 +732,7 @@ export class Locomotion extends EventEmitter {
   private directClear(target: Entity, d: number): boolean {
     if (Math.abs(target.position.y - this.bot.entity.position.y) > 2.5) return false;
     const drive = this.directDrive(target, d);
+    this.lastSimFail = '';
     const body = this.sim.body();
     const cam: Spring = { ...this.cam };
     const world = this.sim.world;
@@ -734,11 +742,11 @@ export class Locomotion extends EventEmitter {
     for (let t = 0; t < ticks; t++) {
       applyDrive(body, cam, drive, world, this.bot.food);
       this.sim.step(body);
-      if (body.isInLava || body.isInWater) return false;
-      if (body.isCollidedHorizontally) { if (++collisions > 2) return false; }
+      if (body.isInLava || body.isInWater) return this.simFail('liquid', t) ?? false;
+      if (body.isCollidedHorizontally) { if (++collisions > 2) return this.simFail('collide', t) ?? false; }
       if (!body.onGround) peak = Math.max(peak, body.pos.y);
-      else { if (peak - body.pos.y > 3) return false; peak = body.pos.y; }
-      if (body.onGround && body.pos.y < startY - 1.1 && body.pos.y < target.position.y - 1.1) return false; // dropped off something
+      else { if (peak - body.pos.y > 3) return this.simFail('fall', t) ?? false; peak = body.pos.y; }
+      if (body.onGround && body.pos.y < startY - 1.1 && body.pos.y < target.position.y - 1.1) return this.simFail('drop', t) ?? false; // dropped off something
       if (Math.hypot(body.pos.x - target.position.x, body.pos.z - target.position.z) < 1.5) break;
     }
     return true;
@@ -754,14 +762,31 @@ export class Locomotion extends EventEmitter {
     this.applyPitch(d < 8 ? (this.facePitch(target) ?? 0) * 0.6 : -8 * DEG);
   }
 
-  /** While walking near the teammate we're following, keep them in view. */
+  /** Can our hitbox slide straight from `from` to the centre of `n` at feet and head height? */
+  private clearLine(from: Vec3, n: PathNode): boolean {
+    const world = this.sim.world;
+    const dx = n.cx - from.x, dz = n.cz - from.z;
+    const len = Math.hypot(dx, dz);
+    const steps = Math.max(1, Math.ceil(len / 0.25));
+    const y0 = Math.floor(from.y + 0.01);
+    for (let i = 1; i <= steps; i++) {
+      const x = from.x + (dx * i) / steps, z = from.z + (dz * i) / steps;
+      for (const [ox, oz] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]] as const) {
+        for (const yy of [Math.max(y0, n.y), Math.max(y0, n.y) + 1]) {
+          const b = world.getBlock(new Vec3(x + ox, yy + 0.01, z + oz));
+          if (b && b.boundingBox === 'block') return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  /** Camera yaw for path following (null = look where you go). */
   private decoupledLook(): number | null {
-    const it = this.intent;
-    if (!it || it.kind !== 'follow' || this.pace !== 'walk' || !it.entity) return null;
-    const me = this.bot.entity.position, t = it.entity.position;
-    const d = Math.hypot(t.x - me.x, t.z - me.z);
-    if (d > 7) return null;
-    return yawTo(me.x, me.z, t.x, t.z);
+    // Following a path means weaving round things: look where you go. Watching the teammate
+    // while walking is for clear, direct pursuit (directDrive). Measured: decoupled look in
+    // path mode caused 10+ tick collision stalls among trees.
+    return null;
   }
 
   /** Simulate a drive towards path[j]; returns ticks and trajectory if it gets there safely. */

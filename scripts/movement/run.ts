@@ -342,7 +342,7 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
   if (sc.setup) await sc.setup(c, a);
   const events: Array<{ t: number; ev: string; data?: unknown }> = [];
   const rec = startRecording(c.agent);
-  const evNames = ['plan', 'plan_start', 'stuck', 'failed', 'arrived', 'decision', 'block_changed', 'rubber_band', 'forced', 'guard'];
+  const evNames = ['plan', 'plan_start', 'stuck', 'failed', 'arrived', 'decision', 'block_changed', 'rubber_band', 'forced', 'guard', 'mode'];
   if (c.mover instanceof Locomotion && process.env.LOCO_TRACE) c.mover.trace = [];
   const handlers = evNames.map((ev) => { const h = (data?: unknown) => { events.push({ t: rec.samples.length, ev, data }); rec.mark(ev, data as Record<string, unknown>); }; c.mover.on(ev, h); return [ev, h] as const; });
   const hp0 = c.agent.health;
