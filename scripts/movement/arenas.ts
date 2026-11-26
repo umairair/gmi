@@ -168,7 +168,17 @@ function pool(): Omit<Arena, 'origin'> {
   return { name: 'pool', size: { x: L, z: W }, ops, start: [2, 1, 12], goal: [37, 1, 12], note: '28x20 pool, 10 deep, with a roofed strip: diving, sprint-swimming, surfacing for air' };
 }
 
-const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool];
+function cliff(): Omit<Arena, 'origin'> {
+  const L = 32, W = 21;
+  const ops = frame(L, W);
+  ops.push([0, 1, 0, 9, 12, W - 1, 'stone']); // cliff: top surface y=13
+  for (let i = 0; i < 12; i++) ops.push([10 + i, 1, 0, 10 + i, 12 - i, 1, 'stone']); // staircase down the side (z 0-1)
+  ops.push([10, -6, 6, 19, -6, 14, 'stone']); ops.push([10, -5, 6, 19, 0, 14, 'water']); // deep pool (6) at the foot
+  ops.push([10, -1, 16, 19, -1, 19, 'stone']); ops.push([10, 0, 16, 19, 0, 19, 'water']); // shallow pool (1) at the foot
+  return { name: 'cliff', size: { x: L, z: W }, ops, start: [5, 13, 10], goal: [24, 1, 10], note: '12-high cliff with side stairs over a 6-deep pool (dive) and a 1-deep pool (must not dive)' };
+}
+
+const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool, cliff];
 
 export const ARENAS: Record<string, Arena> = Object.fromEntries(
   DEFS.map((f, i) => {

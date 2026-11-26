@@ -16,7 +16,7 @@ import type { Bot } from 'mineflayer';
 import type { Entity } from 'prismarine-entity';
 import { Vec3 } from 'vec3';
 import { DEG, distToSegmentXZ, keysFor, pitchTo, springStepLinear, wrap, yawTo, canSprintWithFood, type Spring } from './motion.ts';
-import { Planner, goals, type PathNode, type PlanResult } from './planner.ts';
+import { Planner, fallSpeedAfter, goals, type PathNode, type PlanResult } from './planner.ts';
 import { applyCoast, applyDrive, applySwim, Simulator, STAND_EYE, stateWorld, type Body, type Drive, type JumpMode, type World, type BlockLike, type SwimDrive } from './sim.ts';
 import { fixSprintPacket, isWaterAt, patchSwimming } from './physics-fix.ts';
 import { Breath, type BreathStatus } from './breath.ts';
@@ -93,6 +93,7 @@ export class Locomotion extends EventEmitter {
   private replanReason: string | null = null;
   private pendingPlanFor: Vec3 | null = null;
   private pendingFrom: Vec3 | null = null; // where the search started (feet)
+  private retryAtTick = -1; // follow: replan after an unreachable moment
   private targetHist: Array<{ t: number; p: Vec3 }> = [];
   private pace: Pace = 'sprintJump';
   private paceHoldUntil = 0;
@@ -243,6 +244,7 @@ export class Locomotion extends EventEmitter {
     this.targetHist = [];
     this.direct = null;
     this.steer = 0; this.noHop = false;
+    this.swim.active = false; // a new goal starts from scratch
     this.state = 'moving';
     this.requestReplan('new_goal');
   }
@@ -274,6 +276,10 @@ export class Locomotion extends EventEmitter {
     this.emit('plan', { status: r.status, nodes: r.path.length, ms: +r.ms.toFixed(1), computeMs: +r.computeMs.toFixed(1), visited: r.visited, lookups: r.lookups, path: this.trace ? r.path.map((n) => [n.x, n.y, n.z, n.parkour ? 1 : 0]) : undefined });
     if (r.status === 'noPath' && r.path.length === 0) {
       this.failCount++;
+      // a moving teammate may be unreachable for a moment (mid-air, round a corner): keep trying
+      // for a few seconds before giving up; a fixed goal fails at once
+      const it = this.intent;
+      if (it?.entity && it.kind === 'follow' && this.failCount < 6) { this.retryAtTick = this.tick + 20; return; }
       if (this.failCount >= 3 || !this.plan) return this.fail('no_path');
       return;
     }
@@ -364,7 +370,7 @@ export class Locomotion extends EventEmitter {
   private goalPoint(): Vec3 {
     const it = this.intent!;
     if (!it.entity) return it.target;
-    const p = it.entity.position;
+    const p = this.grounded(it.entity.position);
     if (it.kind === 'follow') {
       // lead a moving target a little so we path to where it's going
       const v = this.targetVelocity();
@@ -372,6 +378,18 @@ export class Locomotion extends EventEmitter {
       const ahead = new Vec3(p.x + v.x * lead, p.y, p.z + v.z * lead);
       const b = this.bot.blockAt(ahead.offset(0, -0.5, 0));
       return b && b.boundingBox === 'block' ? ahead : p.clone();
+    }
+    return p.clone();
+  }
+
+  /** Someone mid-jump or mid-fall: plan to where they will land (ground or water below them). */
+  private grounded(p: Vec3): Vec3 {
+    const w = this.sim.world;
+    for (let y = Math.floor(p.y); y > p.y - 40; y--) {
+      const b = w.getBlock(new Vec3(Math.floor(p.x), y, Math.floor(p.z)));
+      if (!b) break;
+      if (b.name === 'water' || b.name === 'flowing_water') return new Vec3(p.x, y, p.z);
+      if (b.boundingBox === 'block') return y + 1 >= p.y - 0.01 ? p.clone() : new Vec3(p.x, y + 1, p.z);
     }
     return p.clone();
   }
@@ -494,7 +512,12 @@ export class Locomotion extends EventEmitter {
 
     // in the water with a goal under the surface: swim for it (3D, with breath management)
     if (this.swimWanted(it.entity?.position ?? goal)) return this.swimTick(goal);
-    if (this.swim.active) { this.swim.active = false; this.plan = null; this.decision = null; this.direct = null; this.emit('swim', { active: false }); }
+    if (this.swim.active) {
+      // back to walking/paddling: plan afresh from here (the old plan predates the swim)
+      this.swim.active = false; this.plan = null; this.decision = null; this.direct = null;
+      if (!this.planner.busy) this.requestReplan('swim_end');
+      this.emit('swim', { active: false });
+    }
 
     // follow: match pace, keep a comfortable gap, pursue directly when the way is clear
     if (it.kind === 'follow') {
@@ -527,7 +550,7 @@ export class Locomotion extends EventEmitter {
       }
       // replan when the target has drifted from where we planned to
       if (this.plan && !this.planner.busy && !this.replanReason && this.plan.goalAt.distanceTo(goal) > 2.5 && this.tick % 5 === 0) this.requestReplan('target_moved');
-      if (!this.plan && !this.planner.busy && !this.replanReason) this.requestReplan('resume_follow');
+      if (!this.plan && !this.planner.busy && !this.replanReason && this.tick >= this.retryAtTick) this.requestReplan('resume_follow');
     } else {
       // arrival for goto / approach
       const reach = it.entity ? it.entity.position : it.target;
@@ -697,10 +720,12 @@ export class Locomotion extends EventEmitter {
         if (b.isInLava) return true;
         // contact is only urgent soon; later contact is the next decision's job
         if (t < 6 && this.touchesHazard(this.sim.world, b.pos, 0.42)) return true;
-        if (!b.onGround && !b.isInWater) peak = Math.max(peak, b.pos.y);
-        else if (b.onGround) { if (peak - b.pos.y > 3.0) return true; peak = b.pos.y; }
+        if (b.isInWater) peak = b.pos.y; // water cancels the fall
+        else if (!b.onGround) peak = Math.max(peak, b.pos.y);
+        else { if (peak - b.pos.y > 3.0) return true; peak = b.pos.y; }
       }
-      return peak - b.pos.y > 3.0 && b.vel.y < -0.3; // still falling far at the horizon
+      // still falling at the horizon: judge where the fall ends (a dive into deep water is fine)
+      return peak - b.pos.y > 3.0 && b.vel.y < -0.3 && !this.fallEndsSafely(b.pos, peak);
     };
     if (!danger(body.control, 3)) return;
     const none = { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false };
@@ -1061,6 +1086,24 @@ export class Locomotion extends EventEmitter {
     }
     const below = world.getBlock(new Vec3(pos.x, pos.y - 0.2, pos.z));
     return !!below && below.name === 'magma_block';
+  }
+
+  /** Falling from `peak`, now at `pos`: does the column below end in ground <= 3 blocks under the
+   *  peak, or in water deep enough for the speed we'll hit it at (see planner safeDive)? */
+  private fallEndsSafely(pos: Vec3, peak: number): boolean {
+    const w = this.sim.world;
+    const x = Math.floor(pos.x), z = Math.floor(pos.z);
+    for (let y = Math.floor(pos.y); y > pos.y - 40; y--) {
+      const b = w.getBlock(new Vec3(x, y, z));
+      if (!b) return false;
+      if (b.name === 'water' || b.name === 'flowing_water') {
+        const need = Math.ceil(fallSpeedAfter(peak - (y + 1))) + 1;
+        for (let d = 1; d < need; d++) { const u = w.getBlock(new Vec3(x, y - d, z)); if (!u || (u.name !== 'water' && u.name !== 'flowing_water')) return false; }
+        return true;
+      }
+      if (b.boundingBox === 'block') return peak - (y + 1) <= 3.0;
+    }
+    return false;
   }
 
   private simFail(why: string, t: number): null { this.lastSimFail = `${why}@${t}`; return null; }

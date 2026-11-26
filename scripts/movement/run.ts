@@ -73,8 +73,62 @@ function gotoScenario(name: string, arena: string, timeoutS: number, opts: { sta
   };
 }
 
+/**
+ * Cliff over water, going to a spot in the pool (as when following someone who jumped in): dive
+ * when the water is deep and wide enough (fastest, no damage), otherwise climb down the stairs.
+ */
+function cliffScenario(name: string, z: number, expectDive: boolean): Scenario {
+  return {
+    name, arena: 'cliff', timeoutS: 45,
+    async setup(c, a) { await place(c, c.agent.username, v(a, [5, 13, z]), v(a, [15, 0, z])); },
+    async run(c, a) {
+      const goal = v(a, [15, 0, z]);
+      let state = 'moving';
+      c.mover.once('arrived', () => { state = 'arrived'; });
+      c.mover.once('failed', (r: string) => { state = `failed:${r}`; });
+      c.mover.goTo(goal, { range: 1 });
+      return {
+        done: () => state !== 'moving',
+        evaluate: (s: TickSample[]): Outcome => {
+          // longest uninterrupted fall (airborne, out of water)
+          let peak = s[0]!.y, maxFall = 0;
+          for (const t of s) { if (t.onGround || t.inWater) { maxFall = Math.max(maxFall, peak - t.y); peak = t.y; } else peak = Math.max(peak, t.y); }
+          const end = s.at(-1)!;
+          const d = Math.hypot(end.x - goal.x, end.z - goal.z);
+          const dived = maxFall >= 8;
+          return { pass: state === 'arrived' && d <= 1.6 && dived === expectDive, reason: state, extra: { maxFall: +maxFall.toFixed(1), dived, endDist: +d.toFixed(2) } };
+        },
+      };
+    },
+  };
+}
+
 const SCENARIOS: Scenario[] = [
   gotoScenario('flat', 'flat', 40),
+  {
+    // founder playtest: they ran off a cliff into deep water; a player following dives after them
+    name: 'follow_dive', arena: 'cliff', timeoutS: 40,
+    async setup(c, a) {
+      await place(c, c.tester.username, v(a, [6, 13, 10]), v(a, [15, 13, 10]));
+      await place(c, c.agent.username, v(a, [3, 13, 10]), v(a, [15, 13, 10]));
+    },
+    async run(c, a) {
+      const P = (x: number, z: number) => new Vec3(...world(a, x + 0.5, 0, z + 0.5));
+      const base = await followRun(c, a, { legs: [{ to: P(13, 10), mode: 'sprint' }, { to: P(13, 10), mode: 'pause', ticks: 140 }] });
+      return {
+        ...base,
+        evaluate: (s: TickSample[]): Outcome => {
+          const o = base.evaluate(s);
+          let peak = s[0]!.y, maxFall = 0;
+          for (const t of s) { if (t.onGround || t.inWater) { maxFall = Math.max(maxFall, peak - t.y); peak = t.y; } else peak = Math.max(peak, t.y); }
+          const end = (o.extra as { endDist?: number } | undefined)?.endDist ?? 99;
+          return { pass: maxFall >= 8 && end < 4.5, reason: o.reason, extra: { ...o.extra, maxFall: +maxFall.toFixed(1) } };
+        },
+      };
+    },
+  },
+  cliffScenario('cliff_dive', 10, true),
+  cliffScenario('cliff_shallow', 18, false),
   gotoScenario('turnaround', 'flat', 40, { startYawToward: false }),
   gotoScenario('diagonal', 'field', 40),
   gotoScenario('corridor', 'corridor', 60),
@@ -610,7 +664,7 @@ async function main() {
       for (let rep = 0; rep < reps; rep++) {
         // keep the tester near the arena so it's a live observer, but off the route
         try {
-          if (sc.arena && !['approach', 'follow_field', 'follow_forest'].includes(sc.name)) {
+          if (sc.arena && !['approach', 'follow_field', 'follow_forest', 'follow_dive'].includes(sc.name)) {
             const a = ARENAS[sc.arena]!;
             await place(ctx, tester.username, v(a, [a.size.x - 2, 1, 0]), v(a, a.start));
           }

@@ -68,3 +68,10 @@ test('swimming: sprint-swims level at ~3.9 b/s, dives looking down, surfaces loo
   const up = run(body(80 * Math.PI / 180, true, true), 40);
   assert.ok(up.pos.y > 24, `rises when looking up with jump (y=${up.pos.y.toFixed(2)})`);
 });
+
+test('dive rule: fall speed after h blocks matches vanilla gravity and sets the water depth needed', async () => {
+  const { fallSpeedAfter } = await import('./planner.ts');
+  assert.ok(Math.abs(fallSpeedAfter(1) - 0.37) < 0.05); // 5 ticks of gravity to fall 1 block
+  assert.ok(fallSpeedAfter(12) > 1.1 && fallSpeedAfter(12) < 1.3); // ~1.2 b/tick: needs 3 blocks of water
+  assert.ok(fallSpeedAfter(200) < 3.93); // terminal velocity ~3.92 b/tick
+});

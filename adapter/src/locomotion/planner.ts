@@ -53,16 +53,39 @@ class CachedMovements extends Movements {
    * water drops disabled, anything deeper than maxDropDown is rejected anyway, so stop there.
    */
   override getLandingBlock(node: { x: number; y: number; z: number }, dir: { x: number; z: number }) {
-    const self = this as unknown as { getBlock(p: unknown, dx: number, dy: number, dz: number): { position?: { y: number }; liquid: boolean; safe: boolean; physical: boolean }; maxDropDown: number };
+    const self = this as unknown as { getBlock(p: unknown, dx: number, dy: number, dz: number): { position?: { y: number }; liquid: boolean; safe: boolean; physical: boolean; name?: string }; maxDropDown: number };
+    // pathfinder asks for every direction before checking there is a drop at all: no floor gap, no scan
+    if (self.getBlock(node, dir.x, -1, dir.z).physical) return null as never;
     let land = self.getBlock(node, dir.x, -2, dir.z);
-    const floorY = node.y - self.maxDropDown - 1;
+    // solid ground: at most maxDropDown (no fall damage); water: as far down as a dive is safe
+    const floorY = node.y - MAX_DIVE - 1;
     while (land.position && land.position.y >= floorY) {
-      if (land.liquid && land.safe) return land as never;
-      if (land.physical) return (node.y - land.position.y <= self.maxDropDown ? self.getBlock(land.position, 0, 1, 0) : null) as never;
+      const drop = node.y - land.position.y;
+      if (land.liquid && land.safe) return (drop <= self.maxDropDown || this.safeDive(node.x + dir.x, land.position.y, node.z + dir.z, drop) ? land : null) as never;
+      if (land.physical) return (drop <= self.maxDropDown ? self.getBlock(land.position, 0, 1, 0) : null) as never;
       if (!land.safe) return null as never;
       land = self.getBlock(land.position, 0, -1, 0);
     }
     return null as never;
+  }
+
+  /**
+   * Is a `drop`-block fall into the water surface block at (x, y, z) safe? The server judges
+   * fall damage from the positions we report each tick, so the water must be deep enough that
+   * the last tick of the fall ends inside it rather than on the bottom, and wide enough that a
+   * small miss still lands in water (3x3 at the surface, where a wall counts but a ledge doesn't).
+   */
+  private safeDive(x: number, y: number, z: number, drop: number): boolean {
+    const self = this as unknown as { getBlock(p: unknown, dx: number, dy: number, dz: number): { name?: string; liquid: boolean } };
+    const at = { x, y, z };
+    const isWater = (dx: number, dy: number, dz: number) => { const b = self.getBlock(at, dx, dy, dz); return !!b && b.liquid && (b.name === 'water' || b.name === 'flowing_water'); };
+    const solid = (dx: number, dy: number, dz: number) => !!(self.getBlock(at, dx, dy, dz) as { physical?: boolean } | null)?.physical;
+    // every neighbour of the splash point is water or a wall rising above it (the cliff face we
+    // fall beside); a dry ledge at water level is where a small miss would land
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (!isWater(dx, 0, dz) && !(solid(dx, 0, dz) && solid(dx, 1, dz))) return false;
+    const need = Math.ceil(fallSpeedAfter(drop)) + 1;
+    for (let d = 1; d < need; d++) if (!isWater(0, -d, 0)) return false;
+    return true;
   }
 
   override getBlock(pos: { x: number; y: number; z: number } | null, dx: number, dy: number, dz: number) {
@@ -81,6 +104,15 @@ class CachedMovements extends Movements {
   }
 }
 
+/** Highest dive into water we plan (blocks); deeper dives need very deep water anyway. */
+const MAX_DIVE = 24;
+/** Vanilla fall speed (blocks/tick) after falling `h` blocks from rest: v = (v + 0.08) * 0.98. */
+export function fallSpeedAfter(h: number): number {
+  let v = 0, fallen = 0;
+  while (fallen < h) { v = (v + 0.08) * 0.98; fallen += v; }
+  return v;
+}
+
 const STAND_HURT = new Set(['cactus', 'magma_block', 'campfire', 'soul_campfire', 'sweet_berry_bush', 'pointed_dripstone']);
 
 /** Blocks that hurt, slow or trap a player standing in or against them. */
@@ -95,8 +127,10 @@ export function createMovements(bot: Bot) {
   m.allowSprinting = true;
   // measured to the landing block: 4 = a 3-block drop of the feet, the most without fall damage
   m.maxDropDown = 4;
-  // stock default allows any-height drops into water; a 1-block miss beside a narrow pool is lethal
-  m.infiniteLiquidDropdownDistance = false;
+  // Drops deeper than maxDropDown are only ever into water, and only when getLandingBlock's
+  // safeDive check passes (wide and deep enough). Stock's version accepts any water, which planned
+  // lethal jumps beside 1-wide pools.
+  m.infiniteLiquidDropdownDistance = true;
   (m as unknown as { liquidCost: number }).liquidCost = 3; // prefer staying dry; swimming is slow
   m.allowEntityDetection = true;
   // stock avoid-list is fire, cobweb, lava; these also hurt on contact or trap you
