@@ -178,7 +178,88 @@ function cliff(): Omit<Arena, 'origin'> {
   return { name: 'cliff', size: { x: L, z: W }, ops, start: [5, 13, 10], goal: [24, 1, 10], note: '12-high cliff with side stairs over a 6-deep pool (dive) and a 1-deep pool (must not dive)' };
 }
 
-const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool, cliff];
+/**
+ * Underground and interior navigation (A1 P0): five lanes carved out of a solid stone mass, each
+ * with its own start, goal and the waypoints a player would walk. Feet levels are local y.
+ */
+export interface Lane { start: [number, number, number]; goal: [number, number, number]; waypoints: Array<[number, number, number]> }
+export const UNDERGROUND_LANES: Record<'tunnel' | 'stairs' | 'door' | 'ladder' | 'cave', Lane> = {
+  tunnel: { start: [2, 1, 3], goal: [56, 1, 3], waypoints: [[20, 1, 3], [20, 1, 7], [40, 1, 7], [40, 1, 3], [56, 1, 3]] },
+  stairs: { start: [2, 1, 12], goal: [32, 1, 12], waypoints: [[16, -5, 12], [32, 1, 12]] },
+  door: { start: [2, 1, 18], goal: [30, 1, 18], waypoints: [[30, 1, 18]] },
+  ladder: { start: [2, 1, 24], goal: [30, 1, 24], waypoints: [[8, 1, 24], [9, 7, 24], [19, 7, 24], [21, 1, 24], [30, 1, 24]] },
+  cave: { start: [2, 1, 33], goal: [56, 1, 33], waypoints: [] }, // filled in by caveFloor()
+};
+/** Closed oak doors in the door lane; restored before every run (a run leaves them open). */
+export const UNDERGROUND_DOORS: Op[] = [10, 20].flatMap((x): Op[] => [
+  [x, 1, 18, x, 1, 18, 'oak_door[half=lower,facing=east,open=false,hinge=left]'],
+  [x, 2, 18, x, 2, 18, 'oak_door[half=upper,facing=east,open=false,hinge=left]'],
+]);
+
+/** Cave feet levels per x (random walk: steps up of 1, drops of 1-3) and headroom per column. */
+function caveFloor(): Array<{ x: number; h: number; head: number }> {
+  const r = rng(77);
+  const cols: Array<{ x: number; h: number; head: number }> = [];
+  let h = 1;
+  for (let x = 2; x <= 56; x++) {
+    if (x > 4 && x < 54) {
+      const u = r();
+      if (u < 0.18 && h < 2) h += 1;
+      else if (u < 0.3 && h > -3) h -= 1 + Math.floor(r() * Math.min(3, h + 3));
+      else if (u < 0.4 && h < 1) h += 1;
+    }
+    if (x >= 54) h = Math.min(h + 1, 1); // climb back to the exit level
+    cols.push({ x, h, head: r() < 0.3 ? 2 : 3 }); // some low ceilings: exactly 2 blocks of air
+  }
+  // a player needs 3 blocks of air to jump up a step (the head rises before moving over) and,
+  // stepping down d blocks, headroom of d + 2 in the lower column while still at the upper height
+  for (let i = 0; i < cols.length - 1; i++) {
+    const a = cols[i]!, b = cols[i + 1]!;
+    if (b.h > a.h) a.head = Math.max(a.head, 3);
+    if (b.h < a.h) b.head = Math.max(b.head, a.h - b.h + 2);
+  }
+  return cols;
+}
+
+function underground(): Omit<Arena, 'origin'> {
+  const L = 60, W = 40;
+  const ops = frame(L, W);
+  ops.push([0, -8, 0, L - 1, 9, W - 1, 'stone']); // solid mass; everything below is carved
+  const air = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number) => ops.push([x1, y1, z1, x2, y2, z2, 'air']);
+  // 1x2 tunnel with four 90-degree turns
+  air(2, 1, 3, 20, 2, 3); air(20, 1, 3, 20, 2, 7); air(20, 1, 7, 40, 2, 7); air(40, 1, 3, 40, 2, 7); air(40, 1, 3, 56, 2, 3);
+  // mined staircase: 6 down, a flat run, 6 up; 3 blocks of air per step so a player can walk/jump it
+  air(2, 1, 12, 5, 2, 12);
+  for (let k = 1; k <= 6; k++) air(5 + k, 1 - k, 12, 5 + k, 3 - k, 12);
+  air(12, -5, 12, 20, -3, 12); // 3 high: jumping onto the first step up needs head room
+  for (let k = 1; k <= 6; k++) air(20 + k, -5 + k, 12, 20 + k, -3 + k, 12);
+  air(27, 1, 12, 32, 2, 12);
+  // 1-wide corridor with two closed doors
+  air(2, 1, 18, 30, 2, 18);
+  ops.push(...UNDERGROUND_DOORS);
+  // ladder up a 1x1 shaft to an upper tunnel, along it, then a ladder down another shaft
+  air(2, 1, 24, 8, 2, 24);
+  air(9, 1, 24, 9, 8, 24);
+  for (let y = 1; y <= 6; y++) ops.push([9, y, 24, 9, y, 24, 'ladder[facing=west]']); // on the wall at x=10
+  air(10, 7, 24, 19, 8, 24);
+  air(20, 1, 24, 20, 8, 24);
+  for (let y = 1; y <= 6; y++) ops.push([20, y, 24, 20, y, 24, 'ladder[facing=east]']); // on the wall at x=19
+  air(21, 1, 24, 30, 2, 24);
+  // natural-looking cave: uneven floor, 1-3 block drops, low ceilings, 3 wide with a ragged edge
+  const cr = rng(78);
+  for (const { x, h, head } of caveFloor()) {
+    const z1 = 32 - (cr() < 0.3 ? 1 : 0), z2 = 34 + (cr() < 0.3 ? 1 : 0);
+    air(x, h, z1, x, h + head - 1, z2);
+  }
+  return { name: 'underground', size: { x: L, z: W }, ops, start: [2, 1, 3], goal: [56, 1, 3], note: '1x2 tunnel with turns, mined stairs down and up, doors, ladders, uneven cave (lanes in UNDERGROUND_LANES)' };
+}
+{
+  const cols = caveFloor();
+  UNDERGROUND_LANES.cave.waypoints = cols.filter((c) => c.x % 6 === 2 || c.x === 56).map((c) => [c.x, c.h, 33]);
+  UNDERGROUND_LANES.cave.goal = [56, cols.at(-1)!.h, 33];
+}
+
+const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool, cliff, underground];
 
 export const ARENAS: Record<string, Arena> = Object.fromEntries(
   DEFS.map((f, i) => {

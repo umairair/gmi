@@ -21,7 +21,7 @@ import { computeMetrics, type MovementMetrics } from '../../adapter/src/locomoti
 import { startRecording, type TickSample } from '../../adapter/src/locomotion/telemetry.ts';
 import { yawTo } from '../../adapter/src/locomotion/motion.ts';
 import { fixSprintPacket, patchSwimming } from '../../adapter/src/locomotion/physics-fix.ts';
-import { ARENAS, buildArena, ensureArenas, fillCommands, world, type Arena } from './arenas.ts';
+import { ARENAS, UNDERGROUND_DOORS, UNDERGROUND_LANES, buildArena, ensureArenas, fillCommands, world, type Arena } from './arenas.ts';
 import { assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11';
@@ -106,6 +106,54 @@ function cliffScenario(name: string, z: number, expectDive: boolean): Scenario {
       };
     },
   };
+}
+
+/**
+ * Underground and interior lanes (A1 P0): come-here and follow through a 1x2 tunnel, mined stairs,
+ * closed doors, ladders and an uneven cave. Doors are closed again before every run.
+ */
+function undergroundScenarios(): Scenario[] {
+  const out: Scenario[] = [];
+  for (const [lane, L] of Object.entries(UNDERGROUND_LANES)) {
+    const restoreDoors = async (c: Ctx, a: Arena) => { if (lane === 'door') for (const cmd of fillCommands(a, UNDERGROUND_DOORS)) await c.cmd(cmd); };
+    const first = L.waypoints[0] ?? L.goal;
+    out.push({
+      name: `under_${lane}`, arena: 'underground', timeoutS: 60,
+      async setup(c, a) { await restoreDoors(c, a); await place(c, c.agent.username, v(a, L.start), v(a, first)); },
+      async run(c, a) {
+        const goal = v(a, L.goal);
+        let state = 'moving';
+        c.mover.once('arrived', () => { state = 'arrived'; });
+        c.mover.once('failed', (r: string) => { state = `failed:${r}`; });
+        c.mover.goTo(goal, { range: 1 });
+        return {
+          done: () => state !== 'moving',
+          evaluate: (s: TickSample[]): Outcome => {
+            const end = s.at(-1)!;
+            const d = Math.hypot(end.x - goal.x, end.z - goal.z);
+            return { pass: state === 'arrived' && d <= 1.6 && Math.abs(end.y - goal.y) < 1.5, reason: state, extra: { endDist: +d.toFixed(2), endDy: +(end.y - goal.y).toFixed(2) } };
+          },
+        };
+      },
+    });
+    const ahead: [number, number, number] = lane === 'cave' ? [4, L.start[1], L.start[2]] : [5, L.start[1], L.start[2]];
+    out.push({
+      name: `follow_${lane}`, arena: 'underground', timeoutS: 90,
+      async setup(c, a) {
+        await restoreDoors(c, a);
+        (c.tester.pathfinder.movements as unknown as { canOpenDoors: boolean }).canOpenDoors = true; // a player opens doors
+        await place(c, c.tester.username, v(a, ahead), v(a, first));
+        await place(c, c.agent.username, v(a, L.start), v(a, first));
+      },
+      async run(c, a) {
+        const mode: Leg['mode'] = lane === 'door' || lane === 'ladder' ? 'walk' : 'sprint';
+        const legs: Leg[] = [...L.waypoints, L.goal].map((w) => ({ to: v(a, w), mode }));
+        legs.push({ to: v(a, L.goal), mode: 'pause', ticks: 60 });
+        return followRun(c, a, { legs, drive: () => {} });
+      },
+    });
+  }
+  return out;
 }
 
 const SCENARIOS: Scenario[] = [
@@ -355,6 +403,7 @@ const SCENARIOS: Scenario[] = [
     },
   },
 ];
+SCENARIOS.push(...undergroundScenarios());
 
 // ---- tester routes for follow scenarios ----------------------------------------------------
 
