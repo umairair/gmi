@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Print everything an agent with no conversation history needs to resume: sync state, signs of
+# interrupted work, the roadmap snapshot and the STATUS handoff. Read-only apart from `git fetch`.
+# Any agent: `npm run resume`. Claude Code runs it automatically at session start (.claude/settings.json).
+# Flags: --no-fetch (offline), --brief (omit STATUS, for a quick re-check).
+set -uo pipefail
+cd "$(dirname "$0")/../.." || exit 0
+git rev-parse --git-dir >/dev/null 2>&1 || { echo "not a git repository"; exit 0; }
+
+fetch=1 brief=0
+for a in "$@"; do case "$a" in --no-fetch) fetch=0 ;; --brief) brief=1 ;; esac; done
+if ((fetch)); then
+  if command -v timeout >/dev/null; then timeout 10 git fetch --quiet origin 2>/dev/null || echo "(git fetch failed: offline? sync state may be stale)"
+  else git fetch --quiet origin 2>/dev/null || echo "(git fetch failed: offline? sync state may be stale)"; fi
+fi
+
+branch="$(git branch --show-current)"
+upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)"
+echo "## Project state"
+echo "Branch: ${branch:-detached} (upstream: ${upstream:-none})"
+actions=()
+if [[ -n "$upstream" ]]; then
+  read -r behind ahead < <(git rev-list --left-right --count "$upstream...HEAD" 2>/dev/null)
+  echo "Behind origin: ${behind:-?}, ahead (unpushed): ${ahead:-?}"
+  [[ "${behind:-0}" != 0 ]] && actions+=("Behind origin: run 'git pull --ff-only' before editing.")
+  [[ "${ahead:-0}" != 0 ]] && actions+=("Unpushed commits from an earlier session: check them ('git log @{u}..'), then push.")
+else
+  actions+=("Branch has no upstream: push with 'git push -u origin ${branch}' once it is coherent.")
+fi
+[[ "$branch" != main ]] && actions+=("Not on main: check docs/STATUS.md 'Open branches' for why this branch exists.")
+
+# Signs of an interrupted session (AGENTS.md "Recovering interrupted work").
+dirty="$(git status --porcelain)"
+if [[ -n "$dirty" ]]; then
+  echo
+  echo "Uncommitted changes (last modified):"
+  while IFS= read -r line; do
+    f="${line:3}"; f="${f##* -> }"
+    if [[ -e "$f" ]]; then
+      if stat -f %Sm -t '%Y-%m-%d %H:%M' "$f" >/dev/null 2>&1; then m="$(stat -f %Sm -t '%Y-%m-%d %H:%M' "$f")"; else m="$(date -r "$f" '+%Y-%m-%d %H:%M' 2>/dev/null)"; fi
+    else m="deleted"; fi
+    printf '  %s  %s\n' "$m" "$line"
+  done < <(echo "$dirty" | head -30)
+  actions+=("Uncommitted changes exist: another agent may be active or a session was interrupted. Inspect before editing; never discard them.")
+fi
+stashes="$(git stash list 2>/dev/null)"
+[[ -n "$stashes" ]] && { echo; echo "Stashes:"; echo "$stashes" | sed 's/^/  /'; actions+=("Stashes exist: check whether they hold unfinished work.");}
+others="$(git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin | grep -v -E '^(main|origin/main|origin/HEAD|origin)$' || true)"
+[[ -n "$others" ]] && { echo; echo "Other branches (see STATUS 'Open branches'):"; echo "$others" | sed 's/^/  /'; }
+wip="$(git log --oneline -10 | grep -i ' wip:' || true)"
+[[ -n "$wip" ]] && { echo; echo "Recent wip commits (unfinished work units):"; echo "$wip" | sed 's/^/  /'; }
+if [[ -f .local/movement-harness.lock ]]; then
+  pid="$(cat .local/movement-harness.lock)"
+  if kill -0 "$pid" 2>/dev/null; then actions+=("A movement harness is running (pid $pid): don't start another or use the server until it ends.")
+  else echo; echo "Stale movement-harness lock (pid $pid not running): harmless, the next run replaces it."; fi
+fi
+if [[ -f .local/server/server.pid ]] && kill -0 "$(cat .local/server/server.pid)" 2>/dev/null; then
+  echo; echo "Local Minecraft test server: running (pid $(cat .local/server/server.pid)). A founder may be playtesting: harnesses refuse while players are online."
+fi
+
+if ((${#actions[@]})); then echo; echo "ACTIONS:"; printf '  - %s\n' "${actions[@]}"; fi
+echo
+echo "Recent commits:"
+git log --oneline -10
+echo
+node scripts/roadmap.mjs 2>&1 || echo "(roadmap snapshot failed: run npm run roadmap:check)"
+if ((!brief)); then
+  echo
+  echo "## docs/STATUS.md"
+  cat docs/STATUS.md 2>/dev/null
+fi

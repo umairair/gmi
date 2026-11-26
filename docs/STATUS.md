@@ -1,12 +1,12 @@
 # Current project state
 
-Roadmap: `docs/ROADMAP.md` (run `npm run roadmap` for gate readiness). Active milestone: **A1 Human-like locomotion** (Gate A, Playable Alpha), 9/15 criteria met. This file is the session handoff; milestone criteria and evidence live in the roadmap.
+Roadmap: `docs/ROADMAP.md` (run `npm run roadmap` for gate readiness). Active milestone: **A1 Human-like locomotion** (Gate A, Playable Alpha), 10/17 criteria met. This file is the session handoff for any coding agent (start with `AGENTS.md` and `npm run resume`); milestone criteria and evidence live in the roadmap.
 
 ## Milestone A1 — human-like locomotion (IN PROGRESS, playable)
 Our controller (`adapter/src/locomotion/`) owns keys and camera; mineflayer-pathfinder's A* and move generator are a library. The agent (`npm run bot`) uses it for come / follow / go-to / stop, swims after players underwater, and manages its breath as a reflex.
 
 Next action (in priority order):
-1. Founder playtest of swimming + breath (script below); record feedback with `/playtest-feedback`.
+1. Founder playtest of swimming + breath (script below); record feedback with the `playtest-feedback` workflow.
 2. Planning cost (A1 open criterion): make the harness report p95 over plans, then the JS data-path rewrite of the move generator (per-state tables over `getBlockStateId`, like `stateWorld` in `sim.ts`) before considering Rust (DECISIONS has triggers).
 3. Underground/interior arenas (1x2 tunnels, stairs down, doors, ladders, caves): A1 criterion and a prerequisite for mining (A6).
 4. Head-vs-travel on the `natural` hillside (p50 5.1 > 5): camera on zig-zag descents.
@@ -51,6 +51,6 @@ None. Taste feedback from the swimming playtest is the next input.
 None. `main` is the trunk.
 
 ## Resume notes
-- Session start: a SessionStart hook prints git state, the roadmap readiness snapshot and this file; a Stop hook blocks ending a turn with uncommitted/unpushed work.
+- Session start: `npm run resume` prints git state, signs of interrupted work, the roadmap snapshot and this file (Claude Code runs it as a SessionStart hook). Before stopping, `npm run handoff` must pass (Claude Code's Stop hook enforces it). Procedure: AGENTS.md "Continue the current mission".
 - Harness: `npm run movement -- --impl ours,baseline --scenario <names> --reps N [--save-summary] [--label x]`; `LOCO_TRACE=1` adds per-decision traces and `steer` / `swim_steer` / `breath` events. One harness at a time (lock in `.local/`); `npm run arena` also needs the server free of a harness run. Arenas at x=3000, y=140, z=3000+80k.
-- Rust on PATH for `npm run check`: `export PATH=/opt/homebrew/opt/rustup/bin:$PATH`.
+- Rust: npm scripts find cargo through `scripts/cargo.sh` (PATH, `~/.cargo/bin`, Homebrew rustup); no PATH edits needed.

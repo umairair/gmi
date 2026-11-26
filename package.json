@@ -8,6 +8,7 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "setup": "bash scripts/setup.sh",
     "server:setup": "bash scripts/server.sh setup",
     "server:start": "bash scripts/server.sh start",
     "server:stop": "bash scripts/server.sh stop",
@@ -21,12 +22,14 @@
     "record-human": "tsx scripts/movement/record-human.ts",
     "typecheck": "tsc --noEmit",
     "test:ts": "tsx --test 'adapter/src/**/*.test.ts'",
-    "test:rust": "cargo test --manifest-path core/Cargo.toml",
-    "lint:rust": "cargo fmt --manifest-path core/Cargo.toml --check && cargo clippy --manifest-path core/Cargo.toml --all-targets -- -D warnings",
+    "test:rust": "bash scripts/cargo.sh test --manifest-path core/Cargo.toml",
+    "lint:rust": "bash scripts/cargo.sh fmt --manifest-path core/Cargo.toml --check && bash scripts/cargo.sh clippy --manifest-path core/Cargo.toml --all-targets -- -D warnings",
     "roadmap": "node scripts/roadmap.mjs",
     "roadmap:check": "node scripts/roadmap.mjs --check",
     "check": "npm run roadmap:check && npm run typecheck && npm run test:ts && npm run lint:rust && npm run test:rust",
-    "doctor": "bash scripts/doctor.sh"
+    "doctor": "bash scripts/doctor.sh",
+    "resume": "bash scripts/agent/resume.sh",
+    "handoff": "bash scripts/agent/handoff-check.sh"
   },
   "dependencies": {
     "mineflayer": "4.39.0",

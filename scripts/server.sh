@@ -18,16 +18,17 @@ RCON_PORT="${MC_RCON_PORT:-25575}"
 SEED="${MC_SEED:-ai-player-dev}"
 HEAP="${MC_HEAP:-2G}"
 
+sha1() { if command -v shasum >/dev/null; then shasum -a 1 "$1"; else sha1sum "$1"; fi | cut -d' ' -f1; }
 log() { printf '[server] %s\n' "$*"; }
 
 is_running() { [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; }
 
 fetch_jar() {
   mkdir -p "$CACHE_DIR"
-  if [[ -f "$JAR" ]] && [[ "$(shasum -a 1 "$JAR" | cut -d' ' -f1)" == "$JAR_SHA1" ]]; then return; fi
+  if [[ -f "$JAR" ]] && [[ "$(sha1 "$JAR")" == "$JAR_SHA1" ]]; then return; fi
   log "downloading Minecraft $MC_VERSION server.jar from Mojang"
   curl -fL --retry 3 -o "$JAR.part" "$JAR_URL"
-  [[ "$(shasum -a 1 "$JAR.part" | cut -d' ' -f1)" == "$JAR_SHA1" ]] || { rm -f "$JAR.part"; log "SHA-1 mismatch"; exit 1; }
+  [[ "$(sha1 "$JAR.part")" == "$JAR_SHA1" ]] || { rm -f "$JAR.part"; log "SHA-1 mismatch"; exit 1; }
   mv "$JAR.part" "$JAR"
 }
 

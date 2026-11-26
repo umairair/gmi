@@ -57,6 +57,8 @@ terminal setup is acceptable.
   - [x] In-world smoke scenario (join, greet, come, follow, stop) with JSON artifacts. (auto)
   - [x] Movement scenario harness comparing implementations with committed summaries. (auto)
   - [x] Continuity: SessionStart/Stop hooks, STATUS handoff, commit-and-push rule, this roadmap. (auto)
+  - [ ] Agent independence: canonical provider-neutral `AGENTS.md`, portable workflows in `.agents/skills/`, `npm run resume` / `npm run handoff` usable by any agent; Claude Code keeps its hooks and skills through a thin adapter; a cold-start agent given only the repo and "Continue the current mission" finds the active milestone and next action. (auto)
+  - [ ] Fresh clone reproduces: a clean clone passes `npm run setup && npm run check` with no machine-specific edits. (auto)
   - [ ] General scenario harness for non-movement behaviour: controlled inventory, mobs, time of day, hunger, pass/fail predicates, same artifact format. (auto)
   - [ ] Smoke passes 5 consecutive runs (current known flake: spreadplayers separation). (auto)
 - **Verification:** `npm run doctor && npm run check && npm run smoke`; `npm run movement -- --reps 2`.
@@ -409,6 +411,7 @@ Fabric/Baritone client adapter; Rust planner (DECISIONS has triggers); live view
 CI on GitHub Actions; Windows build (decision due in B2).
 
 ## Criteria changes
+- 2026-11-26: A0 raised: agent-independence and fresh-clone criteria added (founder instruction: the repo must outlive any one coding agent, provider or machine). Nothing lowered.
 - 2026-11-26: roadmap created. Baseline criteria set; nothing lowered.
 - 2026-11-26: A1 raised: visible swimming pose and safe cliff dives into water, from the founder's swimming playtest (TASTE).
 - 2026-11-26: A1 "head-vs-travel <= 5 deg" unticked: ticked earlier on 2-rep evidence, fails at 5 reps (natural 5.1). Swim keep-up measured outside breath trips (the tester has water breathing, the agent must surface); overall gap is still reported. Nothing lowered.

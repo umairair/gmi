@@ -1,13 +1,31 @@
 # Development setup and operating workflow
 
-## Quick start (verified 2026-11-26 on Apple M4 Pro)
-Pinned toolchain: Node 24 (`.node-version`), Java 21 (Temurin), Rust 1.100.0 (`rust-toolchain.toml`), Minecraft Java **1.21.11** (vanilla server; Mineflayer 4.39.0 lists it as tested and it runs on Java 21; 26.x needs Java 25).
+## New machine (macOS or Linux)
+Pinned toolchain: Node 24 (`.node-version`), Java 21 (Temurin), Rust 1.100.0 (`rust-toolchain.toml`), Minecraft Java **1.21.11** (vanilla server; Mineflayer 4.39.0 lists it as tested and it runs on Java 21; 26.x needs Java 25). Verified on Apple M4 Pro (macOS); the scripts avoid macOS-only tools, but Linux is untested.
 
-Rust is installed via Homebrew's keg-only `rustup`, so add it to your shell once:
-`echo 'export PATH=/opt/homebrew/opt/rustup/bin:$PATH' >> ~/.zshrc`
+System tools (install once, by whoever owns the machine):
+- Git, curl, openssl (preinstalled on macOS; package manager on Linux).
+- Node 24: any version manager that reads `.node-version` (fnm, nvm, volta) or https://nodejs.org.
+- Java 21: https://adoptium.net (Temurin 21).
+- Rust: https://rustup.rs. `scripts/cargo.sh` also finds Homebrew's keg-only rustup (`/opt/homebrew/opt/rustup/bin`), so no shell-profile edits are needed; rustup installs 1.100.0 from `rust-toolchain.toml` on first use.
+- Optional: `gh` (GitHub CLI); a Minecraft Java client for playtests.
 
+Then:
 ```
-npm ci                  # install pinned Node deps
+git clone https://github.com/umairair/ai-player.git && cd ai-player
+npm run setup           # npm ci, Rust toolchain, test-server config (if EULA accepted), then doctor
+npm run check           # roadmap check + tsc + TS tests + cargo fmt/clippy/test
+```
+`npm run setup` is idempotent and installs nothing system-wide. Pushing needs the machine owner's git credentials (an HTTPS credential helper or `gh auth login`); agents never handle tokens.
+
+The Minecraft EULA: `.eula-local` records that the person running the server accepted https://aka.ms/MinecraftEULA; scripts refuse to write `eula.txt` without it, and agents must not create it on anyone's behalf. The founder runs `echo "accepted $(date -u +%FT%TZ) by <name>" > .eula-local` once per machine.
+
+Not in git, recreated by setup or by running things: `node_modules/`, `.local/` (server jar cache, world, generated RCON password, harness lock), `artifacts/` (raw traces), `.eula-local`. Nothing else on the machine is needed. Agent-private memory (e.g. Claude's `~/.claude/projects/...`) is not project state.
+
+## Commands
+```
+npm run resume          # session start: sync state, interrupted work, roadmap, STATUS handoff
+npm run handoff         # before stopping: fails while work is uncommitted or unpushed
 npm run doctor          # verify toolchain
 npm run server:setup    # download + SHA-1 check server.jar, write loopback-only config (needs .eula-local)
 npm run server:start    # 127.0.0.1:25565, offline mode, RCON on 127.0.0.1:25575
@@ -20,37 +38,31 @@ npm run check           # roadmap check + tsc + TS tests + cargo fmt/clippy/test
 npm run roadmap         # release-gate readiness computed from docs/ROADMAP.md
 npm run server:stop     # clean save + shutdown; server:reset deletes the world
 ```
-`.eula-local` records that the person running the server accepted the Minecraft EULA; scripts refuse to write `eula.txt` without it. Server state lives in `.local/` (gitignored); the RCON password is generated into `.local/rcon-password`.
+Server state lives in `.local/` (gitignored); the RCON password is generated into `.local/rcon-password`. Ports, seed and heap can be overridden with `MC_PORT`, `MC_RCON_PORT`, `MC_SEED`, `MC_HEAP`.
 
 Founder playtest: start the server, `npm run bot`, then in the Minecraft launcher pick release 1.21.11 → Multiplayer → Direct Connect `localhost`. Chat `come here`, `follow me`, `stop`, `go to x y z` / `go to x z`.
 
-Movement harness: `npm run movement -- --impl ours,baseline --scenario flat,forest --reps 3 [--save-summary]`. Arenas are built by RCON in the disposable world (x=3000, y=140); traces include per-tick pose, controls, server-visible camera and tick cost. `LOCO_TRACE=1` adds every simulated candidate per decision. `npx tsx scripts/movement/report.ts bench/movement/<run>.json` prints the comparison table. One harness run at a time (lock file).
+Movement harness: `npm run movement -- --impl ours,baseline --scenario flat,forest --reps 3 [--save-summary]`. Arenas are built by RCON in the disposable world (x=3000, y=140); traces include per-tick pose, controls, server-visible camera and tick cost. `LOCO_TRACE=1` adds every simulated candidate per decision. `npx tsx scripts/movement/report.ts bench/movement/<run>.json` prints the comparison table. One harness run at a time (lock file); harnesses refuse while other players are online.
 
-## Mac setup (founder runs these if missing)
-- Apple command line tools: `xcode-select --install` (skip if already installed).
-- Homebrew (if missing, use https://brew.sh/), then `brew install gh`.
-- Rust stable: follow https://rustup.rs/ and source `$HOME/.cargo/env` if needed.
-- Node LTS: use an existing version manager or https://nodejs.org/en/download; choose and pin a version compatible with the selected Mineflayer release. Do not force a particular Node version until dependencies are checked.
-- Claude Code: official setup at https://code.claude.com/docs/en/setup; sign in with Claude Max, select the strongest available Opus model via `/model`. Check `/status` for authentication/model; an explicitly configured API key can alter billing. The gameplay runtime is separate and must use supported provider authentication and an approved budget.
-- Java: choose after pinning the Minecraft server version; install only what the selected server requires. Minecraft Java client installed for founder playtests.
+## Agent environments
+The repo is agent-independent: `AGENTS.md` is the only project instruction file, workflows are [Agent Skills](https://agentskills.io/specification) in `.agents/skills/`, and session start/stop are plain scripts (`scripts/agent/`). Any capable coding agent opened at the repo root can be told "Continue the current mission"; `AGENTS.md` says what that means.
 
-Verify with `git --version`, `gh --version`, `rustc --version`, `cargo --version`, `node --version`, `npm --version`, `claude --version`. Claude should detect missing tools and document or request approval for machine-wide installs rather than blindly replacing installed tools.
+| Agent | Instructions | Workflows | Session start / stop |
+|---|---|---|---|
+| Claude Code | `CLAUDE.md` imports `AGENTS.md` | `.claude/skills/*` symlink to `.agents/skills/*` (`/next-mission`) | automatic: SessionStart hook runs `resume.sh`; Stop hook runs `handoff-check.sh` |
+| Codex | `AGENTS.md` (native) | `.agents/skills/` (native, `$next-mission`) | the agent runs `npm run resume` / `npm run handoff` as AGENTS.md instructs |
+| Others (Antigravity, Gemini CLI, Cursor, ...) | `AGENTS.md` (most read it; otherwise say "read AGENTS.md") | read `.agents/skills/<name>/SKILL.md` | as above |
 
-## Claude Code environment
-Open the repository folder in Claude Code (desktop Code tab or `claude` in a terminal). That alone loads everything:
-- `CLAUDE.md` loads automatically and holds the standing rules, including "commit and push every change".
-- `.claude/settings.json` runs `.claude/hooks/session-context.sh` at session start, which injects the git state, the roadmap readiness snapshot and `docs/STATUS.md`, and `.claude/hooks/stop-guard.sh` at the end of each turn, which refuses to stop with uncommitted or unpushed work.
-- `.claude/skills/` holds `/mission`, `/next-mission`, `/playtest-feedback` and `/architecture-review`.
+Claude Code specifics: open the folder in the desktop Code tab or run `claude` at the root; sign in with Claude Max and pick the strongest model via `/model` (`/status` shows auth; an explicitly configured API key changes billing). Git on Windows may check symlinks out as text files; there, Claude Code still gets the instructions through `CLAUDE.md`, but the skills need `git config core.symlinks true` (Developer Mode) or copying.
 
-When a chat's context fills up, start a new session in the same folder and say "continue". New machine: `gh repo clone umairair/ai-player`, then follow Quick start.
+Adding a new agent: no project rules in its adapter. A pointer file that says "read AGENTS.md" or a hook that calls `scripts/agent/*.sh` is enough; record it in the table above and in AGENTS.md "Agent adapters". Don't install agents or build integrations for environments we aren't using.
 
-## Repo setup
-From the extracted root: `git init -b main`, `git add .`, `git commit -m "Bootstrap Rust-first AI player project"`. After `gh auth login`, the founder may run `gh repo create ai-player --private --source=. --remote=origin --push` if a new repository is desired. Do not recreate or overwrite an existing repository. Then launch `claude` from the project root and run `/mission`.
+Several agents: one writing agent per checkout; parallel work on branches/worktrees listed in STATUS "Open branches" (AGENTS.md "Concurrent agents"). One agent implements, another can review with the `independent-review` workflow, which reproduces claims from a clean checkout and writes `docs/reviews/`.
 
 ## Autonomy and safety
-Use normal permission prompts, acceptEdits, or auto mode if available (`claude --permission-mode auto`). Auto mode is not unlimited authorization. Keep machine-wide changes, paid APIs, public networking, account login, destructive actions, legal terms, external pushes and publication subject to explicit approval. Never use bypass-permissions on the founder's personal machine. Project instructions are guidance, not a sandbox; inspect Claude's permissions before enabling more access. No account tokens, secrets, or real worlds in git or telemetry.
+Use normal permission prompts, accept-edits, or an auto mode if the agent has one. Auto mode is not unlimited authorization. Keep machine-wide changes, paid APIs, public networking, account login, destructive actions, legal terms, external pushes and publication subject to explicit approval (pushing this repo to `origin` is pre-authorized, see AGENTS.md). Never use bypass-permissions modes on the founder's personal machine. Project instructions are guidance, not a sandbox; inspect an agent's permissions before enabling more access. No account tokens, secrets, or real worlds in git or telemetry. The gameplay runtime is separate from the development agent and must use supported provider authentication and an approved budget.
 
 ## Development loop
-Claude selects a bounded milestone, researches, implements, runs checks and real-server scenarios, records evidence, fixes failures and delivers an actual founder playtest. Maintain small commits and concise durable docs. Local test servers use disposable fixtures, loopback-only networking and user acceptance of applicable EULA; no live-world destructive experiments. Provide one start/stop/test command set once implementation exists. For hybrid changes, run relevant `cargo fmt --check`, Clippy and Cargo tests plus TypeScript type checks/tests and bridge integration tests (exact commands depend on chosen project). These are proposed checks, not installed scripts or passed tests.
+The agent selects a bounded milestone step, researches, implements, runs checks and real-server scenarios, records evidence, fixes failures and delivers an actual founder playtest. Maintain small commits and concise durable docs. Local test servers use disposable fixtures, loopback-only networking and user acceptance of the applicable EULA; no live-world destructive experiments. For hybrid changes run `npm run check` (cargo fmt/clippy/test, tsc, TS tests) plus the relevant in-world scenarios.
 
-Resume with `/next-mission`; send feedback using `/playtest-feedback` followed by observations. Optional `/architecture-review` when evidence suggests a major boundary change. Use git worktrees only for bounded independent tasks, not concurrent uncontrolled edits to the same files. Founder judges feel, movement, immersion, product polish and whether this is better to play with than the alternatives.
+Resume with the `next-mission` workflow; send feedback through `playtest-feedback` followed by observations; `architecture-review` when evidence suggests a major boundary change. The founder judges feel, movement, immersion, product polish and whether this is better to play with than the alternatives.
