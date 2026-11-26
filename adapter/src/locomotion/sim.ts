@@ -6,6 +6,7 @@
 import { createRequire } from 'node:module';
 import type { Bot } from 'mineflayer';
 import { Vec3 } from 'vec3';
+import './physics-fix.ts';
 import { canSprintWithFood, keysFor, springStep, wrap, yawTo, DEG, type Spring } from './motion.ts';
 
 const require = createRequire(import.meta.url);

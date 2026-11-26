@@ -47,6 +47,7 @@ interface Decision {
   targetIndex: number; // path index the drive aims at
   predicted: Vec3[]; // simulated positions, tick by tick
   madeAtTick: number;
+  fallback?: boolean; // not verified by simulation: move carefully
 }
 
 export interface LocoStats {
@@ -82,6 +83,11 @@ export class Locomotion extends EventEmitter {
   private paceHoldUntil = 0;
   private attention: Entity | null = null;
   private failCount = 0;
+  private bestGoalDist = Infinity; // closest we've got to the goal across partial plans
+  private partialStalls = 0;
+  private pushTicks = 0;
+  private guardTicks = 0;
+  private airPeakY = 0; // highest point of the current airborne phase (live) // final-approach ticks spent pressed against something
   private enabled = true;
   /** set to [] to emit 'decision' events with every candidate tried (diagnostics) */
   trace: Array<Record<string, unknown>> | null = null;
@@ -100,8 +106,55 @@ export class Locomotion extends EventEmitter {
     phys.pitchSpeed = 60;
     this.onTick = this.onTick.bind(this);
     bot.on('physicsTick', this.onTick);
-    bot.on('forcedMove', () => { this.cam.angle = bot.entity.yaw; this.cam.vel = 0; this.pitch.angle = bot.entity.pitch; this.pitch.vel = 0; if (this.intent) this.requestReplan('teleported'); });
+    bot.on('forcedMove', () => this.onForcedMove());
     bot.on('blockUpdate', (oldB: unknown, newB: unknown) => this.onBlockUpdate(oldB as BlockLike | null, newB as BlockLike | null));
+  }
+
+  /**
+   * Server set our position. Usually a teleport; repeated corrections in one spot mean the server
+   * rejects our moves (1.21 refuses moves that collide with blocks), so push out of any block.
+   */
+  private forcedMoves: number[] = [];
+  private lastPos: Vec3 | null = null;
+  private onForcedMove(): void {
+    const e = this.bot.entity;
+    if (this.forcedMoves.length >= 2) this.emit('forced', { from: this.lastPos?.toArray().map((v) => +v.toFixed(3)), to: e.position.toArray().map((v) => +v.toFixed(3)), onGround: e.onGround });
+    this.cam.angle = e.yaw; this.cam.vel = 0; this.pitch.angle = e.pitch; this.pitch.vel = 0;
+    this.forcedMoves.push(this.tick);
+    this.forcedMoves = this.forcedMoves.filter((t) => this.tick - t < 40);
+    if (this.forcedMoves.length >= 3) {
+      const moved = this.depenetrate();
+      this.emit('rubber_band', { count: this.forcedMoves.length, pushed: moved });
+      this.decision = null;
+    }
+    if (this.intent && this.forcedMoves.length === 1) this.requestReplan('teleported');
+  }
+
+  /** Resolve a small overlap between our hitbox and solid blocks by the shortest horizontal push. */
+  private depenetrate(): boolean {
+    const p = this.bot.entity.position;
+    const hw = 0.3, h = 1.8;
+    let px = 0, pz = 0;
+    for (let bx = Math.floor(p.x - hw); bx <= Math.floor(p.x + hw); bx++)
+      for (let by = Math.floor(p.y); by <= Math.floor(p.y + h - 1e-6); by++)
+        for (let bz = Math.floor(p.z - hw); bz <= Math.floor(p.z + hw); bz++) {
+          const b = this.bot.blockAt(new Vec3(bx, by, bz), false) as unknown as BlockLike | null;
+          if (!b || b.boundingBox !== 'block') continue;
+          for (const sh of b.shapes) {
+            const [x0, y0, z0, x1, y1, z1] = [bx + sh[0]!, by + sh[1]!, bz + sh[2]!, bx + sh[3]!, by + sh[4]!, bz + sh[5]!];
+            if (p.y + h <= y0 || p.y >= y1) continue;
+            const ox = Math.min(p.x + hw - x0, x1 - (p.x - hw));
+            const oz = Math.min(p.z + hw - z0, z1 - (p.z - hw));
+            if (ox <= 0 || oz <= 0) continue;
+            if (ox < oz) px += (p.x < (x0 + x1) / 2 ? -1 : 1) * (ox + 0.002);
+            else pz += (p.z < (z0 + z1) / 2 ? -1 : 1) * (oz + 0.002);
+          }
+        }
+    if (!px && !pz) return false;
+    if (Math.abs(px) > 0.4 || Math.abs(pz) > 0.4) return false; // deeply inside: not ours to fix
+    p.x += px; p.z += pz;
+    this.bot.entity.velocity.x = 0; this.bot.entity.velocity.z = 0;
+    return true;
   }
 
   // ---- public API -------------------------------------------------------------------------
@@ -149,6 +202,9 @@ export class Locomotion extends EventEmitter {
     this.decision = null;
     this.cursor = -1;
     this.failCount = 0;
+    this.bestGoalDist = Infinity;
+    this.partialStalls = 0;
+    this.pushTicks = 0;
     this.stuckLevel = 0;
     this.bestRemaining = Infinity;
     this.lastProgressTick = this.tick;
@@ -298,6 +354,9 @@ export class Locomotion extends EventEmitter {
     if (!this.enabled || !this.bot.entity) return;
     this.tick++;
     this.sim.reset();
+    const e = this.bot.entity;
+    this.lastPos = e.position.clone();
+    this.airPeakY = e.onGround || this.ent.isInWater ? e.position.y : Math.max(this.airPeakY, e.position.y);
     const it = this.intent;
     if (!it) { this.idleLook(); return; }
 
@@ -349,7 +408,13 @@ export class Locomotion extends EventEmitter {
     this.updateCursor();
     if (this.cursor >= this.plan.path.length - 1) {
       // end of this plan; partial plans continue, complete plans finish in the arrival check above
-      if (this.plan.status !== 'success' || it.entity) { if (!this.planner.busy && !this.replanReason) this.requestReplan('path_end'); }
+      if (this.plan.status !== 'success' && !this.planner.busy && !this.replanReason) {
+        // a partial plan ran out: only keep trying while each one gets us meaningfully closer
+        const gd = Math.hypot(goal.x - me.x, goal.z - me.z) + Math.abs(dy);
+        if (gd < this.bestGoalDist - 1) { this.bestGoalDist = gd; this.partialStalls = 0; }
+        else if (++this.partialStalls >= 2) return this.fail('unreachable');
+        this.requestReplan('path_end');
+      } else if (it.entity) { if (!this.planner.busy && !this.replanReason) this.requestReplan('path_end'); }
       else if (dist > it.range + 1.5 || Math.abs(dy) > 2) { if (!this.planner.busy && !this.replanReason) this.requestReplan('path_end'); }
       this.finalApproach(goal);
       return;
@@ -468,11 +533,47 @@ export class Locomotion extends EventEmitter {
     }
     const dec = this.decision!;
     const body = this.liveBody();
-    applyDrive(body, this.cam, dec.drive, this.sim.world, this.bot.food);
+    const e = this.bot.entity;
+    const tgt = plan.path[Math.min(plan.path.length - 1, dec.targetIndex)]!;
+    if (dec.fallback && !e.onGround && !this.ent.isInWater && Math.hypot(e.position.x - tgt.cx, e.position.z - tgt.cz) < 0.45) {
+      // unverified drop: once over the landing block, stop pushing so momentum doesn't carry us past it
+      applyCoast(body, this.cam, null);
+    } else applyDrive(body, this.cam, dec.drive, this.sim.world, this.bot.food);
     // vanilla stops sprinting on a real horizontal collision
     if (this.ent.isCollidedHorizontally && !body.isInWater) body.control.sprint = false;
+    this.fallGuard(body, dec);
     this.applyBody(body);
     this.applyPitch(this.travelPitch(plan, goal));
+  }
+
+  /**
+   * Safety net under every decision: roll the chosen inputs forward and, if that ends in a
+   * damaging fall or lava, override with the first safe alternative (let go, then back-pedal).
+   * Planned drops are at most 3 blocks, so any predicted damage is a mistake.
+   */
+  private fallGuard(body: Body, dec: Decision): void {
+    const danger = (controls: Body['control'], hold: number): boolean => {
+      const b = this.sim.body();
+      const cam: Spring = { ...this.cam };
+      let peak = b.onGround ? b.pos.y : Math.max(b.pos.y, this.airPeakY);
+      for (let t = 0; t < 16; t++) {
+        if (t < hold) { Object.assign(b.control, controls); b.yaw = body.yaw; }
+        else applyDrive(b, cam, dec.drive, this.sim.world, this.bot.food);
+        if (t >= hold && dec.fallback) Object.assign(b.control, { forward: false, sprint: false, jump: false });
+        this.sim.step(b);
+        if (b.isInLava) return true;
+        if (!b.onGround && !b.isInWater) peak = Math.max(peak, b.pos.y);
+        else if (b.onGround) { if (peak - b.pos.y > 3.0) return true; peak = b.pos.y; }
+      }
+      return peak - b.pos.y > 3.0 && b.vel.y < -0.3; // still falling far at the horizon
+    };
+    if (!danger(body.control, 3)) return;
+    const none = { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false };
+    const options = [none, { ...none, back: true }, { ...none, back: true, sneak: true }];
+    for (const o of options) {
+      if (!danger(o, 16)) { Object.assign(body.control, o); this.guardTicks++; this.decision = null; this.emit('guard', { chosen: o.back ? 'back' : 'release' }); return; }
+    }
+    this.emit('guard', { chosen: 'none_safe' });
   }
 
   /** The live bot as a Body view: applyDrive writes controls and yaw into it. */
@@ -577,7 +678,9 @@ export class Locomotion extends EventEmitter {
     // fallback: walk at the next node, jumping only where a step needs it
     this.stats.fallbacks++;
     const n = path[Math.min(path.length - 1, this.cursor + 1)]!;
-    return { drive: { aimX: n.cx, aimZ: n.cz, sprint: false, jump: n.parkour ? 'hold' : 'auto', lookYaw: null }, targetIndex: this.cursor + 1, predicted: [], madeAtTick: this.tick };
+    const me = this.bot.entity.position;
+    const dropping = n.y < Math.floor(me.y + 0.01);
+    return { drive: { aimX: n.cx, aimZ: n.cz, sprint: false, jump: n.parkour ? 'hold' : dropping ? 'never' : 'auto', lookYaw: null }, targetIndex: this.cursor + 1, predicted: [], madeAtTick: this.tick, fallback: true };
   }
 
   private pathDistance(j: number): number {
@@ -618,6 +721,7 @@ export class Locomotion extends EventEmitter {
     const predicted: Vec3[] = [body.pos.clone()];
     let collisions = 0;
     let reachedAt = -1;
+    let peakY = body.onGround ? body.pos.y : Math.max(body.pos.y, this.airPeakY);
     const segDist = (x: number, z: number) => {
       let best = Infinity;
       let ax = me.x, az = me.z;
@@ -636,8 +740,10 @@ export class Locomotion extends EventEmitter {
       this.sim.step(body);
       predicted.push(body.pos.clone());
       if (body.isInLava) return this.simFail('lava', t);
+      if (!body.onGround && !body.isInWater) peakY = Math.max(peakY, body.pos.y);
+      else { if (body.onGround && peakY - body.pos.y > 3.0) return this.simFail('fall_damage', t); peakY = body.pos.y; }
       if (body.isCollidedHorizontally && !body.isInWater) { collisions++; if (collisions > 1) return this.simFail('collide', t); }
-      if (body.vel.y < -0.75 && !body.isInWater) return this.simFail('fall', t); // unplanned fall
+      // falls are judged by landing height (fall_damage) and landing below the path, not speed
       if (body.pos.y < minY - 0.3 && body.onGround) return this.simFail('below', t); // landed below the path
       if (segDist(body.pos.x, body.pos.z) > corridor) return this.simFail('corridor', t);
       if (reachedAt < 0) {
@@ -674,6 +780,8 @@ export class Locomotion extends EventEmitter {
     const cam: Spring = { ...this.cam };
     for (let t = 0; t < 12; t++) { applyCoast(coast, cam, null); this.sim.step(coast); }
     const coastD = Math.hypot(target.x - coast.pos.x, target.z - coast.pos.z);
+    this.pushTicks = this.ent.isCollidedHorizontally ? this.pushTicks + 1 : 0;
+    if (this.pushTicks > 20 && it.kind === 'goto') return this.fail(this.plan?.status === 'success' ? 'blocked' : 'unreachable');
     if (coastD <= it.range && this.bot.entity.onGround) {
       applyCoast(body, this.cam, lookYaw);
     } else {

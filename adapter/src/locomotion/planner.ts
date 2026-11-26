@@ -60,7 +60,10 @@ export function createMovements(bot: Bot) {
   m.scafoldingBlocks = [];
   m.allowParkour = true;
   m.allowSprinting = true;
-  m.maxDropDown = 3; // 3 blocks is the most a player can drop without fall damage
+  // measured to the landing block: 4 = a 3-block drop of the feet, the most without fall damage
+  m.maxDropDown = 4;
+  // stock default allows any-height drops into water; a 1-block miss beside a narrow pool is lethal
+  m.infiniteLiquidDropdownDistance = false;
   (m as unknown as { liquidCost: number }).liquidCost = 3; // prefer staying dry; swimming is slow
   m.allowEntityDetection = true;
   return m;

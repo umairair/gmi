@@ -8,7 +8,7 @@
  * and printed table. Use --save-summary to also write bench/movement/<run>.json (committed).
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import mineflayer, { type Bot } from 'mineflayer';
@@ -363,7 +363,7 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
   if (sc.setup) await sc.setup(c, a);
   const events: Array<{ t: number; ev: string; data?: unknown }> = [];
   const rec = startRecording(c.agent);
-  const evNames = ['plan', 'plan_start', 'stuck', 'failed', 'arrived', 'decision', 'block_changed'];
+  const evNames = ['plan', 'plan_start', 'stuck', 'failed', 'arrived', 'decision', 'block_changed', 'rubber_band', 'forced', 'guard'];
   if (c.mover instanceof Locomotion && process.env.LOCO_TRACE) c.mover.trace = [];
   const handlers = evNames.map((ev) => { const h = (data?: unknown) => { events.push({ t: rec.samples.length, ev, data }); rec.mark(ev, data as Record<string, unknown>); }; c.mover.on(ev, h); return [ev, h] as const; });
   const hp0 = c.agent.health;
@@ -407,7 +407,20 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
 
 function pct(v: number[], p: number) { if (!v.length) return 0; const s = [...v].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))]!; }
 
+const LOCK = '.local/movement-harness.lock';
+function takeLock() {
+  if (existsSync(LOCK)) {
+    const pid = Number(readFileSync(LOCK, 'utf8'));
+    let alive = false;
+    try { process.kill(pid, 0); alive = true; } catch { /* stale */ }
+    if (alive) throw new Error(`another movement harness (pid ${pid}) is using the server; wait for it or kill it`);
+  }
+  writeFileSync(LOCK, String(process.pid));
+  process.on('exit', () => { try { if (readFileSync(LOCK, 'utf8') === String(process.pid)) unlinkSync(LOCK); } catch { /* gone */ } });
+}
+
 async function main() {
+  takeLock();
   const start = spawnSync('bash', ['scripts/server.sh', 'start'], { stdio: 'inherit' });
   if (start.status !== 0) throw new Error('server failed to start');
   const rcon = await Rcon.connect({ host: '127.0.0.1', port: Number(process.env.MC_RCON_PORT ?? 25575), password: readFileSync('.local/rcon-password', 'utf8').trim() });
@@ -441,11 +454,11 @@ async function main() {
     for (const sc of scenarios) {
       for (let rep = 0; rep < reps; rep++) {
         // keep the tester near the arena so it's a live observer, but off the route
-        if (sc.arena && !['approach', 'follow_field', 'follow_forest'].includes(sc.name)) {
-          const a = ARENAS[sc.arena]!;
-          await place(ctx, tester.username, v(a, [a.size.x - 2, 1, 0]), v(a, a.start));
-        }
         try {
+          if (sc.arena && !['approach', 'follow_field', 'follow_forest'].includes(sc.name)) {
+            const a = ARENAS[sc.arena]!;
+            await place(ctx, tester.username, v(a, [a.size.x - 2, 1, 0]), v(a, a.start));
+          }
           const r = await runOne(ctx, sc, rep, outDir);
           results.push(r);
           printRow(r as Row);
