@@ -1,12 +1,12 @@
 # Current project state
 
 ## Milestone 0 — discovery and first vertical slice
-Status: IN PROGRESS. Development environment and Mineflayer baseline are working (branch `setup/dev-environment`). Competitive research, the Rust boundary spike and human-like movement work have not started.
+Status: IN PROGRESS. Development environment and Mineflayer baseline are working (on `main`). Competitive research, the Rust boundary spike and human-like movement work have not started.
 
 Next action: continue `/mission` from step 1 (research) and step 2 (boundary spike); the environment part of step 3 is done. Investigate the local environment and competitors; verify candidate foundations and the Rust/TypeScript integration boundary; establish a disposable test server and implement a first working independent player with chat and a movement/following loop. Prefer one small Rust-owned behavior if the spike supports the hybrid. No architecture benchmark has been run yet. Choose a narrower safe slice if necessary, document blockers and continue with unblocked work.
 
 ## Verified results
-2026-11-26, branch `setup/dev-environment`:
+2026-11-26, commit 295fcda on `main`:
 - Toolchain: Node 24.13.0, Java 21.0.9 Temurin, Rust 1.100.0, `npm run doctor` passes.
 - Disposable vanilla 1.21.11 server, loopback-only, offline mode, pinned seed `ai-player-dev`, RCON for the harness.
 - `npm run check`: tsc clean, 3/3 TS unit tests, cargo fmt/clippy clean, 1/1 Rust test (placeholder crate).
