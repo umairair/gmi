@@ -167,6 +167,36 @@ const SCENARIOS: Scenario[] = [
     async run(c, a) { return swimFollowRun(c, a); },
   },
   {
+    // idle deep under the roof, no task: the breath reflex must use the sealed pocket above
+    // (straight up, 9 blocks) rather than swim out to the open water past the roof edge
+    name: 'breath_pocket', arena: 'pool', timeoutS: 40,
+    async setup(c, a) { await place(c, c.agent.username, v(a, [23, -9, 6]), v(a, [23, -9, 12])); }, // on the pool floor
+    async run(c, a) {
+      const pocket = v(a, [23, 0, 6]);
+      let firstBreath: Vec3 | null = null, minOxygen = 20, refilled = false, ticks = 0, dryTicksAtPocket = 0;
+      const onTick = () => {
+        ticks++;
+        const e = c.agent.entity;
+        minOxygen = Math.min(minOxygen, c.agent.oxygenLevel ?? 20);
+        const eye = c.agent.blockAt(e.position.offset(0, 1.62, 0));
+        const dry = !!eye && eye.name !== 'water';
+        if (dry && !firstBreath && minOxygen < 20) firstBreath = e.position.clone();
+        if (dry && Math.hypot(e.position.x - pocket.x, e.position.z - pocket.z) < 1.2) dryTicksAtPocket++;
+        if (minOxygen < 15 && (c.agent.oxygenLevel ?? 0) >= 19) refilled = true;
+      };
+      return {
+        onTick,
+        done: () => refilled || ticks > 700,
+        evaluate: (): Outcome => {
+          const fb = firstBreath as Vec3 | null;
+          const atPocket = !!fb && Math.hypot(fb.x - pocket.x, fb.z - pocket.z) < 1.2;
+          return { pass: refilled && atPocket && minOxygen >= 1, reason: refilled ? 'refilled' : 'no_refill',
+            extra: { minOxygen, atPocket, dryTicksAtPocket, firstBreath: fb ? fb.toArray().map((n) => +n.toFixed(1)) : null } };
+        },
+      };
+    },
+  },
+  {
     name: 'blocked', arena: 'blocked', timeoutS: 50,
     async setup(c, a) {
       await rebuild(c, a);
@@ -465,7 +495,7 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
   if (sc.setup) await sc.setup(c, a);
   const events: Array<{ t: number; ev: string; data?: unknown }> = [];
   const rec = startRecording(c.agent);
-  const evNames = ['swim', 'swim_steer', 'steer', 'plan', 'plan_start', 'stuck', 'failed', 'arrived', 'decision', 'block_changed', 'rubber_band', 'forced', 'guard', 'mode', 'plan_partial', 'error_tick'];
+  const evNames = ['breath', 'swim', 'swim_steer', 'steer', 'plan', 'plan_start', 'stuck', 'failed', 'arrived', 'decision', 'block_changed', 'rubber_band', 'forced', 'guard', 'mode', 'plan_partial', 'error_tick'];
   if (c.mover instanceof Locomotion && process.env.LOCO_TRACE) c.mover.trace = [];
   const handlers = evNames.map((ev) => { const h = (data?: unknown) => { events.push({ t: rec.samples.length, ev, data }); rec.mark(ev, data as Record<string, unknown>); }; c.mover.on(ev, h); return [ev, h] as const; });
   const hp0 = c.agent.health;

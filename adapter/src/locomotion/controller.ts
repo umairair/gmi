@@ -18,7 +18,8 @@ import { Vec3 } from 'vec3';
 import { DEG, distToSegmentXZ, pitchTo, springStepLinear, wrap, yawTo, canSprintWithFood, type Spring } from './motion.ts';
 import { Planner, goals, type PathNode, type PlanResult } from './planner.ts';
 import { applyCoast, applyDrive, applySwim, Simulator, STAND_EYE, type Body, type Drive, type JumpMode, type World, type BlockLike, type SwimDrive } from './sim.ts';
-import { isWaterAt, patchSwimming, SWIM_EYE } from './physics-fix.ts';
+import { isWaterAt, patchSwimming } from './physics-fix.ts';
+import { Breath, type BreathStatus } from './breath.ts';
 
 export type Pace = 'walk' | 'sprint' | 'sprintJump';
 export type LocoState = 'idle' | 'moving' | 'holding' | 'arrived' | 'failed';
@@ -106,7 +107,10 @@ export class Locomotion extends EventEmitter {
   private direct: boolean | null = null; // follow: straight pursuit is currently safe
   private steer = 0; // follow: heading offset (rad) used to weave round trunks in direct pursuit
   private noHop = false;
-  private swim: { active: boolean; surfacing: boolean; yawOff: number; pitchOff: number; lastAir: Vec3 | null } = { active: false, surfacing: false, yawOff: 0, pitchOff: 0, lastAir: null }; // follow: sprint-jumping is blocked (low leaves/branches); plain sprint instead
+  private swim = { active: false, yawOff: 0, pitchOff: 0 };
+  /** Breath reflex + air-source perception; higher layers read `breath.status()` and may tune `breath.setPolicy()`. */
+  readonly breath = new Breath();
+  private breathMode: BreathStatus['mode'] = 'free'; // follow: sprint-jumping is blocked (low leaves/branches); plain sprint instead
   private airPeakY = 0; // highest point of the current airborne phase (live) // final-approach ticks spent pressed against something
   private enabled = true;
   /** set to [] to emit 'decision' events with every candidate tried (diagnostics) */
@@ -452,6 +456,8 @@ export class Locomotion extends EventEmitter {
     const e = this.bot.entity;
     this.lastPos = e.position.clone();
     this.airPeakY = e.onGround || this.ent.isInWater ? e.position.y : Math.max(this.airPeakY, e.position.y);
+    // breath is a reflex: it outranks whatever we were asked to do, and works with no task at all
+    if (this.breathTick()) return;
     const it = this.intent;
     if (!it) { this.idleLook(); return; }
 
@@ -1114,68 +1120,16 @@ export class Locomotion extends EventEmitter {
     return this.submerged(goal) || (this.swim.active && eyeUnder);
   }
 
-  /** Ticks of air we need to reach a breathable spot from here, with margin (1 oxygen = 15 ticks). */
-  private airNeeded(air: Vec3 | null): number {
-    if (!air) return 10;
-    const me = this.bot.entity.position;
-    const d = Math.hypot(air.x - me.x, air.y - me.y, air.z - me.z);
-    return Math.ceil(d / 0.15 / 15) + 3; // ascend at least ~3 b/s; 3 levels (~2 s) spare
-  }
-
-  /** Nearest place to breathe: straight up, else a nearby open column, else where we last breathed. */
-  private findAir(): Vec3 | null {
-    const w = this.sim.world;
-    const me = this.bot.entity.position;
-    const fx = Math.floor(me.x), fz = Math.floor(me.z), fy = Math.floor(me.y + STAND_EYE);
-    const column = (x: number, z: number): Vec3 | null => {
-      for (let y = fy; y <= fy + 24; y++) {
-        const b = w.getBlock(new Vec3(x, y, z));
-        if (!b) return null;
-        if (isWaterAt(w as never, new Vec3(x + 0.5, y, z + 0.5) as never, 0)) continue;
-        if (b.boundingBox === 'block') return null; // ceiling
-        return new Vec3(x + 0.5, y - STAND_EYE + 0.3, z + 0.5); // feet height that puts our eyes in this air block
-      }
-      return null;
-    };
-    const up = column(fx, fz);
-    if (up) return up;
-    let best: Vec3 | null = null;
-    for (let r = 1; r <= 5 && !best; r++) {
-      for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
-        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-        const c = column(fx + dx, fz + dz);
-        if (c && (!best || c.distanceTo(me) < best.distanceTo(me))) best = c;
-      }
-    }
-    return best ?? this.swim.lastAir;
-  }
-
   private swimTick(goal: Vec3): void {
     const it = this.intent!;
     const me = this.bot.entity.position;
     const w = this.sim.world;
     const sw = this.swim;
-    if (!sw.active) { sw.active = true; sw.surfacing = false; sw.yawOff = 0; sw.pitchOff = 0; this.plan = null; this.decision = null; this.planner.cancel(); this.replanReason = null; this.emit('swim', { active: true }); }
-    const eyeOut = !isWaterAt(w as never, me as never, STAND_EYE);
-    if (eyeOut) sw.lastAir = me.clone();
-    // breath: head up while there is still enough air to get there comfortably
-    const oxygen = this.bot.oxygenLevel ?? 20;
-    const air = sw.surfacing || oxygen < 20 ? this.findAir() : null;
-    if (!sw.surfacing && !eyeOut && oxygen <= this.airNeeded(air)) { sw.surfacing = true; this.emit('swim', { surfacing: true, oxygen }); }
-    if (sw.surfacing && eyeOut && oxygen >= 19) { sw.surfacing = false; this.emit('swim', { surfacing: false, oxygen }); }
-
+    if (!sw.active) { sw.active = true; sw.yawOff = 0; sw.pitchOff = 0; this.plan = null; this.decision = null; this.planner.cancel(); this.replanReason = null; this.emit('swim', { active: true }); }
     const tgt = it.entity?.position ?? goal;
     const v = it.entity ? this.targetVelocity() : new Vec3(0, 0, 0);
     const d3 = Math.hypot(tgt.x - me.x, tgt.y - me.y, tgt.z - me.z);
-
-    if (sw.surfacing && eyeOut) {
-      // catching breath: tread water at the top, drift towards them without diving
-      const body = this.liveBody();
-      applySwim(body, this.cam, this.pitch, { aimX: tgt.x, aimY: me.y + 0.6, aimZ: tgt.z, forward: Math.hypot(tgt.x - me.x, tgt.z - me.z) > it.range, sprint: false, jump: true }, w, this.bot.food);
-      this.applyBody(body); this.bot.entity.pitch = this.pitch.angle;
-      return;
-    }
-    if (!sw.surfacing && d3 <= it.range) {
+    if (d3 <= it.range) {
       if (it.kind !== 'follow') return this.arrive();
       // close enough: hover, watching them; tap jump so we don't sink below them
       const body = this.liveBody();
@@ -1183,14 +1137,54 @@ export class Locomotion extends EventEmitter {
       this.applyBody(body); this.bot.entity.pitch = this.pitch.angle;
       return;
     }
-    let aim: Vec3;
-    if (sw.surfacing) aim = air ?? new Vec3(me.x, me.y + 4, me.z);
-    else aim = new Vec3(tgt.x + v.x * 6, tgt.y + 0.3, tgt.z + v.z * 6);
-    const drive: SwimDrive = { aimX: aim.x, aimY: aim.y, aimZ: aim.z, forward: true, sprint: true, jump: sw.surfacing || aim.y > me.y + 1.5 };
+    const aim = new Vec3(tgt.x + v.x * 6, tgt.y + 0.3, tgt.z + v.z * 6);
+    const drive: SwimDrive = { aimX: aim.x, aimY: aim.y, aimZ: aim.z, forward: true, sprint: true, jump: aim.y > me.y + 1.5 };
     if (this.tick % 2 === 0) this.chooseSwimOffsets(drive, aim);
     const body = this.liveBody();
     applySwim(body, this.cam, this.pitch, this.offsetSwim(drive, me, sw.yawOff, sw.pitchOff), w, this.bot.food);
     this.applyBody(body); this.bot.entity.pitch = this.pitch.angle;
+  }
+
+  /** Breath reflex. Returns true when it has taken the controls this tick. */
+  private breathTick(): boolean {
+    const e = this.bot.entity;
+    const wet = this.ent.isInWater;
+    if (!wet && this.breathMode === 'free' && (this.bot.oxygenLevel ?? 20) >= 20) return false;
+    const reg = this.bot.registry as unknown as { effects?: Record<number, { name: string }> };
+    const effects = Object.keys((e as unknown as { effects?: Record<string, unknown> }).effects ?? {}).map((id) => reg.effects?.[Number(id)]?.name ?? '').filter(Boolean);
+    const helmet = this.bot.inventory?.slots?.[5] as unknown as { enchants?: Array<{ name: string; lvl: number }> } | null;
+    const respiration = helmet?.enchants?.find((x) => x.name === 'respiration')?.lvl ?? 0;
+    const st = this.breath.decide({ pos: e.position, oxygen: this.bot.oxygenLevel ?? 20, effects, respiration, world: this.sim.world }, this.tick);
+    if (st.mode !== this.breathMode) {
+      this.emit('breath', { mode: st.mode, oxygen: st.oxygen, ticksLeft: st.ticksLeft, target: st.target ? { kind: st.target.kind, distance: st.target.distance, at: st.target.stand.toArray().map((n) => +n.toFixed(1)) } : null });
+      if (st.mode === 'free') { this.plan = null; this.decision = null; this.direct = null; } // resume the task fresh
+      this.breathMode = st.mode;
+    }
+    if (st.mode === 'free') return false;
+    const me = e.position;
+    const w = this.sim.world;
+    const body = this.liveBody();
+    const t = st.target;
+    if (st.mode === 'refilling') {
+      // hold the breathable spot: head pressed up into the pocket / treading at the surface
+      const at = t?.stand ?? me;
+      const watch = this.intent?.entity?.position;
+      const holdAim = Math.hypot(at.x - me.x, at.z - me.z) > 0.3 ? at : (watch ?? at);
+      applySwim(body, this.cam, this.pitch, { aimX: holdAim.x, aimY: me.y + 0.8, aimZ: holdAim.z, forward: Math.hypot(at.x - me.x, at.z - me.z) > 0.3, sprint: false, jump: t?.kind !== 'bubble_column' }, w, this.bot.food);
+    } else {
+      // going for air along the flood-fill route (round roofs and walls), sprint-swimming
+      let aim = new Vec3(me.x, me.y + 4, me.z);
+      if (t) {
+        const r = t.route;
+        let near = 0, best = Infinity;
+        for (let i = 0; i < r.length; i++) { const dd = r[i]!.distanceTo(me); if (dd < best) { best = dd; near = i; } }
+        aim = r[Math.min(r.length - 1, near + 3)]!.offset(0, 0.3, 0);
+        if (near + 3 >= r.length - 1) aim = t.stand.offset(0, 0.9, 0); // last stretch: head up into it
+      }
+      applySwim(body, this.cam, this.pitch, { aimX: aim.x, aimY: aim.y, aimZ: aim.z, forward: true, sprint: true, jump: aim.y > me.y + 0.5 }, w, this.bot.food);
+    }
+    this.applyBody(body); this.bot.entity.pitch = this.pitch.angle;
+    return true;
   }
 
   /** Rotate the aim about us: yaw offset round the vertical, pitch offset up/down. */

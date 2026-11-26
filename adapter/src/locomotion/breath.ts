@@ -1,0 +1,247 @@
+/**
+ * Breath management: how much air the player has, where it can breathe, and when it must go.
+ *
+ * Layering (see docs/ARCHITECTURE.md "Breath"):
+ * - This module is perception + a reflex rule. It runs every tick inside locomotion, whatever
+ *   the current task, and never waits for a language model.
+ * - Higher layers (task planner / model, later) read `status()` to reason about underwater work
+ *   ("8 s of air, an air pocket 6 blocks west") and may tune a bounded `BreathPolicy` for a
+ *   mission (keep a bigger reserve, refill only partly, avoid the surface). They cannot disable
+ *   the reflex or push the reserve below a safety floor.
+ * - Air sources are found by a flood fill through the water we can actually swim, so the cost is
+ *   swim distance (round walls and roofs), not straight-line distance. Sources: open surface,
+ *   enclosed air pockets (caves, under roofs, shipwrecks), the inside of a door (the classic
+ *   placed-door pocket), and bubble columns (vanilla does not drain air while the eyes are in a
+ *   bubble column; not yet verified in-world here).
+ * Not implemented yet (needs item/placement skills): making a pocket by placing a door, drinking
+ * water breathing, equipping a turtle helmet. The policy and source kinds leave room for them.
+ */
+import { Vec3 } from 'vec3';
+import { isWaterAt } from './physics-fix.ts';
+import { blockKey, type World } from './sim.ts';
+
+export type AirKind = 'surface' | 'pocket' | 'door' | 'bubble_column';
+export interface AirSource {
+  kind: AirKind;
+  /** where to put the body (block centre, feet y) so the eyes are in breathable space */
+  stand: Vec3;
+  /** swim distance in blocks along the flood fill (axis steps: an overestimate on diagonals) */
+  distance: number;
+  /** estimated ticks to get there at a conservative swim speed */
+  ticks: number;
+  /** waypoints (block centres, feet y) from us to `stand` */
+  route: Vec3[];
+}
+
+export interface BreathPolicy {
+  /** ticks of air to keep in hand on arrival at the source (floor: MIN_RESERVE) */
+  reserveTicks: number;
+  /** oxygen level (0-20) to refill to before going back under (>= 8) */
+  refillTo: number;
+  /** source kinds the reflex may use; it always falls back to any source when out of options */
+  allowed: AirKind[];
+  /** flood-fill radius in blocks (bounded for cost) */
+  searchRadius: number;
+}
+export const MIN_RESERVE = 30; // 1.5 s: never cut it finer than this, whatever a mission asks
+export const DEFAULT_POLICY: BreathPolicy = { reserveTicks: 50, refillTo: 19, allowed: ['surface', 'pocket', 'door', 'bubble_column'], searchRadius: 28 };
+
+export interface BreathStatus {
+  oxygen: number; // 0-20 as the server reports it (15 ticks of air each)
+  ticksLeft: number; // Infinity under water breathing / conduit power
+  underwater: boolean; // eyes in water (and not in a bubble column)
+  protectedBy: string[];
+  sources: AirSource[]; // cheapest first (last search)
+  mode: 'free' | 'going_for_air' | 'refilling';
+  target: AirSource | null;
+}
+
+/**
+ * Conservative swim speeds for planning (blocks/tick). Physics (physics-fix.ts): sprint-swim
+ * ~0.196 level, ~0.3 rising with jump held; we budget slower for turns and corners.
+ */
+const PLAN_SPEED = 0.15; // horizontal / fallback
+const PLAN_RISE = 0.22;
+const PLAN_SINK = 0.18;
+function routeTicks(route: Vec3[]): number {
+  let t = 0;
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i - 1]!, b = route[i]!;
+    const dy = b.y - a.y;
+    t += dy > 0 ? dy / PLAN_RISE : dy < 0 ? -dy / PLAN_SINK : Math.hypot(b.x - a.x, b.z - a.z) / PLAN_SPEED;
+  }
+  return Math.ceil(t);
+}
+const STAND_EYE = 1.62;
+const MAX_NODES = 6000;
+
+export interface BreathInputs {
+  pos: Vec3; // feet
+  oxygen: number;
+  effects: string[]; // effect names currently active (registry names, e.g. 'WaterBreathing')
+  respiration: number; // helmet enchant level
+  world: World;
+}
+
+export function airTicksLeft(i: BreathInputs): { ticks: number; protectedBy: string[] } {
+  const prot = i.effects.filter((e) => e === 'WaterBreathing' || e === 'ConduitPower');
+  if (prot.length) return { ticks: Infinity, protectedBy: prot };
+  // Respiration r: each tick the air loss is skipped with probability r/(r+1)
+  return { ticks: i.oxygen * 15 * (i.respiration + 1), protectedBy: [] };
+}
+
+const isDoor = (name: string) => name.endsWith('_door');
+
+/** Is the block at feet+1.62 breathable for a body standing at this feet block? */
+function breathableAt(world: World, x: number, y: number, z: number): AirKind | null {
+  const eye = new Vec3(x + 0.5, y + STAND_EYE, z + 0.5);
+  const b = world.getBlock(eye.floored());
+  if (!b) return null;
+  if (b.name === 'bubble_column') return 'bubble_column';
+  if (isWaterAt(world as never, eye as never, 0)) return null;
+  if (isDoor(b.name)) return 'door';
+  if (b.boundingBox === 'block') return null;
+  // open to the sky (or at least two clear blocks up) reads as the surface; otherwise a pocket
+  for (let dy = 1; dy <= 2; dy++) {
+    const above = world.getBlock(eye.floored().offset(0, dy, 0));
+    if (!above || above.boundingBox === 'block') return 'pocket';
+  }
+  return 'surface';
+}
+
+function swimmable(world: World, x: number, y: number, z: number): boolean {
+  const b = world.getBlock(new Vec3(x, y, z));
+  if (!b || b.boundingBox === 'block') return false;
+  return isWaterAt(world as never, new Vec3(x + 0.5, y, z + 0.5) as never, 0) || b.name === 'bubble_column';
+}
+
+/**
+ * Flood fill from our block through swimmable water (6-connected, bounded) and collect every
+ * place where a body can hold its head in breathable space. Returns sources cheapest first.
+ */
+export function findAirSources(world: World, from: Vec3, radius = DEFAULT_POLICY.searchRadius): AirSource[] {
+  const sx = Math.floor(from.x), sy = Math.floor(from.y + 0.3), sz = Math.floor(from.z);
+  const key = blockKey;
+  const parent = new Map<number, number | null>();
+  const cell = new Map<number, [number, number, number]>();
+  const dist = new Map<number, number>();
+  const queue: Array<[number, number, number]> = [[sx, sy, sz]];
+  parent.set(key(sx, sy, sz), null); dist.set(key(sx, sy, sz), 0); cell.set(key(sx, sy, sz), [sx, sy, sz]);
+  const out: AirSource[] = [];
+  const seenKinds = new Map<AirKind, number>();
+  for (let qi = 0; qi < queue.length && qi < MAX_NODES; qi++) {
+    const [x, y, z] = queue[qi]!;
+    const k = key(x, y, z);
+    const d = dist.get(k)!;
+    const kind = breathableAt(world, x, y, z);
+    if (kind) {
+      // keep the few nearest of each kind; a planner can ask again from elsewhere
+      const n = seenKinds.get(kind) ?? 0;
+      if (n < 3) {
+        seenKinds.set(kind, n + 1);
+        const route = routeTo(parent, cell, k);
+        out.push({ kind, stand: new Vec3(x + 0.5, y, z + 0.5), distance: d, ticks: routeTicks(route), route });
+      }
+      continue; // don't search beyond a breathable spot through it
+    }
+    for (const [dx, dy, dz] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]] as const) {
+      const nx = x + dx, ny = y + dy, nz = z + dz;
+      if (Math.abs(nx - sx) > radius || Math.abs(ny - sy) > radius || Math.abs(nz - sz) > radius) continue;
+      const nk = key(nx, ny, nz);
+      if (parent.has(nk)) continue;
+      if (!swimmable(world, nx, ny, nz)) continue;
+      parent.set(nk, k); dist.set(nk, d + 1); cell.set(nk, [nx, ny, nz]);
+      queue.push([nx, ny, nz]);
+    }
+  }
+  // Open deep water: the bounded fill (~16 blocks in every direction) may not reach the top,
+  // so also look straight up the water column we're in.
+  if (!out.some((o) => o.route.every((p) => Math.floor(p.x) === sx && Math.floor(p.z) === sz))) {
+    const route: Vec3[] = [];
+    for (let y = sy; y <= sy + 64; y++) {
+      if (!swimmable(world, sx, y, sz)) break;
+      route.push(new Vec3(sx + 0.5, y, sz + 0.5));
+      const kind = breathableAt(world, sx, y, sz);
+      if (kind) { out.push({ kind, stand: route[route.length - 1]!.clone(), distance: y - sy, ticks: routeTicks(route), route }); break; }
+    }
+  }
+  return out.sort((a, b) => a.ticks - b.ticks);
+}
+
+function routeTo(parent: Map<number, number | null>, cell: Map<number, [number, number, number]>, k: number): Vec3[] {
+  const pts: Vec3[] = [];
+  for (let c: number | null | undefined = k; c !== null && c !== undefined; c = parent.get(c)) {
+    const [x, y, z] = cell.get(c)!;
+    pts.push(new Vec3(x + 0.5, y, z + 0.5));
+  }
+  return pts.reverse();
+}
+
+/** Clamp a mission's policy request to safe bounds. */
+export function sanitizePolicy(p: Partial<BreathPolicy>, base: BreathPolicy = DEFAULT_POLICY): BreathPolicy {
+  const allowed = (p.allowed ?? base.allowed).filter((k): k is AirKind => ['surface', 'pocket', 'door', 'bubble_column'].includes(k));
+  return {
+    reserveTicks: Math.max(MIN_RESERVE, Math.min(200, Math.round(p.reserveTicks ?? base.reserveTicks))),
+    refillTo: Math.max(8, Math.min(20, Math.round(p.refillTo ?? base.refillTo))),
+    allowed: allowed.length ? allowed : base.allowed,
+    searchRadius: Math.max(8, Math.min(40, Math.round(p.searchRadius ?? base.searchRadius))),
+  };
+}
+
+/**
+ * The reflex rule. Call every tick; it searches for air only when it matters (submerged and
+ * below full air), at most every few ticks. `decide` tells the controller whether breath takes
+ * over this tick and where to go.
+ */
+export class Breath {
+  policy: BreathPolicy = { ...DEFAULT_POLICY };
+  private last: BreathStatus = { oxygen: 20, ticksLeft: 300, underwater: false, protectedBy: [], sources: [], mode: 'free', target: null };
+  private lastSearchTick = -1e9;
+  private lastAir: Vec3 | null = null;
+
+  setPolicy(p: Partial<BreathPolicy>): BreathPolicy { this.policy = sanitizePolicy(p, this.policy); return this.policy; }
+  resetPolicy(): void { this.policy = { ...DEFAULT_POLICY }; }
+  status(): BreathStatus { return this.last; }
+
+  /** Ticks of air needed to reach `s` with the reserve in hand (25% slack on the estimate). */
+  needed(s: AirSource): number { return Math.ceil(s.ticks * 1.25) + this.policy.reserveTicks; }
+
+  decide(i: BreathInputs, tick: number): BreathStatus {
+    const { ticks, protectedBy } = airTicksLeft(i);
+    const eyeBlock = i.world.getBlock(i.pos.offset(0, STAND_EYE, 0).floored());
+    const inBubbles = eyeBlock?.name === 'bubble_column';
+    const underwater = !inBubbles && isWaterAt(i.world as never, i.pos as never, STAND_EYE);
+    const prev = this.last;
+    if (!underwater) this.lastAir = i.pos.clone();
+    let mode = prev.mode;
+    let target = prev.target;
+    let sources = prev.sources;
+    const searchEvery = mode === 'free' ? 10 : 6;
+    if (underwater && ticks !== Infinity && i.oxygen < 20 && tick - this.lastSearchTick >= searchEvery) {
+      sources = findAirSources(i.world, i.pos, this.policy.searchRadius);
+      this.lastSearchTick = tick;
+      if (!sources.length && this.lastAir) {
+        // nothing in range: head back to where we last breathed (straight-line estimate)
+        const d = this.lastAir.distanceTo(i.pos);
+        sources = [{ kind: 'surface', stand: this.lastAir.clone(), distance: d, ticks: Math.ceil(d / PLAN_SPEED), route: [this.lastAir.clone()] }];
+      }
+    }
+    const usable = sources.filter((s) => this.policy.allowed.includes(s.kind));
+    const pick = (usable.length ? usable : sources)[0] ?? null;
+    if (mode === 'free') {
+      if (underwater && pick && ticks <= this.needed(pick)) { mode = 'going_for_air'; target = pick; }
+      else if (underwater && !pick && ticks <= this.policy.reserveTicks * 2) { mode = 'going_for_air'; target = null; } // blind: straight up
+    } else if (mode === 'going_for_air') {
+      if (!underwater) mode = 'refilling';
+      else if (pick && target && pick.ticks < target.ticks - 15) target = pick; // something closer turned up
+      else if (pick && !target) target = pick;
+    }
+    if (mode === 'refilling') {
+      if (underwater) mode = 'going_for_air'; // slipped back under before full
+      else if (i.oxygen >= this.policy.refillTo) { mode = 'free'; target = null; }
+    }
+    if (ticks === Infinity) { mode = 'free'; target = null; }
+    this.last = { oxygen: i.oxygen, ticksLeft: ticks, underwater, protectedBy, sources, mode, target };
+    return this.last;
+  }
+}
