@@ -60,6 +60,7 @@ export interface LocoStats {
 
 const TICK_BUDGET_PLAN_MS = 6;
 const TICK_BUDGET_PLAN_IDLE_MS = 18;
+const CLIMBABLE = new Set(['ladder', 'vine', 'weeping_vines', 'twisting_vines', 'cave_vines', 'scaffolding']);
 const DECISION_BUDGET_MS = 5;
 const LOOKAHEADS = [18, 14, 10, 7, 5, 4, 3, 2, 1, 0];
 /** Point to steer at: `lead` as seen from (x, z), rotated by `steer` rad, at most 5 blocks out. */
@@ -510,7 +511,8 @@ export class Locomotion extends EventEmitter {
     this.sim.reset();
     const e = this.bot.entity;
     this.lastPos = e.position.clone();
-    this.airPeakY = e.onGround || this.ent.isInWater ? e.position.y : Math.max(this.airPeakY, e.position.y);
+    // ladders cap the fall speed and reset fall distance, like water and ground
+    this.airPeakY = e.onGround || this.ent.isInWater || this.onClimbable() ? e.position.y : Math.max(this.airPeakY, e.position.y);
     // breath is a reflex: it outranks whatever we were asked to do, and works with no task at all
     if (this.breathTick()) return;
     const it = this.intent;
@@ -705,8 +707,43 @@ export class Locomotion extends EventEmitter {
 
   // ---- execution --------------------------------------------------------------------------
 
+  private onClimbable(): boolean {
+    const b = this.bot.blockAt(this.bot.entity.position.floored());
+    return !!b && CLIMBABLE.has(b.name);
+  }
+
+  /**
+   * Ladder segments (path nodes stacked in one column). Decisions score horizontal progress, which
+   * a climb doesn't have, so drive them directly like a player: going up, push toward where the
+   * climb exits (into the wall the ladder hangs on) and hold jump; going down, stay centred and let
+   * go, sliding at ladder speed. Returns false when not on a ladder segment.
+   */
+  private ladderTick(plan: Plan): boolean {
+    const e = this.bot.entity;
+    if (!this.onClimbable() && !(this.bot.blockAt(e.position.offset(0, -0.2, 0).floored())?.name === 'ladder' && !e.onGround)) return false;
+    const path = plan.path;
+    const i0 = Math.max(0, this.cursor);
+    const col = path[i0]!;
+    let j = i0;
+    while (j + 1 < path.length && path[j + 1]!.x === col.x && path[j + 1]!.z === col.z) j++;
+    if (j === i0) return false; // the next step leaves the column: normal execution
+    const up = path[j]!.y > col.y;
+    const exit = path[Math.min(path.length - 1, j + 1)]!;
+    const body = this.liveBody();
+    const aim = up && (exit.x !== col.x || exit.z !== col.z) ? exit : col;
+    const drive: Drive = { aimX: aim.cx, aimZ: aim.cz, sprint: false, jump: up ? 'hold' : 'never', lookYaw: null };
+    applyDrive(body, this.cam, drive, this.sim.world, this.bot.food);
+    if (up) { body.control.forward = true; body.control.jump = true; }
+    body.control.sneak = false;
+    this.applyBody(body);
+    this.applyPitch(up ? 0.5 : -0.6); // look up the ladder climbing, down it descending
+    this.decision = null;
+    return true;
+  }
+
   private executePath(goal: Vec3): void {
     const plan = this.plan!;
+    if (this.ladderTick(plan)) return;
     const t0 = performance.now();
     const d = this.decision;
     const me = this.bot.entity.position;

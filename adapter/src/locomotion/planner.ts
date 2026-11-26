@@ -55,7 +55,8 @@ class CachedMovements extends Movements {
   override getLandingBlock(node: { x: number; y: number; z: number }, dir: { x: number; z: number }) {
     const self = this as unknown as { getBlock(p: unknown, dx: number, dy: number, dz: number): { position?: { y: number }; liquid: boolean; safe: boolean; physical: boolean; name?: string }; maxDropDown: number };
     // pathfinder asks for every direction before checking there is a drop at all: no floor gap, no scan
-    if (self.getBlock(node, dir.x, -1, dir.z).physical) return null as never;
+    const under = self.getBlock(node, dir.x, -1, dir.z) as { physical: boolean; climbable?: boolean };
+    if (under.physical && !under.climbable) return null as never; // a ladder below is a way down
     let land = self.getBlock(node, dir.x, -2, dir.z);
     // solid ground: at most maxDropDown (no fall damage); water: as far down as a dive is safe
     const floorY = node.y - MAX_DIVE - 1;
