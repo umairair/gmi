@@ -16,7 +16,7 @@ import type { Bot } from 'mineflayer';
 import type { Entity } from 'prismarine-entity';
 import { Vec3 } from 'vec3';
 import { DEG, distToSegmentXZ, keysFor, pitchTo, springStepLinear, wrap, yawTo, canSprintWithFood, type Spring } from './motion.ts';
-import { Planner, fallSpeedAfter, goals, type PathNode, type PlanResult } from './planner.ts';
+import { Planner, fallSpeedAfter, goals, isHandOpenable, type PathNode, type PlanResult } from './planner.ts';
 import { applyCoast, applyDrive, applySwim, Simulator, STAND_EYE, stateWorld, type Body, type Drive, type JumpMode, type World, type BlockLike, type SwimDrive } from './sim.ts';
 import { fixSprintPacket, isWaterAt, patchSwimming } from './physics-fix.ts';
 import { Breath, type BreathStatus } from './breath.ts';
@@ -94,6 +94,7 @@ export class Locomotion extends EventEmitter {
   private pendingPlanFor: Vec3 | null = null;
   private pendingFrom: Vec3 | null = null; // where the search started (feet)
   private retryAtTick = -1; // follow: replan after an unreachable moment
+  private doorReadyTick = 0; // don't re-click a door while the server's update is in flight
   private targetHist: Array<{ t: number; p: Vec3 }> = [];
   private pace: Pace = 'sprintJump';
   private paceHoldUntil = 0;
@@ -464,6 +465,38 @@ export class Locomotion extends EventEmitter {
   // ---- the tick ---------------------------------------------------------------------------
 
   /** Fail-safe wrapper: a controller bug must release the keys, not crash the bot or keep running. */
+  /**
+   * Open a closed wooden door or gate on the next few path nodes once it's within reach, like a
+   * player clicking it on the way through. The camera is left alone (it already looks down the
+   * path), so the controller stays the only camera writer.
+   */
+  private doorTick(): void {
+    const path = this.plan?.path;
+    if (!path || this.tick < this.doorReadyTick) return;
+    const eye = this.bot.entity.position.offset(0, STAND_EYE, 0);
+    for (let i = Math.max(0, this.cursor); i < Math.min(path.length, this.cursor + 4); i++) {
+      const n = path[i]!;
+      for (const dy of [0, 1]) {
+        const b = this.bot.blockAt(new Vec3(n.x, n.y + dy, n.z));
+        if (!b || !isHandOpenable(b.name) || (b.getProperties() as { open?: boolean }).open) continue;
+        if (eye.distanceTo(b.position.offset(0.5, 0.5, 0.5)) > 3.2) continue;
+        this.useBlock(b);
+        this.doorReadyTick = this.tick + 8;
+        this.emit('door', { pos: [b.position.x, b.position.y, b.position.z], name: b.name });
+        return;
+      }
+    }
+  }
+
+  /** Right-click a block without mineflayer's built-in lookAt (which would snap our camera). */
+  private useBlock(b: NonNullable<ReturnType<Bot['blockAt']>>): void {
+    const bot = this.bot as unknown as { lookAt: Bot['lookAt'] };
+    const lookAt = bot.lookAt;
+    bot.lookAt = (async () => {}) as Bot['lookAt'];
+    this.bot.swingArm('right');
+    void this.bot.activateBlock(b).catch(() => {}).finally(() => { bot.lookAt = lookAt; });
+  }
+
   private onTick(): void {
     try { this.tickInner(); } catch (err) {
       this.emit('error_tick', { message: (err as Error).message });
@@ -504,6 +537,8 @@ export class Locomotion extends EventEmitter {
         if (partial && partial.length >= 6) this.adoptPartial(partial);
       }
     }
+
+    this.doorTick();
 
     const me = this.bot.entity.position;
     const goal = this.goalPoint();

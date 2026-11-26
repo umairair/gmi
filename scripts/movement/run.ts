@@ -149,7 +149,18 @@ function undergroundScenarios(): Scenario[] {
         const mode: Leg['mode'] = lane === 'door' || lane === 'ladder' ? 'walk' : 'sprint';
         const legs: Leg[] = [...L.waypoints, L.goal].map((w) => ({ to: v(a, w), mode }));
         legs.push({ to: v(a, L.goal), mode: 'pause', ticks: 60 });
-        return followRun(c, a, { legs, drive: () => {} });
+        if (lane !== 'door') return followRun(c, a, { legs, drive: () => {} });
+        // stock pathfinder can't open doors: walk the straight corridor and click doors on the way
+        let readyAt = 0, t = 0;
+        const openAhead = () => {
+          if (++t < readyAt) return;
+          const p = c.tester.entity.position;
+          for (let dx = 0; dx <= 2; dx++) {
+            const b = c.tester.blockAt(p.offset(dx, 0, 0).floored());
+            if (b && b.name.endsWith('_door') && !(b.getProperties() as { open?: boolean }).open) { void c.tester.activateBlock(b).catch(() => {}); readyAt = t + 10; return; }
+          }
+        };
+        return followRun(c, a, { legs, onTick: openAhead });
       },
     });
   }
@@ -408,7 +419,7 @@ SCENARIOS.push(...undergroundScenarios());
 // ---- tester routes for follow scenarios ----------------------------------------------------
 
 interface Leg { to: Vec3; mode: 'walk' | 'sprint' | 'sprintJump' | 'pause' | 'swim'; ticks?: number }
-interface Route { legs: Leg[]; drive?: (tester: Bot) => void }
+interface Route { legs: Leg[]; drive?: (tester: Bot) => void; onTick?: () => void }
 
 function fieldRoute(a: Arena): Route {
   const P = (x: number, z: number) => v(a, [x, 1, z]);
@@ -516,6 +527,7 @@ async function followRun(c: Ctx, _a: Arena, route: Route) {
   const { goals } = pathfinderPkg;
   let pfGoalSet = -1;
   const onTick = () => {
+    route.onTick?.();
     const p = tester.entity.position;
     testerSpeeds.push(Math.hypot(p.x - lastT.x, p.z - lastT.z) * 20);
     lastT = p.clone();

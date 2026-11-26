@@ -98,6 +98,9 @@ class CachedMovements extends Movements {
       const raw = super.getBlock(pos as never, dx, dy, dz) as { name?: string; physical: boolean; safe: boolean };
       // hurts to stand on or touch: neither a floor nor a passage (stock treats cactus as a floor)
       if (raw.name && STAND_HURT.has(raw.name)) { raw.physical = false; raw.safe = false; }
+      // a wooden door or gate is a passage, not a wall: the controller opens it on the way (stock
+      // only opens gates, and only when canOpenDoors, which upstream disables as unreliable)
+      else if (isHandOpenable(raw.name)) { raw.physical = false; raw.safe = true; }
       b = raw; this.cache.set(k, b);
     }
     return b as ReturnType<InstanceType<typeof Movements>['getBlock']>;
@@ -112,6 +115,10 @@ export function fallSpeedAfter(h: number): number {
   while (fallen < h) { v = (v + 0.08) * 0.98; fallen += v; }
   return v;
 }
+
+/** Doors and gates a player opens by hand (iron ones need redstone). */
+export const isHandOpenable = (name: string | undefined): boolean =>
+  !!name && ((name.endsWith('_door') && name !== 'iron_door') || name.endsWith('_fence_gate'));
 
 const STAND_HURT = new Set(['cactus', 'magma_block', 'campfire', 'soul_campfire', 'sweet_berry_bush', 'pointed_dripstone']);
 
