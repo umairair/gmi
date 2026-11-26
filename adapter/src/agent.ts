@@ -110,7 +110,11 @@ export function createAgent(opts: AgentOptions): AgentBot {
     if (intent) handle(username, intent);
   });
 
-  bot.on('kicked', (reason) => log('kicked', { reason: typeof reason === 'string' ? reason : JSON.stringify(reason) }));
+  bot.on('kicked', (reason) => {
+    const text = typeof reason === 'string' ? reason : JSON.stringify(reason);
+    log('kicked', { reason: text });
+    if (text.includes('duplicate_login')) console.error(`${opts.username} was disconnected because another copy of the bot logged in with the same name (only one "npm run bot" at a time).`);
+  });
   bot.on('error', (err) => log('error', { message: err.message }));
   bot.on('end', (reason) => log('end', { reason }));
   return bot;
