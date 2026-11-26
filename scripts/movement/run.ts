@@ -173,6 +173,30 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    // long cross-country route over the seeded terrain: planning latency matters here
+    name: 'natural_long', arena: '', timeoutS: 90,
+    async setup(c) {
+      await c.cmd(`spreadplayers 76 8 0 1 false ${c.agent.username}`);
+      await settle(c.agent);
+    },
+    async run(c) {
+      let state = 'moving';
+      c.mover.once('arrived', () => { state = 'arrived'; });
+      c.mover.once('failed', (r: string) => { state = `failed:${r}`; });
+      const goal = new Vec3(-24.5, c.agent.entity.position.y, 70.5);
+      c.mover.goTo(goal, { range: 1.5, xz: true });
+      return {
+        done: () => state !== 'moving',
+        evaluate: (s) => {
+          const end = s.at(-1)!;
+          const d = Math.hypot(end.x - goal.x, end.z - goal.z);
+          const firstMove = s.findIndex((x, i) => i > 0 && Math.hypot(x.x - s[0]!.x, x.z - s[0]!.z) > 0.3);
+          return { pass: state === 'arrived' && d <= 2.5, reason: state, extra: { endDist: +d.toFixed(2), firstMoveTicks: firstMove } };
+        },
+      };
+    },
+  },
+  {
     name: 'natural', arena: '', timeoutS: 60,
     async setup(c) {
       await c.cmd(`spreadplayers 64 7 0 1 false ${c.tester.username}`);
@@ -342,7 +366,7 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
   if (sc.setup) await sc.setup(c, a);
   const events: Array<{ t: number; ev: string; data?: unknown }> = [];
   const rec = startRecording(c.agent);
-  const evNames = ['plan', 'plan_start', 'stuck', 'failed', 'arrived', 'decision', 'block_changed', 'rubber_band', 'forced', 'guard', 'mode'];
+  const evNames = ['plan', 'plan_start', 'stuck', 'failed', 'arrived', 'decision', 'block_changed', 'rubber_band', 'forced', 'guard', 'mode', 'plan_partial', 'error_tick'];
   if (c.mover instanceof Locomotion && process.env.LOCO_TRACE) c.mover.trace = [];
   const handlers = evNames.map((ev) => { const h = (data?: unknown) => { events.push({ t: rec.samples.length, ev, data }); rec.mark(ev, data as Record<string, unknown>); }; c.mover.on(ev, h); return [ev, h] as const; });
   const hp0 = c.agent.health;

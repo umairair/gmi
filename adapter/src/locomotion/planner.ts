@@ -48,10 +48,20 @@ class CachedMovements extends Movements {
     if (!pos) return super.getBlock(pos as never, dx, dy, dz);
     const k = `${pos.x + dx},${pos.y + dy},${pos.z + dz}`;
     let b = this.cache.get(k);
-    if (b === undefined) { b = super.getBlock(pos as never, dx, dy, dz); this.cache.set(k, b); }
+    if (b === undefined) {
+      const raw = super.getBlock(pos as never, dx, dy, dz) as { name?: string; physical: boolean; safe: boolean };
+      // hurts to stand on or touch: neither a floor nor a passage (stock treats cactus as a floor)
+      if (raw.name && STAND_HURT.has(raw.name)) { raw.physical = false; raw.safe = false; }
+      b = raw; this.cache.set(k, b);
+    }
     return b as ReturnType<InstanceType<typeof Movements>['getBlock']>;
   }
 }
+
+const STAND_HURT = new Set(['cactus', 'magma_block', 'campfire', 'soul_campfire', 'sweet_berry_bush', 'pointed_dripstone']);
+
+/** Blocks that hurt, slow or trap a player standing in or against them. */
+export const CONTACT_HAZARDS = ['cactus', 'sweet_berry_bush', 'magma_block', 'powder_snow', 'wither_rose', 'campfire', 'soul_campfire', 'soul_fire', 'pointed_dripstone'];
 
 export function createMovements(bot: Bot) {
   const m = new CachedMovements(bot);
@@ -66,6 +76,21 @@ export function createMovements(bot: Bot) {
   m.infiniteLiquidDropdownDistance = false;
   (m as unknown as { liquidCost: number }).liquidCost = 3; // prefer staying dry; swimming is slow
   m.allowEntityDetection = true;
+  // stock avoid-list is fire, cobweb, lava; these also hurt on contact or trap you
+  const reg = bot.registry.blocksByName;
+  for (const name of CONTACT_HAZARDS) if (reg[name]) m.blocksToAvoid.add(reg[name]!.id);
+  // brushing past a cactus or berry bush hurts too: make standing next to one expensive
+  const hurtIds = new Set(['cactus', 'sweet_berry_bush'].map((n) => reg[n]?.id).filter((v): v is number => v !== undefined));
+  m.exclusionAreasStep.push((block: { position: { x: number; y: number; z: number } }) => {
+    const p = block.position;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      for (const dy of [0, 1]) {
+        const b = m.getBlock(p as never, dx, dy, dz) as { type?: number } | null; // cached per search
+        if (b && b.type !== undefined && hurtIds.has(b.type)) return 25;
+      }
+    }
+    return 0;
+  });
   return m;
 }
 
@@ -74,6 +99,7 @@ export class Planner {
   private req: PlanRequest | null = null;
   private computeMs = 0;
   private startedAt = 0;
+  private partial: PathNode[] | null = null;
   readonly movements: ReturnType<typeof createMovements>;
 
   constructor(private bot: Bot) {
@@ -96,10 +122,15 @@ export class Planner {
     this.ctx = new AStar(startMove, this.movements, req.goal, req.timeoutMs ?? 2500, 10, -1);
     this.req = req;
     this.computeMs = 0;
+    this.partial = null;
     this.startedAt = performance.now();
   }
 
-  cancel(): void { this.ctx = null; this.req = null; }
+  cancel(): void { this.ctx = null; this.req = null; this.partial = null; }
+
+  /** Best path found so far by an unfinished search (towards the node closest to the goal). */
+  peek(): PathNode[] | null { return this.ctx ? this.partial : null; }
+  get elapsedMs(): number { return this.ctx ? performance.now() - this.startedAt : 0; }
 
   /** Run up to `budgetMs` of search. Returns a result once finished, otherwise null. */
   step(budgetMs: number): PlanResult | null {
@@ -108,7 +139,7 @@ export class Planner {
     const s = performance.now();
     const r = this.ctx.compute();
     this.computeMs += performance.now() - s;
-    if (r.status === 'partial') return null;
+    if (r.status === 'partial') { this.partial = r.path.map((n) => ({ x: n.x, y: n.y, z: n.z, cx: n.x + 0.5, cz: n.z + 0.5, parkour: n.parkour })); return null; }
     const result: PlanResult = {
       status: r.status as PlanStatus,
       path: r.path.map((n) => ({ x: n.x, y: n.y, z: n.z, cx: n.x + 0.5, cz: n.z + 0.5, parkour: n.parkour })),
@@ -119,6 +150,7 @@ export class Planner {
     };
     this.ctx = null;
     this.req = null;
+    this.partial = null;
     return result;
   }
 }

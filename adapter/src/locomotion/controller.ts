@@ -61,6 +61,7 @@ const TICK_BUDGET_PLAN_IDLE_MS = 18;
 const DECISION_BUDGET_MS = 5;
 const LOOKAHEADS = [18, 14, 10, 7, 5, 4, 3, 2, 1, 0];
 
+const CONTACT_HURT = new Set(['cactus', 'sweet_berry_bush', 'fire', 'soul_fire', 'lava', 'campfire', 'soul_campfire', 'wither_rose', 'powder_snow']);
 const HAZARD_NAMES = new Set(['lava', 'fire', 'soul_fire', 'magma_block', 'cactus', 'sweet_berry_bush', 'powder_snow', 'wither_rose', 'campfire', 'soul_campfire']);
 
 export class Locomotion extends EventEmitter {
@@ -88,6 +89,8 @@ export class Locomotion extends EventEmitter {
   private partialStalls = 0;
   private pushTicks = 0;
   private guardTicks = 0;
+  private stuckReplans = 0; // 'stuck' replans since we last got meaningfully closer to the goal
+  private bestStuckGoalDist = Infinity;
   private direct: boolean | null = null; // follow: straight pursuit is currently safe
   private airPeakY = 0; // highest point of the current airborne phase (live) // final-approach ticks spent pressed against something
   private enabled = true;
@@ -207,6 +210,8 @@ export class Locomotion extends EventEmitter {
     this.bestGoalDist = Infinity;
     this.partialStalls = 0;
     this.pushTicks = 0;
+    this.stuckReplans = 0;
+    this.bestStuckGoalDist = Infinity;
     this.stuckLevel = 0;
     this.bestRemaining = Infinity;
     this.lastProgressTick = this.tick;
@@ -253,6 +258,19 @@ export class Locomotion extends EventEmitter {
     this.decision = null;
     this.bestRemaining = Infinity;
     if (r.status === 'success') this.failCount = 0;
+  }
+
+  private adoptPartial(path: PathNode[]): void {
+    const world = this.sim.world;
+    // drop the last few nodes: the frontier of an unfinished search is the least trustworthy part
+    const p = path.slice(0, path.length - 3);
+    this.plan = {
+      path: p, careful: p.map((n) => this.isCareful(world, n)), narrow: p.map((n, i) => this.isNarrow(world, n, p[i + 1] ?? p[i - 1] ?? n)),
+      goalKey: this.planner.pendingKey ?? '', status: 'timeout', goalAt: this.pendingPlanFor ?? this.goalPoint(),
+    };
+    this.cursor = this.closestCursor(p);
+    this.decision = null;
+    this.emit('plan_partial', { nodes: p.length });
   }
 
   /** Where are we along a freshly planned path? Index of the last node already behind us. */
@@ -353,7 +371,15 @@ export class Locomotion extends EventEmitter {
 
   // ---- the tick ---------------------------------------------------------------------------
 
+  /** Fail-safe wrapper: a controller bug must release the keys, not crash the bot or keep running. */
   private onTick(): void {
+    try { this.tickInner(); } catch (err) {
+      this.emit('error_tick', { message: (err as Error).message });
+      try { this.fail('internal_error'); } catch { this.releaseKeys(); }
+    }
+  }
+
+  private tickInner(): void {
     if (!this.enabled || !this.bot.entity) return;
     this.tick++;
     this.sim.reset();
@@ -377,6 +403,12 @@ export class Locomotion extends EventEmitter {
       const r = this.planner.step(moving ? TICK_BUDGET_PLAN_MS : TICK_BUDGET_PLAN_IDLE_MS);
       if (r) this.acceptPlan(r);
       if (!this.intent) return; // failed
+      // A long search: set off along the best partial route instead of standing still; the full
+      // plan replaces it seamlessly when it lands.
+      if (!r && !this.plan && this.planner.elapsedMs > 200) {
+        const partial = this.planner.peek();
+        if (partial && partial.length >= 6) this.adoptPartial(partial);
+      }
     }
 
     const me = this.bot.entity.position;
@@ -440,6 +472,7 @@ export class Locomotion extends EventEmitter {
       return;
     }
     this.checkStuck();
+    if (!this.intent) return; // gave up
     this.pace = this.choosePace(dist);
     this.executePath(goal);
   }
@@ -582,6 +615,8 @@ export class Locomotion extends EventEmitter {
         if (t >= hold && dec.fallback) Object.assign(b.control, { forward: false, sprint: false, jump: false });
         this.sim.step(b);
         if (b.isInLava) return true;
+        // contact is only urgent soon; later contact is the next decision's job
+        if (t < 6 && this.touchesHazard(this.sim.world, b.pos, 0.42)) return true;
         if (!b.onGround && !b.isInWater) peak = Math.max(peak, b.pos.y);
         else if (b.onGround) { if (peak - b.pos.y > 3.0) return true; peak = b.pos.y; }
       }
@@ -589,6 +624,18 @@ export class Locomotion extends EventEmitter {
     };
     if (!danger(body.control, 3)) return;
     const none = { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false };
+    // first choice: walk to the centre of the path node we're on (the planned, safe spot)
+    const here = this.plan?.path[Math.max(0, this.cursor)];
+    const me = this.bot.entity.position;
+    if (here && Math.hypot(me.x - here.cx, me.z - here.cz) > 0.15) {
+      const center = this.sim.body();
+      const cam: Spring = { ...this.cam };
+      applyDrive(center, cam, { aimX: here.cx, aimZ: here.cz, sprint: false, jump: 'never', lookYaw: null }, this.sim.world, this.bot.food);
+      if (!danger(center.control, 4)) {
+        Object.assign(body.control, center.control); body.yaw = center.yaw; this.cam.angle = cam.angle; this.cam.vel = cam.vel;
+        this.guardTicks++; this.decision = null; this.emit('guard', { chosen: 'recenter' }); return;
+      }
+    }
     const options = [none, { ...none, back: true }, { ...none, back: true, sneak: true }];
     for (const o of options) {
       if (!danger(o, 16)) { Object.assign(body.control, o); this.guardTicks++; this.decision = null; this.emit('guard', { chosen: o.back ? 'back' : 'release' }); return; }
@@ -828,6 +875,7 @@ export class Locomotion extends EventEmitter {
       this.sim.step(body);
       predicted.push(body.pos.clone());
       if (body.isInLava) return this.simFail('lava', t);
+      if (this.touchesHazard(world, body.pos)) return this.simFail('hazard_contact', t);
       if (!body.onGround && !body.isInWater) peakY = Math.max(peakY, body.pos.y);
       else { if (body.onGround && peakY - body.pos.y > 3.0) return this.simFail('fall_damage', t); peakY = body.pos.y; }
       if (body.isCollidedHorizontally && !body.isInWater) { collisions++; if (collisions > 1) return this.simFail('collide', t); }
@@ -851,6 +899,18 @@ export class Locomotion extends EventEmitter {
       }
     }
     return null;
+  }
+
+  /** Would a hitbox at `pos` (slightly inflated) touch a block that hurts on contact? */
+  private touchesHazard(world: World, pos: Vec3, r = 0.45): boolean {
+    // measured: vanilla cactus damage landed with a 0.1-0.2 block gap, so margins are generous;
+    // planning sims use 0.45 (prefer distance), the live guard 0.42 (node centres beside a cactus pass)
+    for (const dy of [-0.15, 0.01, 1.0]) for (const [ox, oz] of [[-r, -r], [r, -r], [-r, r], [r, r], [0, 0]] as const) {
+      const b = world.getBlock(new Vec3(pos.x + ox, pos.y + dy, pos.z + oz));
+      if (b && CONTACT_HURT.has(b.name)) return true;
+    }
+    const below = world.getBlock(new Vec3(pos.x, pos.y - 0.2, pos.z));
+    return !!below && below.name === 'magma_block';
   }
 
   private simFail(why: string, t: number): null { this.lastSimFail = `${why}@${t}`; return null; }
@@ -939,6 +999,8 @@ export class Locomotion extends EventEmitter {
 
   private checkStuck(): void {
     const remaining = this.remainingLength(this.cursor + 1);
+    const gd = this.intent ? this.goalPoint().distanceTo(this.bot.entity.position) : 0;
+    if (gd < this.bestStuckGoalDist - 2) { this.bestStuckGoalDist = gd; this.stuckReplans = 0; }
     if (remaining < this.bestRemaining - 0.3) { this.bestRemaining = remaining; this.lastProgressTick = this.tick; this.stuckLevel = 0; return; }
     const stalled = this.tick - this.lastProgressTick;
     if (stalled > 30 && this.stuckLevel === 0) {
@@ -948,6 +1010,8 @@ export class Locomotion extends EventEmitter {
     } else if (stalled > 60 && this.stuckLevel === 1) {
       this.stuckLevel = 2; this.stats.stuckRecoveries++;
       this.emit('stuck', { level: 2 });
+      // replanning resets the progress clock, so count replans that didn't help
+      if (++this.stuckReplans >= 3) return this.fail('stuck');
       this.requestReplan('stuck');
     } else if (stalled > 140) {
       this.fail('stuck');
