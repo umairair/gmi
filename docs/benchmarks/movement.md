@@ -1,0 +1,80 @@
+# Movement benchmarks
+
+Proxies for "moves like an experienced player", measured in reproducible arenas on the local
+1.21.11 server (`npm run movement`). Raw per-tick traces stay in `artifacts/movement/` (gitignored);
+summaries are committed in `bench/movement/`. Report: `npx tsx scripts/movement/report.ts <summary>`.
+
+Reference speeds (vanilla mechanics, flat ground): walk 4.3 b/s, sprint 5.6 b/s, continuous
+sprint-jumping ~7.1 b/s. No recorded human run yet: `npm run record-human` exists for the founder.
+
+## Metric definitions
+- progress b/s: straight-line start-to-end distance / time (route-shape bound in corridor/natural).
+- stops: >= 3 ticks under 0.5 b/s before arrival. collision ticks: ticks pressed against a block.
+- sprint-jump %: ticks at >= 6.3 b/s. cam yaw p95: per-tick change of the yaw the *server* received.
+- head-vs-travel: angle between the server-visible head yaw and the direction of travel (p50).
+- tick ms: time spent in physicsTick listeners (all plugins + controller) per 50 ms tick.
+- follow gap: horizontal distance to the moving tester; lag-stop: ticks idle while it moved away.
+
+## 2026-11-26 — new controller vs stock mineflayer-pathfinder
+Run `2026-11-26T09-03-38-415Z-full2` at commit `edce73b`, darwin-arm64, Node v24.13.0, Minecraft 1.21.11. Medians over repetitions.
+
+| scenario | impl | pass | time s | progress b/s | stops | collision ticks | sprint-jump % | cam yaw p95 deg/t | head-vs-travel p50 deg | tick ms p95 | hp lost | notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| flat | ours | 2/2 | 13 | 6.7 | 0 | 0 | 84 | 0 | 0 | 2.7 | 0 |  |
+| flat | baseline | 2/2 | 16.1 | 5.4 | 0 | 0 | 0 | 0 | 0 | 0.8 | 0 |  |
+| turnaround | ours | 2/2 | 13.6 | 6.4 | 0 | 0 | 78 | 2.0 | 0.3 | 2.4 | 0 |  |
+| turnaround | baseline | 2/2 | 16.1 | 5.4 | 0 | 0 | 0 | 8.6 | 0 | 0.7 | 0 |  |
+| diagonal | ours | 2/2 | 11.1 | 6.6 | 0 | 0 | 79 | 0 | 0 | 3.6 | 0 |  |
+| diagonal | baseline | 2/2 | 13.7 | 5.4 | 0 | 0 | 0 | 0 | 0 | 1.0 | 0 |  |
+| corridor | ours | 2/2 | 19.1 | 2.4 | 0 | 4 | 53 | 7.3 | 1.3 | 4.6 | 0 |  |
+| corridor | baseline | 2/2 | 22.6 | 2.0 | 0 | 15 | 0 | 8.6 | 0 | 0.8 | 0 |  |
+| forest | ours | 2/2 | 13.6 | 6.8 | 0 | 1 | 83 | 0.7 | 0.2 | 3.6 | 0 |  |
+| forest | baseline | 2/2 | 17.1 | 5.4 | 0 | 3 | 0 | 8.6 | 0 | 0.8 | 0 |  |
+| hills | ours | 2/2 | 16.9 | 5.2 | 0 | 3 | 28.0 | 0 | 0 | 5.4 | 0 |  |
+| hills | baseline | 2/2 | 20.7 | 4.3 | 0 | 22 | 6 | 8.6 | 0 | 1.0 | 0 |  |
+| obstacles | ours | 2/2 | 17.1 | 5.3 | 0 | 10 | 38 | 4.0 | 1.0 | 5.9 | 0 |  |
+| obstacles | baseline | 2/2 | 20.1 | 4.5 | 0 | 15 | 1 | 8.6 | 0.9 | 1.0 | 0 |  |
+| water | ours | 2/2 | 10.9 | 4.3 | 1 | 9 | 38 | 1.4 | 1.2 | 6.6 | 0 |  |
+| water | baseline | 2/2 | 13.6 | 3.6 | 1 | 3 | 0 | 8.6 | 0.3 | 1.5 | 0 |  |
+| gaps | ours | 2/2 | 9.2 | 6.5 | 0 | 0 | 72 | 0 | 0 | 2.2 | 0 |  |
+| gaps | baseline | 2/2 | 10.9 | 5.4 | 0 | 0 | 3 | 0 | 0 | 0.8 | 0 |  |
+| hazards | ours | 2/2 | 12.5 | 5.6 | 0 | 0 | 25 | 0 | 0 | 2.9 | 0 |  |
+| hazards | baseline | 2/2 | 12.9 | 5.4 | 0 | 0 | 0 | 0 | 0 | 0.7 | 0 |  |
+| approach | ours | 2/2 | 7.2 | 6.1 | 0 | 0 | 63 | 6.1 | 0.1 | 3.8 | 0 |  |
+| approach | baseline | 2/2 | 8.5 | 5.2 | 0 | 0 | 0 | 8.6 | 0 | 1.1 | 0 |  |
+| follow_field | ours | 2/2 | 35.0 | 0.3 | 4 | 0 | 2 | 4.2 | 1.5 | 6.2 | 0 | gap p50 4.0 / p95 7.4, lag-stop 9 ticks |
+| follow_field | baseline | 0/2 | 35 | 0.4 | 16 | 0 | 2 | 8.6 | 0 | 3.5 | 0 | gap p50 6.3 / p95 10.3, lag-stop 85 ticks; fail: route_complete |
+| follow_forest | ours | 0/2 | 24.6 | 3.6 | 2 | 23 | 7.0 | 5.3 | 2.6 | 7.0 | 0 | gap p50 4.2 / p95 9.8, lag-stop 5 ticks; fail: route_complete |
+| follow_forest | baseline | 2/2 | 24.5 | 3.5 | 6 | 12 | 1 | 8.6 | 3.0 | 3.7 | 0 | gap p50 6.4 / p95 7.8, lag-stop 27 ticks |
+| blocked | ours | 2/2 | 14.3 | 6.1 | 0 | 6 | 64 | 3.8 | 0.3 | 7.0 | 0 |  |
+| blocked | baseline | 2/2 | 17.2 | 5.1 | 0 | 8 | 0 | 8.6 | 0.0 | 0.9 | 0 |  |
+| unreachable | ours | 2/2 | 8.6 | 5.1 | 1 | 21 | 61 | 0 | 0 | 18.1 | 0 |  |
+| unreachable | baseline | 0/2 | 30 | 1.5 | 1 | 0 | 0 | 0 | 0 | 0.6 | 0 | fail: timeout |
+| natural | ours | 2/2 | 8.4 | 1.1 | 0 | 11 | 2 | 13.4 | 3.2 | 3.4 | 0 |  |
+| natural | baseline | 2/2 | 13.3 | 0.7 | 1 | 53 | 2 | 8.6 | 26.9 | 1.7 | 0 |  |
+
+Follow after follow v2 (commit cd0b85e, 3 reps each, our controller): follow_field 3/3, gap p50
+2.9-3.0 / p95 4.9-5.6, tick p95 ~1.5 ms; follow_forest 3/3, gap p50 3.5-3.6 / p95 5.6-7.8.
+Baseline follow_field gap p50 6.3 / p95 10.3 with 85 lag-stop ticks.
+
+Smoke (`npm run smoke`, original route): come-here 10.0-10.9 s with the new controller (was 12.7-14.3 s);
+5/6 passes, 1 harness-setup error (spreadplayers separation check, pre-existing flake).
+
+## Cost of the computational pieces (`scripts/movement/bench-core.ts`, M4 Pro, warm JIT)
+| piece | cost |
+|---|---|
+| `bot.blockAt` (Block object) | 0.35 us |
+| `world.getBlockStateId` (number) | 0.06 us |
+| one prismarine physics tick (cached world) | 1.55 us |
+| A* (pathfinder move generator), natural terrain, 30-120 block goals | 18.8 us/visited node; median 78 ms, max 290 ms (14k nodes) |
+| controller decision (simulating ~10-30 candidates) | p95 2-6 ms per decision, not every tick |
+
+## Root cause of the original "~2 blocks/s"
+See `docs/research/locomotion.md`. Summary: route shape (efficiency 0.46 over a hill and a
+19-block water drop), node-centre stop-and-go, no sprint-jumping, a water-exit stall, and
+3D distance over time reported as speed.
+
+## Known limitations of these measurements
+- Two to three repetitions per scenario; the server and bots share one machine.
+- The follow "human" is a scripted tester (direct steering in the field, stock pathfinder in the forest).
+- Speed and smoothness are proxies: founder playtest is the judge of feel.
