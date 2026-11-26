@@ -30,3 +30,5 @@ Update after every pushed work unit (CLAUDE.md "Continuity"): what changed, what
 
 - 2026-11-26: Claude Code project environment added: `.claude/settings.json` has a SessionStart hook (prints branch, sync state, recent commits and this file) and a Stop hook (blocks ending a turn with uncommitted or unpushed work). Every change is now committed and pushed to `origin/main` automatically.
 - To resume in a new chat: open this folder in Claude Code. The hook loads this file; continue from "Next action".
+
+- 2026-11-26 (wip): Uncommitted locomotion work found at session start and pushed as-is: `adapter/src/locomotion/{motion,planner}.ts` + `motion.test.ts` (prismarine-physics based), `scripts/rcon.ts` helper, deps `prismarine-physics`/`vec3`. NOT verified (`npm run check` not run on it). Next: run `npm run check`, then continue the "come here" speed investigation.
