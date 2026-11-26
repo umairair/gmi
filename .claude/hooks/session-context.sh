@@ -20,5 +20,7 @@ echo
 echo "Recent commits:"
 git log --oneline -10
 echo
+node scripts/roadmap.mjs 2>&1 || echo "(roadmap snapshot failed: run npm run roadmap:check)"
+echo
 echo "## docs/STATUS.md"
 cat docs/STATUS.md 2>/dev/null

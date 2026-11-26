@@ -1,5 +1,7 @@
 # Current project state
 
+Roadmap: `docs/ROADMAP.md` (run `npm run roadmap` for gate readiness). Active milestone: **A1 Human-like locomotion** (Gate A, Playable Alpha). This file is the session handoff; milestone criteria and evidence live in the roadmap.
+
 ## Milestone 1 — human-like locomotion (IN PROGRESS, playable)
 Our own locomotion controller (`adapter/src/locomotion/`) replaces mineflayer-pathfinder's executor; Pathfinder's A* and move generator are kept as a library. The agent (`npm run bot`) uses it for come / follow / go-to / stop. A reproducible movement harness compares it against stock Pathfinder.
 

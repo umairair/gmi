@@ -16,7 +16,8 @@ npm run bot             # run the agent (Sol_AI) for a manual playtest (LOCO=bas
 npm run movement        # movement scenario harness (ours vs baseline) -> artifacts/movement/<run>/
 npm run arena -- --player <Name> --arena forest   # teleport yourself + bot into a test arena
 npm run record-human -- --player <Name> --arena flat --save   # record your own run for comparison
-npm run check           # tsc + TS tests + cargo fmt/clippy/test
+npm run check           # roadmap check + tsc + TS tests + cargo fmt/clippy/test
+npm run roadmap         # release-gate readiness computed from docs/ROADMAP.md
 npm run server:stop     # clean save + shutdown; server:reset deletes the world
 ```
 `.eula-local` records that the person running the server accepted the Minecraft EULA; scripts refuse to write `eula.txt` without it. Server state lives in `.local/` (gitignored); the RCON password is generated into `.local/rcon-password`.
@@ -38,7 +39,7 @@ Verify with `git --version`, `gh --version`, `rustc --version`, `cargo --version
 ## Claude Code environment
 Open the repository folder in Claude Code (desktop Code tab or `claude` in a terminal). That alone loads everything:
 - `CLAUDE.md` loads automatically and holds the standing rules, including "commit and push every change".
-- `.claude/settings.json` runs `.claude/hooks/session-context.sh` at session start, which injects the git state and `docs/STATUS.md`, and `.claude/hooks/stop-guard.sh` at the end of each turn, which refuses to stop with uncommitted or unpushed work.
+- `.claude/settings.json` runs `.claude/hooks/session-context.sh` at session start, which injects the git state, the roadmap readiness snapshot and `docs/STATUS.md`, and `.claude/hooks/stop-guard.sh` at the end of each turn, which refuses to stop with uncommitted or unpushed work.
 - `.claude/skills/` holds `/mission`, `/next-mission`, `/playtest-feedback` and `/architecture-review`.
 
 When a chat's context fills up, start a new session in the same folder and say "continue". New machine: `gh repo clone umairair/ai-player`, then follow Quick start.
