@@ -1,5 +1,25 @@
 # Development setup and operating workflow
 
+## Quick start (verified 2026-11-26 on Apple M4 Pro)
+Pinned toolchain: Node 24 (`.node-version`), Java 21 (Temurin), Rust 1.100.0 (`rust-toolchain.toml`), Minecraft Java **1.21.11** (vanilla server; Mineflayer 4.39.0 lists it as tested and it runs on Java 21; 26.x needs Java 25).
+
+Rust is installed via Homebrew's keg-only `rustup`, so add it to your shell once:
+`echo 'export PATH=/opt/homebrew/opt/rustup/bin:$PATH' >> ~/.zshrc`
+
+```
+npm ci                  # install pinned Node deps
+npm run doctor          # verify toolchain
+npm run server:setup    # download + SHA-1 check server.jar, write loopback-only config (needs .eula-local)
+npm run server:start    # 127.0.0.1:25565, offline mode, RCON on 127.0.0.1:25575
+npm run smoke           # in-world scenario: join, greet, come here, follow, stop -> artifacts/smoke-*.json
+npm run bot             # run the agent (Sol_AI) for a manual playtest
+npm run check           # tsc + TS tests + cargo fmt/clippy/test
+npm run server:stop     # clean save + shutdown; server:reset deletes the world
+```
+`.eula-local` records that the person running the server accepted the Minecraft EULA; scripts refuse to write `eula.txt` without it. Server state lives in `.local/` (gitignored); the RCON password is generated into `.local/rcon-password`.
+
+Founder playtest: start the server, `npm run bot`, then in the Minecraft launcher pick release 1.21.11 → Multiplayer → Direct Connect `localhost`. Chat `come here`, `follow me`, `stop`, `go to x y z`.
+
 ## Mac setup (founder runs these if missing)
 - Apple command line tools: `xcode-select --install` (skip if already installed).
 - Homebrew (if missing, use https://brew.sh/), then `brew install gh`.

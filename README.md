@@ -1,6 +1,6 @@
 # AI Player — development workspace
 
-Working title only. A Minecraft-first product for independent AI players that feel like real multiplayer participants. This repository is a product and engineering bootstrap, not a working Minecraft bot yet.
+Working title only. A Minecraft-first product for independent AI players that feel like real multiplayer participants. A Mineflayer baseline agent and a disposable local test server work; see `docs/DEVELOPMENT.md` (Quick start) and `docs/STATUS.md`.
 
 ## Start here
 1. Open this directory in Claude Code. Read `CLAUDE.md` and run `/mission` to begin the first milestone.

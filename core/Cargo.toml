@@ -1,0 +1,8 @@
+[package]
+name = "ai-player-core"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Rust core for original gameplay intelligence (placeholder until the boundary spike lands)"
+
+[dependencies]

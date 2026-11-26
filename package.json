@@ -1,0 +1,36 @@
+{
+  "name": "ai-player",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Independent AI Minecraft player: TypeScript/Mineflayer adapter + Rust core",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "server:setup": "bash scripts/server.sh setup",
+    "server:start": "bash scripts/server.sh start",
+    "server:stop": "bash scripts/server.sh stop",
+    "server:status": "bash scripts/server.sh status",
+    "server:reset": "bash scripts/server.sh reset",
+    "server:logs": "bash scripts/server.sh logs",
+    "bot": "tsx adapter/src/main.ts",
+    "smoke": "tsx scripts/smoke.ts",
+    "typecheck": "tsc --noEmit",
+    "test:ts": "tsx --test adapter/src/**/*.test.ts",
+    "test:rust": "cargo test --manifest-path core/Cargo.toml",
+    "lint:rust": "cargo fmt --manifest-path core/Cargo.toml --check && cargo clippy --manifest-path core/Cargo.toml --all-targets -- -D warnings",
+    "check": "npm run typecheck && npm run test:ts && npm run lint:rust && npm run test:rust",
+    "doctor": "bash scripts/doctor.sh"
+  },
+  "dependencies": {
+    "mineflayer": "4.39.0",
+    "mineflayer-pathfinder": "2.4.5",
+    "rcon-client": "5.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}
