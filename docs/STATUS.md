@@ -20,11 +20,15 @@ Since the last verified suite (e5ce15b), recorded here late (the handoff skipped
 - 97fd768 cliff dives: planner allows drops > 3 blocks only into water deep and wide enough for the fall; fall guard judges where a long fall ends; follow plans to an airborne target's landing; new `cliff` arena with `cliff_dive`, `cliff_shallow`, `follow_dive` scenarios (23 scenarios now). Commit-time result: 3/3, 3/3, 4/4. An interrupted 5-rep run (`artifacts/movement/2026-11-26T17-27-49-660Z-dive5`, local only, no summary) shows all three 5/5 with 0 hp: a lead, not evidence.
 - a0362ba / 903cfd5 / c9a0ecb: harness uses its own bot names and refuses while players are online; clearer arena and duplicate-login messages.
 
+- **L2 progress (2026-11-26, mission 2 of 2, in progress):**
+  - `natural` regression: bisected (Verified, local runs): 5/5 at 2af44c8 (`artifacts/movement/...-bis2af`), so 97fd768 (cliff dives). Cause from traces: the planner dove 19 blocks into a cave pool on the hillside and the controller stalled on a cramped diagonal spiral out; every stuck replan chose the same step. Fix cb99362: dives cost +12 in A* (taken only when they save a real detour) and at stuck level 2 the next node is excluded for the rest of the goal. Result (local, not saved): `natural` 5/5 (8-15 s), `cliff_dive`/`cliff_shallow`/`follow_dive` 5/5, 0 hp (`...-natfix2`). One rep still dove and recovered via the exclusion; a DIVE_COST of 20 is untested.
+  - `follow_tunnel` trailing: cause from the L1 traces: at each tunnel corner the bot held W while the camera swung up to 180 degrees and walked a loop in the corner cell for 2-4.5 s. Fix d67def4: beyond 75 degrees of heading error travel presses the WASD sector towards the aim. Unit test reproduces it (fails on the old code). **In-world: not yet run** (the founder was on the server from ~21:15; the harness refuses during a playtest). This touches all walking: the saved suite must cover it.
+  - `follow_ladder` 4/5: not investigated yet.
+
 Next action (in priority order; mission L2, charter above):
-1. (L2, P0) `natural` hillside regression (2/5, stuck in replan loops): bisect 2af44c8 vs 97fd768 with `npm run movement -- --impl ours --scenario natural --reps 5` in a temp worktree, fix, keep `cliff_*`/`follow_dive` 5/5.
-2. (L2, P0) `follow_tunnel` 2/5 (trails, gap p95 12-16) and `follow_ladder` 4/5.
-3. (L2) One saved 5-rep full suite (~50 min) after the fixes; tick "every scenario 5/5" and the underground criterion if they hold; then close A1 (Done, or Verified if only founder criteria wait) and start slice S1 (A4 Active; record a `[decision]` asking the founder for a model provider and budget, needed by S2).
-4. Founder playtest (alert already sent): record feedback with the `playtest-feedback` workflow when it arrives.
+1. (L2, P0) When nobody is online: `npm run movement -- --impl ours --scenario follow_tunnel,follow_ladder,follow_cave,corridor,obstacles --reps 5` to check d67def4 in-world (revert it if it regresses anything: it changes every sharp turn); then `follow_ladder` if still < 5/5.
+2. (L2) One saved 5-rep full suite (~50 min): `npm run movement -- --impl ours --reps 5 --save-summary --label full5`; tick "every scenario 5/5" and the underground criterion if they hold; then close A1 (Done, or Verified if only founder criteria wait) and start slice S1 (A4 Active; record a `[decision]` asking the founder for a model provider and budget, needed by S2).
+3. Founder playtest: the founder was online 2026-11-26 ~21:15 (umairforce with the bot); record their feedback with the `playtest-feedback` workflow when it arrives.
 Done in L1 (don't repeat): the 5-rep full suite (`bench/movement/2026-11-26T20-02-06-390Z-full5.json`), the underground arena, doors and ladders.
 Deferred, not scheduled (ROADMAP backlog, with triggers): planning speed and the move-generator data-path rewrite (R2), head-vs-travel on `natural` (R1), human recordings (R3, also settles R7 sprint-swim speed).
 
