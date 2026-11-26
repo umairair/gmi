@@ -29,6 +29,10 @@ Engineering defaults chosen for the locomotion milestone (2026-11-26); change th
 - Following: ~3 blocks behind; match the player's pace (walk with a walker, sprint/sprint-jump to catch up); stand still and face them when they stop; step back if they walk into its space. Looks at the player while walking close on open ground, looks where it goes among obstacles.
 - Camera: mouse-like turns (smooth start, ease-out, up to ~38 deg/tick), looking at chest height a few blocks down the path; no idle jitter or random looks.
 
+## Founder direction: runtime model choice (2026-11-26)
+- Words: "we'll do api maybe we could look else where as well in our considerations for model, find the cheapest one that is sitll really raally good for us. if its claudes model then so be it but check othres too like openai and google and the chinese etc etc"
+- Applied as (for slice S2, A5 model gateway): runtime uses a paid API, not the Claude subscription (Anthropic doesn't allow claude.ai login in third-party products). Before choosing, compare current models from Anthropic, OpenAI, Google and Chinese providers (e.g. DeepSeek, Qwen, Kimi, GLM), plus others worth a look, on our own small eval: intent/skill-call accuracy on realistic chat lines (A5 set), plan quality on a few multi-step requests, injection refusals, latency p50/p95, and cost per play-hour. Pick the cheapest that is really good; a cheap model for routine chat plus a stronger one for planning is allowed. Flag data handling and availability differences (e.g. where a provider stores prompts) for the founder in the `[decision]`. Keep the gateway provider-agnostic so switching later is cheap. Time-box the comparison (it serves one decision).
+
 ## Founder feedback: don't get caught up (2026-11-26)
 - Words: "if its not the bot swimming badly then we good, must u waste tokens and time on this" / "make sure to not do stuff like this where u get caught up in bullshit and take soooo long".
 - Context: a ladder fix took ~8 iterations in one session, and test-harness glitches were about to get their own investigation.
