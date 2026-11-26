@@ -20,11 +20,12 @@ Since the last verified suite (e5ce15b), recorded here late (the handoff skipped
 - 97fd768 cliff dives: planner allows drops > 3 blocks only into water deep and wide enough for the fall; fall guard judges where a long fall ends; follow plans to an airborne target's landing; new `cliff` arena with `cliff_dive`, `cliff_shallow`, `follow_dive` scenarios (23 scenarios now). Commit-time result: 3/3, 3/3, 4/4. An interrupted 5-rep run (`artifacts/movement/2026-11-26T17-27-49-660Z-dive5`, local only, no summary) shows all three 5/5 with 0 hp: a lead, not evidence.
 - a0362ba / 903cfd5 / c9a0ecb: harness uses its own bot names and refuses while players are online; clearer arena and duplicate-login messages.
 
-Next action (in priority order):
-1. (L1) When nobody is on the test server (`npm run resume` shows players): re-verify the suite after 2af44c8 + 97fd768 and tick the dive criterion if it holds: `npm run movement -- --impl ours --reps 5 --save-summary --label full5` (~40 min; includes `cliff_*`, `follow_dive`, `follow_swim` pose evidence and the pooled planning table: close backlog R2 if p95 <= 100 ms), then update `docs/benchmarks/movement.md` and ROADMAP A1 evidence.
-2. Founder playtest of swimming, swim pose and cliff dives (script below); record feedback with the `playtest-feedback` workflow.
-3. (L1, P0) Underground/interior arena and scenarios (scope in ROADMAP A1); fix failures. Prerequisite for mining and shelters.
-4. (L2) Fixes from L1 and the playtest; close A1; start S1 (A4 Active; ask the founder early for a model provider and budget, needed by S2).
+Next action (in priority order; mission L2, charter above):
+1. (L2, P0) `natural` hillside regression (2/5, stuck in replan loops): bisect 2af44c8 vs 97fd768 with `npm run movement -- --impl ours --scenario natural --reps 5` in a temp worktree, fix, keep `cliff_*`/`follow_dive` 5/5.
+2. (L2, P0) `follow_tunnel` 2/5 (trails, gap p95 12-16) and `follow_ladder` 4/5.
+3. (L2) One saved 5-rep full suite (~50 min) after the fixes; tick "every scenario 5/5" and the underground criterion if they hold; then close A1 (Done, or Verified if only founder criteria wait) and start slice S1 (A4 Active; record a `[decision]` asking the founder for a model provider and budget, needed by S2).
+4. Founder playtest (alert already sent): record feedback with the `playtest-feedback` workflow when it arrives.
+Done in L1 (don't repeat): the 5-rep full suite (`bench/movement/2026-11-26T20-02-06-390Z-full5.json`), the underground arena, doors and ladders.
 Deferred, not scheduled (ROADMAP backlog, with triggers): planning speed and the move-generator data-path rewrite (R2), head-vs-travel on `natural` (R1), human recordings (R3, also settles R7 sprint-swim speed).
 
 ## Product direction (2026-11-26)
