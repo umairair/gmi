@@ -319,6 +319,8 @@ export class Locomotion extends EventEmitter {
     const first = path[0];
     if (!from || !first) return path;
     const s = this.nodeAt(from);
+    const now = this.nodeAt(this.bot.entity.position);
+    if (now.x === s.x && now.z === s.z && now.y === s.y) return path; // still where we planned from
     if (s.x === first.x && s.z === first.z && s.y === first.y) return path;
     if (Math.abs(s.x - first.x) > 1 || Math.abs(s.z - first.z) > 1 || Math.abs(s.y - first.y) > 1) return path;
     if (!this.bot.entity.onGround || !this.standable(s)) return path;
