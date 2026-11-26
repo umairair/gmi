@@ -21,7 +21,7 @@ echo "Branch: ${branch:-detached} (upstream: ${upstream:-none})"
 actions=()
 if [[ -n "$upstream" ]]; then
   read -r behind ahead < <(git rev-list --left-right --count "$upstream...HEAD" 2>/dev/null)
-  echo "Behind origin: ${behind:-?}, ahead (unpushed): ${ahead:-?}"
+  echo "Behind origin: ${behind:-?}, ahead (unpushed): ${ahead:-?}$( ((fetch)) || echo ' (not fetched: as of the last fetch)')"
   [[ "${behind:-0}" != 0 ]] && actions+=("Behind origin: run 'git pull --ff-only' before editing.")
   [[ "${ahead:-0}" != 0 ]] && actions+=("Unpushed commits from an earlier session: check them ('git log @{u}..'), then push.")
 else
@@ -55,10 +55,22 @@ if [[ -f .local/movement-harness.lock ]]; then
   else echo; echo "Stale movement-harness lock (pid $pid not running): harmless, the next run replaces it."; fi
 fi
 if [[ -f .local/server/server.pid ]] && kill -0 "$(cat .local/server/server.pid)" 2>/dev/null; then
-  echo; echo "Local Minecraft test server: running (pid $(cat .local/server/server.pid)). A founder may be playtesting: harnesses refuse while players are online."
+  echo
+  echo "Local Minecraft test server: running (pid $(cat .local/server/server.pid)). Leaving it up is normal."
+  players="$( (command -v timeout >/dev/null && timeout 8 npx --no-install tsx scripts/rcon.ts list || npx --no-install tsx scripts/rcon.ts list) 2>/dev/null | sed -n '2p')"
+  echo "  ${players:-(could not query players over RCON)}"
+  if [[ "$players" =~ There\ are\ [1-9] ]]; then actions+=("Someone is on the test server (likely a founder playtest): don't run harnesses, smoke or the bot under its name, and don't stop or reset the server.")
+  fi
+fi
+# Handoff freshness: code commits since STATUS last changed mean the handoff may be stale.
+last_status="$(git log -1 --format=%H -- docs/STATUS.md 2>/dev/null)"
+if [[ -n "$last_status" ]]; then
+  stale="$(git rev-list --count "$last_status..HEAD" -- . ':(exclude)docs' ':(exclude)bench' ':(exclude)*.md' 2>/dev/null)"
+  [[ "${stale:-0}" != 0 ]] && actions+=("docs/STATUS.md predates $stale code commit(s) ('git log $(git rev-parse --short "$last_status")..HEAD'): read those commits; STATUS may be missing their state.")
 fi
 
-if ((${#actions[@]})); then echo; echo "ACTIONS:"; printf '  - %s\n' "${actions[@]}"; fi
+echo
+if ((${#actions[@]})); then echo "ACTIONS:"; printf '  - %s\n' "${actions[@]}"; else echo "ACTIONS: none"; fi
 echo
 echo "Recent commits:"
 git log --oneline -10

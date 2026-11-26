@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Follow `AGENTS.md` (the canonical project instructions). The founder's message, if any, sets priorities.
 
-1. **Recover context.** Run `npm run resume`, act on its ACTIONS (pull, recover interrupted work per AGENTS.md "Recovering interrupted work"). Read ROADMAP (Active milestone), STATUS, TASTE, DECISIONS and the relevant VISION / EVALUATION / ARCHITECTURE sections.
+1. **Recover context.** Do AGENTS.md "Continue the current mission" steps 1-2 (resume, ACTIONS, the core docs). Add DECISIONS and the ARCHITECTURE / EVALUATION / research sections that touch what you will change.
 2. **Verify before building on it.** `npm run doctor` and `npm run check`. If STATUS claims a behaviour your next step depends on, reproduce it with its recorded command (e.g. a `npm run movement -- --scenario <name>` run) when it is cheap. If something no longer holds, fixing that is the next step: record it in STATUS.
 3. **Choose.** Pick the highest-value unmet acceptance criterion of the Active milestone (STATUS "Next action" is the previous agent's recommendation, not an order). If the milestone is Done or blocked, choose the next one by dependencies, mark it Active and say why. State which criteria the work targets.
 4. **Do.** Research and implement independently; run automated checks and real-server scenarios; compare against the baseline when changing the control path; fix failures. Across Rust and TypeScript, preserve the typed boundary and one action owner, and don't move code into Rust without a measured benefit.

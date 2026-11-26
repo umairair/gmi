@@ -21,7 +21,8 @@ For each actual founder observation, record date, build/commit or demo, verbatim
 - Feedback (verbatim): "it doesnt seem to be swimming , like the swimming feature in minecraft where the player actualy appears to be like horizontal in the water and stuff , its just like walking INSIDE the water. it good tho , its an improvment. ALSO, i dove in from a cliff into the water and it was def the optimial best way to get in, but the ai player didnt know to do that, it walked down the cliff (which is smart) but i want it to calculate and know it coulda jumped safely cuz no water damage"
 - Interpretation: (1) the visible swimming pose (horizontal body) is part of looking like a player; the movement improved but others still see a standing player under water. (2) A drop into deep enough water is safe in vanilla (water cancels fall damage), so an experienced player dives off a cliff into water when it's the fastest way; the bot should know and use it, while still climbing down when the water is too shallow.
 - Verification: server-observed pose seen by another client during `follow_swim`; a cliff-into-water scenario where the drop is the fastest route.
- (not approved)
+
+## Proposed taste choices awaiting founder review (not approved)
 Engineering defaults chosen for the locomotion milestone (2026-11-26); change them on feedback.
 - Travel: sprint-jump on open, safe ground whenever more than ~6 blocks remain; plain sprint near hazards, ledges and the goal; walk on 1-wide bridges and when food <= 6.
 - Arrival: run right up and stop (a sprint stops in ~0.35 blocks), ending ~2.6 blocks from the player and turning to face them.
@@ -29,4 +30,4 @@ Engineering defaults chosen for the locomotion milestone (2026-11-26); change th
 - Camera: mouse-like turns (smooth start, ease-out, up to ~38 deg/tick), looking at chest height a few blocks down the path; no idle jitter or random looks.
 
 ## Founder engineering preference
-Rust-first where practical, while preserving Mineflayer and its ecosystem; prefer the best overall result to arbitrary language purity. This is not feedback from a playtest. Claude should validate choices independently and avoid asking the founder to choose routine technical details.
+Rust-first where practical, while preserving Mineflayer and its ecosystem; prefer the best overall result to arbitrary language purity. This is not feedback from a playtest. The coding agent should validate choices independently and avoid asking the founder to choose routine technical details.

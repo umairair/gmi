@@ -14,6 +14,14 @@ if git rev-parse '@{u}' >/dev/null 2>&1; then
 else
   problems+=("branch '$(git branch --show-current)' has no upstream (push with -u)")
 fi
+# The handoff itself: a malformed roadmap, or STATUS untouched across several code commits.
+node scripts/roadmap.mjs --check >/dev/null 2>&1 || problems+=("docs/ROADMAP.md fails 'npm run roadmap:check'")
+last_status="$(git log -1 --format=%H -- docs/STATUS.md 2>/dev/null)"
+if [[ -n "$last_status" ]]; then
+  stale="$(git rev-list --count "$last_status..HEAD" -- . ':(exclude)docs' ':(exclude)bench' ':(exclude)*.md' 2>/dev/null)"
+  ((${stale:-0} >= 3)) && problems+=("docs/STATUS.md has not changed across $stale code commits (the handoff is likely stale)")
+  ((${stale:-0} > 0 && ${stale:-0} < 3)) && echo "note: $stale code commit(s) since docs/STATUS.md last changed; update it if they change the handoff."
+fi
 if ((${#problems[@]} == 0)); then echo "handoff OK: everything is committed and pushed ($(git rev-parse --short HEAD))."; exit 0; fi
 
 {

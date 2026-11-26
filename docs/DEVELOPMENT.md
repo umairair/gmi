@@ -20,7 +20,7 @@ npm run check           # roadmap check + tsc + TS tests + cargo fmt/clippy/test
 
 The Minecraft EULA: `.eula-local` records that the person running the server accepted https://aka.ms/MinecraftEULA; scripts refuse to write `eula.txt` without it, and agents must not create it on anyone's behalf. The founder runs `echo "accepted $(date -u +%FT%TZ) by <name>" > .eula-local` once per machine.
 
-Not in git, recreated by setup or by running things: `node_modules/`, `.local/` (server jar cache, world, generated RCON password, harness lock), `artifacts/` (raw traces), `.eula-local`. Nothing else on the machine is needed. Agent-private memory (e.g. Claude's `~/.claude/projects/...`) is not project state.
+Not in git, recreated by setup or by running things: `node_modules/`, `.local/` (server jar cache, world, generated RCON password, harness lock), `artifacts/` (raw traces; a run directory without `summary.json` was interrupted), `.eula-local`, `.research/` (optional shallow clones of upstream and competitor repos for source study; re-clone from the links and revisions in `docs/research/` and `docs/RESEARCH.md`). Nothing else on the machine is needed. Agent-private memory (e.g. Claude's `~/.claude/projects/...`) is not project state.
 
 ## Commands
 ```
@@ -42,7 +42,7 @@ Server state lives in `.local/` (gitignored); the RCON password is generated int
 
 Founder playtest: start the server, `npm run bot`, then in the Minecraft launcher pick release 1.21.11 → Multiplayer → Direct Connect `localhost`. Chat `come here`, `follow me`, `stop`, `go to x y z` / `go to x z`.
 
-Movement harness: `npm run movement -- --impl ours,baseline --scenario flat,forest --reps 3 [--save-summary]`. Arenas are built by RCON in the disposable world (x=3000, y=140); traces include per-tick pose, controls, server-visible camera and tick cost. `LOCO_TRACE=1` adds every simulated candidate per decision. `npx tsx scripts/movement/report.ts bench/movement/<run>.json` prints the comparison table. One harness run at a time (lock file); harnesses refuse while other players are online.
+Movement harness: `npm run movement -- --impl ours,baseline --scenario flat,forest --reps 3 [--save-summary]`. Arenas are built by RCON in the disposable world (x=3000, y=140); traces include per-tick pose, controls, server-visible camera and tick cost. `LOCO_TRACE=1` adds every simulated candidate per decision. `npx tsx scripts/movement/report.ts bench/movement/<run>.json` prints the comparison table. One harness run at a time (lock file); harnesses refuse while other players are online. Rough wall time (M4 Pro): scenarios run 3-35 s each plus a few seconds of arena setup, so one scenario at 5 reps is about 1-3 min and the full suite (23 scenarios) at 5 reps about 40 min; run single scenarios to reproduce a claim cheaply.
 
 ## Agent environments
 The repo is agent-independent: `AGENTS.md` is the only project instruction file, workflows are [Agent Skills](https://agentskills.io/specification) in `.agents/skills/`, and session start/stop are plain scripts (`scripts/agent/`). Any capable coding agent opened at the repo root can be told "Continue the current mission"; `AGENTS.md` says what that means.

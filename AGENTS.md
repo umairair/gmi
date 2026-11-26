@@ -4,10 +4,10 @@ This is the single, canonical set of project instructions for every coding agent
 
 ## "Continue the current mission"
 With no prior conversation, this is the whole procedure:
-1. `npm run resume`: sync state, signs of interrupted work, roadmap readiness, and `docs/STATUS.md` (the handoff). Do what its ACTIONS say (e.g. `git pull --ff-only`; see "Recovering interrupted work").
+1. `npm run resume`: sync state, signs of interrupted work, who is on the test server, roadmap readiness, and `docs/STATUS.md` (the handoff). Do what its ACTIONS say (e.g. `git pull --ff-only`; see "Recovering interrupted work"). If it says STATUS predates code commits, read those commits: their state may be missing from STATUS.
 2. Read `docs/VISION.md`, `docs/ROADMAP.md` (Active milestone), `docs/STATUS.md` and `docs/TASTE.md`; consult the others below when relevant.
 3. Verify the state you are building on: `npm run doctor` and `npm run check` (a new machine: `npm run setup` first, see `docs/DEVELOPMENT.md`). Treat STATUS as the previous agent's claims; re-run what your next step depends on.
-4. Continue from STATUS "Next action" using the workflow in `.agents/skills/next-mission/SKILL.md`.
+4. Continue from STATUS "Next action" using the workflow in `.agents/skills/next-mission/SKILL.md`. If the top item needs the founder (a playtest, a decision), ask for it near the start of your reply, then carry on with the highest-value item you can do alone; don't wait idle.
 5. After each coherent unit of work: update STATUS/ROADMAP, commit, push. Before you stop, `npm run handoff` must pass.
 
 ## Mission
@@ -50,7 +50,7 @@ Any agent, in any session, must be able to resume exactly where the last one sto
 - **Trunk is `main`.** Commit directly to `main` unless a change is risky or experimental. In that case use a short-lived branch, push it, and record it in `docs/STATUS.md` under "Open branches" so the next agent finds it.
 - **Write the handoff into the repo, not the chat.** Before pushing at the end of a work unit, update `docs/STATUS.md` (and `docs/ROADMAP.md` if milestone state changed): what changed, what was verified (with commands), what is broken or half-done, and the exact next step. Record decisions in `docs/DECISIONS.md` and founder feedback in `docs/TASTE.md`.
 - **Session start:** run `npm run resume` (Claude Code runs it automatically). If the local branch is behind `origin`, `git pull --ff-only` before editing. Then continue from "Next action" in STATUS unless the founder says otherwise.
-- **Stop guard:** `npm run handoff` fails while there are uncommitted changes or unpushed commits; don't end a session until it passes (Claude Code enforces this with a Stop hook). If a push genuinely fails (offline, auth), say so in the reply and record it in STATUS. Never bypass the check.
+- **Stop guard:** `npm run handoff` fails while there are uncommitted changes or unpushed commits, while ROADMAP is malformed, or when STATUS hasn't changed across 3+ code commits; don't end a session until it passes (Claude Code enforces this with a Stop hook). If a push genuinely fails (offline, auth): record it in STATUS, commit locally, say so in the reply and stop; the unpushed commits are then the correct signal for the next session (`npm run resume` reports them). Never bypass the check otherwise.
 - Commit messages say what changed and why in plain words; agent-specific attribution trailers are fine but carry no project information.
 - Still never commit secrets, `.env*`, account tokens, `.local/` server state, worlds, or large artifacts (`.gitignore` covers them; check `git status` before `git add -A`). Never force-push, rewrite published history, delete branches, change repo visibility, or push to any other remote without asking.
 
@@ -59,7 +59,8 @@ Any agent, in any session, must be able to resume exactly where the last one sto
 - **Uncommitted changes you didn't make:** another agent may still be working here, or a session died. If files changed in the last ~30 minutes, or the founder may have another agent open, ask before touching them. Otherwise read the diff against STATUS: if it is coherent, finish or verify it and commit; if it is broken, commit it to a `wip/<topic>` branch, push, record it in STATUS "Open branches", and return `main` to clean. Never discard someone else's changes.
 - **Unpushed commits:** inspect (`git log @{u}..`), run `npm run check`, push.
 - **`wip:` commits or Open branches:** STATUS must say what is half-done; read it before continuing that work.
-- **Running harness/server:** a harness holds `.local/movement-harness.lock`; harness runs refuse while players are online (a founder playtest). Don't stop a server someone else started unless STATUS or the founder says so.
+- **Running harness/server:** a running test server is normal (founder playtests leave it up) and harnesses may use it when nobody is online; `npm run resume` lists who is. A harness holds `.local/movement-harness.lock`; harness runs refuse while players are online. Don't stop or reset a server while someone is on it, or one someone else started, unless STATUS or the founder says so.
+- **Leftover runs:** `artifacts/movement/<run>/` without `summary.json` is an interrupted harness run. Its per-run files are a lead, not evidence; rerun with `--save-summary`.
 
 ## Concurrent agents
 - One writing agent per checkout. Parallel work happens on separate branches, ideally separate `git worktree`s, each recorded in STATUS "Open branches"; two agents never edit the same files at once.
@@ -72,7 +73,7 @@ Any agent, in any session, must be able to resume exactly where the last one sto
 - Work on the **Active milestone** unless a dependency or founder priority says otherwise; every task should trace to an unmet criterion. Ideas that don't go to the Parking lot.
 - Never lower, remove or defer a criterion silently: log it under "Criteria changes" with evidence, and get founder approval (recorded in TASTE) for subjective or gate-level changes. Raising the bar on evidence is fine.
 - Update ROADMAP after every meaningful milestone step (criteria ticked, evidence changed, status changed, scope refined) and commit it with the work. STATUS holds the session handoff; ROADMAP holds milestone state. Keep them consistent.
-- Time-box: three sessions on the active milestone without a newly ticked criterion means stop and re-scope in STATUS. Declare a gate passed only in ROADMAP, with evidence.
+- Time-box: three sessions on the active milestone without a newly ticked criterion means stop and re-scope in STATUS (STATUS records when the last criterion was ticked; `git log -- docs/ROADMAP.md` shows the history). Declare a gate passed only in ROADMAP, with evidence.
 
 ## End-of-session summary (to the founder, in chat)
 Concise, in this order: what was accomplished; what was verified (commands/results, and what was not run); current milestone progress (criteria met/total, from `npm run roadmap`); overall release readiness per gate; the highest-value next action; whether founder playtesting or subjective feedback is needed now (and the short script if so).
@@ -95,8 +96,10 @@ Reusable workflows are [Agent Skills](https://agentskills.io/specification) in `
 | `architecture-review` | A major runtime/boundary change is proposed |
 | `mission` | Historical bootstrap mission (done); re-bootstrapping only |
 
+All of these run only when asked (Claude Code enforces it with `disable-model-invocation`; other agents should honour it too). `docs/reviews/` is created by the first review that needs it.
+
 ## Commands
-`npm run setup` (new machine: toolchain check, `npm ci`, server config), `npm run doctor`, `npm run check`, `npm run resume`, `npm run handoff`, `npm run roadmap`, `npm run server:start|stop|status|reset`, `npm run bot`, `npm run smoke`, `npm run movement`, `npm run arena`, `npm run record-human`. Details: `docs/DEVELOPMENT.md`.
+`npm run setup` (new machine: toolchain check, `npm ci`, server config; agents never create `.eula-local`), `npm run doctor`, `npm run check`, `npm run resume`, `npm run handoff`, `npm run roadmap`, `npm run server:start|stop|status|reset`, `npm run bot`, `npm run smoke`, `npm run movement`, `npm run arena`, `npm run record-human`. Details: `docs/DEVELOPMENT.md`.
 
 ## Agent adapters
 Agent-specific integration stays small and contains no project rules:
