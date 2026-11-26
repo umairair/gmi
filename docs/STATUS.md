@@ -61,7 +61,7 @@ Minecraft launcher: release 1.21.11 -> Multiplayer -> Direct Connect `localhost`
 Questions: does its swimming (and body pose) look like a player using the swim mechanic? Do its breath trips look sensible (timing, where it goes)? Does the dive look like what you'd do?
 
 ## Founder input wanted
-Optional veto: the three A1 criteria deferred as P2 (ROADMAP backlog R1-R3; rationale there). Otherwise no decisions. The next input is taste feedback from the playtest above (it ticks or rejects the two A1 founder criteria). Agents: ask for it, don't wait on it.
+None pending (A1 deferrals R1-R3 approved 2026-11-26). Next input: the swim/cliff playtest above. The next input is taste feedback from the playtest above (it ticks or rejects the two A1 founder criteria). Agents: ask for it, don't wait on it.
 
 ## Open branches
 None. `main` is the trunk.

@@ -483,6 +483,7 @@ Fabric/Baritone client adapter; Rust planner (DECISIONS has triggers); live view
 CI on GitHub Actions; Windows build (decision due in B2).
 
 ## Criteria changes
+- 2026-11-26: Founder approved the A1 deferrals R1-R3 (TASTE, "Approve deferrals").
 - 2026-11-26: Prioritization (founder standing instruction, TASTE): P0/P1/P2 tags, mission budgets, a deferral backlog and vertical-slice sequencing added (rules 8-10, "Sequencing", "Deferred refinements backlog"). A1 deferred to the backlog, all P2 and still required by Gate A: R1 head-vs-travel on `natural` (5.1 vs 5 deg), R2 planning p95 (time-sliced; to be measured in L1), R3 human reference runs (calibration; founder playtest judges human-likeness). A1 known limitations R4-R7 moved to the backlog. A1 underground criterion scoped to one concrete arena (not lowered: every listed feature kept). Raised: A6 travel digging and placing; Gate A exit requires the Gate A backlog closed or re-decided with the founder. Nothing deleted.
 - 2026-11-26: A0 raised: agent-independence and fresh-clone criteria added (founder instruction: the repo must outlive any one coding agent, provider or machine). Nothing lowered.
 - 2026-11-26: roadmap created. Baseline criteria set; nothing lowered.
