@@ -71,6 +71,9 @@ Questions: does its swimming (and body pose) look like a player using the swim m
 Tagged lines are alerted by the session runner (AGENTS.md "Autonomous runner"); remove a line once handled.
 - [playtest] Swimming (body pose now horizontal), breath trips and cliff dives: the script in "Founder playtest" above (`npm run server:start`, `npm run bot`, `npm run arena -- --player <You> --arena pool`, then `--arena cliff`). The next input is taste feedback from the playtest above (it ticks or rejects the two A1 founder criteria). Agents: ask for it, don't wait on it.
 
+## Runner
+- Handoff check 1 (2026-11-26 16:01): next action found = (L1) re-verify the movement suite after 2af44c8 + 97fd768 with `npm run movement -- --impl ours --reps 5 --save-summary --label full5` when nobody is online, then update benchmarks and ROADMAP A1 evidence; npm run check passed.
+
 ## Open branches
 None. `main` is the trunk.
 
