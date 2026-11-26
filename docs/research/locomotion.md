@@ -42,6 +42,7 @@ Each was found with the harness, fixed locally and is covered by a scenario or u
 | mineflayer-pathfinder `Movements` | cactus/magma are ordinary floors; avoid-list only fire, cobweb, lava | path used a cactus as a stepping stone; brushing cacti hurt | not floor, not passage; adjacency cost |
 | mineflayer-pathfinder diagonal move | allowed with one side cell blocked | corner-clipping steps nobody can execute cleanly | path post-processing inserts the free side cell |
 | prismarine-physics 1.11.1 | no 1.13+ swimming: no sprint-swim inertia/no-sink, no look-pitch vertical control, sneak slows instead of sinking | bots can only paddle at the surface; a player swimming below is followed from above | `patchSwimming` in `physics-fix.ts` + test |
+| mineflayer 4.39.0 `setControlState('sprint')` | sends `entity_action` ids 3/4 unless `supportFeature('entityActionUsesStringMapper')`, which no minecraft-data version defines; in 1.21.11 ids 3/4 are start/stop riding-jump | the server never sees a mineflayer bot sprint: no sprint flag or swimming pose for other players, less food exhaustion than vanilla | `fixSprintPacket` in `physics-fix.ts` (answers the feature check from the protocol) |
 | mineflayer physics plugin | sent yaw capped at 3 rad/s | head visibly lags the body by 25-60 degrees in turns | cap raised; our camera spring limits rate |
 
 ## Swimming (2026-11-26)
