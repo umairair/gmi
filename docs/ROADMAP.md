@@ -23,9 +23,12 @@ run ID or document that shows it. Implemented-but-unrun is unticked.
 **Rules that keep this honest and finite**
 1. No completion percentages. Progress is reported as counts of met criteria and milestone statuses, computed by `npm run roadmap`.
 2. Quality bars only rise silently. Lowering, removing or deferring a criterion requires a "Criteria changes" entry below with the evidence and, for anything subjective or gate-level, founder approval recorded in `docs/TASTE.md`.
-3. One active milestone at a time (others may receive small fixes). The active one is marked **Active** in the snapshot and is the one `docs/STATUS.md` "Next action" serves.
+3. One active milestone at a time (others may receive small fixes). The active one is marked **Active** in the snapshot and is the one `docs/STATUS.md` "Next action" serves. Work is sequenced as vertical slices (see "Sequencing"): a slice makes one milestone Active and may also close named criteria of others.
 4. New work must trace to an unmet criterion here. Ideas that don't go to the Parking lot; promoting one into a milestone needs a criteria-changes entry saying which gate requires it.
 5. Time-box: if an active milestone has had three working sessions without a newly ticked criterion, stop and reassess (re-scope, split, or escalate) in STATUS before continuing.
+8. **Priorities.** Every open criterion of a milestone that is In progress, Verified or Blocked carries one tag: `[P0]` critical gameplay blocker (the experience fails or a later milestone can't be built without it), `[P1]` material gameplay or experience deficiency (a player would notice and mind), `[P2]` refinement, optimization or uncommon edge case. Classify by effect on real play, not by technical interest. P0 first, then P1; P2 only when cheap and on the way, or when a revisit trigger fires.
+9. **Mission budget.** The Active milestone has a "Mission budget" field: the number of further focused missions (a mission = one bounded work unit ending in a STATUS handoff) it gets before a mandatory reassessment in STATUS. At the reassessment, open P0s keep it open (re-budget, or split, with the reason logged); open P1s and P2s either get finished within a new, smaller budget or move to the backlog; the next slice then starts. Budgets bound sequencing, not quality.
+10. **Deferral, never deletion.** A criterion or known limitation leaves a milestone only into the "Deferred refinements backlog" below, quoted verbatim, with priority, rationale, dependencies, the trigger that brings it back, and the gate it must be resolved by; plus a "Criteria changes" entry. Deferring a P2 is the agent's call (logged; the founder can veto). Deferring a P0 is not allowed; deferring a P1, a `(founder)` criterion, or anything past its gate needs founder approval recorded in TASTE. A backlog item that real gameplay shows to matter is promoted back (P2 to P1/P0) with a criteria-changes entry. Gate exits require their backlog items closed or re-decided with the founder, so the final bar never drops.
 6. A gate is passed only when all its milestones are Done and its gate exit criteria are met. No gate is declared passed in chat; it is declared here with evidence.
 7. Update this file whenever a criterion's evidence changes, at the end of every milestone-level work unit, and commit+push it with the work.
 
@@ -46,6 +49,7 @@ terminal setup is acceptable.
 - [ ] All A milestones Done. (auto)
 - [ ] Founder plays a 2-hour survival session from a fresh world with the agent and rates it "I would choose to play with this again" with no blocking complaint open. (founder)
 - [ ] The same session runs with no crash, no uncontrolled action, and no manual restart; logs archived. (auto)
+- [ ] Every backlog item bound to Gate A is closed with evidence or re-decided with founder approval. (review)
 
 ### A0 — Foundation, harness and continuity
 - **Status:** In progress
@@ -57,10 +61,10 @@ terminal setup is acceptable.
   - [x] In-world smoke scenario (join, greet, come, follow, stop) with JSON artifacts. (auto)
   - [x] Movement scenario harness comparing implementations with committed summaries. (auto)
   - [x] Continuity: SessionStart/Stop hooks, STATUS handoff, commit-and-push rule, this roadmap. (auto)
-  - [ ] Agent independence: canonical provider-neutral `AGENTS.md`, portable workflows in `.agents/skills/`, `npm run resume` / `npm run handoff` usable by any agent; Claude Code keeps its hooks and skills through a thin adapter; a cold-start agent given only the repo and "Continue the current mission" finds the active milestone and next action. (auto)
+  - [ ] Agent independence: canonical provider-neutral `AGENTS.md`, portable workflows in `.agents/skills/`, `npm run resume` / `npm run handoff` usable by any agent; Claude Code keeps its hooks and skills through a thin adapter; a cold-start agent given only the repo and "Continue the current mission" finds the active milestone and next action. (auto) [P1]
   - [x] Fresh clone reproduces: a clean clone passes `npm run setup && npm run check` with no machine-specific edits. (auto)
-  - [ ] General scenario harness for non-movement behaviour: controlled inventory, mobs, time of day, hunger, pass/fail predicates, same artifact format. (auto)
-  - [ ] Smoke passes 5 consecutive runs (current known flake: spreadplayers separation). (auto)
+  - [ ] General scenario harness for non-movement behaviour: controlled inventory, mobs, time of day, hunger, pass/fail predicates, same artifact format. (auto) [P0]
+  - [ ] Smoke passes 5 consecutive runs (current known flake: spreadplayers separation). (auto) [P1]
 - **Verification:** `npm run doctor && npm run check && npm run smoke`; `npm run movement -- --reps 2`.
 - **Quality bar (subjective):** n/a.
 - **Dependencies:** none.
@@ -75,24 +79,22 @@ terminal setup is acceptable.
   - [x] Faster than stock Pathfinder on every travel scenario it completes. (auto)
   - [x] Obeys vanilla hunger (food <= 6: no sprint) and loses no health across the suite. (auto)
   - [x] Unreachable goal: gives up within 10 s and says so in chat. (auto)
-  - [ ] Head direction follows travel (head-vs-travel p50 <= 5 deg in all travel scenarios; at 5 reps `natural` is 5.1, 2-rep runs had looked like 4.5). (auto)
   - [x] Controller tick cost p95 <= 10 ms of the 50 ms tick. (auto)
   - [x] Every movement scenario passes 5/5 repetitions. (auto)
   - [x] Follow gap p95 <= 6 blocks and 0 lag-stop ticks in both field and forest. (auto)
-  - [ ] Route planning p95 <= 100 ms for 30-120 block natural routes (current per-run max 76-121 ms on `natural_long`; p95 over plans not yet reported by the harness). (auto)
   - [x] Swimming: follows a diving player underwater by sprint-swimming, keeps up whenever not breathing (gap p95 < 7 outside breath trips), surfaces for air on its own and never drowns (`follow_swim` 5/5). (auto)
   - [x] Breath reflex works with or without a task and uses the cheapest air source by swim time (sealed pocket over a farther surface): `breath_pocket` 5/5, no drowning damage in any water scenario. (auto)
   - [x] Other players see it sprint and swim: sprint flag and swimming pose observed from another client during `follow_swim` match the ticks it sprint-swims. (auto)
-  - [ ] Dives off cliffs into water when that is the fastest safe way (`cliff_dive`, `follow_dive` 5/5, 0 hp) and never into water too shallow for the fall (`cliff_shallow` 5/5 takes the stairs). (auto)
-  - [ ] Founder: swimming after a teammate looks like a player using the swim mechanic, and breath management looks intelligent. (founder)
-  - [ ] Underground and interior navigation arenas pass: 1x2 tunnels, staircases down, doors, ladders, cave floors. (auto)
-  - [ ] Human reference runs recorded on >= 3 arenas (incl. a swim); our time within 15% of the human and camera yaw p95 within the human's range. (auto, needs founder recording)
-  - [ ] Founder playtest: running, turning and following read as a player who knows the game, distance comfortable. (founder)
-- **Verification:** `npm run movement -- --impl ours --reps 5 --save-summary` (and `--impl baseline --reps 2`); `npm run record-human`; founder playtest script in STATUS.
+  - [ ] Dives off cliffs into water when that is the fastest safe way (`cliff_dive`, `follow_dive` 5/5, 0 hp) and never into water too shallow for the fall (`cliff_shallow` 5/5 takes the stairs). (auto) [P1]
+  - [ ] Founder: swimming after a teammate looks like a player using the swim mechanic, and breath management looks intelligent. (founder) [P1]
+  - [ ] Underground and interior navigation arenas pass: 1x2 tunnels, staircases down, doors, ladders, cave floors. Scoped 2026-11-26: one `underground` arena with a 1x2 tunnel with turns, a 1-wide staircase down and back up, wooden doors, a ladder up and down, and an uneven cave floor with 1-3 block drops and low ceilings; come-here and follow through each, 5/5, 0 hp. (auto) [P0]
+  - [ ] Founder playtest: running, turning and following read as a player who knows the game, distance comfortable. (founder) [P0]
+- **Mission budget:** 2 further missions from 2026-11-26, then reassess (rules 9-10). L1: saved full-suite re-verification at 5 reps (closes the dive criterion and the missing swim-pose evidence, measures planning p95 for R2), then the `underground` arena and fixes for what fails. L2: fix what L1 and the founder playtest exposed, close A1 (Done, or Verified if only founder criteria wait), start slice S1. Not in scope: anything in the backlog unless a trigger fires.
+- **Verification:** `npm run movement -- --impl ours --reps 5 --save-summary` (and `--impl baseline --reps 2`); founder playtest script in STATUS.
 - **Quality bar (subjective):** no robotic stop-and-go, no snapping camera, no crowding, never looks lost; imperfect is fine, frustrating is not.
 - **Dependencies:** A0.
 - **Evidence:** `docs/benchmarks/movement.md` 2026-11-26 evening: run `bench/movement/2026-11-26T16-04-51-942Z-swim5.json` at e5ce15b, ours 100/100 (20 scenarios x 5); stock `...16-35-13-747Z-base2.json` 28/40 (drowns in `breath_pocket`). Follow forest gap p95 4.2-4.6, field 4.5-5.9, lag-stop 0 in all 10 reps; follow_swim free-gap p95 5.2-5.7, under with the tester 85-88%, min oxygen 5; breath_pocket min oxygen 4 at the pocket. Founder notes 2026-11-26 (TASTE): "it worked great" overall; swimming playtest: "its an improvment" but no visible swim pose (fixed: mineflayer never told the server it sprinted; another client now sees pose 3 for 208-223 submerged ticks per run, 4 runs) and it should dive off cliffs into deep water (cliff arena scenarios). `docs/research/locomotion.md` for causes and upstream defects.
-- **Known limitations:** prismarine-physics needed collision and swimming patches; swim-pose 0.6 hitbox not modelled; level sprint-swim ~3.9 b/s vs wiki ~5.6 (unresolved); bubble-column breathing untested in-world; `natural` hillside is bimodal (8-15 s by route); scripted tester, not a human, in follow tests.
+- **Known limitations:** prismarine-physics needed collision and swimming patches; scripted tester, not a human, in follow tests; no digging or block placement while travelling (by design: belongs to A6). Deferred to the backlog 2026-11-26: R1 head-vs-travel on `natural`, R2 planning p95, R3 human reference runs, R4 swim-pose hitbox, R5 bubble columns, R6 `natural` bimodal routes, R7 sprint-swim speed.
 
 ### A2 — Attention, gaze and idle presence
 - **Status:** Not started
@@ -131,10 +133,10 @@ terminal setup is acceptable.
 - **Objective:** One authoritative owner of controls per tick; tasks can be started, interrupted by reflexes, resumed, cancelled and timed out cleanly.
 - **Acceptance criteria:**
   - [x] Locomotion is the single writer of movement keys and camera. (auto)
-  - [ ] Typed task/skill interface with priorities, control leases and cancellation tokens covering movement, combat, eating, mining, building. (auto)
-  - [ ] Reflex interrupts a task and the task resumes from where it was in >= 95% of 20 runs. (auto)
-  - [ ] `stop` releases all controls within 1 tick in every state; disconnect leaves neutral controls. (auto)
-  - [ ] Stale or superseded commands are rejected (generation counter), tested. (auto)
+  - [ ] Typed task/skill interface with priorities, control leases and cancellation tokens covering movement, combat, eating, mining, building. (auto) [P0]
+  - [ ] Reflex interrupts a task and the task resumes from where it was in >= 95% of 20 runs. (auto) [P0]
+  - [ ] `stop` releases all controls within 1 tick in every state; disconnect leaves neutral controls. (auto) [P0]
+  - [ ] Stale or superseded commands are rejected (generation counter), tested. (auto) [P1]
 - **Verification:** unit tests + interruption scenarios.
 - **Quality bar (subjective):** no visible fighting between behaviours (stutter, flip-flop).
 - **Dependencies:** A1.
@@ -169,6 +171,7 @@ terminal setup is acceptable.
   - [ ] Gives requested items to a player ("give me 10 cobble") and deposits/withdraws from a named chest. (auto)
   - [ ] Builds a simple enclosed shelter before night when asked or when needed. (auto)
   - [ ] Underwater work with breath planning: carries and places a door to make an air pocket, drinks water breathing / wears a turtle helmet when a task needs long dives (uses the `breath` policy API). (auto)
+  - [ ] Travel digs and places blocks when that is what a player would do (out of a pit, through a thin natural wall, short pillar or bridge), never on player-built or protected blocks. (auto)
   - [ ] Never breaks blocks it did not place or was not asked to, near a player's builds (protected-region test). (auto)
   - [ ] Founder: work looks purposeful and efficient, like a competent player. (founder)
 - **Verification:** skill scenarios in the general harness across seeds.
@@ -405,12 +408,82 @@ under fair, documented, comparable conditions. No superiority claim before this 
 
 <!-- roadmap:end -->
 
+## Sequencing: vertical slices
+Milestones define done; slices define order. Each slice is a complete, observable gameplay experience the founder can play, built by closing the named criteria across milestones; real play then shows which systems need more work (promote backlog items, add criteria). Slices after A1:
+- **S1 — "Survive the night with me"** (Active: A4). The agent follows the player through a real night: eats when hungry, fights or flees zombies, skeletons, spiders and creepers, avoids hazards, dies and recovers sensibly, then resumes following. Closes: A0 general harness; A4 task interface, leases, reflex interrupt/resume, stop; A3 eating, mob encounters, hazard deaths, reflex latency, no friendly fire; A2 looks at threats. Before S1 ends, ask the founder to approve a model provider and budget so S2 isn't blocked.
+- **S2 — "Talk to me"** (Active: A5). Natural-language requests and roles through a provider-agnostic model gateway mapped to validated skills, with an offline fallback; it plans multi-step tasks from chat. Closes A5; A2 facing whoever talks.
+- **S3 — "Let's get iron"** (Active: A6). From an empty inventory, gathers, crafts and mines to an iron pickaxe with the player, digging and placing while travelling; shares items. Closes A6 core skills and A7 "let's mine".
+- **S4 — "Protect me / do your own thing"** (Active: A7, then A8, A9). Bodyguard trips, independent initiative and remembered bases. Then A10 stability and the Gate A session.
+A slice's budget is set when it starts (rule 9). Reorder only with a criteria-changes entry saying why.
+
+## Deferred refinements backlog
+Work deferred under rule 10: still required by its gate, scheduled when its trigger fires or before the gate. `npm run roadmap:check` validates the fields.
+
+<!-- roadmap:backlog -->
+### R1 — Head-vs-travel on the `natural` hillside
+- **Priority:** P2
+- **Origin:** A1 criterion, verbatim: "Head direction follows travel (head-vs-travel p50 <= 5 deg in all travel scenarios; at 5 reps `natural` is 5.1, 2-rep runs had looked like 4.5). (auto)"
+- **Why deferred:** 0.1 deg over the threshold on one hillside scenario; every other travel scenario meets it and the camera reads as natural in founder play so far. Not visible enough to block gameplay work.
+- **Dependencies:** none.
+- **Revisit when:** the founder calls the camera unnatural on slopes or descents; A2 attention work changes the camera; or before Gate A exit.
+- **Resolve by:** Gate A
+
+### R2 — Route planning p95 <= 100 ms
+- **Priority:** P2
+- **Origin:** A1 criterion, verbatim: "Route planning p95 <= 100 ms for 30-120 block natural routes (current per-run max 76-121 ms on `natural_long`; p95 over plans not yet reported by the harness). (auto)"
+- **Why deferred:** planning is time-sliced across ticks (6 ms per tick while moving) and starts a partial route after 200 ms, so cost shows as a short start delay, not a frozen loop; no playtest has noticed it. Optimizing it now is subsystem polish. The L1 suite run measures it (`report.ts` pooled table); if p95 <= 100 ms there, close this item with that run ID.
+- **Dependencies:** the harness per-plan timing (commit d4c9e4f).
+- **Revisit when:** a playtest or scenario shows visible hesitation before moving or replanning; frequent replanning arrives (combat in S1, digging in S3) and plans exceed 200 ms p95; or the DECISIONS Rust-planner triggers fire.
+- **Resolve by:** Gate A
+
+### R3 — Human reference runs
+- **Priority:** P2
+- **Origin:** A1 criterion, verbatim: "Human reference runs recorded on >= 3 arenas (incl. a swim); our time within 15% of the human and camera yaw p95 within the human's range. (auto, needs founder recording)"
+- **Why deferred:** a calibration anchor for tuning, not a gameplay capability; the founder playtest criterion already judges human-likeness directly. Needs founder recording time better spent on playtests now.
+- **Dependencies:** founder time (`npm run record-human`).
+- **Revisit when:** the founder says movement feels too fast, slow or twitchy; R7 needs a human swim; or C2 comparative benchmarks need a human baseline.
+- **Resolve by:** Gate A
+
+### R4 — Swim-pose 0.6-block hitbox
+- **Priority:** P2
+- **Origin:** A1 known limitation: "swim-pose 0.6 hitbox not modelled".
+- **Why deferred:** the conservative 1.8 hitbox only rules out swimming through 1-high underwater gaps, which are uncommon in play.
+- **Dependencies:** none.
+- **Revisit when:** a scenario or playtest needs 1-high underwater passages (S3 underwater work, A6 underwater criterion).
+- **Resolve by:** Gate A
+
+### R5 — Bubble-column breathing in-world
+- **Priority:** P2
+- **Origin:** A1 known limitation: "bubble-column breathing untested in-world".
+- **Why deferred:** unit-tested; bubble columns are rare outside built structures and ocean ruins.
+- **Dependencies:** none.
+- **Revisit when:** underwater work (A6) or a playtest involves magma or soul-sand columns.
+- **Resolve by:** Gate A
+
+### R6 — `natural` hillside route bimodality
+- **Priority:** P2
+- **Origin:** A1 known limitation: "`natural` hillside is bimodal (8-15 s by route)".
+- **Why deferred:** both routes are valid and pass; the slower one is a planner cost-model refinement.
+- **Dependencies:** R2 (same planner work).
+- **Revisit when:** a playtest shows obviously roundabout routes, or R2 planner work happens anyway.
+- **Resolve by:** Gate A
+
+### R7 — Sprint-swim speed vs the wiki
+- **Priority:** P2
+- **Origin:** A1 known limitation: "level sprint-swim ~3.9 b/s vs wiki ~5.6 (unresolved)".
+- **Why deferred:** keeps up with a diving player in `follow_swim` (gap p95 < 7); the true vanilla number is unsettled without a human recording.
+- **Dependencies:** R3 (a recorded human swim).
+- **Revisit when:** the founder sees it fall behind while swimming, or R3 records a swim.
+- **Resolve by:** Gate A
+<!-- roadmap:backlog-end -->
+
 ## Parking lot (not scheduled; needs a gate to justify it)
 Multiple agents per world; voice / proximity chat; server-side hosting; learned motor policies;
 Fabric/Baritone client adapter; Rust planner (DECISIONS has triggers); live view / debug UI;
 CI on GitHub Actions; Windows build (decision due in B2).
 
 ## Criteria changes
+- 2026-11-26: Prioritization (founder standing instruction, TASTE): P0/P1/P2 tags, mission budgets, a deferral backlog and vertical-slice sequencing added (rules 8-10, "Sequencing", "Deferred refinements backlog"). A1 deferred to the backlog, all P2 and still required by Gate A: R1 head-vs-travel on `natural` (5.1 vs 5 deg), R2 planning p95 (time-sliced; to be measured in L1), R3 human reference runs (calibration; founder playtest judges human-likeness). A1 known limitations R4-R7 moved to the backlog. A1 underground criterion scoped to one concrete arena (not lowered: every listed feature kept). Raised: A6 travel digging and placing; Gate A exit requires the Gate A backlog closed or re-decided with the founder. Nothing deleted.
 - 2026-11-26: A0 raised: agent-independence and fresh-clone criteria added (founder instruction: the repo must outlive any one coding agent, provider or machine). Nothing lowered.
 - 2026-11-26: roadmap created. Baseline criteria set; nothing lowered.
 - 2026-11-26: A1 raised: visible swimming pose and safe cliff dives into water, from the founder's swimming playtest (TASTE).

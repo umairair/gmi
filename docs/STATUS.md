@@ -5,7 +5,11 @@ Roadmap: `docs/ROADMAP.md` (run `npm run roadmap` for gate readiness). Active mi
 ## Milestone A1 — human-like locomotion (IN PROGRESS, playable)
 Our controller (`adapter/src/locomotion/`) owns keys and camera; mineflayer-pathfinder's A* and move generator are a library. The agent (`npm run bot`) uses it for come / follow / go-to / stop, swims after players underwater (other players now see the swim pose), dives off cliffs into deep enough water, and manages its breath as a reflex.
 
-Last newly ticked A1 criterion: 2026-11-26 (swim pose seen by other players, commit 072989b). Sessions since without a new tick: 1 (this one; time-box at 3).
+**A1 close-out plan (mission budget: 2 further missions, then reassess; ROADMAP A1 "Mission budget").** Open: P0 underground/interior arena, P0 founder movement playtest, P1 cliff dives (5/5 saved run), P1 founder swim check. Deferred as P2 to the ROADMAP backlog (still required by Gate A): R1 head-vs-travel, R2 planning p95, R3 human reference runs, R4-R7 known limitations. Missions used: 0 of 2 (the agent-independence and prioritization sessions were infrastructure, not A1 missions).
+- **L1:** saved full-suite run at 5 reps (item 1 below), then build the `underground` arena (1x2 tunnel with turns, 1-wide stairs down and up, wooden doors, ladder, uneven cave floor) with come-here and follow scenarios; fix what fails.
+- **L2:** fix what L1 and the founder playtest exposed; close A1 (Done, or Verified if only founder criteria wait); make A4 Active and start slice S1 "Survive the night with me" with its own budget. At the end of L2, reassess regardless.
+
+Last newly ticked A1 criterion: 2026-11-26 (swim pose seen by other players, commit 072989b).
 
 Since the last verified suite (e5ce15b), recorded here late (the handoff skipped them; found by the cold-start review `docs/reviews/2026-11-26-cold-start-resume.md`):
 - 2af44c8 sprint packet fix: the server and other clients see sprinting and swim pose 3 (another client saw it on 223/419 submerged ticks in one follow_swim run). No `bench/` summary was saved for it, so the ticked "other players see it sprint and swim" criterion lacks committed evidence: the next saved `follow_swim` run fixes that (its `seen` field records it).
@@ -13,12 +17,11 @@ Since the last verified suite (e5ce15b), recorded here late (the handoff skipped
 - a0362ba / 903cfd5 / c9a0ecb: harness uses its own bot names and refuses while players are online; clearer arena and duplicate-login messages.
 
 Next action (in priority order):
-1. When nobody is on the test server (`npm run resume` shows players): re-verify the suite after 2af44c8 + 97fd768 and tick the dive criterion if it holds: `npm run movement -- --impl ours --reps 5 --save-summary --label full5` (~40 min; includes `cliff_*`, `follow_dive`, `follow_swim` pose evidence and the pooled planning table for item 3), then update `docs/benchmarks/movement.md` and ROADMAP A1 evidence.
+1. (L1) When nobody is on the test server (`npm run resume` shows players): re-verify the suite after 2af44c8 + 97fd768 and tick the dive criterion if it holds: `npm run movement -- --impl ours --reps 5 --save-summary --label full5` (~40 min; includes `cliff_*`, `follow_dive`, `follow_swim` pose evidence and the pooled planning table: close backlog R2 if p95 <= 100 ms), then update `docs/benchmarks/movement.md` and ROADMAP A1 evidence.
 2. Founder playtest of swimming, swim pose and cliff dives (script below); record feedback with the `playtest-feedback` workflow.
-3. Planning cost (A1 open criterion): the harness now records every plan (commit d4c9e4f). Measure with `npm run movement -- --impl ours --scenario natural_long,natural --reps 5 --save-summary --label plan5` then `npx tsx scripts/movement/report.ts bench/movement/<run>.json` (pooled planning table at the end); not yet run because the founder was online (the harness correctly refused). Then the JS data-path rewrite of the move generator (per-state tables over `getBlockStateId`, like `stateWorld` in `sim.ts`) before considering Rust (DECISIONS has triggers).
-4. Underground/interior arenas (1x2 tunnels, stairs down, doors, ladders, caves): A1 criterion and a prerequisite for mining (A6).
-5. Head-vs-travel on the `natural` hillside (p50 5.1 > 5): camera on zig-zag descents.
-6. Founder human recordings (`npm run record-human`, incl. a swim in `pool`) to settle the sprint-swim speed question (ours ~3.9 b/s vs wiki ~5.6).
+3. (L1, P0) Underground/interior arena and scenarios (scope in ROADMAP A1); fix failures. Prerequisite for mining and shelters.
+4. (L2) Fixes from L1 and the playtest; close A1; start S1 (A4 Active; ask the founder early for a model provider and budget, needed by S2).
+Deferred, not scheduled (ROADMAP backlog, with triggers): planning speed and the move-generator data-path rewrite (R2), head-vs-travel on `natural` (R1), human recordings (R3, also settles R7 sprint-swim speed).
 
 ## Agent independence (2026-11-26, commits d8685e8+)
 Any coding agent can resume from the repo alone: `AGENTS.md` is the canonical instruction file (CLAUDE.md imports it), workflows are Agent Skills in `.agents/skills/` (symlinked for Claude Code), `npm run resume` / `npm run handoff` replace the Claude-only hook logic (the hooks call them), `npm run setup` bootstraps a fresh clone. Verified: fresh clone from origin with a bare PATH passes `npm run setup && npm run check`; resume/handoff/stop-guard exercised (clean, dirty, `stop_hook_active`, no-jq paths). Cold-start dry run (a fresh agent given only the repo, told to ignore CLAUDE.md/.claude) found the active milestone and a sound first action; its 20 findings were fixed or recorded (`docs/reviews/2026-11-26-cold-start-resume.md`). `npm run resume` now lists players online and flags a STATUS older than code commits; `npm run handoff` fails on a malformed roadmap or a STATUS stale across 3+ code commits (backtest: it would have caught the stale handoff at c9a0ecb). Not verified: Linux, a second machine, non-Claude agents firsthand (none installed), and the Claude Code hooks/skills in a new live session (check at the next session start: output starts with `## Project state` and `/next-mission`, `/independent-review` are listed; then tick A0 "Agent independence"). Decision and sources: DECISIONS 2026-11-26 "Agent independence".
@@ -58,7 +61,7 @@ Minecraft launcher: release 1.21.11 -> Multiplayer -> Direct Connect `localhost`
 Questions: does its swimming (and body pose) look like a player using the swim mechanic? Do its breath trips look sensible (timing, where it goes)? Does the dive look like what you'd do?
 
 ## Founder input wanted
-No decisions. The next input is taste feedback from the playtest above (it ticks or rejects the two A1 founder criteria). Agents: ask for it, don't wait on it.
+Optional veto: the three A1 criteria deferred as P2 (ROADMAP backlog R1-R3; rationale there). Otherwise no decisions. The next input is taste feedback from the playtest above (it ticks or rejects the two A1 founder criteria). Agents: ask for it, don't wait on it.
 
 ## Open branches
 None. `main` is the trunk.

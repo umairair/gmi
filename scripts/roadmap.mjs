@@ -10,6 +10,8 @@ const checkOnly = process.argv.includes('--check');
 
 const STATUSES = ['Not started', 'In progress', 'Blocked', 'Verified', 'Done'];
 const FIELDS = ['Status', 'Objective', 'Acceptance criteria', 'Verification', 'Quality bar (subjective)', 'Dependencies', 'Evidence', 'Known limitations'];
+const BACKLOG_FIELDS = ['Priority', 'Origin', 'Why deferred', 'Dependencies', 'Revisit when', 'Resolve by'];
+const PRI = /\[(P[012])\]/;
 const problems = [];
 
 const body = text.split('<!-- roadmap:milestones -->')[1]?.split('<!-- roadmap:end -->')[0];
@@ -60,6 +62,34 @@ for (const g of gates) {
 }
 const all = gates.flatMap((g) => g.milestones);
 if (!active || !all.some((m) => m.id === active)) problems.push(`Active milestone "${active}" not found`);
+const activeMs = all.find((m) => m.id === active);
+if (activeMs && !activeMs.fields['Mission budget']) problems.push(`${active}: the Active milestone needs a "Mission budget" field (rule 9)`);
+for (const m of all) {
+  if (!['In progress', 'Verified', 'Blocked'].includes(m.fields.Status)) continue;
+  for (const c of m.criteria) if (!c.met && !PRI.test(c.text)) problems.push(`${m.id}: open criterion without a [P0]/[P1]/[P2] tag (rule 8): "${c.text.slice(0, 50)}"`);
+  if (m.fields.Status === 'Verified' && m.criteria.some((c) => !c.met && /\[P0\]/.test(c.text) && !/\((founder|testers)\)/.test(c.text))) problems.push(`${m.id}: Verified with an open objective P0`);
+}
+
+// Deferred refinements backlog (rule 10).
+const backlogText = text.split('<!-- roadmap:backlog -->')[1]?.split('<!-- roadmap:backlog-end -->')[0];
+if (backlogText === undefined) problems.push('missing <!-- roadmap:backlog --> / <!-- roadmap:backlog-end --> markers');
+const backlog = [];
+let item = null;
+for (const line of (backlogText ?? '').split('\n')) {
+  let m;
+  if ((m = line.match(/^### (R\d+) — (.+)/))) { item = { id: m[1], title: m[2].trim(), fields: {} }; backlog.push(item); }
+  else if ((m = line.match(/^- \*\*(.+?):\*\*\s*(.*)/)) && item) item.fields[m[1]] = m[2].trim();
+}
+const gateIds = gates.map((g) => g.id);
+const seen = new Set();
+for (const b of backlog) {
+  if (seen.has(b.id)) problems.push(`backlog ${b.id}: duplicate id`);
+  seen.add(b.id);
+  for (const f of BACKLOG_FIELDS) if (!b.fields[f]) problems.push(`backlog ${b.id}: missing field "${f}"`);
+  if (b.fields.Priority && !/^P[12]$/.test(b.fields.Priority)) problems.push(`backlog ${b.id}: priority must be P1 or P2 (P0 can't be deferred)`);
+  const g = b.fields['Resolve by']?.match(/^Gate (\w)/)?.[1];
+  if (b.fields['Resolve by'] && !gateIds.includes(g)) problems.push(`backlog ${b.id}: "Resolve by" must name a gate (e.g. "Gate A")`);
+}
 
 if (problems.length) {
   console.error('ROADMAP.md problems:\n' + problems.map((p) => '  - ' + p).join('\n'));
@@ -82,6 +112,10 @@ for (const g of gates) {
     console.log(`  ${m.id === active ? '>' : ' '} ${m.id} ${m.title} — ${m.fields.Status} (${met}/${m.criteria.length})${m.id === active ? '  [Active]' : ''}`);
   }
 }
-const a = all.find((m) => m.id === active);
-const next = a.criteria.filter((c) => !c.met).map((c) => '    - ' + c.text);
-console.log(`Active milestone ${a.id} open criteria:\n${next.join('\n')}`);
+const a = activeMs;
+const rank = (c) => Number(c.text.match(PRI)?.[1]?.slice(1) ?? 9);
+const next = a.criteria.filter((c) => !c.met).sort((x, y) => rank(x) - rank(y)).map((c) => '    - ' + c.text);
+console.log(`Active milestone ${a.id} open criteria (P0 first):\n${next.join('\n')}`);
+console.log(`Mission budget: ${a.fields['Mission budget'].split('.')[0]}.`);
+const byGate = gateIds.map((g) => `Gate ${g} ${backlog.filter((b) => b.fields['Resolve by']?.startsWith(`Gate ${g}`)).length}`).join(', ');
+console.log(`Deferred backlog: ${backlog.length} item(s) (${byGate}); P1 ${backlog.filter((b) => b.fields.Priority === 'P1').length}, P2 ${backlog.filter((b) => b.fields.Priority === 'P2').length}.`);

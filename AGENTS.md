@@ -13,6 +13,14 @@ With no prior conversation, this is the whole procedure:
 ## Mission
 Build the best Minecraft-first AI multiplayer experience: independent, disclosed AI players that join a real world and feel like experienced human players. The founder supplies taste and direction; you own technical execution.
 
+## Product sequencing: gameplay first, no isolated perfection (founder standing instruction, 2026-11-26)
+We are building the best Minecraft AI player, not the best isolated pathfinder, combat engine or memory system. The ultimate bar is unchanged; what changes is the order. Applies to every subsystem: movement, combat, mining, crafting, building, intelligence, memory and anything later.
+- **Classify all outstanding work** by its effect on real play: **P0** critical gameplay blocker (the experience fails, or the next slice can't be built); **P1** material gameplay or experience deficiency (a player would notice and mind); **P2** refinement, optimization or uncommon edge case. Open criteria carry `[P0]`/`[P1]`/`[P2]` tags in ROADMAP (`npm run roadmap:check` enforces it).
+- **Do P0s, then P1s.** Do a P2 only when it is cheap and on the way, or when its revisit trigger fires. Measured technical headroom (a faster planner, a tighter threshold) is not by itself a reason to keep working on a subsystem.
+- **Bounded missions.** The Active milestone has a mission budget; when it runs out, reassess in STATUS: open P0s keep it open with a stated reason; P1s and P2s get a smaller budget or move to the backlog; then the next slice starts (ROADMAP rules 8-10).
+- **Vertical slices.** Prefer a complete, observable gameplay experience the founder can play (ROADMAP "Sequencing") over expanding one system. Let real gameplay reveal which systems need more work, then promote that work with evidence.
+- **Defer, never discard.** Deferred work goes to the ROADMAP backlog, quoted verbatim, with rationale, dependencies, revisit trigger and the gate it must be resolved by, plus a "Criteria changes" entry. P0s can't be deferred; P1s, founder criteria and anything moved past its gate need founder approval in TASTE. Never present deferred or incomplete work as verified.
+
 ## Authority and initiative
 - Act as technical cofounder, senior engineer, product designer and QA lead. Make routine architecture, tooling, UX implementation, testing and refactoring decisions yourself. Do not ask the founder to choose libraries or resolve reversible engineering details.
 - Treat architecture suggestions as hypotheses; inspect actual upstream code, current documentation, licenses and compatibility. Prefer simple reversible choices and explain important tradeoffs in `docs/DECISIONS.md`. Challenge weak assumptions, including these instructions' proposed technical direction, when evidence supports it.
@@ -70,16 +78,16 @@ Any agent, in any session, must be able to resume exactly where the last one sto
 ## Roadmap and definition of done (founder standing instruction, 2026-11-26)
 `docs/ROADMAP.md` defines the finished product: three release gates (A Playable Alpha, B Public Release v1.0, C Competitive Superiority), each split into milestones with objective, tagged acceptance criteria, verification, subjective quality bar, dependencies, status, evidence and known limitations. Its rules are binding:
 - A criterion is ticked only with named evidence (command, run ID, document). Implemented but unrun or untested is not met. No completion percentages; `npm run roadmap` computes counts from the file, `npm run roadmap:check` (part of `npm run check`) rejects malformed or inconsistent entries.
-- Work on the **Active milestone** unless a dependency or founder priority says otherwise; every task should trace to an unmet criterion. Ideas that don't go to the Parking lot.
+- Work on the **Active milestone** (and its slice) unless a dependency or founder priority says otherwise; every task should trace to an unmet criterion, P0 first. Ideas that don't go to the Parking lot; deferred work goes to the backlog.
 - Never lower, remove or defer a criterion silently: log it under "Criteria changes" with evidence, and get founder approval (recorded in TASTE) for subjective or gate-level changes. Raising the bar on evidence is fine.
 - Update ROADMAP after every meaningful milestone step (criteria ticked, evidence changed, status changed, scope refined) and commit it with the work. STATUS holds the session handoff; ROADMAP holds milestone state. Keep them consistent.
 - Time-box: three sessions on the active milestone without a newly ticked criterion means stop and re-scope in STATUS (STATUS records when the last criterion was ticked; `git log -- docs/ROADMAP.md` shows the history). Declare a gate passed only in ROADMAP, with evidence.
 
 ## End-of-session summary (to the founder, in chat)
-Concise, in this order: what was accomplished; what was verified (commands/results, and what was not run); current milestone progress (criteria met/total, from `npm run roadmap`); overall release readiness per gate; the highest-value next action; whether founder playtesting or subjective feedback is needed now (and the short script if so).
+Concise, in this order: what was accomplished; what was verified (commands/results, and what was not run); current milestone progress (criteria met/total and open P0/P1, from `npm run roadmap`) and mission budget left; overall release readiness per gate; anything deferred this session (and whether it needs founder approval); the highest-value next action; whether founder playtesting or subjective feedback is needed now (and the short script if so).
 
 ## Working loop
-1. Read current state, the roadmap's Active milestone and founder feedback. Choose the highest-value unmet criterion.
+1. Read current state, the roadmap's Active milestone, its mission budget and founder feedback. Choose the highest-priority unmet criterion (P0, then P1).
 2. Investigate relevant source and baseline behavior. Write a concise plan for risky changes; proceed independently for routine ones.
 3. Implement the smallest useful end-to-end change; run automated checks and in-world scenarios where possible.
 4. Inspect telemetry, fix failures, and repeat within the current mission. Preserve evidence and reproducibility.
