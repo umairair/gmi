@@ -247,6 +247,7 @@ export class Locomotion extends EventEmitter {
     this.direct = null;
     this.steer = 0; this.noHop = false;
     this.swim.active = false; // a new goal starts from scratch
+    this.planner.clearAvoided();
     this.state = 'moving';
     this.requestReplan('new_goal');
   }
@@ -1463,6 +1464,10 @@ export class Locomotion extends EventEmitter {
       this.emit('stuck', { level: 2 });
       // replanning resets the progress clock, so count replans that didn't help
       if (++this.stuckReplans >= 3) return this.fail('stuck');
+      // the step we couldn't make (a diagonal jump up a cramped spiral, say) is likely to beat us
+      // again: plan around it rather than straight back into it
+      const next = this.plan?.path[this.cursor + 1];
+      if (next) { this.planner.avoid(next.x, next.y, next.z); this.emit('avoid', { at: [next.x, next.y, next.z] }); }
       this.requestReplan('stuck');
     } else if (stalled > 140) {
       this.fail('stuck');

@@ -48,6 +48,18 @@ class CachedMovements extends Movements {
   hits = 0; misses = 0;
   clearBlockCache() { this.cache.clear(); this.hits = 0; this.misses = 0; }
   /**
+   * A dive (a drop deeper than maxDropDown, into water) costs extra: getting out of the water at
+   * the bottom is slow and the planner can't see how hard (a cave pool with a cramped spiral out
+   * stalled the `natural` hillside route). Dive only when it saves a real detour, like a cliff.
+   */
+  override getMoveDropDown(node: { x: number; y: number; z: number }, dir: { x: number; z: number }, neighbors: Array<{ y: number; cost: number }>) {
+    const before = neighbors.length;
+    (Movements.prototype as unknown as { getMoveDropDown: (this: unknown, n: unknown, d: unknown, out: unknown) => void }).getMoveDropDown.call(this, node, dir, neighbors);
+    const max = (this as unknown as { maxDropDown: number }).maxDropDown;
+    for (let i = before; i < neighbors.length; i++) if (node.y - neighbors[i]!.y > max) neighbors[i]!.cost += DIVE_COST;
+  }
+
+  /**
    * Stock version scans down to the world floor from every ledge (and under every node for the
    * "downward" move): ~80-200 lookups per node over a ravine or our sky arenas. With unbounded
    * water drops disabled, anything deeper than maxDropDown is rejected anyway, so stop there.
@@ -110,6 +122,8 @@ class CachedMovements extends Movements {
 
 /** Highest dive into water we plan (blocks); deeper dives need very deep water anyway. */
 const MAX_DIVE = 24;
+/** Extra A* cost of a dive (about this many blocks of walking): see getMoveDropDown. */
+const DIVE_COST = 12;
 /** Vanilla fall speed (blocks/tick) after falling `h` blocks from rest: v = (v + 0.08) * 0.98. */
 export function fallSpeedAfter(h: number): number {
   let v = 0, fallen = 0;
@@ -167,9 +181,24 @@ export class Planner {
   private partial: PathNode[] | null = null;
   readonly movements: ReturnType<typeof createMovements>;
 
+  /** Blocks we got stuck trying to step into for the current goal: plans route around them. */
+  private avoided = new Set<number>();
+
   constructor(private bot: Bot) {
     this.movements = createMovements(bot);
+    // stock calls this for every block a move passes through; 100 rules the move out
+    this.movements.exclusionAreasStep.push((b: { position?: { x: number; y: number; z: number } }) => (b.position && this.avoided.size && this.avoided.has(blockKey(b.position.x, b.position.y, b.position.z)) ? 100 : 0));
   }
+
+  /** Rule out stepping into (x, y, z) (feet) for later plans; returns false if already avoided. */
+  avoid(x: number, y: number, z: number): boolean {
+    const k = blockKey(x, y, z);
+    if (this.avoided.has(k)) return false;
+    if (this.avoided.size > 40) this.avoided.clear(); // a long follow: old spots are long behind us
+    this.avoided.add(k); this.avoided.add(blockKey(x, y + 1, z));
+    return true;
+  }
+  clearAvoided(): void { this.avoided.clear(); }
 
   get busy() { return this.ctx !== null; }
   get pendingKey() { return this.req?.goalKey ?? null; }
