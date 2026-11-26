@@ -28,6 +28,15 @@ The founder prefers Rust for original core systems while retaining Mineflayer an
 - Keep one authoritative action owner per player tick; avoid concurrent writers and stale commands. Separate model-provider adapters, world perception, behavior/skills and movement/action execution where useful. Keep typed, versioned cross-language contracts small; measure bridge overhead and event-loop health. Do not transfer full chunks every tick. Secrets stay out of prompts, logs and commits. Do not add broad permission bypasses; respect tool sandbox and approvals.
 - A milestone is done only with honest verification, a runnable demo or reproduction command, known limitations, and updated status. Do not silently lower acceptance criteria or report unrun tests as passing.
 
+## Continuity: GitHub is the source of truth (founder standing instruction, 2026-11-26)
+Any agent, in any session, must be able to resume exactly where the last one stopped using only this repo. The founder has authorized this without per-change approval:
+- **Commit and push every change automatically.** After each coherent unit of work (a fix, a feature step, a doc update, a test result worth keeping), commit and `git push` to `origin` (https://github.com/umairair/ai-player, private). Don't batch a session's work into one commit at the end, don't leave work uncommitted when you stop, and don't ask before committing or pushing to this repo. Work in progress is fine to push; mark it `wip:` in the message.
+- **Trunk is `main`.** Commit directly to `main` unless a change is risky or experimental. In that case use a short-lived branch, push it, and record it in `docs/STATUS.md` under "Open branches" so the next agent finds it.
+- **Write the handoff into the repo, not the chat.** Before pushing at the end of a work unit, update `docs/STATUS.md`: what changed, what was verified (with commands), what is broken or half-done, and the exact next step. Record decisions in `docs/DECISIONS.md` and founder feedback in `docs/TASTE.md`. Anything a future agent needs must be in a file, because chat history does not carry over.
+- **Session start:** a SessionStart hook prints the branch, sync state, recent commits and `docs/STATUS.md`. If the local branch is behind `origin`, run `git pull --ff-only` before editing. Then continue from "Next action" in STATUS unless the founder says otherwise.
+- **Stop guard:** a Stop hook refuses to end a turn while there are uncommitted changes or unpushed commits. Commit and push, then stop. If a push genuinely fails (offline, auth), say so in the reply and record it in STATUS. Never bypass the hook.
+- Still never commit secrets, `.env*`, account tokens, `.local/` server state, worlds, or large artifacts (`.gitignore` covers them; check `git status` before `git add -A`). Never force-push, rewrite published history, delete branches, change repo visibility, or push to any other remote without asking.
+
 ## Working loop
 1. Read current state and founder feedback. Choose the highest-value next improvement.
 2. Investigate relevant source and baseline behavior. Write a concise plan for risky changes; proceed independently for routine ones.

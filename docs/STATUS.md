@@ -22,5 +22,11 @@ Next action: continue `/mission` from step 1 (research) and step 2 (boundary spi
 ## Founder decisions needed
 None yet. Ask only when materially blocked or when approval is required (credentials, cost, external deployment, real account/world, irreversible decisions, or meaningful taste review).
 
+## Open branches
+None. `main` is the trunk.
+
 ## Resume notes
-Update after each milestone: current branch/commit, working commands, actual test results, remaining limitations, next recommended mission. Keep this file current enough for a fresh Claude session to continue.
+Update after every pushed work unit (CLAUDE.md "Continuity"): what changed, what was verified, what is half-done, and the exact next step. Keep this file current enough for a fresh Claude session to continue with no chat history.
+
+- 2026-11-26: Claude Code project environment added: `.claude/settings.json` has a SessionStart hook (prints branch, sync state, recent commits and this file) and a Stop hook (blocks ending a turn with uncommitted or unpushed work). Every change is now committed and pushed to `origin/main` automatically.
+- To resume in a new chat: open this folder in Claude Code. The hook loads this file; continue from "Next action".

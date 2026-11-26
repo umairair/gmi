@@ -30,6 +30,14 @@ Founder playtest: start the server, `npm run bot`, then in the Minecraft launche
 
 Verify with `git --version`, `gh --version`, `rustc --version`, `cargo --version`, `node --version`, `npm --version`, `claude --version`. Claude should detect missing tools and document or request approval for machine-wide installs rather than blindly replacing installed tools.
 
+## Claude Code environment
+Open the repository folder in Claude Code (desktop Code tab or `claude` in a terminal). That alone loads everything:
+- `CLAUDE.md` loads automatically and holds the standing rules, including "commit and push every change".
+- `.claude/settings.json` runs `.claude/hooks/session-context.sh` at session start, which injects the git state and `docs/STATUS.md`, and `.claude/hooks/stop-guard.sh` at the end of each turn, which refuses to stop with uncommitted or unpushed work.
+- `.claude/skills/` holds `/mission`, `/next-mission`, `/playtest-feedback` and `/architecture-review`.
+
+When a chat's context fills up, start a new session in the same folder and say "continue". New machine: `gh repo clone umairair/ai-player`, then follow Quick start.
+
 ## Repo setup
 From the extracted root: `git init -b main`, `git add .`, `git commit -m "Bootstrap Rust-first AI player project"`. After `gh auth login`, the founder may run `gh repo create ai-player --private --source=. --remote=origin --push` if a new repository is desired. Do not recreate or overwrite an existing repository. Then launch `claude` from the project root and run `/mission`.
 
