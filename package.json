@@ -21,7 +21,7 @@
     "arena": "tsx scripts/movement/arena.ts",
     "record-human": "tsx scripts/movement/record-human.ts",
     "typecheck": "tsc --noEmit",
-    "test:ts": "tsx --test 'adapter/src/**/*.test.ts'",
+    "test:ts": "tsx --test 'adapter/src/**/*.test.ts' 'scripts/**/*.test.ts'",
     "test:rust": "bash scripts/cargo.sh test --manifest-path core/Cargo.toml",
     "lint:rust": "bash scripts/cargo.sh fmt --manifest-path core/Cargo.toml --check && bash scripts/cargo.sh clippy --manifest-path core/Cargo.toml --all-targets -- -D warnings",
     "roadmap": "node scripts/roadmap.mjs",
@@ -29,7 +29,10 @@
     "check": "npm run roadmap:check && npm run typecheck && npm run test:ts && npm run lint:rust && npm run test:rust",
     "doctor": "bash scripts/doctor.sh",
     "resume": "bash scripts/agent/resume.sh",
-    "handoff": "bash scripts/agent/handoff-check.sh"
+    "handoff": "bash scripts/agent/handoff-check.sh",
+    "runner": "tsx scripts/agent/runner.ts",
+    "runner:status": "tsx scripts/agent/runner.ts status",
+    "runner:stop": "tsx scripts/agent/runner.ts stop"
   },
   "dependencies": {
     "mineflayer": "4.39.0",

@@ -49,6 +49,9 @@ others="$(git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/o
 [[ -n "$others" ]] && { echo; echo "Other branches (see STATUS 'Open branches'):"; echo "$others" | sed 's/^/  /'; }
 wip="$(git log --oneline -10 | grep -i ' wip:' || true)"
 [[ -n "$wip" ]] && { echo; echo "Recent wip commits (unfinished work units):"; echo "$wip" | sed 's/^/  /'; }
+if [[ -f .local/runner/lock ]] && kill -0 "$(cat .local/runner/lock)" 2>/dev/null; then
+  actions+=("The session runner (pid $(cat .local/runner/lock)) is the sole writer for this checkout: don't edit, commit or push here. Read only, or 'npm run runner:stop' (stops after its current session), or work in a separate worktree.")
+fi
 if [[ -f .local/movement-harness.lock ]]; then
   pid="$(cat .local/movement-harness.lock)"
   if kill -0 "$pid" 2>/dev/null; then actions+=("A movement harness is running (pid $pid): don't start another or use the server until it ends.")

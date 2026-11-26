@@ -44,6 +44,16 @@ Founder playtest: start the server, `npm run bot`, then in the Minecraft launche
 
 Movement harness: `npm run movement -- --impl ours,baseline --scenario flat,forest --reps 3 [--save-summary]`. Arenas are built by RCON in the disposable world (x=3000, y=140); traces include per-tick pose, controls, server-visible camera and tick cost. `LOCO_TRACE=1` adds every simulated candidate per decision. `npx tsx scripts/movement/report.ts bench/movement/<run>.json` prints the comparison table. One harness run at a time (lock file); harnesses refuse while other players are online. Rough wall time (M4 Pro): scenarios run 3-35 s each plus a few seconds of arena setup, so one scenario at 5 reps is about 1-3 min and the full suite (23 scenarios) at 5 reps about 40 min; run single scenarios to reproduce a claim cheaply.
 
+## Session runner (unattended missions on the founder's Mac)
+One-time: sign the Claude Code CLI in with the founder's Claude Max account (`~/.local/bin/claude auth login`; the desktop app's login is separate). Then:
+```
+npm run runner -- --verify-handoff   # two short sessions proving the handoff (each commits a line to STATUS "## Runner")
+npm run runner                       # missions back to back; leave it running in a Terminal tab
+npm run runner:status                # writer lock, founder items, recent log
+npm run runner:stop                  # stop after the current session (Ctrl-C stops now; the session is killed)
+```
+It launches `claude -p "<mission prompt>" --permission-mode auto --output-format json` from the repo root with `ANTHROPIC_API_KEY` removed, one session at a time (4 h cap, `RUNNER_SESSION_TIMEOUT_MIN`). Raw session results: `.local/runner/sessions/`. Alerts are macOS notifications (System Settings > Notifications must allow the terminal app). Rules for sessions: AGENTS.md "Autonomous runner".
+
 ## Agent environments
 The repo is agent-independent: `AGENTS.md` is the only project instruction file, workflows are [Agent Skills](https://agentskills.io/specification) in `.agents/skills/`, and session start/stop are plain scripts (`scripts/agent/`). Any capable coding agent opened at the repo root can be told "Continue the current mission"; `AGENTS.md` says what that means.
 

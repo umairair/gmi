@@ -29,6 +29,10 @@ Engineering defaults chosen for the locomotion milestone (2026-11-26); change th
 - Following: ~3 blocks behind; match the player's pace (walk with a walker, sprint/sprint-jump to catch up); stand still and face them when they stop; step back if they walk into its space. Looks at the player while walking close on open ground, looks where it goes among obstacles.
 - Camera: mouse-like turns (smooth start, ease-out, up to ~38 deg/tick), looking at chest height a few blocks down the path; no idle jitter or random looks.
 
+## Founder standing instruction: autonomous session turnover (2026-11-26)
+- Words (excerpt): "set up automatic session turnover for AI Player on this Mac. Use my existing Claude Code login in Auto mode ... launches one fresh session per bounded mission ... Keep one writer per checkout ... back off on usage limits, and pause after repeated failures with a specific blocker. Keep a single readable status log and alert me for ready-to-join playtests and decisions requiring me."
+- Applied as: `scripts/agent/runner.ts` (`npm run runner`), AGENTS.md "Autonomous runner", DEVELOPMENT "Session runner".
+
 ## Founder mandate: expanded vision (2026-11-26)
 - Words (verbatim excerpts): "If an expert human Minecraft player can accomplish something, AI Player should eventually be capable of accomplishing it independently, and ideally doing it better." "Human-like behaviour should be a deliberate expression of the underlying intelligence, not a limitation of its capabilities." "Build broadly. Integrate early. Test intelligently. Establish finite completion criteria. Deliver playable improvements. Refine selectively."
 - Scope: three modes (Human, Expert, Unrestrained; legitimate mechanics only), autonomous game completion and speedrunning (the Dragon Run), goal-driven resource acquisition, original architecture with an end-to-end construction pipeline, elite PvP and parkour, comprehensive mastery, one unified intelligence, model-provider independence; plus breadth before depth (levels L1-L5), finite missions with exit criteria, proportionate testing and token efficiency.
