@@ -18,7 +18,7 @@ import { Vec3 } from 'vec3';
 import { DEG, distToSegmentXZ, keysFor, pitchTo, springStepLinear, wrap, yawTo, canSprintWithFood, type Spring } from './motion.ts';
 import { Planner, goals, type PathNode, type PlanResult } from './planner.ts';
 import { applyCoast, applyDrive, applySwim, Simulator, STAND_EYE, stateWorld, type Body, type Drive, type JumpMode, type World, type BlockLike, type SwimDrive } from './sim.ts';
-import { isWaterAt, patchSwimming } from './physics-fix.ts';
+import { fixSprintPacket, isWaterAt, patchSwimming } from './physics-fix.ts';
 import { Breath, type BreathStatus } from './breath.ts';
 
 export type Pace = 'walk' | 'sprint' | 'sprintJump';
@@ -131,6 +131,7 @@ export class Locomotion extends EventEmitter {
     phys.pitchSpeed = 60;
     // 1.13+ swimming for the live bot and every simulation (prismarine-physics lacks it)
     patchSwimming(bot.physics as never);
+    fixSprintPacket(bot as never); // so the server (and other players) know when we sprint and swim
     this.onTick = this.onTick.bind(this);
     bot.on('physicsTick', this.onTick);
     bot.on('forcedMove', () => this.onForcedMove());

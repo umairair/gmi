@@ -20,7 +20,7 @@ import { BaselineLocomotion } from '../../adapter/src/locomotion/baseline.ts';
 import { computeMetrics, type MovementMetrics } from '../../adapter/src/locomotion/metrics.ts';
 import { startRecording, type TickSample } from '../../adapter/src/locomotion/telemetry.ts';
 import { yawTo } from '../../adapter/src/locomotion/motion.ts';
-import { patchSwimming } from '../../adapter/src/locomotion/physics-fix.ts';
+import { fixSprintPacket, patchSwimming } from '../../adapter/src/locomotion/physics-fix.ts';
 import { ARENAS, buildArena, ensureArenas, fillCommands, world, type Arena } from './arenas.ts';
 
 const VERSION = '1.21.11';
@@ -354,13 +354,20 @@ async function swimFollowRun(c: Ctx, a: Arena) {
   let testerUnder = 0, bothUnder = 0, swimTicks = 0, minOxygen = 20, surfacings = 0, wasLow = false;
   // gap while free to follow: not breathing, and 3 s after a breath to catch back up
   const freeGaps: number[] = [];
-  let sinceBreath = 1e9, breathTicks = 0, traceTick = 0;
+  let sinceBreath = 1e9, breathTicks = 0, traceTick = 0, underAgent = 0, seenSprint = 0, seenSwimFlag = 0, seenSwimPose = 0;
+  let poseSample = '';
   const testerTrace: number[][] = [];
   const onTick = () => {
     base.onTick();
     const mode = c.mover instanceof Locomotion ? c.mover.breath.status().mode : 'free';
     if (mode !== 'free') { sinceBreath = 0; breathTicks++; } else sinceBreath++;
     if (sinceBreath > 60) { const t = c.tester.entity.position, m = c.agent.entity.position; freeGaps.push(Math.hypot(t.x - m.x, t.y - m.y, t.z - m.z)); }
+    // what other players see: pose metadata (index 6, SWIMMING) and shared flags (0x08 sprinting, 0x10 swimming)
+    const seen = c.tester.entities[c.agent.entity.id] as unknown as { metadata?: unknown[] } | undefined;
+    const md = seen?.metadata ?? [];
+    const flags = Number(md[0] ?? 0), pose = md[6];
+    if (wet(c.agent, 1.62)) { underAgent++; if (flags & 0x08) seenSprint++; if (flags & 0x10) seenSwimFlag++; if (pose === 3 || pose === 'swimming') seenSwimPose++; }
+    if (traceTick === 200) poseSample = JSON.stringify(md.slice(0, 8));
     if (++traceTick % 10 === 0) { const t = c.tester.entity.position; testerTrace.push([traceTick, +t.x.toFixed(1), +t.y.toFixed(1), +t.z.toFixed(1)]); }
     const tu = wet(c.tester, 1.0), au = wet(c.agent, 1.0);
     if (tu) { testerUnder++; if (au) bothUnder++; }
@@ -377,7 +384,7 @@ async function swimFollowRun(c: Ctx, a: Arena) {
       const underShare = testerUnder ? bothUnder / testerUnder : 0;
       const fg = [...freeGaps].sort((x, y) => x - y);
       const freeP95 = +(fg[Math.floor(0.95 * (fg.length - 1))] ?? 99).toFixed(2);
-      const extra = { ...o.extra, testerTrace, freeGapP95: freeP95, breathS: +(breathTicks / 20).toFixed(1), underShare: +underShare.toFixed(2), swimTicks, minOxygen, surfacings, testerUnderS: +(testerUnder / 20).toFixed(1) };
+      const extra = { ...o.extra, testerTrace, seen: { underAgent, seenSprint, seenSwimFlag, seenSwimPose, poseSample }, freeGapP95: freeP95, breathS: +(breathTicks / 20).toFixed(1), underShare: +underShare.toFixed(2), swimTicks, minOxygen, surfacings, testerUnderS: +(testerUnder / 20).toFixed(1) };
       // dove with them most of the time, sprint-swam, kept up whenever not breathing, never ran
       // out of air (hp loss is checked by the harness); the overall gap is reported, not gated,
       // because the tester has water breathing and the agent must surface at least once
@@ -587,6 +594,7 @@ async function main() {
 
   const tester = mineflayer.createBot({ host: '127.0.0.1', port: PORT, username: 'Tester', version: VERSION, auth: 'offline' });
   await spawned(tester);
+  fixSprintPacket(tester as never); // a correct player: the server sees its sprinting
   tester.loadPlugin(pathfinderPkg.pathfinder);
   const tm = new pathfinderPkg.Movements(tester);
   tm.canDig = false;

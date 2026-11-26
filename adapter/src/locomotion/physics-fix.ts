@@ -122,3 +122,21 @@ export function patchSwimming(physics: PhysicsLike): void {
     return e;
   };
 }
+
+/**
+ * mineflayer 4.39.0 sends sprint start/stop as `entity_action` with numeric ids 3/4 unless
+ * `supportFeature('entityActionUsesStringMapper')` is true, but no minecraft-data version defines
+ * that feature. In 1.21.11 the action enum is mapped by name and 3/4 mean start/stop *riding
+ * jump*, so the server never learns we sprint: no sprint flag for other players, no swimming
+ * pose under water, and less hunger than a sprinting player pays. Answer the feature check from
+ * the protocol itself.
+ */
+export function fixSprintPacket(bot: { supportFeature(f: string): unknown; registry: { protocol?: unknown }; __sprintFix?: boolean }): void {
+  if (bot.__sprintFix) return;
+  bot.__sprintFix = true;
+  const proto = bot.registry.protocol as { play?: { toServer?: { types?: Record<string, unknown> } } } | undefined;
+  const def = JSON.stringify(proto?.play?.toServer?.types?.packet_entity_action ?? '');
+  const mapped = /"start_sprinting"/.test(def);
+  const orig = bot.supportFeature.bind(bot);
+  bot.supportFeature = (f: string) => (f === 'entityActionUsesStringMapper' ? mapped : orig(f));
+}
