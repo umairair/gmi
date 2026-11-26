@@ -67,28 +67,28 @@ terminal setup is acceptable.
 
 ### A1 — Human-like locomotion
 - **Status:** In progress
-- **Objective:** Travel, come-here and follow that read as an experienced player: fast where safe, careful where not, natural camera, never stuck or reckless.
+- **Objective:** Travel, come-here, follow and swimming that read as an experienced player: fast where safe, careful where not, natural camera, never stuck, reckless or drowned.
 - **Acceptance criteria:**
   - [x] Sprint-jumps on open flat ground (>= 70% of travel ticks on `flat`). (auto)
   - [x] Faster than stock Pathfinder on every travel scenario it completes. (auto)
   - [x] Obeys vanilla hunger (food <= 6: no sprint) and loses no health across the suite. (auto)
   - [x] Unreachable goal: gives up within 10 s and says so in chat. (auto)
-  - [x] Head direction follows travel (head-vs-travel p50 <= 5 deg in all travel scenarios). (auto)
+  - [ ] Head direction follows travel (head-vs-travel p50 <= 5 deg in all travel scenarios; at 5 reps `natural` is 5.1, 2-rep runs had looked like 4.5). (auto)
   - [x] Controller tick cost p95 <= 10 ms of the 50 ms tick. (auto)
-  - [ ] Every movement scenario passes 5/5 repetitions (current: follow_forest 1/2). (auto)
-  - [ ] Follow gap p95 <= 6 blocks and 0 lag-stop ticks in both field and forest (current forest p95 7.9). (auto)
-  - [ ] Route planning p95 <= 100 ms for 30-120 block natural routes (current median ~100, max 354). (auto)
-  - [ ] Swimming: follows a diving player underwater by sprint-swimming, keeps up, surfaces for air on its own and never drowns (`follow_swim` 5/5). (auto)
-  - [ ] Breath reflex works with or without a task and uses the cheapest air source by swim time (sealed pocket over a farther surface): `breath_pocket` 5/5, no drowning damage in any water scenario. (auto)
+  - [x] Every movement scenario passes 5/5 repetitions. (auto)
+  - [x] Follow gap p95 <= 6 blocks and 0 lag-stop ticks in both field and forest. (auto)
+  - [ ] Route planning p95 <= 100 ms for 30-120 block natural routes (current per-run max 76-121 ms on `natural_long`; p95 over plans not yet reported by the harness). (auto)
+  - [x] Swimming: follows a diving player underwater by sprint-swimming, keeps up whenever not breathing (gap p95 < 7 outside breath trips), surfaces for air on its own and never drowns (`follow_swim` 5/5). (auto)
+  - [x] Breath reflex works with or without a task and uses the cheapest air source by swim time (sealed pocket over a farther surface): `breath_pocket` 5/5, no drowning damage in any water scenario. (auto)
   - [ ] Founder: swimming after a teammate looks like a player using the swim mechanic, and breath management looks intelligent. (founder)
   - [ ] Underground and interior navigation arenas pass: 1x2 tunnels, staircases down, doors, ladders, cave floors. (auto)
-  - [ ] Human reference runs recorded on >= 3 arenas; our time within 15% of the human and camera yaw p95 within the human's range. (auto, needs founder recording)
+  - [ ] Human reference runs recorded on >= 3 arenas (incl. a swim); our time within 15% of the human and camera yaw p95 within the human's range. (auto, needs founder recording)
   - [ ] Founder playtest: running, turning and following read as a player who knows the game, distance comfortable. (founder)
-- **Verification:** `npm run movement -- --impl ours,baseline --reps 5 --save-summary`; `npm run record-human`; founder playtest script in STATUS.
+- **Verification:** `npm run movement -- --impl ours --reps 5 --save-summary` (and `--impl baseline --reps 2`); `npm run record-human`; founder playtest script in STATUS.
 - **Quality bar (subjective):** no robotic stop-and-go, no snapping camera, no crowding, never looks lost; imperfect is fine, frustrating is not.
 - **Dependencies:** A0.
-- **Evidence:** `docs/benchmarks/movement.md` (2026-11-26, 17 scenarios x 2 reps, ours 35/36 vs stock 28/36); `docs/research/locomotion.md`.
-- **Known limitations:** prismarine-physics needed a collision patch, other fidelity gaps possible; no swimming routes beyond the water arena; scripted tester, not a human, in follow tests.
+- **Evidence:** `docs/benchmarks/movement.md` 2026-11-26 evening: run `bench/movement/2026-11-26T16-04-51-942Z-swim5.json` at e5ce15b, ours 100/100 (20 scenarios x 5); stock `...16-35-13-747Z-base2.json` 28/40 (drowns in `breath_pocket`). Follow forest gap p95 4.2-4.6, field 4.5-5.9, lag-stop 0 in all 10 reps; follow_swim free-gap p95 5.2-5.7, under with the tester 85-88%, min oxygen 5; breath_pocket min oxygen 4 at the pocket. Founder note 2026-11-26 (TASTE): "it worked great" overall; swimming was the defect, now addressed but not yet re-played. `docs/research/locomotion.md` for causes and upstream defects.
+- **Known limitations:** prismarine-physics needed collision and swimming patches; swim-pose 0.6 hitbox not modelled; level sprint-swim ~3.9 b/s vs wiki ~5.6 (unresolved); bubble-column breathing untested in-world; `natural` hillside is bimodal (8-15 s by route); scripted tester, not a human, in follow tests.
 
 ### A2 — Attention, gaze and idle presence
 - **Status:** Not started
@@ -119,7 +119,7 @@ terminal setup is acceptable.
 - **Verification:** survival scenarios in the general harness; reaction-time metric from traces.
 - **Quality bar (subjective):** self-preservation reads as experience, not panic.
 - **Dependencies:** A0 general harness, A4 arbiter.
-- **Evidence:** groundwork only: hunger-aware sprinting, death cancels movement (commit 3c253f7).
+- **Evidence:** groundwork only: hunger-aware sprinting, death cancels movement (commit 3c253f7); breath/drowning reflex (`breath.ts`, A1 evidence).
 - **Known limitations:** —
 
 ### A4 — Action arbiter and task lifecycle
@@ -408,5 +408,6 @@ CI on GitHub Actions; Windows build (decision due in B2).
 
 ## Criteria changes
 - 2026-11-26: roadmap created. Baseline criteria set; nothing lowered.
+- 2026-11-26: A1 "head-vs-travel <= 5 deg" unticked: ticked earlier on 2-rep evidence, fails at 5 reps (natural 5.1). Swim keep-up measured outside breath trips (the tester has water breathing, the agent must surface); overall gap is still reported. Nothing lowered.
 - 2026-11-26: A1 raised again: breath reflex + air-source criterion; A6 gains an underwater-work criterion (founder asked for breath handling that scales to underwater missions).
 - 2026-11-26: A1 raised: swimming criteria added (auto + founder) after founder playtest feedback (TASTE 2026-11-26).

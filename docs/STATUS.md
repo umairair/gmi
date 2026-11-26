@@ -1,55 +1,56 @@
 # Current project state
 
-Roadmap: `docs/ROADMAP.md` (run `npm run roadmap` for gate readiness). Active milestone: **A1 Human-like locomotion** (Gate A, Playable Alpha). This file is the session handoff; milestone criteria and evidence live in the roadmap.
+Roadmap: `docs/ROADMAP.md` (run `npm run roadmap` for gate readiness). Active milestone: **A1 Human-like locomotion** (Gate A, Playable Alpha), 9/15 criteria met. This file is the session handoff; milestone criteria and evidence live in the roadmap.
 
-## Milestone 1 — human-like locomotion (IN PROGRESS, playable)
-Our own locomotion controller (`adapter/src/locomotion/`) replaces mineflayer-pathfinder's executor; Pathfinder's A* and move generator are kept as a library. The agent (`npm run bot`) uses it for come / follow / go-to / stop. A reproducible movement harness compares it against stock Pathfinder.
+## Milestone A1 — human-like locomotion (IN PROGRESS, playable)
+Our controller (`adapter/src/locomotion/`) owns keys and camera; mineflayer-pathfinder's A* and move generator are a library. The agent (`npm run bot`) uses it for come / follow / go-to / stop, swims after players underwater, and manages its breath as a reflex.
 
-Next action: founder playtest (instructions below), then in priority order:
-1. Forest following: path-mode collision stalls (~10 ticks against a trunk right after resuming) make follow_forest pass 1/2 in the final run (gap p95 7.9-10). Trace with `LOCO_TRACE=1 npm run movement -- --impl ours --scenario follow_forest --reps 3`.
-2. Planning cost on long natural routes (24 us/node, median 100 ms, max 354 ms for 30-120 blocks): JS data-path rewrite of the move generator over `getBlockStateId` + walkability tables before considering Rust (DECISIONS has the triggers).
-3. Record founder human runs per arena (`npm run record-human`) and add them to `docs/benchmarks/movement.md`.
-4. Taste follow-ups from the playtest; camera on zig-zag hillside descents (p95 ~17 deg/tick) is a candidate.
+Next action (in priority order):
+1. Founder playtest of swimming + breath (script below); record feedback with `/playtest-feedback`.
+2. Planning cost (A1 open criterion): make the harness report p95 over plans, then the JS data-path rewrite of the move generator (per-state tables over `getBlockStateId`, like `stateWorld` in `sim.ts`) before considering Rust (DECISIONS has triggers).
+3. Underground/interior arenas (1x2 tunnels, stairs down, doors, ladders, caves): A1 criterion and a prerequisite for mining (A6).
+4. Head-vs-travel on the `natural` hillside (p50 5.1 > 5): camera on zig-zag descents.
+5. Founder human recordings (`npm run record-human`, incl. a swim in `pool`) to settle the sprint-swim speed question (ours ~3.9 b/s vs wiki ~5.6).
 
-## Verified results
-2026-11-26, final run at commit 8c81387 (`bench/movement/*full4.json`, table in `docs/benchmarks/movement.md`):
-- `npm run check`: tsc clean, 10/10 TS unit tests, cargo fmt/clippy/test clean.
-- `npm run movement`, 17 scenarios x 2 reps: ours 35/36, stock Pathfinder 28/36. Ours is faster everywhere it travels: flat 12.9 s vs 16.1 (sprint-jumping 84% of ticks vs 0), forest 13.4 vs 17.1, hills 16.8 vs 20.7, obstacles 16.4 vs 20.1, blocked-route reroute 14.1 vs 17.2, natural hillside 9.0 vs 13.8, 120-block cross-country 24.4 vs 33.2. No health lost in any of our runs (stock lost health on the long route). Unreachable goals: ours gives up in ~8 s, stock never does. Hungry (food <= 6): ours walks, stock sprints (against the vanilla rule).
-- Following: field gap p50 3.0 / p95 4.8 blocks, 0 lag-stop ticks (stock 6.2 / 10.1, 85 ticks); forest 1/2 (see next action 1).
-- Head direction tracks travel (median 0-4.5 degrees off; stock 26 degrees on the hillside). Tick processing p95 1-6 ms of the 50 ms tick.
-- `npm run smoke`: passes (come-here 7.6-13.3 s depending on spawn placement, was 12.7-14.3 s); one earlier run hit the harness's spreadplayers separation check (pre-existing flake).
-- Root cause of the old ~2 b/s and the upstream defects found: `docs/research/locomotion.md`.
+## Verified results (2026-11-26 evening, commit e5ce15b)
+- `npm run check`: roadmap check, tsc, 18/18 TS unit tests, cargo fmt/clippy/test clean.
+- `npm run movement -- --impl ours --reps 5`: 100/100 (20 scenarios). Stock pathfinder `--reps 2`: 28/40. Table: `docs/benchmarks/movement.md`.
+- Forest following fixed: gap p95 4.2-4.6 (was 7.6-12), collision ticks ~0-20, lag-stop 0 in all reps. Cause: direct pursuit only simulated to the target's current spot (~2 blocks), so trunks were seen too late; now it simulates 0.8 s chasing the target's predicted motion and weaves (drop the hop under low leaves, then 15-60 deg heading offsets). Plus: a plan keeps its start block when we drifted while planning; the path fallback uses our own block at cursor -1.
+- Swimming: `follow_swim` 5/5 (dives with the tester 85-88% of the time, sprint-swims ~11 s, keeps p95 5.2-5.7 blocks outside breath trips, min oxygen 5, 0 hp lost). Stock pathfinder trails 14-15 blocks on the surface.
+- Breath: `breath_pocket` 5/5 (idle on the pool floor under a roof, breathes in the sealed pocket above with ~3 s spare instead of swimming to open water); stock drowns (19.8 hp lost).
+- Unit tests cover the swim physics (speed, dive, rise, sneak-sink) and the breath module (surface round a roof, pocket preference, door, budget with respiration/effects, policy clamping, reflex timing, search cost ~2-3 ms in open ocean).
 
-## How it works (one paragraph)
-Single owner of keys + camera per bot. Plans are time-sliced A* (6 ms/tick moving, 18 ms idle) with a per-search block cache. Each decision simulates aiming 0-18 nodes ahead with sprint-jump / sprint / walk in prismarine-physics and commits to the fastest safe option (no collision, inside a corridor around the path, no fall over 3 blocks, no lava). A fall guard re-simulates the live inputs every tick. Camera = critically damped spring with rate/acceleration limits (mouse-like turns); looks at chest height a few blocks down the path; faces the player on arrival. Follow pursues directly when a simulated straight run is safe, otherwise replans in the background without stopping; pace = target speed + gap error (walk/sprint/sprint-jump). Hazard/ledge nodes forbid sprint-jumping, 1-wide bridges force walking, food <= 6 forbids sprinting.
+## How it works (short)
+Movement: time-sliced A*; each decision simulates candidate inputs with prismarine-physics and commits to the fastest safe one; fall guard every tick; camera is a rate-limited spring. Follow pursues directly (with weaving) when a 0.8 s simulation is clear, otherwise path mode. Swimming: `patchSwimming` adds vanilla 1.13+ swimming to the physics; in water with a submerged target the controller swims in 3D (sneak to dive, sprint-swim, yaw/pitch fan round walls, eases off near the follow distance). Breath (`breath.ts`, see ARCHITECTURE "Breath"): every tick before any task; air left vs. route time to the cheapest air source (flood fill: surface, pockets, doors, bubble columns; straight-up probe); goes with a reserve, tops up only if staying under, refills, hands back. Higher layers get `breath.status()` and a clamped `breath.setPolicy()`.
 
 ## Known limitations
-- Planning a long natural route can take up to ~0.35 s CPU (spread over ticks); after 200 ms the bot sets off along the best partial route.
-- Forest following still has occasional collision stalls in path mode (see next action 1).
-- prismarine-physics needed a runtime collision patch (`physics-fix.ts`); other fidelity gaps may exist (sneak edge logic is documented as non-vanilla upstream).
-- No human reference run recorded yet; follow tests use a scripted tester.
-- Chat understanding is a keyword parser (`adapter/src/commands.ts`).
-- Rust crate is a placeholder by decision (DECISIONS 2026-11-26: no Rust in locomotion yet, with triggers).
+- Swim-pose 0.6 hitbox not modelled (conservative 1.8); bubble-column breathing untested in-world; sprint-swim speed vs wiki unresolved.
+- Route planning up to ~120 ms on 120-block natural routes (spread over ticks; partial-route start after 200 ms).
+- `natural` hillside is bimodal (8-15 s) depending on route; old controller was the same.
+- Follow tests use scripted testers; no human reference runs yet.
+- Chat is a keyword parser (`adapter/src/commands.ts`). Rust crate is a placeholder by decision.
 - `npm audit`: 6 moderate advisories via `uuid` in Mineflayer's auth deps; unused in offline mode.
+- Harness: arenas are pinned to plains (`fillbiome`) because the area's cold biome froze open water; benchmark rows for `water` before this were on ice and are void.
 
 ## Founder playtest (about 10 minutes)
 ```
 npm run server:start
-npm run bot                      # LOCO=baseline npm run bot  -> stock Pathfinder, for comparison
+npm run bot
+npm run arena -- --player <YourName> --arena pool
 ```
-Minecraft launcher: release 1.21.11 -> Multiplayer -> Direct Connect `localhost`. Then:
-1. In open terrain say `come here` from 20-40 blocks, then `follow me` and walk, sprint, stop, sprint-jump, weave through trees. `stop` ends it.
-2. Arenas: `npm run arena -- --player <YourName> --arena forest` (also flat, hills, obstacles, corridor, field, water, gaps, hazards; `--list`). The command prints a `go to x y z` for the far end.
-3. Optional reference: `npm run record-human -- --player <YourName> --arena flat --save` and run to the gold block.
-Questions: does its running and turning read as a player who knows the game, or as a bot? While following, is the distance and pace comfortable, or does it crowd/lag you?
+Minecraft launcher: release 1.21.11 -> Multiplayer -> Direct Connect `localhost`. Then in the pool:
+1. Say `follow me`, then dive (look down, sprint-swim) and swim around near the bottom and under the roofed strip for 20-30 s. Watch it dive after you, keep up, and leave to breathe when it needs to (and come back down).
+2. Surface and climb out; it should follow you out without a detour.
+3. Say `stop` while it is deep under the roof and wait: it should go up into the air pocket notched in the roof (not out to open water).
+Questions: does its swimming look like a player using the swim mechanic? Do its breath trips look sensible (timing, where it goes)?
 
 ## Founder decisions needed
-None. Taste feedback from the playtest is the next input.
+None. Taste feedback from the swimming playtest is the next input.
 
 ## Open branches
 None. `main` is the trunk.
 
 ## Resume notes
-- Session start: a SessionStart hook prints git state and this file; a Stop hook blocks ending a turn with uncommitted/unpushed work.
-- 2026-11-26: the local folder had lost `.git`; it was re-attached to `origin/main` (contents were identical). Another session briefly committed in-flight files as `1feb59f` (wip); superseded by later commits.
-- Harness: `npm run movement -- --impl ours,baseline --scenario <names> --reps N [--save-summary]`; `LOCO_TRACE=1` adds per-decision candidate traces to the raw JSON. Only one harness may use the server at a time (lock in `.local/`). Arenas live at x=3000, y=140, z=3000+80k in the disposable world.
+- Session start: a SessionStart hook prints git state, the roadmap readiness snapshot and this file; a Stop hook blocks ending a turn with uncommitted/unpushed work.
+- Harness: `npm run movement -- --impl ours,baseline --scenario <names> --reps N [--save-summary] [--label x]`; `LOCO_TRACE=1` adds per-decision traces and `steer` / `swim_steer` / `breath` events. One harness at a time (lock in `.local/`); `npm run arena` also needs the server free of a harness run. Arenas at x=3000, y=140, z=3000+80k.
+- Rust on PATH for `npm run check`: `export PATH=/opt/homebrew/opt/rustup/bin:$PATH`.

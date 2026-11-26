@@ -15,6 +15,57 @@ sprint-jumping ~7.1 b/s. No recorded human run yet: `npm run record-human` exist
 - tick ms: time spent in physicsTick listeners (all plugins + controller) per 50 ms tick.
 - follow gap: horizontal distance to the moving tester; lag-stop: ticks idle while it moved away.
 
+## 2026-11-26 evening — after forest weaving, swimming and breath (arenas pinned to plains: real water)
+Ours: 20 scenarios x 5 reps, 100/100 passed. Stock mineflayer-pathfinder: x 2 reps, 28/40 (fails hungry, follow_field, follow_swim, breath_pocket (drowns), unreachable, natural_long). Ours is faster than stock on every scenario stock completes (water 12.1 vs 12.8 s, natural 10.2 vs 13.8 s; others as before). follow_swim gap p95 16 includes surfacing for air while the tester has water breathing; gap while not breathing is p95 5.2-5.7 (all 5 reps).
+
+Run `2026-11-26T16-04-51-942Z-swim5` at commit `e5ce15b`, darwin-arm64, Node v24.13.0, Minecraft 1.21.11. Medians over repetitions.
+| scenario | impl | pass | time s | progress b/s | stops | collision ticks | sprint-jump % | cam yaw p95 deg/t | head-vs-travel p50 deg | tick ms p95 | hp lost | notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| flat | ours | 5/5 | 12.9 | 6.7 | 0 | 0 | 84 | 0 | 0 | 1.8 | 0 |  |
+| turnaround | ours | 5/5 | 13.7 | 6.4 | 0 | 0 | 77 | 1.5 | 0.3 | 1.8 | 0 |  |
+| diagonal | ours | 5/5 | 11 | 6.6 | 0 | 0 | 79 | 0 | 0 | 2.4 | 0 |  |
+| corridor | ours | 5/5 | 19.6 | 2.3 | 0 | 2 | 50 | 8 | 0.9 | 2.7 | 0 |  |
+| forest | ours | 5/5 | 13.4 | 6.9 | 0 | 1 | 83 | 0.5 | 0.2 | 2.3 | 0 |  |
+| hills | ours | 5/5 | 16.8 | 5.3 | 0 | 3 | 30 | 0 | 0 | 3.5 | 0 |  |
+| obstacles | ours | 5/5 | 16.4 | 5.5 | 0 | 5 | 40 | 4.4 | 0.8 | 3.4 | 0 |  |
+| water | ours | 5/5 | 12.1 | 4.1 | 1 | 10 | 23 | 0 | 0 | 4.1 | 0 |  |
+| gaps | ours | 5/5 | 9.2 | 6.5 | 0 | 0 | 72 | 0 | 0 | 2.1 | 0 |  |
+| hazards | ours | 5/5 | 12.4 | 5.6 | 0 | 0 | 25 | 0 | 0 | 2.1 | 0 |  |
+| hungry | ours | 5/5 | 21 | 4.2 | 0 | 0 | 0 | 0 | 0 | 1.7 | 0 |  |
+| approach | ours | 5/5 | 7.2 | 6.1 | 0 | 0 | 70 | 6.8 | 0.1 | 2.2 | 0 |  |
+| follow_field | ours | 5/5 | 35.0 | 0.3 | 4 | 0 | 8 | 3.7 | 0.3 | 1.0 | 0 | gap p50 3 / p95 5.2, lag-stop 0 ticks |
+| follow_forest | ours | 5/5 | 24.6 | 3.7 | 2 | 0 | 5 | 4.1 | 1.4 | 1.4 | 0 | gap p50 3.3 / p95 4.4, lag-stop 0 ticks |
+| follow_swim | ours | 5/5 | 29.3 | 1.1 | 4 | 6 | 0 | 4.7 | 3.6 | 5.8 | 0 | gap p50 5.0 / p95 16.2, lag-stop 43 ticks |
+| breath_pocket | ours | 5/5 | 14.3 | 0 | 1 | 0 | 0 | 18.5 | 0 | 4.9 | 0 |  |
+| blocked | ours | 5/5 | 14 | 6.3 | 0 | 0 | 68 | 3.5 | 0.8 | 3.7 | 0 |  |
+| unreachable | ours | 5/5 | 8.1 | 5.4 | 1 | 21 | 61 | 0 | 0 | 6.4 | 0 |  |
+| natural_long | ours | 5/5 | 25.5 | 4.6 | 0 | 4 | 24 | 8.9 | 4.0 | 4.3 | 0 |  |
+| natural | ours | 5/5 | 10.2 | 1.3 | 0 | 16 | 2 | 18.0 | 5.1 | 3.1 | 0 |  |
+
+Run `2026-11-26T16-35-13-747Z-base2` at commit `ab5e7ca` (dirty), darwin-arm64, Node v24.13.0, Minecraft 1.21.11. Medians over repetitions.
+| scenario | impl | pass | time s | progress b/s | stops | collision ticks | sprint-jump % | cam yaw p95 deg/t | head-vs-travel p50 deg | tick ms p95 | hp lost | notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| flat | baseline | 2/2 | 16.1 | 5.4 | 0 | 0 | 0 | 0 | 0 | 0.5 | 0 |  |
+| turnaround | baseline | 2/2 | 16.1 | 5.4 | 0 | 0 | 0 | 8.6 | 0 | 0.5 | 0 |  |
+| diagonal | baseline | 2/2 | 13.7 | 5.4 | 0 | 0 | 0 | 0 | 0 | 0.7 | 0 |  |
+| corridor | baseline | 2/2 | 22.6 | 2.0 | 0 | 15 | 0 | 8.6 | 0 | 0.6 | 0 |  |
+| forest | baseline | 2/2 | 17.1 | 5.4 | 0 | 3 | 0 | 8.6 | 0 | 0.5 | 0 |  |
+| hills | baseline | 2/2 | 20.7 | 4.3 | 0 | 22 | 6 | 8.6 | 0 | 0.8 | 0 |  |
+| obstacles | baseline | 2/2 | 20.1 | 4.5 | 0 | 15 | 1 | 8.6 | 0.9 | 0.8 | 0 |  |
+| water | baseline | 2/2 | 12.8 | 3.8 | 1 | 5 | 0 | 0 | 0 | 0.6 | 0 |  |
+| gaps | baseline | 2/2 | 10.9 | 5.4 | 0 | 0 | 3 | 0 | 0 | 0.5 | 0 |  |
+| hazards | baseline | 2/2 | 12.9 | 5.4 | 0 | 0 | 0 | 0 | 0 | 0.5 | 0 |  |
+| hungry | baseline | 0/2 | 16.1 | 5.4 | 0 | 0 | 0 | 0 | 0 | 0.5 | 0 | fail: arrived |
+| approach | baseline | 2/2 | 8.5 | 5.2 | 0 | 0 | 0 | 8.6 | 0 | 0.8 | 0 |  |
+| follow_field | baseline | 0/2 | 35 | 0.3 | 17 | 0 | 2 | 8.6 | 0 | 1.7 | 0 | gap p50 6.2 / p95 9.8, lag-stop 83 ticks; fail: route_complete |
+| follow_forest | baseline | 2/2 | 24.5 | 3.5 | 6 | 15 | 1 | 8.6 | 3.4 | 2.4 | 0 | gap p50 6.4 / p95 8.3, lag-stop 27 ticks |
+| follow_swim | baseline | 0/2 | 29.3 | 1.0 | 1 | 21 | 0 | 8.6 | 0.2 | 40.4 | 0 | gap p50 14.3 / p95 26.8, lag-stop 9 ticks; fail: route_complete |
+| breath_pocket | baseline | 0/2 | 35.0 | 136 | 1 | 0 | 2 | 0 | 142 | 0.0 | 19.5 | fail: no_refill |
+| blocked | baseline | 2/2 | 16.9 | 5.1 | 0 | 0 | 0 | 8.6 | 0.0 | 0.7 | 0 |  |
+| unreachable | baseline | 0/2 | 30 | 1.5 | 1 | 0 | 0 | 0 | 0 | 0.4 | 0 | fail: timeout |
+| natural_long | baseline | 0/2 | 32.9 | 3.5 | 0 | 50 | 3 | 8.6 | 1.9 | 0.8 | 1 | fail: arrived |
+| natural | baseline | 2/2 | 13.3 | 0.8 | 1 | 50 | 2 | 8.6 | 21.5 | 1.0 | 0 |  |
+
 ## Correction (2026-11-26 16:00)
 The `water` arena (and the area around it) sat in a cold biome and its pond had frozen: the `water` rows below were measured on ice, so they are void. Arenas are now pinned to plains; see the newer run for real water.
 
