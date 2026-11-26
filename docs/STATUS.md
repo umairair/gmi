@@ -7,10 +7,13 @@ Our controller (`adapter/src/locomotion/`) owns keys and camera; mineflayer-path
 
 Next action (in priority order):
 1. Founder playtest of swimming + breath (script below); record feedback with the `playtest-feedback` workflow.
-2. Planning cost (A1 open criterion): make the harness report p95 over plans, then the JS data-path rewrite of the move generator (per-state tables over `getBlockStateId`, like `stateWorld` in `sim.ts`) before considering Rust (DECISIONS has triggers).
+2. Planning cost (A1 open criterion): the harness now records every plan (commit d4c9e4f). Measure with `npm run movement -- --impl ours --scenario natural_long,natural --reps 5 --save-summary --label plan5` then `npx tsx scripts/movement/report.ts bench/movement/<run>.json` (pooled planning table at the end); not yet run because the founder was online (the harness correctly refused). Then the JS data-path rewrite of the move generator (per-state tables over `getBlockStateId`, like `stateWorld` in `sim.ts`) before considering Rust (DECISIONS has triggers).
 3. Underground/interior arenas (1x2 tunnels, stairs down, doors, ladders, caves): A1 criterion and a prerequisite for mining (A6).
 4. Head-vs-travel on the `natural` hillside (p50 5.1 > 5): camera on zig-zag descents.
 5. Founder human recordings (`npm run record-human`, incl. a swim in `pool`) to settle the sprint-swim speed question (ours ~3.9 b/s vs wiki ~5.6).
+
+## Agent independence (2026-11-26, commits d8685e8+)
+Any coding agent can resume from the repo alone: `AGENTS.md` is the canonical instruction file (CLAUDE.md imports it), workflows are Agent Skills in `.agents/skills/` (symlinked for Claude Code), `npm run resume` / `npm run handoff` replace the Claude-only hook logic (the hooks call them), `npm run setup` bootstraps a fresh clone. Verified: fresh clone from origin with a bare PATH passes `npm run setup && npm run check`; resume/handoff/stop-guard exercised (clean, dirty, `stop_hook_active`, no-jq paths). Not verified: Linux, a second machine, non-Claude agents firsthand (none installed). Decision and sources: DECISIONS 2026-11-26 "Agent independence".
 
 ## Verified results (2026-11-26 evening, commit e5ce15b)
 - `npm run check`: roadmap check, tsc, 18/18 TS unit tests, cargo fmt/clippy/test clean.

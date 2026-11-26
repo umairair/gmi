@@ -58,14 +58,14 @@ terminal setup is acceptable.
   - [x] Movement scenario harness comparing implementations with committed summaries. (auto)
   - [x] Continuity: SessionStart/Stop hooks, STATUS handoff, commit-and-push rule, this roadmap. (auto)
   - [ ] Agent independence: canonical provider-neutral `AGENTS.md`, portable workflows in `.agents/skills/`, `npm run resume` / `npm run handoff` usable by any agent; Claude Code keeps its hooks and skills through a thin adapter; a cold-start agent given only the repo and "Continue the current mission" finds the active milestone and next action. (auto)
-  - [ ] Fresh clone reproduces: a clean clone passes `npm run setup && npm run check` with no machine-specific edits. (auto)
+  - [x] Fresh clone reproduces: a clean clone passes `npm run setup && npm run check` with no machine-specific edits. (auto)
   - [ ] General scenario harness for non-movement behaviour: controlled inventory, mobs, time of day, hunger, pass/fail predicates, same artifact format. (auto)
   - [ ] Smoke passes 5 consecutive runs (current known flake: spreadplayers separation). (auto)
 - **Verification:** `npm run doctor && npm run check && npm run smoke`; `npm run movement -- --reps 2`.
 - **Quality bar (subjective):** n/a.
 - **Dependencies:** none.
-- **Evidence:** STATUS "Verified results" 2026-11-26 (check clean, smoke passing, movement run `bench/movement/2026-11-26T10-43-05-116Z-full4.json`).
-- **Known limitations:** harness is movement-only; one smoke flake; no CI (local runs only).
+- **Evidence:** STATUS "Verified results" 2026-11-26 (check clean, smoke passing, movement run `bench/movement/2026-11-26T10-43-05-116Z-full4.json`). Fresh clone: 2026-11-26, `git clone` of `origin` at d8685e8 into an empty directory, `env -i` with only Node and Java on PATH (no Rust, no Homebrew), `npm run setup && npm run check` exit 0 (19/19 TS tests, cargo fmt/clippy/test clean; EULA and server config correctly left to the founder).
+- **Known limitations:** harness is movement-only; one smoke flake; no CI (local runs only); fresh-clone run was on the same Mac (Linux and a second machine untested); non-Claude agents not exercised firsthand (none installed, by founder instruction).
 
 ### A1 — Human-like locomotion
 - **Status:** In progress
