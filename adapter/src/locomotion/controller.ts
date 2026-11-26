@@ -741,6 +741,9 @@ export class Locomotion extends EventEmitter {
     if (a !== b) up = path[b]!.y > col.y;
     else if (this.onClimbable() && e.position.y > col.y + 0.35) up = false; // a replan from mid-ladder
     else if (this.onClimbable() && e.position.y < col.y - 0.35) up = true;
+    // a replan near the top can leave one node in our column at our own level, with the exit
+    // above it: still climbing (otherwise we walk into the ladder's wall without jumping)
+    else if (this.onClimbable() && (path[b + 1]?.y ?? -Infinity) > e.position.y + 0.5) up = true;
     else return false;
     // finished: at the top we step out over the edge (normal execution), at the bottom we walk out
     if (!up && e.position.y < path[b]!.y + 0.35) return false;
