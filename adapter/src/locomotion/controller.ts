@@ -629,6 +629,20 @@ export class Locomotion extends EventEmitter {
     // beside node centres, so "standing on a node block" is the wrong test.
     let bestK = -2, bestD = 1.3;
     let ax = p.x, az = p.z;
+    // In water, a step up (climbing out) is passed only by standing on it: bobbing beside it
+    // lines us up with the next segment in XZ, and aiming past the exit pushes into the bank
+    // (natural hillside: stuck in a cave pool under a 2-high bank).
+    let wetCap = Infinity;
+    if (this.ent.isInWater) {
+      // the cursor may already be past the exit (it advanced while we fell in beside it)
+      const fx = Math.floor(p.x), fz = Math.floor(p.z);
+      while (this.cursor > 0) {
+        const c = path[this.cursor]!, prev = path[this.cursor - 1]!;
+        if (c.y <= prev.y || p.y >= c.y - 0.4 || (c.x === fx && c.z === fz)) break;
+        this.cursor--; this.decision = null;
+      }
+    }
+    if (this.ent.isInWater) for (let m = Math.max(1, this.cursor + 1); m < path.length; m++) if (path[m]!.y > path[m - 1]!.y) { wetCap = m - 1; break; }
     for (let k = Math.max(0, this.cursor); k < Math.min(path.length - 1, this.cursor + 24); k++) {
       const a = path[k]!, b = path[k + 1]!;
       if (p.y < Math.min(a.y, b.y) - 0.8 || p.y > Math.max(a.y, b.y) + 1.7) continue;
@@ -641,6 +655,7 @@ export class Locomotion extends EventEmitter {
       }
       void ax; void az;
     }
+    bestK = Math.min(bestK, wetCap);
     // exactly on a node block also counts
     const fx = Math.floor(p.x), fz = Math.floor(p.z);
     for (let i = Math.min(path.length - 1, this.cursor + 24); i > this.cursor && i > bestK; i--) {
@@ -913,8 +928,9 @@ export class Locomotion extends EventEmitter {
     let chosenStyleRank = -1;
     const topRank = allowed[0]!.jump === 'hold' ? 2 : allowed[0]!.sprint ? 1 : 0;
     const rankOf = (sprint: boolean, jump: JumpMode) => (jump === 'hold' && sprint ? 2 : sprint ? 1 : 0);
+    const ledge = this.ledgeAhead();
     for (const ahead of LOOKAHEADS) {
-      const j = Math.min(path.length - 1, this.cursor + 1 + ahead);
+      const j = Math.min(path.length - 1, ledge, this.cursor + 1 + ahead);
       if (j <= this.cursor) continue;
       if (ahead > 0 && j === this.cursor + 1) continue; // already covered by smaller lookahead
       if (chosen && (chosenStyleRank >= topRank || ahead < 4)) break;
@@ -931,7 +947,7 @@ export class Locomotion extends EventEmitter {
         if (anyNarrow && style.sprint) continue;
         const n = path[j]!;
         const drive: Drive = { aimX: n.cx, aimZ: n.cz, sprint: style.sprint, jump: path[j]!.parkour || path[Math.min(j, this.cursor + 1)]!.parkour ? 'hold' : style.jump, lookYaw };
-        const res = this.simulate(drive, j, anyCareful || anyNarrow);
+        const res = this.simulate(drive, j, anyCareful || anyNarrow, j === ledge);
         if (this.trace) this.trace.push({ j, ahead, sprint: style.sprint, jump: drive.jump, ticks: res?.ticks ?? null, why: this.lastSimFail });
         if (res) {
           foundHere = true;
@@ -969,6 +985,23 @@ export class Locomotion extends EventEmitter {
     }
     const dropping = n.y < Math.floor(me.y + 0.01);
     return { drive: { aimX: n.cx, aimZ: n.cz, sprint: false, jump: n.parkour ? 'hold' : dropping ? 'never' : 'auto', lookYaw: null }, targetIndex: this.cursor + 1, predicted: [], madeAtTick: this.tick, fallback: true };
+  }
+
+  /**
+   * First path node ahead that is a ledge: a drop of 2+ leaves it and, counted from the highest
+   * point between us and it, missing it would be a damaging fall (a staircase of drops). The
+   * lookahead aims no further and lands on it before going on: a sprinting shortcut past it
+   * drifts over its edge while still falling (natural hillside: 5-block fall, 2 hp).
+   */
+  private ledgeAhead(): number {
+    const path = this.plan!.path;
+    let hi = Math.floor(this.bot.entity.position.y + 0.01);
+    for (let i = Math.max(0, this.cursor); i < path.length - 1; i++) {
+      const n = path[i]!, next = path[i + 1]!;
+      if (i > this.cursor && next.y <= n.y - 2 && hi - next.y > 3) return i;
+      hi = Math.max(hi, n.y);
+    }
+    return Infinity;
   }
 
   private pathDistance(j: number): number {
@@ -1115,7 +1148,7 @@ export class Locomotion extends EventEmitter {
   }
 
   /** Simulate a drive towards path[j]; returns ticks and trajectory if it gets there safely. */
-  private simulate(drive: Drive, j: number, careful: boolean): { ticks: number; predicted: Vec3[] } | null {
+  private simulate(drive: Drive, j: number, careful: boolean, mustLand = false): { ticks: number; predicted: Vec3[] } | null {
     const plan = this.plan!;
     const path = plan.path;
     const body = this.sim.body();
@@ -1162,7 +1195,7 @@ export class Locomotion extends EventEmitter {
       if (segDist(body.pos.x, body.pos.z) > corridor) return this.simFail('corridor', t);
       if (reachedAt < 0) {
         const fx = Math.floor(body.pos.x), fz = Math.floor(body.pos.z);
-        if (fx === target.x && fz === target.z && body.pos.y >= target.y - 0.6 && body.pos.y <= target.y + 1.4) {
+        if (fx === target.x && fz === target.z && body.pos.y >= target.y - 0.6 && body.pos.y <= target.y + 1.4 && (!mustLand || body.onGround)) {
           reachedAt = t;
           if (!next && (body.onGround || body.isInWater)) return { ticks: t, predicted };
         } else if (t >= maxTicks) return this.simFail('slow', t);
