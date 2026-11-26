@@ -22,8 +22,12 @@ import { startRecording, type TickSample } from '../../adapter/src/locomotion/te
 import { yawTo } from '../../adapter/src/locomotion/motion.ts';
 import { fixSprintPacket, patchSwimming } from '../../adapter/src/locomotion/physics-fix.ts';
 import { ARENAS, buildArena, ensureArenas, fillCommands, world, type Arena } from './arenas.ts';
+import { assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11';
+// distinct from the playtest bot (Sol_AI) so a test run can never kick it
+const AGENT_NAME = 'Sol_Bench';
+const TESTER_NAME = 'Tester';
 const PORT = Number(process.env.MC_PORT ?? 25565);
 type Impl = 'ours' | 'baseline';
 type Mover = Locomotion | BaselineLocomotion;
@@ -35,6 +39,7 @@ const { values: args } = parseArgs({
     reps: { type: 'string', default: '1' },
     'save-summary': { type: 'boolean', default: false },
     label: { type: 'string', default: '' },
+    'allow-players': { type: 'boolean', default: false },
   },
 });
 
@@ -633,6 +638,7 @@ async function main() {
   if (start.status !== 0) throw new Error('server failed to start');
   const rcon = await Rcon.connect({ host: '127.0.0.1', port: Number(process.env.MC_RCON_PORT ?? 25575), password: readFileSync('.local/rcon-password', 'utf8').trim() });
   const cmd = (c: string) => rcon.send(c);
+  await assertServerFree(cmd, [AGENT_NAME, TESTER_NAME], Boolean(args['allow-players']));
   for (const c of ['gamerule advance_time false', 'time set 6000', 'gamerule advance_weather false', 'weather clear', 'gamerule spawn_mobs false']) await cmd(c);
 
   const impls = String(args.impl).split(',').filter(Boolean) as Impl[];
@@ -646,7 +652,7 @@ async function main() {
   const commit = spawnSync('git', ['rev-parse', '--short', 'HEAD']).stdout.toString().trim();
   const dirty = spawnSync('git', ['status', '--porcelain']).stdout.toString().trim().length > 0;
 
-  const tester = mineflayer.createBot({ host: '127.0.0.1', port: PORT, username: 'Tester', version: VERSION, auth: 'offline' });
+  const tester = mineflayer.createBot({ host: '127.0.0.1', port: PORT, username: TESTER_NAME, version: VERSION, auth: 'offline' });
   await spawned(tester);
   fixSprintPacket(tester as never); // a correct player: the server sees its sprinting
   tester.loadPlugin(pathfinderPkg.pathfinder);
@@ -656,12 +662,14 @@ async function main() {
 
   const results: unknown[] = [];
   for (const impl of impls) {
-    const agent = mineflayer.createBot({ host: '127.0.0.1', port: PORT, username: 'Sol_AI', version: VERSION, auth: 'offline' });
+    const agent = mineflayer.createBot({ host: '127.0.0.1', port: PORT, username: AGENT_NAME, version: VERSION, auth: 'offline' });
     await spawned(agent);
     const ctx: Ctx = { rcon, agent, tester, mover: makeMover(impl, agent), impl, cmd };
     await ensureBuilt(ctx, [...new Set(scenarios.map((s) => s.arena))]);
     for (const sc of scenarios) {
       for (let rep = 0; rep < reps; rep++) {
+        // someone joined mid-run (a playtest): stop cleanly instead of rebuilding arenas around them
+        await assertServerFree(cmd, [AGENT_NAME, TESTER_NAME], Boolean(args['allow-players']));
         // keep the tester near the arena so it's a live observer, but off the route
         try {
           if (sc.arena && !['approach', 'follow_field', 'follow_forest', 'follow_dive'].includes(sc.name)) {

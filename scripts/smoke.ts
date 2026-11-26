@@ -9,11 +9,12 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mineflayer, { type Bot } from 'mineflayer';
 import { Rcon } from 'rcon-client';
+import { assertServerFree } from './harness-guard.ts';
 import { createAgent } from '../adapter/src/agent.ts';
 
 const VERSION = '1.21.11';
 const PORT = Number(process.env.MC_PORT ?? 25565);
-const AGENT = 'Sol_AI';
+const AGENT = 'Sol_Smoke'; // distinct from the playtest bot (Sol_AI)
 const TESTER = 'Tester';
 const ANCHOR = { x: 64, z: 7 }; // dry ground near world spawn for the pinned seed
 
@@ -50,6 +51,7 @@ async function main() {
     password: readFileSync('.local/rcon-password', 'utf8').trim(),
   });
   const cmd = async (c: string) => { const r = await rcon.send(c); events.push({ t: Date.now(), event: 'rcon', cmd: c, response: r }); return r; };
+  await assertServerFree(cmd, [AGENT, TESTER], process.argv.includes('--allow-players'));
 
   /** Teleport a player onto dry surface near (x, z); spreadplayers rejects liquids, so try nearby spots. */
   const spreadTo = async (name: string, x: number, z: number) => {

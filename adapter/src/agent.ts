@@ -54,17 +54,22 @@ export function createAgent(opts: AgentOptions): AgentBot {
     log('spawn', { pos: bot.entity.position.toArray().map(Math.round), locomotion: kind });
   });
 
-  const say = (msg: string) => bot.chat(msg);
+  const say = (msg: string) => { bot.chat(msg); log('say', { message: msg }); };
+  const lastGreet = new Map<string, number>();
 
   function handle(username: string, intent: Intent) {
     const speaker = bot.players[username]?.entity;
     const loco = bot.locomotion;
     if (!loco) return;
     switch (intent.kind) {
-      case 'greet':
-        say(`hey ${username}`);
+      case 'greet': {
+        // answer a greeting once; greeted again soon after, just look at them (no echo)
+        const now = Date.now();
+        if (now - (lastGreet.get(username) ?? 0) > 30_000) say(`hey ${username}`);
+        lastGreet.set(username, now);
         if (speaker) loco.attend(speaker);
         return;
+      }
       case 'stop':
         loco.stop();
         if (speaker) loco.attend(speaker);
@@ -105,7 +110,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     if (intent) handle(username, intent);
   });
 
-  bot.on('kicked', (reason) => log('kicked', { reason: String(reason) }));
+  bot.on('kicked', (reason) => log('kicked', { reason: typeof reason === 'string' ? reason : JSON.stringify(reason) }));
   bot.on('error', (err) => log('error', { message: err.message }));
   bot.on('end', (reason) => log('end', { reason }));
   return bot;
