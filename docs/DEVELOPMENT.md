@@ -12,13 +12,18 @@ npm run doctor          # verify toolchain
 npm run server:setup    # download + SHA-1 check server.jar, write loopback-only config (needs .eula-local)
 npm run server:start    # 127.0.0.1:25565, offline mode, RCON on 127.0.0.1:25575
 npm run smoke           # in-world scenario: join, greet, come here, follow, stop -> artifacts/smoke-*.json
-npm run bot             # run the agent (Sol_AI) for a manual playtest
+npm run bot             # run the agent (Sol_AI) for a manual playtest (LOCO=baseline: stock pathfinder)
+npm run movement        # movement scenario harness (ours vs baseline) -> artifacts/movement/<run>/
+npm run arena -- --player <Name> --arena forest   # teleport yourself + bot into a test arena
+npm run record-human -- --player <Name> --arena flat --save   # record your own run for comparison
 npm run check           # tsc + TS tests + cargo fmt/clippy/test
 npm run server:stop     # clean save + shutdown; server:reset deletes the world
 ```
 `.eula-local` records that the person running the server accepted the Minecraft EULA; scripts refuse to write `eula.txt` without it. Server state lives in `.local/` (gitignored); the RCON password is generated into `.local/rcon-password`.
 
-Founder playtest: start the server, `npm run bot`, then in the Minecraft launcher pick release 1.21.11 → Multiplayer → Direct Connect `localhost`. Chat `come here`, `follow me`, `stop`, `go to x y z`.
+Founder playtest: start the server, `npm run bot`, then in the Minecraft launcher pick release 1.21.11 → Multiplayer → Direct Connect `localhost`. Chat `come here`, `follow me`, `stop`, `go to x y z` / `go to x z`.
+
+Movement harness: `npm run movement -- --impl ours,baseline --scenario flat,forest --reps 3 [--save-summary]`. Arenas are built by RCON in the disposable world (x=3000, y=140); traces include per-tick pose, controls, server-visible camera and tick cost. `LOCO_TRACE=1` adds every simulated candidate per decision. `npx tsx scripts/movement/report.ts bench/movement/<run>.json` prints the comparison table. One harness run at a time (lock file).
 
 ## Mac setup (founder runs these if missing)
 - Apple command line tools: `xcode-select --install` (skip if already installed).

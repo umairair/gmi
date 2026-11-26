@@ -1,6 +1,6 @@
 # AI Player — development workspace
 
-Working title only. A Minecraft-first product for independent AI players that feel like real multiplayer participants. A Mineflayer baseline agent and a disposable local test server work; see `docs/DEVELOPMENT.md` (Quick start) and `docs/STATUS.md`.
+Working title only. A Minecraft-first product for independent AI players that feel like real multiplayer participants. An independent agent with its own locomotion controller (sprint-jumping, smoothed camera, pace-matched following) runs on a disposable local test server, with a reproducible movement benchmark against stock Mineflayer Pathfinder; see `docs/DEVELOPMENT.md` (Quick start), `docs/STATUS.md` and `docs/benchmarks/movement.md`.
 
 ## Start here
 1. Open this directory in Claude Code. Read `CLAUDE.md` and run `/mission` to begin the first milestone.

@@ -84,6 +84,36 @@ const SCENARIOS: Scenario[] = [
   gotoScenario('gaps', 'gaps', 60),
   gotoScenario('hazards', 'hazards', 60),
   {
+    // vanilla: no sprinting at food <= 6. Drain food with Hunger, then cross the flat lane.
+    name: 'hungry', arena: 'flat', timeoutS: 50,
+    async setup(c, a) {
+      await place(c, c.agent.username, v(a, a.start), v(a, a.goal));
+      await c.cmd(`effect clear ${c.agent.username}`);
+      await c.cmd(`effect give ${c.agent.username} minecraft:hunger 60 250 true`);
+      const t0 = Date.now();
+      while (c.agent.food > 6 && Date.now() - t0 < 30000) { c.agent.setControlState('jump', true); await sleep(100); }
+      c.agent.setControlState('jump', false);
+      await c.cmd(`effect clear ${c.agent.username}`);
+      await settle(c.agent, v(a, a.start));
+      if (c.agent.food > 6) throw new Error(`could not drain food (food ${c.agent.food})`);
+    },
+    async run(c, a) {
+      const goal = v(a, a.goal);
+      let state = 'moving';
+      c.mover.once('arrived', () => { state = 'arrived'; });
+      c.mover.once('failed', (r: string) => { state = `failed:${r}`; });
+      c.mover.goTo(goal, { range: 1 });
+      return {
+        done: () => state !== 'moving',
+        evaluate: (s) => {
+          const sprintTicks = s.filter((x) => x.ctl & 32).length;
+          const end = s.at(-1)!;
+          return { pass: state === 'arrived' && sprintTicks === 0 && Math.hypot(end.x - goal.x, end.z - goal.z) < 1.6, reason: state, extra: { food: c.agent.food, sprintTicks } };
+        },
+      };
+    },
+  },
+  {
     name: 'approach', arena: 'field', timeoutS: 30,
     async setup(c, a) {
       await place(c, c.tester.username, v(a, [44, 1, 40]), v(a, [4, 1, 4]));
@@ -361,7 +391,7 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
   const a = ARENAS[sc.arena] ?? (null as unknown as Arena);
   // park the tester out of the way unless the scenario uses it
   await c.cmd(`effect clear ${c.agent.username}`);
-  await c.cmd(`effect give ${c.agent.username} minecraft:saturation 1 20 true`);
+  if (sc.name !== 'hungry') await c.cmd(`effect give ${c.agent.username} minecraft:saturation 1 20 true`);
   await c.cmd(`effect give ${c.agent.username} minecraft:instant_health 1 5 true`);
   if (sc.setup) await sc.setup(c, a);
   const events: Array<{ t: number; ev: string; data?: unknown }> = [];
