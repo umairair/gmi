@@ -74,11 +74,13 @@ export function startRecording(bot: Bot) {
     return origWrite.call(this, name, data);
   };
 
-  const origEmit = bot.emit;
-  (bot as unknown as { emit: (...a: unknown[]) => boolean }).emit = function (this: Bot, event: unknown, ...args: unknown[]) {
-    if (event !== 'physicsTick') return origEmit.apply(this, [event as string, ...args] as never);
+  type Emit = (this: unknown, event: string | symbol, ...args: unknown[]) => boolean;
+  const host = bot as unknown as { emit: Emit };
+  const origEmit = host.emit;
+  host.emit = function (this: unknown, event: string | symbol, ...args: unknown[]) {
+    if (event !== 'physicsTick') return origEmit.call(this, event, ...args);
     const s = performance.now();
-    const r = origEmit.apply(this, [event as string, ...args] as never);
+    const r = origEmit.call(this, event, ...args);
     const tickMs = performance.now() - s;
     if (lastTickAt !== null) intervals.push(s - lastTickAt);
     lastTickAt = s;
@@ -101,7 +103,7 @@ export function startRecording(bot: Bot) {
     get samples() { return samples; },
     stop(): Recording {
       client.write = origWrite;
-      (bot as unknown as { emit: unknown }).emit = origEmit;
+      host.emit = origEmit;
       el.disable();
       const cpu = process.cpuUsage(cpu0);
       const sorted = [...intervals].sort((a, b) => a - b);
