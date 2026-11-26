@@ -1,0 +1,43 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+*.pem
+*.key
+credentials.json
+accounts.json
+.auth/
+auth-cache/
+# Dependencies / generated files
+node_modules/
+dist/
+build/
+coverage/
+.cache/
+.DS_Store
+*.log
+# Research clones and disposable worlds
+.research/
+.local/
+artifacts/
+recordings/
+world/
+world_nether/
+world_the_end/
+
+# Rust build outputs (commit Cargo.lock for application builds)
+/target/
+**/target/
+*.profraw
+*.profdata
+# Native Node addon build artifacts
+*.node
+# Minecraft server state and local account material
+.eula-local
+server.properties.local
+usercache.json
+ops.json
+whitelist.json
+banned-players.json
+banned-ips.json
