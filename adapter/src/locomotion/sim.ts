@@ -39,13 +39,19 @@ export const CAMERA = { omega: 0.42, maxRate: 38 * DEG, maxAcc: 10 * DEG };
 export interface World { getBlock(pos: Vec3): BlockLike | null }
 export interface BlockLike { type: number; name: string; boundingBox: string; shapes: number[][]; position: Vec3 }
 
+/**
+ * Exact numeric key for a block position (|x|,|z| < 2^21, -64 <= y < 448): 22+22+9 bits <= 2^53.
+ * String keys dominated cache time in profiles.
+ */
+export const blockKey = (x: number, y: number, z: number) => ((y + 64) * 4194304 + (x + 2097152)) * 4194304 + (z + 2097152);
+
 /** Per-decision block cache; the world does not change within a tick. */
 export function cachedWorld(bot: Bot): World & { size(): number } {
-  const cache = new Map<string, BlockLike | null>();
+  const cache = new Map<number, BlockLike | null>();
   return {
     getBlock(pos: Vec3) {
       const x = Math.floor(pos.x), y = Math.floor(pos.y), z = Math.floor(pos.z);
-      const k = `${x},${y},${z}`;
+      const k = blockKey(x, y, z);
       let b = cache.get(k);
       if (b === undefined) { b = (bot.blockAt(new Vec3(x, y, z), false) as unknown as BlockLike | null) ?? null; cache.set(k, b); }
       return b;

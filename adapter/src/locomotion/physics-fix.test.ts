@@ -13,3 +13,21 @@ test('a player resting on a face cannot slip into the block through float error'
   assert.ok(player.minZ < 2, 'precondition: float error puts the edge inside the face');
   assert.equal(block.computeOffsetZ(player, -0.1), 0 - (player.minZ - 2), 'movement into the face is clamped');
 });
+
+test('blockKey is unique across neighbours and signs', async () => {
+  const { blockKey } = await import('./sim.ts');
+  const seen = new Set<number>();
+  for (const x of [-2097151, -1, 0, 1, 2097151]) for (const y of [-64, 0, 1, 447]) for (const z of [-2097151, -1, 0, 1, 2097151]) {
+    const k = blockKey(x, y, z);
+    assert.ok(Number.isSafeInteger(k));
+    assert.ok(!seen.has(k)); seen.add(k);
+  }
+});
+
+test('minecraft-data memoisation returns the same data object', async () => {
+  const { createRequire: cr } = await import('node:module');
+  const r = cr(import.meta.url);
+  const mc = r('minecraft-data');
+  assert.equal(mc('1.21.11'), mc('1.21.11'));
+  assert.ok(mc('1.21.11').blocksByName.stone);
+});

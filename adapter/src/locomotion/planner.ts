@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import type { Bot } from 'mineflayer';
 import pathfinderPkg from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
+import { blockKey } from './sim.ts';
 
 const require = createRequire(import.meta.url);
 const AStar = require('mineflayer-pathfinder/lib/astar.js');
@@ -27,6 +28,7 @@ export interface PlanResult {
   computeMs: number; // CPU-ish time spent inside compute() slices
   visited: number;
   goalKey: string;
+  lookups?: { hits: number; misses: number };
 }
 
 export interface PlanRequest {
@@ -42,13 +44,34 @@ export interface PlanRequest {
  * position is exact for the lifetime of one search.
  */
 class CachedMovements extends Movements {
-  private cache = new Map<string, unknown>();
-  clearBlockCache() { this.cache.clear(); }
+  private cache = new Map<number, unknown>();
+  hits = 0; misses = 0;
+  clearBlockCache() { this.cache.clear(); this.hits = 0; this.misses = 0; }
+  /**
+   * Stock version scans down to the world floor from every ledge (and under every node for the
+   * "downward" move): ~80-200 lookups per node over a ravine or our sky arenas. With unbounded
+   * water drops disabled, anything deeper than maxDropDown is rejected anyway, so stop there.
+   */
+  override getLandingBlock(node: { x: number; y: number; z: number }, dir: { x: number; z: number }) {
+    const self = this as unknown as { getBlock(p: unknown, dx: number, dy: number, dz: number): { position?: { y: number }; liquid: boolean; safe: boolean; physical: boolean }; maxDropDown: number };
+    let land = self.getBlock(node, dir.x, -2, dir.z);
+    const floorY = node.y - self.maxDropDown - 1;
+    while (land.position && land.position.y >= floorY) {
+      if (land.liquid && land.safe) return land as never;
+      if (land.physical) return (node.y - land.position.y <= self.maxDropDown ? self.getBlock(land.position, 0, 1, 0) : null) as never;
+      if (!land.safe) return null as never;
+      land = self.getBlock(land.position, 0, -1, 0);
+    }
+    return null as never;
+  }
+
   override getBlock(pos: { x: number; y: number; z: number } | null, dx: number, dy: number, dz: number) {
     if (!pos) return super.getBlock(pos as never, dx, dy, dz);
-    const k = `${pos.x + dx},${pos.y + dy},${pos.z + dz}`;
+    const k = blockKey(pos.x + dx, pos.y + dy, pos.z + dz);
     let b = this.cache.get(k);
+    if (b !== undefined) this.hits++;
     if (b === undefined) {
+      this.misses++;
       const raw = super.getBlock(pos as never, dx, dy, dz) as { name?: string; physical: boolean; safe: boolean };
       // hurts to stand on or touch: neither a floor nor a passage (stock treats cactus as a floor)
       if (raw.name && STAND_HURT.has(raw.name)) { raw.physical = false; raw.safe = false; }
@@ -147,6 +170,7 @@ export class Planner {
       computeMs: this.computeMs,
       visited: r.visitedNodes,
       goalKey: this.req.goalKey,
+      lookups: { hits: this.movements.hits, misses: this.movements.misses },
     };
     this.ctx = null;
     this.req = null;

@@ -244,26 +244,50 @@ export class Locomotion extends EventEmitter {
     this.stats.planMs.push(r.computeMs);
     const goalAt = this.pendingPlanFor ?? this.goalPoint();
     this.pendingPlanFor = null;
-    this.emit('plan', { status: r.status, nodes: r.path.length, ms: +r.ms.toFixed(1), computeMs: +r.computeMs.toFixed(1), visited: r.visited, path: this.trace ? r.path.map((n) => [n.x, n.y, n.z, n.parkour ? 1 : 0]) : undefined });
+    this.emit('plan', { status: r.status, nodes: r.path.length, ms: +r.ms.toFixed(1), computeMs: +r.computeMs.toFixed(1), visited: r.visited, lookups: r.lookups, path: this.trace ? r.path.map((n) => [n.x, n.y, n.z, n.parkour ? 1 : 0]) : undefined });
     if (r.status === 'noPath' && r.path.length === 0) {
       this.failCount++;
       if (this.failCount >= 3 || !this.plan) return this.fail('no_path');
       return;
     }
     const world = this.sim.world;
-    const careful = r.path.map((n) => this.isCareful(world, n));
-    const narrow = r.path.map((n, i) => this.isNarrow(world, n, r.path[i + 1] ?? r.path[i - 1] ?? n));
-    this.plan = { path: r.path, careful, narrow, goalKey: r.goalKey, status: r.status, goalAt };
-    this.cursor = this.closestCursor(r.path);
+    const path = this.fixDiagonals(r.path);
+    const careful = path.map((n) => this.isCareful(world, n));
+    const narrow = path.map((n, i) => this.isNarrow(world, n, path[i + 1] ?? path[i - 1] ?? n));
+    this.plan = { path, careful, narrow, goalKey: r.goalKey, status: r.status, goalAt };
+    this.cursor = this.closestCursor(path);
     this.decision = null;
     this.bestRemaining = Infinity;
     if (r.status === 'success') this.failCount = 0;
   }
 
+  /**
+   * Pathfinder allows a diagonal step when only one side cell is free; no body can make that move
+   * without scraping the corner. Route such steps through the free side cell.
+   */
+  private fixDiagonals(path: PathNode[]): PathNode[] {
+    const out: PathNode[] = [];
+    const start = this.bot.entity.position.floored();
+    let prev: { x: number; y: number; z: number } = { x: start.x, y: Math.floor(this.bot.entity.position.y + 0.01), z: start.z };
+    for (const n of path) {
+      if (n.x !== prev.x && n.z !== prev.z && n.y === prev.y && Math.abs(n.x - prev.x) === 1 && Math.abs(n.z - prev.z) === 1) {
+        const a: PathNode = { x: n.x, y: n.y, z: prev.z, cx: n.x + 0.5, cz: prev.z + 0.5, parkour: false };
+        const b: PathNode = { x: prev.x, y: n.y, z: n.z, cx: prev.x + 0.5, cz: n.z + 0.5, parkour: false };
+        const okA = this.standable(a), okB = this.standable(b);
+        if (!(okA && okB)) {
+          if (okA) out.push(a); else if (okB) out.push(b);
+        }
+      }
+      out.push(n);
+      prev = n;
+    }
+    return out;
+  }
+
   private adoptPartial(path: PathNode[]): void {
     const world = this.sim.world;
     // drop the last few nodes: the frontier of an unfinished search is the least trustworthy part
-    const p = path.slice(0, path.length - 3);
+    const p = this.fixDiagonals(path.slice(0, path.length - 3));
     this.plan = {
       path: p, careful: p.map((n) => this.isCareful(world, n)), narrow: p.map((n, i) => this.isNarrow(world, n, p[i + 1] ?? p[i - 1] ?? n)),
       goalKey: this.planner.pendingKey ?? '', status: 'timeout', goalAt: this.pendingPlanFor ?? this.goalPoint(),
@@ -605,12 +629,12 @@ export class Locomotion extends EventEmitter {
    * Planned drops are at most 3 blocks, so any predicted damage is a mistake.
    */
   private fallGuard(body: Body, dec: Decision): void {
-    const danger = (controls: Body['control'], hold: number): boolean => {
+    const danger = (controls: Body['control'], hold: number, yaw = body.yaw): boolean => {
       const b = this.sim.body();
       const cam: Spring = { ...this.cam };
       let peak = b.onGround ? b.pos.y : Math.max(b.pos.y, this.airPeakY);
       for (let t = 0; t < 16; t++) {
-        if (t < hold) { Object.assign(b.control, controls); b.yaw = body.yaw; }
+        if (t < hold) { Object.assign(b.control, controls); b.yaw = yaw; }
         else applyDrive(b, cam, dec.drive, this.sim.world, this.bot.food);
         if (t >= hold && dec.fallback) Object.assign(b.control, { forward: false, sprint: false, jump: false });
         this.sim.step(b);
@@ -631,7 +655,7 @@ export class Locomotion extends EventEmitter {
       const center = this.sim.body();
       const cam: Spring = { ...this.cam };
       applyDrive(center, cam, { aimX: here.cx, aimZ: here.cz, sprint: false, jump: 'never', lookYaw: null }, this.sim.world, this.bot.food);
-      if (!danger(center.control, 4)) {
+      if (!danger(center.control, 16, center.yaw)) {
         Object.assign(body.control, center.control); body.yaw = center.yaw; this.cam.angle = cam.angle; this.cam.vel = cam.vel;
         this.guardTicks++; this.decision = null; this.emit('guard', { chosen: 'recenter' }); return;
       }
@@ -747,8 +771,16 @@ export class Locomotion extends EventEmitter {
     let n = path[Math.min(path.length - 1, this.cursor + 1)]!;
     const me = this.bot.entity.position;
     const here = path[this.cursor];
-    // the straight line from an off-centre spot would clip a corner: go via this node's centre
-    if (here && !this.clearLine(me, n) && Math.hypot(me.x - here.cx, me.z - here.cz) > 0.2) n = here;
+    // the straight line would clip a corner (block or hazard): go via this node's centre, or via
+    // a free side cell when the step is diagonal (how a person steps round a cactus)
+    if (here && !this.clearLine(me, n)) {
+      const side = (x: number, z: number): PathNode => ({ x, y: here.y, z, cx: x + 0.5, cz: z + 0.5, parkour: false });
+      const options: PathNode[] = [];
+      if (Math.hypot(me.x - here.cx, me.z - here.cz) > 0.2) options.push(here);
+      if (n.x !== here.x && n.z !== here.z) options.push(side(n.x, here.z), side(here.x, n.z));
+      const pick = options.find((o) => (o === here || this.standable(o)) && this.clearLine(me, o) && (o === here || this.clearLine(new Vec3(o.cx, o.y, o.cz), n)));
+      if (pick) n = pick;
+    }
     const dropping = n.y < Math.floor(me.y + 0.01);
     return { drive: { aimX: n.cx, aimZ: n.cz, sprint: false, jump: n.parkour ? 'hold' : dropping ? 'never' : 'auto', lookYaw: null }, targetIndex: this.cursor + 1, predicted: [], madeAtTick: this.tick, fallback: true };
   }
@@ -809,6 +841,16 @@ export class Locomotion extends EventEmitter {
     this.applyPitch(d < 8 ? (this.facePitch(target) ?? 0) * 0.6 : -8 * DEG);
   }
 
+  /** Solid floor, two free blocks, nothing that hurts. */
+  private standable(n: PathNode): boolean {
+    const w = this.sim.world;
+    const floor = w.getBlock(new Vec3(n.x, n.y - 1, n.z));
+    const feet = w.getBlock(new Vec3(n.x, n.y, n.z));
+    const head = w.getBlock(new Vec3(n.x, n.y + 1, n.z));
+    return !!floor && floor.boundingBox === 'block' && !CONTACT_HURT.has(floor.name) && floor.name !== 'magma_block'
+      && (!feet || (feet.boundingBox !== 'block' && !CONTACT_HURT.has(feet.name))) && (!head || head.boundingBox !== 'block');
+  }
+
   /** Can our hitbox slide straight from `from` to the centre of `n` at feet and head height? */
   private clearLine(from: Vec3, n: PathNode): boolean {
     const world = this.sim.world;
@@ -824,6 +866,7 @@ export class Locomotion extends EventEmitter {
           if (b && b.boundingBox === 'block') return false;
         }
       }
+      if (this.touchesHazard(world, new Vec3(x, Math.max(y0, n.y), z), 0.42)) return false;
     }
     return true;
   }

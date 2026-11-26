@@ -12,7 +12,7 @@ import { Vec3 } from 'vec3';
 import { Planner, goals } from '../../adapter/src/locomotion/planner.ts';
 import { Simulator } from '../../adapter/src/locomotion/sim.ts';
 
-const { values: args } = parseArgs({ options: { goals: { type: 'string', default: '12' } } });
+const { values: args } = parseArgs({ options: { goals: { type: 'string', default: '12' }, slice: { type: 'string', default: '1000' } } });
 const rcon = await Rcon.connect({ host: '127.0.0.1', port: Number(process.env.MC_RCON_PORT ?? 25575), password: readFileSync('.local/rcon-password', 'utf8').trim() });
 const bot = mineflayer.createBot({ host: '127.0.0.1', port: Number(process.env.MC_PORT ?? 25565), username: 'Bench', version: '1.21.11', auth: 'offline' });
 await new Promise((r) => bot.once('spawn', () => r(null)));
@@ -49,7 +49,7 @@ for (let i = 0; i < n; i++) {
   const g = origin.offset(Math.round(Math.cos(ang) * dist), 0, Math.round(Math.sin(ang) * dist));
   planner.start({ goal: new goals.GoalXZ(g.x, g.z), goalKey: 'bench', timeoutMs: 10000 }, bot.entity.position);
   let res = null;
-  while (!(res = planner.step(1000)));
+  while (!(res = planner.step(Number(args.slice))));
   rows.push({ dist, status: res.status, nodes: res.path.length, visited: res.visited, ms: +res.computeMs.toFixed(1), usPerNode: +((res.computeMs * 1000) / Math.max(1, res.visited)).toFixed(0) });
 }
 console.table(rows);
