@@ -15,6 +15,9 @@ sprint-jumping ~7.1 b/s. No recorded human run yet: `npm run record-human` exist
 - tick ms: time spent in physicsTick listeners (all plugins + controller) per 50 ms tick.
 - follow gap: horizontal distance to the moving tester; lag-stop: ticks idle while it moved away.
 
+## Correction (2026-11-26 16:00)
+The `water` arena (and the area around it) sat in a cold biome and its pond had frozen: the `water` rows below were measured on ice, so they are void. Arenas are now pinned to plains; see the newer run for real water.
+
 ## 2026-11-26 (final for this milestone) — new controller vs stock mineflayer-pathfinder
 17 scenarios x 2 repetitions. Ours 35/36 passed, stock 28/36. The run was flagged dirty because docs were edited while it ran; the code under test was commit 8c81387.
 
