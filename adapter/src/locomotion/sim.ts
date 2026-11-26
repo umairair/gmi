@@ -45,6 +45,30 @@ export interface BlockLike { type: number; name: string; boundingBox: string; sh
  */
 export const blockKey = (x: number, y: number, z: number) => ((y + 64) * 4194304 + (x + 2097152)) * 4194304 + (z + 2097152);
 
+/**
+ * Block lookups by state id with one shared template per state: no Block construction per
+ * lookup. For wide scans (breath search) that only need name, bounding box and waterlogging,
+ * not position or block entities.
+ */
+export function stateWorld(bot: Bot): World {
+  const w = bot.world as unknown as { getBlockStateId(p: Vec3): number | undefined };
+  const Block = require('prismarine-block')(bot.registry) as { fromStateId(id: number, biome: number): BlockLike };
+  const memo = stateTemplates.get(bot) ?? new Map<number, BlockLike>();
+  stateTemplates.set(bot, memo);
+  const p = new Vec3(0, 0, 0);
+  return {
+    getBlock(pos: Vec3) {
+      p.x = Math.floor(pos.x); p.y = Math.floor(pos.y); p.z = Math.floor(pos.z);
+      const id = w.getBlockStateId(p);
+      if (id === undefined || id === null) return null;
+      let b = memo.get(id);
+      if (!b) { b = Block.fromStateId(id, 0); memo.set(id, b); }
+      return b;
+    },
+  };
+}
+const stateTemplates = new WeakMap<Bot, Map<number, BlockLike>>();
+
 /** Per-decision block cache; the world does not change within a tick. */
 export function cachedWorld(bot: Bot): World & { size(): number } {
   const cache = new Map<number, BlockLike | null>();
@@ -123,6 +147,8 @@ export function applySwim(body: Body, cam: Spring, pitch: Spring, d: SwimDrive, 
   const submerged = isWaterAt(world as never, body.pos as never, wasSprinting ? SWIM_EYE : STAND_EYE);
   c.sprint = d.sprint && d.forward && aligned && canSprintWithFood(food) && body.isInWater && submerged;
   c.jump = d.jump;
+  // not swimming yet and the aim is below: hold sneak to sink until the eyes are under (then sprint)
+  c.sneak = !c.sprint && !c.jump && body.isInWater && d.aimY < body.pos.y - 0.5;
 }
 
 /** Releases movement keys (camera keeps settling towards lookYaw if given). */

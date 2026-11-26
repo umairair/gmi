@@ -78,14 +78,15 @@ memoizeMinecraftData();
  *   velocity eases towards the look direction's y, 0.085/tick when diving steeper than
  *   sin(pitch) < -0.2, otherwise 0.06, rising only with water above the head or jump held
  *   (Player.travel). Upstream azalea leaves this as a TODO; source is the vanilla method.
- * Known gaps: the swim-pose 0.6-tall hitbox is not modelled (collisions use 1.8, which is
- * conservative), and sneaking does not sink.
+ * - sneaking in water sinks (LocalPlayer.aiStep -> goDownInWater: y -= 0.04) and does not slow
+ *   swimming input; stock applies the land sneak slowdown instead.
+ * Known gap: the swim-pose 0.6-tall hitbox is not modelled (collisions use 1.8, conservative).
  */
 interface SwimBody {
   pos: { x: number; y: number; z: number; offset(x: number, y: number, z: number): unknown };
   vel: { x: number; y: number; z: number };
   pitch: number; isInWater: boolean;
-  control: { sprint: boolean; jump: boolean };
+  control: { sprint: boolean; jump: boolean; sneak: boolean };
   swimming?: boolean;
 }
 interface PhysicsLike { simulatePlayer(e: SwimBody, w: BlockWorld): SwimBody; waterInertia: number; waterGravity: number; __swim?: boolean }
@@ -111,8 +112,10 @@ export function patchSwimming(physics: PhysicsLike): void {
       const k = lookY < -0.2 ? 0.085 : 0.06;
       if (lookY <= 0 || e.control.jump || isWaterAt(world, e.pos, 0.9)) e.vel.y += (lookY - e.vel.y) * k;
     }
+    const sinking = e.isInWater && e.control.sneak;
+    if (sinking) { e.vel.y -= 0.04; e.control.sneak = false; }
     if (sprint) { physics.waterInertia = 0.9; physics.waterGravity = 0; }
-    try { orig(e, world); } finally { physics.waterInertia = inertia0; physics.waterGravity = gravity0; }
+    try { orig(e, world); } finally { physics.waterInertia = inertia0; physics.waterGravity = gravity0; if (sinking) e.control.sneak = true; }
     // stock applied the 0.9 to y as well; vanilla keeps 0.8 (skip the jump-out-of-water impulse)
     if (sprint && e.isInWater && e.vel.y !== 0.3) e.vel.y *= 0.8 / 0.9;
     e.swimming = swimming;

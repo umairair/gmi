@@ -158,6 +158,7 @@ const SCENARIOS: Scenario[] = [
   {
     name: 'follow_swim', arena: 'pool', timeoutS: 90,
     async setup(c, a) {
+      await rebuild(c, a); // clean water every run
       patchSwimming(c.tester.physics as never);
       await c.cmd(`effect give ${c.tester.username} minecraft:water_breathing 120 0 true`); // only the agent must manage air
       await c.cmd(`effect give ${c.tester.username} minecraft:saturation 1 20 true`);
@@ -170,7 +171,7 @@ const SCENARIOS: Scenario[] = [
     // idle deep under the roof, no task: the breath reflex must use the sealed pocket above
     // (straight up, 9 blocks) rather than swim out to the open water past the roof edge
     name: 'breath_pocket', arena: 'pool', timeoutS: 40,
-    async setup(c, a) { await place(c, c.agent.username, v(a, [23, -9, 6]), v(a, [23, -9, 12])); }, // on the pool floor
+    async setup(c, a) { await rebuild(c, a); await place(c, c.agent.username, v(a, [23, -9, 6]), v(a, [23, -9, 12])); }, // on the pool floor
     async run(c, a) {
       const pocket = v(a, [23, 0, 6]);
       let firstBreath: Vec3 | null = null, minOxygen = 20, refilled = false, ticks = 0, dryTicksAtPocket = 0;
@@ -351,8 +352,16 @@ async function swimFollowRun(c: Ctx, a: Arena) {
     return !!blk && (['water', 'kelp', 'kelp_plant', 'seagrass', 'tall_seagrass', 'bubble_column'].includes(blk.name) || !!(blk as unknown as { isWaterlogged?: boolean }).isWaterlogged);
   };
   let testerUnder = 0, bothUnder = 0, swimTicks = 0, minOxygen = 20, surfacings = 0, wasLow = false;
+  // gap while free to follow: not breathing, and 3 s after a breath to catch back up
+  const freeGaps: number[] = [];
+  let sinceBreath = 1e9, breathTicks = 0, traceTick = 0;
+  const testerTrace: number[][] = [];
   const onTick = () => {
     base.onTick();
+    const mode = c.mover instanceof Locomotion ? c.mover.breath.status().mode : 'free';
+    if (mode !== 'free') { sinceBreath = 0; breathTicks++; } else sinceBreath++;
+    if (sinceBreath > 60) { const t = c.tester.entity.position, m = c.agent.entity.position; freeGaps.push(Math.hypot(t.x - m.x, t.y - m.y, t.z - m.z)); }
+    if (++traceTick % 10 === 0) { const t = c.tester.entity.position; testerTrace.push([traceTick, +t.x.toFixed(1), +t.y.toFixed(1), +t.z.toFixed(1)]); }
     const tu = wet(c.tester, 1.0), au = wet(c.agent, 1.0);
     if (tu) { testerUnder++; if (au) bothUnder++; }
     if (c.agent.controlState.sprint && (c.agent.entity as unknown as { isInWater?: boolean }).isInWater && wet(c.agent, 0.4)) swimTicks++;
@@ -366,9 +375,14 @@ async function swimFollowRun(c: Ctx, a: Arena) {
     evaluate: (samples: TickSample[]): Outcome => {
       const o = base.evaluate(samples);
       const underShare = testerUnder ? bothUnder / testerUnder : 0;
-      const extra = { ...o.extra, underShare: +underShare.toFixed(2), swimTicks, minOxygen, surfacings, testerUnderS: +(testerUnder / 20).toFixed(1) };
-      // dove with them most of the time, sprint-swam, never ran out of air (hp loss is checked by the harness)
-      const pass = o.pass && underShare >= 0.6 && swimTicks >= 100 && minOxygen >= 1;
+      const fg = [...freeGaps].sort((x, y) => x - y);
+      const freeP95 = +(fg[Math.floor(0.95 * (fg.length - 1))] ?? 99).toFixed(2);
+      const extra = { ...o.extra, testerTrace, freeGapP95: freeP95, breathS: +(breathTicks / 20).toFixed(1), underShare: +underShare.toFixed(2), swimTicks, minOxygen, surfacings, testerUnderS: +(testerUnder / 20).toFixed(1) };
+      // dove with them most of the time, sprint-swam, kept up whenever not breathing, never ran
+      // out of air (hp loss is checked by the harness); the overall gap is reported, not gated,
+      // because the tester has water breathing and the agent must surface at least once
+      const end = (o.extra as { endDist?: number } | undefined)?.endDist ?? 99;
+      const pass = end < 5 && freeP95 < 7 && underShare >= 0.6 && swimTicks >= 100 && minOxygen >= 1;
       return { pass, reason: o.reason, extra };
     },
   };
@@ -423,7 +437,8 @@ async function followRun(c: Ctx, _a: Arena, route: Route) {
     void tester.look(yawTo(p.x, p.z, L.to.x, L.to.z), 0, true);
     tester.setControlState('forward', true);
     tester.setControlState('sprint', L.mode !== 'walk');
-    tester.setControlState('jump', L.mode === 'sprintJump');
+    // in water a player holds jump to swim up and climb out over the edge
+    tester.setControlState('jump', L.mode === 'sprintJump' || Boolean((tester.entity as unknown as { isInWater?: boolean }).isInWater));
   };
   return {
     onTick,

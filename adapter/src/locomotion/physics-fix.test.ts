@@ -62,6 +62,9 @@ test('swimming: sprint-swims level at ~3.9 b/s, dives looking down, surfaces loo
   assert.ok(Math.abs(slow.pos.z - s0) < hs * 0.6, 'swimming without sprint is much slower');
   const dive = run(body(-60 * Math.PI / 180, true), 40);
   assert.ok(dive.pos.y < 17, `dives when looking down (y=${dive.pos.y.toFixed(2)})`);
+  const sinkPlain = run(body(0, false), 20).pos.y;
+  const sneaker = body(0, false); sneaker.control.sneak = true;
+  assert.ok(run(sneaker, 20).pos.y < sinkPlain - 2, 'sneaking in water sinks fast');
   const up = run(body(80 * Math.PI / 180, true, true), 40);
   assert.ok(up.pos.y > 24, `rises when looking up with jump (y=${up.pos.y.toFixed(2)})`);
 });

@@ -199,7 +199,7 @@ export function fillCommands(a: Arena, ops: Op[] = a.ops): string[] {
 }
 
 export function arenaHash(a: Arena): string {
-  return createHash('sha1').update(JSON.stringify([a.origin, a.ops])).digest('hex').slice(0, 12);
+  return createHash('sha1').update(JSON.stringify([a.origin, a.ops, 'biome:plains'])).digest('hex').slice(0, 12);
 }
 
 const STAMP = '.local/arenas.json';
@@ -222,6 +222,15 @@ export async function buildArena(cmd: Cmd, a: Arena) {
   for (const c of fillCommands(a)) {
     const r = await cmd(c);
     if (!/Successfully|No blocks were filled|filled/i.test(r)) throw new Error(`build ${a.name}: ${c} -> ${r}`);
+  }
+  // the arenas sit in whatever biome the seed put there; a cold one freezes open water into an
+  // ice sheet within minutes (found in the pool), so pin a temperate biome
+  // fillbiome counts whole 4x4x4 biome cells, so split in 8-block slabs along x
+  for (let lx = -4; lx <= a.size.x + 4; lx += 8) {
+    const [bx1, by1, bz1] = world(a, lx, -12, -4);
+    const [bx2, by2, bz2] = world(a, Math.min(lx + 7, a.size.x + 4), 16, a.size.z + 4);
+    const r = await cmd(`fillbiome ${bx1} ${by1} ${bz1} ${bx2} ${by2} ${bz2} minecraft:plains`);
+    if (!/biome|Successfully|filled/i.test(r)) throw new Error(`fillbiome ${a.name}: ${r}`);
   }
   await cmd(`forceload remove ${x1} ${z1} ${x2} ${z2}`);
   saveStamp(a.name, arenaHash(a));

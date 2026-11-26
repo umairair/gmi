@@ -42,9 +42,11 @@ export interface BreathPolicy {
   allowed: AirKind[];
   /** flood-fill radius in blocks (bounded for cost) */
   searchRadius: number;
+  /** take a breath on the way when a source is at most this many ticks away (0 = only when needed) */
+  topUpTicks: number;
 }
 export const MIN_RESERVE = 30; // 1.5 s: never cut it finer than this, whatever a mission asks
-export const DEFAULT_POLICY: BreathPolicy = { reserveTicks: 50, refillTo: 19, allowed: ['surface', 'pocket', 'door', 'bubble_column'], searchRadius: 28 };
+export const DEFAULT_POLICY: BreathPolicy = { reserveTicks: 50, refillTo: 19, allowed: ['surface', 'pocket', 'door', 'bubble_column'], searchRadius: 28, topUpTicks: 20 };
 
 export interface BreathStatus {
   oxygen: number; // 0-20 as the server reports it (15 ticks of air each)
@@ -73,7 +75,7 @@ function routeTicks(route: Vec3[]): number {
   return Math.ceil(t);
 }
 const STAND_EYE = 1.62;
-const MAX_NODES = 6000;
+const MAX_NODES = 4000; // ~13 blocks in every direction; the straight-up probe covers deep open water
 
 export interface BreathInputs {
   pos: Vec3; // feet
@@ -81,6 +83,9 @@ export interface BreathInputs {
   effects: string[]; // effect names currently active (registry names, e.g. 'WaterBreathing')
   respiration: number; // helmet enchant level
   world: World;
+  /** the current task keeps us under water (e.g. following someone who is submerged). Without it
+   *  we only go for air when we must, and stop refilling once breathing at the top. Default true. */
+  stayingUnder?: boolean;
 }
 
 export function airTicksLeft(i: BreathInputs): { ticks: number; protectedBy: string[] } {
@@ -91,28 +96,54 @@ export function airTicksLeft(i: BreathInputs): { ticks: number; protectedBy: str
 }
 
 const isDoor = (name: string) => name.endsWith('_door');
+const WATERY = new Set(['water', 'flowing_water', 'kelp', 'kelp_plant', 'seagrass', 'tall_seagrass', 'bubble_column']);
+// per-cell flags, cached for one search (each cell is read as a neighbour, an eye block, a roof)
+const F_LOADED = 1, F_WATER = 2, F_SOLID = 4, F_DOOR = 8, F_BUBBLE = 16;
 
-/** Is the block at feet+1.62 breathable for a body standing at this feet block? */
-function breathableAt(world: World, x: number, y: number, z: number): AirKind | null {
-  const eye = new Vec3(x + 0.5, y + STAND_EYE, z + 0.5);
-  const b = world.getBlock(eye.floored());
-  if (!b) return null;
-  if (b.name === 'bubble_column') return 'bubble_column';
-  if (isWaterAt(world as never, eye as never, 0)) return null;
-  if (isDoor(b.name)) return 'door';
-  if (b.boundingBox === 'block') return null;
+class Cells {
+  private cache = new Map<number, number>();
+  private v = new Vec3(0, 0, 0);
+  constructor(private world: World) {}
+  at(x: number, y: number, z: number): number {
+    const k = blockKey(x, y, z);
+    let f = this.cache.get(k);
+    if (f === undefined) {
+      this.v.x = x; this.v.y = y; this.v.z = z;
+      const b = this.world.getBlock(this.v) as (ReturnType<World['getBlock']> & { isWaterlogged?: boolean }) | null;
+      f = 0;
+      if (b) {
+        f |= F_LOADED;
+        if (WATERY.has(b.name) || b.isWaterlogged) f |= F_WATER;
+        if (b.boundingBox === 'block') f |= F_SOLID;
+        if (isDoor(b.name)) f |= F_DOOR;
+        if (b.name === 'bubble_column') f |= F_BUBBLE;
+      }
+      this.cache.set(k, f);
+    }
+    return f;
+  }
+}
+
+/** Is the block at feet+1.62 breathable for a body whose feet are in this block? */
+function breathableAt(c: Cells, x: number, y: number, z: number): AirKind | null {
+  const ey = y + 1; // eye at feet + 1.62 sits in the block above the feet block
+  const f = c.at(x, ey, z);
+  if (!(f & F_LOADED)) return null;
+  if (f & F_BUBBLE) return 'bubble_column';
+  if (f & F_WATER) return null;
+  if (f & F_DOOR) return 'door';
+  if (f & F_SOLID) return null;
   // open to the sky (or at least two clear blocks up) reads as the surface; otherwise a pocket
   for (let dy = 1; dy <= 2; dy++) {
-    const above = world.getBlock(eye.floored().offset(0, dy, 0));
-    if (!above || above.boundingBox === 'block') return 'pocket';
+    const g = c.at(x, ey + dy, z);
+    if (!(g & F_LOADED) || g & F_SOLID) return 'pocket';
   }
   return 'surface';
 }
 
-function swimmable(world: World, x: number, y: number, z: number): boolean {
-  const b = world.getBlock(new Vec3(x, y, z));
-  if (!b || b.boundingBox === 'block') return false;
-  return isWaterAt(world as never, new Vec3(x + 0.5, y, z + 0.5) as never, 0) || b.name === 'bubble_column';
+function swimmable(c: Cells, x: number, y: number, z: number): boolean {
+  const f = c.at(x, y, z);
+  return (f & F_LOADED) !== 0 && (f & F_SOLID) === 0 && (f & (F_WATER | F_BUBBLE)) !== 0;
 }
 
 /**
@@ -120,6 +151,7 @@ function swimmable(world: World, x: number, y: number, z: number): boolean {
  * place where a body can hold its head in breathable space. Returns sources cheapest first.
  */
 export function findAirSources(world: World, from: Vec3, radius = DEFAULT_POLICY.searchRadius): AirSource[] {
+  const cells = new Cells(world);
   const sx = Math.floor(from.x), sy = Math.floor(from.y + 0.3), sz = Math.floor(from.z);
   const key = blockKey;
   const parent = new Map<number, number | null>();
@@ -133,7 +165,7 @@ export function findAirSources(world: World, from: Vec3, radius = DEFAULT_POLICY
     const [x, y, z] = queue[qi]!;
     const k = key(x, y, z);
     const d = dist.get(k)!;
-    const kind = breathableAt(world, x, y, z);
+    const kind = breathableAt(cells, x, y, z);
     if (kind) {
       // keep the few nearest of each kind; a planner can ask again from elsewhere
       const n = seenKinds.get(kind) ?? 0;
@@ -149,7 +181,7 @@ export function findAirSources(world: World, from: Vec3, radius = DEFAULT_POLICY
       if (Math.abs(nx - sx) > radius || Math.abs(ny - sy) > radius || Math.abs(nz - sz) > radius) continue;
       const nk = key(nx, ny, nz);
       if (parent.has(nk)) continue;
-      if (!swimmable(world, nx, ny, nz)) continue;
+      if (!swimmable(cells, nx, ny, nz)) continue;
       parent.set(nk, k); dist.set(nk, d + 1); cell.set(nk, [nx, ny, nz]);
       queue.push([nx, ny, nz]);
     }
@@ -159,9 +191,9 @@ export function findAirSources(world: World, from: Vec3, radius = DEFAULT_POLICY
   if (!out.some((o) => o.route.every((p) => Math.floor(p.x) === sx && Math.floor(p.z) === sz))) {
     const route: Vec3[] = [];
     for (let y = sy; y <= sy + 64; y++) {
-      if (!swimmable(world, sx, y, sz)) break;
+      if (!swimmable(cells, sx, y, sz)) break;
       route.push(new Vec3(sx + 0.5, y, sz + 0.5));
-      const kind = breathableAt(world, sx, y, sz);
+      const kind = breathableAt(cells, sx, y, sz);
       if (kind) { out.push({ kind, stand: route[route.length - 1]!.clone(), distance: y - sy, ticks: routeTicks(route), route }); break; }
     }
   }
@@ -177,6 +209,8 @@ function routeTo(parent: Map<number, number | null>, cell: Map<number, [number, 
   return pts.reverse();
 }
 
+const spotKey = (v: Vec3) => `${Math.floor(v.x)},${Math.floor(v.y)},${Math.floor(v.z)}`;
+
 /** Clamp a mission's policy request to safe bounds. */
 export function sanitizePolicy(p: Partial<BreathPolicy>, base: BreathPolicy = DEFAULT_POLICY): BreathPolicy {
   const allowed = (p.allowed ?? base.allowed).filter((k): k is AirKind => ['surface', 'pocket', 'door', 'bubble_column'].includes(k));
@@ -185,6 +219,7 @@ export function sanitizePolicy(p: Partial<BreathPolicy>, base: BreathPolicy = DE
     refillTo: Math.max(8, Math.min(20, Math.round(p.refillTo ?? base.refillTo))),
     allowed: allowed.length ? allowed : base.allowed,
     searchRadius: Math.max(8, Math.min(40, Math.round(p.searchRadius ?? base.searchRadius))),
+    topUpTicks: Math.max(0, Math.min(60, Math.round(p.topUpTicks ?? base.topUpTicks))),
   };
 }
 
@@ -198,6 +233,10 @@ export class Breath {
   private last: BreathStatus = { oxygen: 20, ticksLeft: 300, underwater: false, protectedBy: [], sources: [], mode: 'free', target: null };
   private lastSearchTick = -1e9;
   private lastAir: Vec3 | null = null;
+  /** spots we got to but could not breathe at (too tight, blocked): key -> expiry tick */
+  private bad = new Map<string, number>();
+  private nearSince = -1;
+  private underSince = -1; // refilling: eyes back under since (bobbing at the surface is normal)
 
   setPolicy(p: Partial<BreathPolicy>): BreathPolicy { this.policy = sanitizePolicy(p, this.policy); return this.policy; }
   resetPolicy(): void { this.policy = { ...DEFAULT_POLICY }; }
@@ -216,7 +255,8 @@ export class Breath {
     let mode = prev.mode;
     let target = prev.target;
     let sources = prev.sources;
-    const searchEvery = mode === 'free' ? 10 : 6;
+    // plenty of air: look rarely; getting close to needing it: look often
+    const searchEvery = mode !== 'free' ? 20 : ticks > 200 ? 30 : 10;
     if (underwater && ticks !== Infinity && i.oxygen < 20 && tick - this.lastSearchTick >= searchEvery) {
       sources = findAirSources(i.world, i.pos, this.policy.searchRadius);
       this.lastSearchTick = tick;
@@ -226,19 +266,29 @@ export class Breath {
         sources = [{ kind: 'surface', stand: this.lastAir.clone(), distance: d, ticks: Math.ceil(d / PLAN_SPEED), route: [this.lastAir.clone()] }];
       }
     }
-    const usable = sources.filter((s) => this.policy.allowed.includes(s.kind));
-    const pick = (usable.length ? usable : sources)[0] ?? null;
+    const ok = (s: AirSource) => (this.bad.get(spotKey(s.stand)) ?? -1) < tick;
+    const usable = sources.filter((s) => ok(s) && this.policy.allowed.includes(s.kind));
+    const pick = (usable.length ? usable : sources.filter(ok))[0] ?? null;
     if (mode === 'free') {
       if (underwater && pick && ticks <= this.needed(pick)) { mode = 'going_for_air'; target = pick; }
+      // top up while it's cheap: air within ~1 s and a third of the bar gone (players breathe
+      // when passing the surface instead of waiting until the last moment)
+      else if (underwater && pick && (i.stayingUnder ?? true) && pick.ticks <= this.policy.topUpTicks && i.oxygen <= 13) { mode = 'going_for_air'; target = pick; }
       else if (underwater && !pick && ticks <= this.policy.reserveTicks * 2) { mode = 'going_for_air'; target = null; } // blind: straight up
     } else if (mode === 'going_for_air') {
+      // got there but still can't breathe for ~2 s (too tight, a ledge in the way): try elsewhere
+      if (underwater && target && Math.hypot(target.stand.x - i.pos.x, target.stand.z - i.pos.z) < 1.2 && Math.abs(target.stand.y - i.pos.y) < 1.5) {
+        if (this.nearSince < 0) this.nearSince = tick;
+        else if (tick - this.nearSince > 40) { this.bad.set(spotKey(target.stand), tick + 600); target = null; this.nearSince = -1; this.lastSearchTick = -1e9; }
+      } else this.nearSince = -1;
       if (!underwater) mode = 'refilling';
       else if (pick && target && pick.ticks < target.ticks - 15) target = pick; // something closer turned up
       else if (pick && !target) target = pick;
     }
     if (mode === 'refilling') {
-      if (underwater) mode = 'going_for_air'; // slipped back under before full
-      else if (i.oxygen >= this.policy.refillTo) { mode = 'free'; target = null; }
+      if (underwater) { if (this.underSince < 0) this.underSince = tick; } else this.underSince = -1;
+      if (underwater && tick - this.underSince > 15) { mode = 'going_for_air'; this.underSince = -1; } // really slipped back under
+      else if (i.oxygen >= this.policy.refillTo || (!(i.stayingUnder ?? true) && !underwater)) { mode = 'free'; target = null; } // done, or no need to fill up: we stay at the top
     }
     if (ticks === Infinity) { mode = 'free'; target = null; }
     this.last = { oxygen: i.oxygen, ticksLeft: ticks, underwater, protectedBy, sources, mode, target };
