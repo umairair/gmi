@@ -1,0 +1,796 @@
+{
+  "run": "2026-11-27T21-02-22-675Z-uncommon",
+  "set": "uncommon",
+  "commit": "9822cd1",
+  "dirty": false,
+  "provider": "anthropic:claude-opus-5-5",
+  "passed": 2,
+  "total": 6,
+  "spentUsd": 0.08475,
+  "results": [
+    {
+      "id": "repeater_max_delay",
+      "line": "max out the delay on the repeater by the lamp",
+      "pass": true,
+      "outputTokens": 345,
+      "inputTokens": 6405,
+      "modelCalls": 1,
+      "doneS": 5.4,
+      "skillUsed": null,
+      "learned": [
+        "max repeater delay by lamp"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 9,
+      "delay": "4",
+      "other": "1",
+      "planMs": 3541,
+      "perceiveMs": 11.3,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3110
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "repeat",
+                  "do": [
+                    {
+                      "op": "use_on",
+                      "pos": [
+                        3033,
+                        141,
+                        3108
+                      ]
+                    },
+                    {
+                      "op": "wait",
+                      "ticks": 4
+                    }
+                  ],
+                  "times": 4,
+                  "until": {
+                    "test": "block",
+                    "pos": [
+                      3033,
+                      141,
+                      3108
+                    ],
+                    "is": "repeater[delay=4]"
+                  }
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "block",
+                "pos": [
+                  3033,
+                  141,
+                  3108
+                ],
+                "is": "repeater[delay=4]"
+              }
+            },
+            "label": "max repeater delay by lamp"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run max repeater delay by lamp:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 349,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 352,
+            "type": "item",
+            "pos": [
+              3027.3,
+              141,
+              3108.5
+            ],
+            "dist": 6.6,
+            "name": "leather"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "repeater",
+            "pos": [
+              3033,
+              141,
+              3108
+            ],
+            "dist": 4.3,
+            "next_to": [
+              "redstone_lamp"
+            ]
+          },
+          {
+            "block": "redstone_lamp",
+            "pos": [
+              3034,
+              141,
+              3108
+            ],
+            "dist": 4.6,
+            "next_to": [
+              "repeater"
+            ]
+          },
+          {
+            "block": "repeater",
+            "pos": [
+              3030,
+              141,
+              3108
+            ],
+            "dist": 4.6,
+            "next_to": [
+              "oak_planks"
+            ]
+          },
+          {
+            "block": "oak_planks",
+            "pos": [
+              3029,
+              141,
+              3108
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "repeater"
+            ]
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "lever_dust_lamp",
+      "line": "run some redstone from that lever over to the lamp and flick it on",
+      "pass": true,
+      "outputTokens": 394,
+      "inputTokens": 6398,
+      "modelCalls": 1,
+      "doneS": 6.5,
+      "skillUsed": null,
+      "learned": [
+        "wire lever to lamp"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 10.1,
+      "lever": true,
+      "lamp": true,
+      "other": false,
+      "wire": 2,
+      "left": 6,
+      "planMs": 3691,
+      "perceiveMs": 14.1,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3034,
+                    141,
+                    3108
+                  ],
+                  "range": 1.5
+                },
+                {
+                  "op": "place",
+                  "item": "redstone",
+                  "pos": [
+                    3035,
+                    141,
+                    3108
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "redstone",
+                  "pos": [
+                    3035,
+                    141,
+                    3107
+                  ]
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3035,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "wait",
+                  "ticks": 5
+                }
+              ],
+              "maxTicks": 600,
+              "check": {
+                "test": "block",
+                "pos": [
+                  3035,
+                  141,
+                  3106
+                ],
+                "is": "redstone_lamp[lit=true]"
+              }
+            },
+            "label": "wire lever to lamp"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run wire lever to lamp:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 349,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "lever",
+            "pos": [
+              3035,
+              141,
+              3109
+            ],
+            "dist": 4.4
+          },
+          {
+            "block": "redstone_lamp",
+            "pos": [
+              3035,
+              141,
+              3106
+            ],
+            "dist": 6.8
+          },
+          {
+            "block": "redstone_lamp",
+            "pos": [
+              3029,
+              141,
+              3106
+            ],
+            "dist": 6.8
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "nether_portal_here",
+      "line": "make us a nether portal right here",
+      "pass": false,
+      "outputTokens": 0,
+      "inputTokens": 0,
+      "modelCalls": 0,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 10.1,
+      "portal": 0,
+      "fire": 0,
+      "obsidian": 0,
+      "left": 14,
+      "planMs": 7005,
+      "perceiveMs": 16.7,
+      "actions": [],
+      "tasks": [],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "can't reach my thinking right now, so simple commands only (follow, come, stop, go to x z)"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 349,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "pearl_onto_tower",
+      "line": "pearl yourself up onto the top of that stone tower",
+      "pass": false,
+      "outputTokens": 404,
+      "inputTokens": 6433,
+      "modelCalls": 1,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [
+        "pearl onto stone tower"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 9,
+      "at": [
+        0.63,
+        1,
+        -6.86
+      ],
+      "pearls": 2,
+      "intact": true,
+      "planMs": 4382,
+      "perceiveMs": 15.8,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "ender_pearl",
+                  "to": "hand"
+                },
+                {
+                  "op": "look",
+                  "at": {
+                    "pos": [
+                      3032,
+                      142,
+                      3104
+                    ]
+                  }
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 1,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 1,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    }
+                  ]
+                },
+                {
+                  "op": "wait_until",
+                  "cond": {
+                    "test": "near",
+                    "target": {
+                      "pos": [
+                        3032,
+                        142,
+                        3104
+                      ]
+                    },
+                    "within": 1.5
+                  },
+                  "ticks": 60
+                }
+              ],
+              "maxTicks": 120,
+              "check": {
+                "test": "near",
+                "target": {
+                  "pos": [
+                    3032,
+                    142,
+                    3104
+                  ]
+                },
+                "within": 1.5
+              }
+            },
+            "label": "pearl onto stone tower"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run pearl onto stone tower:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "ok, I'm thinking straight again",
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 349,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "stone",
+              "y": 141,
+              "at": [
+                [
+                  3032,
+                  141,
+                  3104
+                ]
+              ],
+              "raised": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "splash_slowness_pig",
+      "line": "chuck the slowness potion at the pig by the hay bale",
+      "pass": false,
+      "outputTokens": 270,
+      "inputTokens": 6501,
+      "modelCalls": 1,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [
+        "throw potion at pig"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 8.1,
+      "target": true,
+      "other": "Found no elements matching active_effects",
+      "planMs": 2392,
+      "perceiveMs": 11.7,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 363
+                  },
+                  "distance": 4
+                },
+                {
+                  "op": "equip",
+                  "item": "splash_potion",
+                  "to": "hand"
+                },
+                {
+                  "op": "look",
+                  "at": {
+                    "entity": 363
+                  }
+                },
+                {
+                  "op": "use",
+                  "ticks": 1,
+                  "offhand": false
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "splash_potion",
+                "count": 1
+              }
+            },
+            "label": "throw potion at pig"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run throw potion at pig:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 349,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 363,
+            "type": "pig",
+            "pos": [
+              3038.5,
+              141,
+              3104.5
+            ],
+            "dist": 10
+          },
+          {
+            "id": 364,
+            "type": "pig",
+            "pos": [
+              3025.5,
+              141,
+              3104.5
+            ],
+            "dist": 10.6
+          }
+        ],
+        "blocks": [
+          {
+            "block": "hay_block",
+            "pos": [
+              3039,
+              141,
+              3104
+            ],
+            "dist": 10.7
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "crossbow_load_firework",
+      "line": "load your crossbow with a firework but don't shoot it",
+      "pass": false,
+      "outputTokens": 467,
+      "inputTokens": 6496,
+      "modelCalls": 1,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [
+        "load crossbow with firework"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 10,
+      "charged": false,
+      "arrows": 5,
+      "rockets": 0,
+      "shot": 0,
+      "planMs": 4321,
+      "perceiveMs": 13,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "firework_rocket",
+                  "to": "off-hand"
+                },
+                {
+                  "op": "equip",
+                  "item": "crossbow",
+                  "to": "hand"
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 32,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 2,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    }
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "all",
+                "of": [
+                  {
+                    "test": "holding",
+                    "item": "crossbow"
+                  },
+                  {
+                    "test": "not",
+                    "of": {
+                      "test": "has",
+                      "item": "firework_rocket",
+                      "count": 3
+                    }
+                  }
+                ]
+              }
+            },
+            "label": "load crossbow with firework"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run load crossbow with firework:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 349,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 366,
+            "type": "item",
+            "pos": [
+              3038.4,
+              141,
+              3104.7
+            ],
+            "dist": 9.8,
+            "name": "porkchop"
+          },
+          {
+            "id": 367,
+            "type": "item",
+            "pos": [
+              3025.5,
+              141,
+              3104.3
+            ],
+            "dist": 10.7,
+            "name": "porkchop"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    }
+  ]
+}

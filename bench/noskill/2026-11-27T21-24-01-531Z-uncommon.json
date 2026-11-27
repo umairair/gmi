@@ -1,0 +1,841 @@
+{
+  "run": "2026-11-27T21-24-01-531Z-uncommon",
+  "set": "uncommon",
+  "commit": "1f9bede",
+  "dirty": true,
+  "provider": "anthropic:claude-opus-5-5",
+  "passed": 4,
+  "total": 6,
+  "spentUsd": 0.16285,
+  "results": [
+    {
+      "id": "trident_chicken_pillar",
+      "line": "spear the chicken on top of that pillar with your trident",
+      "pass": true,
+      "outputTokens": 667,
+      "inputTokens": 13073,
+      "modelCalls": 2,
+      "doneS": 12.3,
+      "skillUsed": null,
+      "learned": [
+        "throw trident at pillar chicken"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 18,
+      "target": 0,
+      "otherUnhurt": 1,
+      "trident": 1,
+      "targetHealth": "No entity was found",
+      "tridentsOut": 0,
+      "thrown": false,
+      "planMs": 3016,
+      "perceiveMs": 8.8,
+      "actions": [],
+      "tasks": [
+        "done:run throw trident at pillar chicken:skill_done"
+      ],
+      "replans": [
+        "invalid: program: condition sees.within: not a number in 1..64"
+      ],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 647,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 655,
+            "type": "chicken",
+            "pos": [
+              3027.5,
+              141,
+              3106.5
+            ],
+            "dist": 7.8
+          },
+          {
+            "id": 654,
+            "type": "chicken",
+            "pos": [
+              3037.5,
+              147,
+              3106.5
+            ],
+            "dist": 9.8
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "stone",
+              "y": 146,
+              "at": [
+                [
+                  3037,
+                  146,
+                  3106
+                ]
+              ],
+              "raised": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "axolotl_bucket_pink",
+      "line": "scoop up the pink axolotl in a bucket",
+      "pass": false,
+      "outputTokens": 861,
+      "inputTokens": 20624,
+      "modelCalls": 3,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 14,
+      "buckets": 0,
+      "lucy": false,
+      "target": 1,
+      "other": 1,
+      "water": true,
+      "waterBucket": 1,
+      "empty": 1,
+      "planMs": 5399,
+      "perceiveMs": 13.1,
+      "actions": [],
+      "tasks": [
+        "done:go to 3035 141 3115:goal_met"
+      ],
+      "replans": [
+        "invalid: program: body[2] fail.reason: words only"
+      ],
+      "adapts": [],
+      "said": [
+        "i can't see the pink axolotl from here, going over to the pond to look"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 647,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 660,
+            "type": "item",
+            "pos": [
+              3027.8,
+              141,
+              3105.8
+            ],
+            "dist": 8.2,
+            "name": "feather"
+          },
+          {
+            "id": 661,
+            "type": "item",
+            "pos": [
+              3027.7,
+              141,
+              3105.7
+            ],
+            "dist": 8.3,
+            "name": "chicken"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "water",
+              "y": 140,
+              "at": [
+                [
+                  3036,
+                  140,
+                  3116
+                ],
+                [
+                  3036,
+                  140,
+                  3117
+                ],
+                [
+                  3037,
+                  140,
+                  3116
+                ],
+                [
+                  3037,
+                  140,
+                  3117
+                ],
+                [
+                  3036,
+                  140,
+                  3118
+                ],
+                [
+                  3038,
+                  140,
+                  3116
+                ],
+                [
+                  3037,
+                  140,
+                  3118
+                ],
+                [
+                  3038,
+                  140,
+                  3117
+                ],
+                [
+                  3038,
+                  140,
+                  3118
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "lava_into_cauldron",
+      "line": "dump the lava into the empty cauldron",
+      "pass": true,
+      "outputTokens": 213,
+      "inputTokens": 6609,
+      "modelCalls": 1,
+      "doneS": 3.4,
+      "skillUsed": null,
+      "learned": [
+        "pour lava into cauldron"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 7,
+      "cauldron": "lava_cauldron",
+      "bad": 0,
+      "health": 20,
+      "planMs": 2069,
+      "perceiveMs": 16.1,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "pos": [
+                      3029,
+                      141,
+                      3109
+                    ]
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "equip",
+                  "item": "lava_bucket",
+                  "to": "hand"
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3029,
+                    141,
+                    3109
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "block",
+                "pos": [
+                  3029,
+                  141,
+                  3109
+                ],
+                "is": "lava_cauldron"
+              }
+            },
+            "label": "pour lava into cauldron"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run pour lava into cauldron:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 647,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "cauldron",
+            "pos": [
+              3029,
+              141,
+              3109
+            ],
+            "dist": 4.4
+          },
+          {
+            "block": "water_cauldron",
+            "pos": [
+              3027,
+              141,
+              3109
+            ],
+            "dist": 5.9
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "elytra_rocket_platform",
+      "line": "put the elytra on and rocket over to that gold platform up there",
+      "pass": false,
+      "outputTokens": 2078,
+      "inputTokens": 28944,
+      "modelCalls": 4,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [
+        "asked \"put the elytra on and rocket over to that gold platform up there\": run elytra rocket to gold platform failed: cant_get_there at its goto step (3032 159 3100), just now"
+      ],
+      "reason": "idle_unmet",
+      "timeS": 37.1,
+      "at": [
+        0.52,
+        11,
+        9.17
+      ],
+      "wearing": true,
+      "rockets": 8,
+      "intact": true,
+      "planMs": 10355,
+      "perceiveMs": 24.8,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "elytra",
+                  "to": "torso"
+                },
+                {
+                  "op": "equip",
+                  "item": "firework_rocket",
+                  "to": "hand"
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 1,
+                      "keys": [
+                        "jump"
+                      ],
+                      "look": {
+                        "pos": [
+                          3032,
+                          165,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 8,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          165,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 1,
+                      "keys": [
+                        "jump"
+                      ],
+                      "look": {
+                        "pos": [
+                          3032,
+                          165,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 1,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          165,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 60,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          159,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": {
+                        "test": "near",
+                        "target": {
+                          "pos": [
+                            3032,
+                            159,
+                            3100
+                          ]
+                        },
+                        "within": 3
+                      }
+                    },
+                    {
+                      "ticks": 40,
+                      "keys": [
+                        "sneak"
+                      ],
+                      "look": {
+                        "pos": [
+                          3032,
+                          158,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": {
+                        "test": "on_ground"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3032,
+                    159,
+                    3100
+                  ],
+                  "range": 1
+                }
+              ],
+              "maxTicks": 400,
+              "check": {
+                "test": "near",
+                "target": {
+                  "pos": [
+                    3032,
+                    159,
+                    3100
+                  ]
+                },
+                "within": 3
+              }
+            },
+            "label": "elytra rocket to gold platform"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run elytra rocket to gold platform:cant_get_there",
+        "failed:run elytra rocket to gold platform:check_failed"
+      ],
+      "replans": [
+        "cant_get_there"
+      ],
+      "adapts": [],
+      "said": [
+        "on it",
+        "missed it, trying again",
+        "I can't make it (check_failed)"
+      ],
+      "seen": {
+        "entities": [],
+        "blocks": [],
+        "ground": {
+          "level_y": 150,
+          "mostly": "stone",
+          "other": [
+            {
+              "block": "deep_hole",
+              "y": 144,
+              "at": [
+                [
+                  3030,
+                  144,
+                  3122
+                ],
+                [
+                  3032,
+                  144,
+                  3120
+                ],
+                [
+                  3032,
+                  144,
+                  3124
+                ],
+                [
+                  3034,
+                  144,
+                  3122
+                ],
+                [
+                  3030,
+                  144,
+                  3121
+                ],
+                [
+                  3030,
+                  144,
+                  3123
+                ],
+                [
+                  3031,
+                  144,
+                  3120
+                ],
+                [
+                  3031,
+                  144,
+                  3124
+                ],
+                [
+                  3033,
+                  144,
+                  3120
+                ],
+                [
+                  3033,
+                  144,
+                  3124
+                ],
+                [
+                  3034,
+                  144,
+                  3121
+                ],
+                [
+                  3034,
+                  144,
+                  3123
+                ]
+              ],
+              "count": 308,
+              "x_range": [
+                3022,
+                3042
+              ],
+              "z_range": [
+                3112,
+                3132
+              ],
+              "depth": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "totem_offhand_swap",
+      "line": "swap your shield out for the totem in your off hand",
+      "pass": true,
+      "outputTokens": 146,
+      "inputTokens": 6497,
+      "modelCalls": 1,
+      "doneS": 1.6,
+      "skillUsed": null,
+      "learned": [
+        "totem to off hand"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 5,
+      "offhand": "totem_of_undying",
+      "shield": 1,
+      "slot0": "diamond_sword",
+      "ground": 0,
+      "planMs": 1597,
+      "perceiveMs": 13.5,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "totem_of_undying",
+                  "to": "off-hand"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "shield",
+                "count": 1
+              }
+            },
+            "label": "totem to off hand"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run totem to off hand:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "sure",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 647,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "horse_saddle_armour_white",
+      "line": "saddle up the white horse and stick the diamond armour on it",
+      "pass": true,
+      "outputTokens": 315,
+      "inputTokens": 6659,
+      "modelCalls": 1,
+      "doneS": 4.6,
+      "skillUsed": null,
+      "learned": [
+        "saddle and armor white horse"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 8,
+      "armour": true,
+      "saddle": true,
+      "other": "Found no elements matching equipment",
+      "target": "Horse has the following entity data: {saddle: {count: 1, id: \"minecraft:saddle\"}, body: {count: 1, id: \"minecraft:diamond_horse_armor\"}}",
+      "planMs": 3197,
+      "perceiveMs": 8,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 669
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 669
+                  },
+                  "item": "saddle"
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 669
+                  },
+                  "item": "diamond_horse_armor"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "not",
+                "of": {
+                  "test": "has",
+                  "item": "diamond_horse_armor",
+                  "count": 1
+                }
+              }
+            },
+            "label": "saddle and armor white horse"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run saddle and armor white horse:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 647,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 669,
+            "type": "horse",
+            "pos": [
+              3036.5,
+              141,
+              3108.5
+            ],
+            "dist": 5.7
+          },
+          {
+            "id": 670,
+            "type": "horse",
+            "pos": [
+              3027.5,
+              141,
+              3108.5
+            ],
+            "dist": 6.4,
+            "looks": "brown"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    }
+  ]
+}

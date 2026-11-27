@@ -1,0 +1,1317 @@
+{
+  "run": "2026-11-27T21-11-06-732Z-uncommon",
+  "set": "uncommon",
+  "commit": "673794d",
+  "dirty": true,
+  "provider": "anthropic:claude-opus-5-5",
+  "passed": 2,
+  "total": 7,
+  "spentUsd": 0.23883,
+  "results": [
+    {
+      "id": "nether_portal_here",
+      "line": "make us a nether portal right here",
+      "pass": true,
+      "outputTokens": 1192,
+      "inputTokens": 6514,
+      "modelCalls": 1,
+      "doneS": 22.6,
+      "skillUsed": null,
+      "learned": [
+        "build nether portal"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 26.1,
+      "portal": 6,
+      "fire": 0,
+      "obsidian": 14,
+      "left": 0,
+      "planMs": 10839,
+      "perceiveMs": 15.1,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3032,
+                    141,
+                    3112
+                  ],
+                  "range": 0.5
+                },
+                {
+                  "op": "place",
+                  "item": "obsidian",
+                  "pos": [
+                    3030,
+                    141,
+                    3110
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "obsidian",
+                  "pos": [
+                    3031,
+                    141,
+                    3110
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "obsidian",
+                  "pos": [
+                    3032,
+                    141,
+                    3110
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "obsidian",
+                  "pos": [
+                    3033,
+                    141,
+                    3110
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "obsidian",
+                  "pos": [
+                    3030,
+                    142,
+                    3110
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "obsidian",
+                  "pos": [
+                    3033,
+                    142,
+                    3110
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "obsidian",
+                  "pos": [
+                    3030,
+                    143,
+                    3110
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "obsidian",
+                  "pos": [
+                    3033,
+                    143,
+                    3110
+                  ]
+                },
+                {
+                  "op": "pillar",
+                  "item": "dirt",
+                  "height": 2
+                },
+                {
+                  "op": "place",
+                  "item": "obsidian",
+                  "pos": [
+                    3030,
+                    144,
+                    3110
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "obsidian",
+                  "pos": [
+                    3033,
+                    144,
+                    3110
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "obsidian",
+                  "pos": [
+                    3030,
+                    145,
+                    3110
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "obsidian",
+                  "pos": [
+                    3031,
+                    145,
+                    3110
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "obsidian",
+                  "pos": [
+                    3032,
+                    145,
+                    3110
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "obsidian",
+                  "pos": [
+                    3033,
+                    145,
+                    3110
+                  ]
+                },
+                {
+                  "op": "hotbar",
+                  "slot": 0
+                },
+                {
+                  "op": "equip",
+                  "item": "flint_and_steel",
+                  "to": "hand"
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3031,
+                    141,
+                    3110
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "block",
+                "pos": [
+                  3031,
+                  142,
+                  3110
+                ],
+                "is": "nether_portal"
+              }
+            },
+            "label": "build nether portal"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run build nether portal:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 414,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 418,
+            "type": "item",
+            "pos": [
+              3027.7,
+              141,
+              3106.4
+            ],
+            "dist": 7.8,
+            "name": "chicken"
+          },
+          {
+            "id": 420,
+            "type": "item",
+            "pos": [
+              3037.8,
+              141,
+              3106.4
+            ],
+            "dist": 8.1,
+            "name": "chicken"
+          },
+          {
+            "id": 417,
+            "type": "item",
+            "pos": [
+              3027.3,
+              141,
+              3105.7
+            ],
+            "dist": 8.6,
+            "name": "feather"
+          },
+          {
+            "id": 419,
+            "type": "item",
+            "pos": [
+              3038,
+              141,
+              3105
+            ],
+            "dist": 9.4,
+            "name": "feather"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "pearl_onto_tower",
+      "line": "pearl yourself up onto the top of that stone tower",
+      "pass": false,
+      "outputTokens": 1125,
+      "inputTokens": 27160,
+      "modelCalls": 4,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [
+        "asked \"pearl yourself up onto the top of that stone tower\": run pearl onto stone tower failed: check_failed at its check, just now"
+      ],
+      "reason": "idle_unmet",
+      "timeS": 20,
+      "at": [
+        23.19,
+        1,
+        14.04
+      ],
+      "pearls": 2,
+      "intact": true,
+      "planMs": 6456,
+      "perceiveMs": 17.3,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "ender_pearl",
+                  "to": "hand"
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 3,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          146,
+                          3104
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 1,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          146,
+                          3104
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 1,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    }
+                  ]
+                },
+                {
+                  "op": "wait_until",
+                  "cond": {
+                    "test": "near",
+                    "target": {
+                      "pos": [
+                        3032,
+                        147,
+                        3104
+                      ]
+                    },
+                    "within": 2
+                  },
+                  "ticks": 60
+                }
+              ],
+              "maxTicks": 120,
+              "check": {
+                "test": "near",
+                "target": {
+                  "pos": [
+                    3032,
+                    147,
+                    3104
+                  ]
+                },
+                "within": 2
+              }
+            },
+            "label": "pearl onto stone tower"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run pearl onto stone tower:check_failed"
+      ],
+      "replans": [
+        "check_failed"
+      ],
+      "adapts": [],
+      "said": [
+        "on it",
+        "my pearl didn't land me up there and i can't see the tower from here anymore, can you point me to it?"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 414,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "splash_slowness_pig",
+      "line": "chuck the slowness potion at the pig by the hay bale",
+      "pass": false,
+      "outputTokens": 343,
+      "inputTokens": 6474,
+      "modelCalls": 1,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [
+        "throw slowness potion at pig"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 10.1,
+      "target": true,
+      "other": "Found no elements matching active_effects",
+      "sol": "ollowing entity data: [{duration: 467, show_icon: 1b, id: \"minecraft:slowness\"}]",
+      "swiftnessKept": true,
+      "slownessGone": true,
+      "planMs": 3331,
+      "perceiveMs": 17.9,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 427
+                  },
+                  "distance": 5
+                },
+                {
+                  "op": "equip",
+                  "item": "splash_potion",
+                  "to": "hand"
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 5,
+                      "keys": [],
+                      "look": {
+                        "entity": 427
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 1,
+                      "keys": [],
+                      "look": {
+                        "entity": 427
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 20,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    }
+                  ]
+                }
+              ],
+              "maxTicks": 400,
+              "check": {
+                "test": "has",
+                "item": "splash_potion",
+                "count": 1
+              }
+            },
+            "label": "throw slowness potion at pig"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run throw slowness potion at pig:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 414,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 427,
+            "type": "pig",
+            "pos": [
+              3038.5,
+              141,
+              3104.5
+            ],
+            "dist": 10
+          },
+          {
+            "id": 428,
+            "type": "pig",
+            "pos": [
+              3025.5,
+              141,
+              3104.5
+            ],
+            "dist": 10.6
+          }
+        ],
+        "blocks": [
+          {
+            "block": "hay_block",
+            "pos": [
+              3039,
+              141,
+              3104
+            ],
+            "dist": 10.7
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "crossbow_load_firework",
+      "line": "load your crossbow with a firework but don't shoot it",
+      "pass": true,
+      "outputTokens": 410,
+      "inputTokens": 6369,
+      "modelCalls": 1,
+      "doneS": 5.8,
+      "skillUsed": null,
+      "learned": [
+        "load crossbow with firework"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 9,
+      "charged": true,
+      "arrows": 5,
+      "rockets": 2,
+      "shot": 0,
+      "crossbow": "charged_projectiles\": [{count: 1, id: \"minecraft:firework_rocket\"}]",
+      "planMs": 4058,
+      "perceiveMs": 14.6,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "firework_rocket",
+                  "to": "off-hand"
+                },
+                {
+                  "op": "equip",
+                  "item": "crossbow",
+                  "to": "hand"
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 30,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 2,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    }
+                  ]
+                }
+              ],
+              "maxTicks": 200,
+              "check": {
+                "test": "not",
+                "of": {
+                  "test": "has",
+                  "item": "firework_rocket",
+                  "count": 3
+                }
+              }
+            },
+            "label": "load crossbow with firework"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run load crossbow with firework:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "sure",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 414,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 430,
+            "type": "item",
+            "pos": [
+              3038.5,
+              141,
+              3105
+            ],
+            "dist": 9.6,
+            "name": "porkchop"
+          },
+          {
+            "id": 431,
+            "type": "item",
+            "pos": [
+              3024.8,
+              141,
+              3104.6
+            ],
+            "dist": 11,
+            "name": "porkchop"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "trident_chicken_pillar",
+      "line": "spear the chicken on top of that pillar with your trident",
+      "pass": false,
+      "outputTokens": 488,
+      "inputTokens": 6486,
+      "modelCalls": 1,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [
+        "throw trident at pillar chicken"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 12,
+      "target": 1,
+      "otherUnhurt": 1,
+      "trident": 1,
+      "targetHealth": "4.0f",
+      "tridentsOut": 0,
+      "planMs": 4684,
+      "perceiveMs": 10.6,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "trident",
+                  "to": "hand"
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 5,
+                      "keys": [],
+                      "look": {
+                        "entity": 432
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 20,
+                      "keys": [],
+                      "look": {
+                        "entity": 432
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 5,
+                      "keys": [],
+                      "look": {
+                        "entity": 432
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    }
+                  ]
+                },
+                {
+                  "op": "wait_until",
+                  "cond": {
+                    "test": "has",
+                    "item": "trident",
+                    "count": 1
+                  },
+                  "ticks": 100
+                }
+              ],
+              "maxTicks": 200,
+              "check": {
+                "test": "has",
+                "item": "trident",
+                "count": 1
+              }
+            },
+            "label": "throw trident at pillar chicken"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run throw trident at pillar chicken:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 414,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 433,
+            "type": "chicken",
+            "pos": [
+              3027.5,
+              141,
+              3106.5
+            ],
+            "dist": 7.8
+          },
+          {
+            "id": 432,
+            "type": "chicken",
+            "pos": [
+              3037.5,
+              147,
+              3106.5
+            ],
+            "dist": 9.8
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "stone",
+              "y": 146,
+              "at": [
+                [
+                  3037,
+                  146,
+                  3106
+                ]
+              ],
+              "raised": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "axolotl_bucket_pink",
+      "line": "scoop up the pink axolotl in a bucket",
+      "pass": false,
+      "outputTokens": 897,
+      "inputTokens": 20977,
+      "modelCalls": 3,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 14,
+      "buckets": 0,
+      "lucy": false,
+      "target": 1,
+      "other": 1,
+      "water": true,
+      "waterBucket": 1,
+      "empty": 1,
+      "planMs": 4383,
+      "perceiveMs": 15.9,
+      "actions": [],
+      "tasks": [
+        "done:go to 3035 141 3117:goal_met"
+      ],
+      "replans": [
+        "invalid: program: body[1] fail.reason: not a string of <= 40 chars"
+      ],
+      "adapts": [],
+      "said": [
+        "i can hear it in the pond but can't see it yet, heading over to look"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 414,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 435,
+            "type": "item",
+            "pos": [
+              3028.1,
+              141,
+              3106.9
+            ],
+            "dist": 7.1,
+            "name": "feather"
+          },
+          {
+            "id": 438,
+            "type": "item",
+            "pos": [
+              3035.5,
+              141,
+              3105.9
+            ],
+            "dist": 7.3,
+            "name": "chicken"
+          },
+          {
+            "id": 436,
+            "type": "item",
+            "pos": [
+              3026.6,
+              141,
+              3107.3
+            ],
+            "dist": 7.8,
+            "name": "chicken"
+          },
+          {
+            "id": 437,
+            "type": "item",
+            "pos": [
+              3036.6,
+              141,
+              3105
+            ],
+            "dist": 8.5,
+            "name": "feather"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "water",
+              "y": 140,
+              "at": [
+                [
+                  3036,
+                  140,
+                  3116
+                ],
+                [
+                  3036,
+                  140,
+                  3117
+                ],
+                [
+                  3037,
+                  140,
+                  3116
+                ],
+                [
+                  3037,
+                  140,
+                  3117
+                ],
+                [
+                  3036,
+                  140,
+                  3118
+                ],
+                [
+                  3038,
+                  140,
+                  3116
+                ],
+                [
+                  3037,
+                  140,
+                  3118
+                ],
+                [
+                  3038,
+                  140,
+                  3117
+                ],
+                [
+                  3038,
+                  140,
+                  3118
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "elytra_rocket_platform",
+      "line": "put the elytra on and rocket over to that gold platform up there",
+      "pass": false,
+      "outputTokens": 1673,
+      "inputTokens": 28319,
+      "modelCalls": 4,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [
+        "asked \"put the elytra on and rocket over to that gold platform up there\": run elytra rocket to gold platform failed: cant_get_there at its goto step (3032 159 3100), just now"
+      ],
+      "reason": "idle_unmet",
+      "timeS": 31.1,
+      "at": [
+        1.38,
+        1,
+        -13.97
+      ],
+      "wearing": true,
+      "rockets": 6,
+      "intact": true,
+      "planMs": 9933,
+      "perceiveMs": 33.7,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "elytra",
+                  "to": "torso"
+                },
+                {
+                  "op": "equip",
+                  "item": "firework_rocket",
+                  "to": "hand"
+                },
+                {
+                  "op": "look",
+                  "at": {
+                    "pos": [
+                      3032,
+                      161,
+                      3100
+                    ]
+                  }
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 1,
+                      "keys": [
+                        "jump"
+                      ],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 8,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": {
+                        "test": "falling"
+                      }
+                    },
+                    {
+                      "ticks": 1,
+                      "keys": [
+                        "jump"
+                      ],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 1,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          161,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 25,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          160,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 20,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          158,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": {
+                        "test": "on_ground"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3032,
+                    159,
+                    3100
+                  ],
+                  "range": 1
+                }
+              ],
+              "maxTicks": 600,
+              "check": {
+                "test": "near",
+                "target": {
+                  "pos": [
+                    3032,
+                    159,
+                    3100
+                  ]
+                },
+                "within": 3
+              }
+            },
+            "label": "elytra rocket to gold platform"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run elytra rocket to gold platform:cant_get_there",
+        "failed:run elytra rocket to gold platform:check_failed"
+      ],
+      "replans": [
+        "cant_get_there"
+      ],
+      "adapts": [],
+      "said": [
+        "on it",
+        "trying again",
+        "I can't make it (check_failed)"
+      ],
+      "seen": {
+        "entities": [],
+        "blocks": [],
+        "ground": {
+          "level_y": 150,
+          "mostly": "stone",
+          "other": [
+            {
+              "block": "deep_hole",
+              "y": 144,
+              "at": [
+                [
+                  3030,
+                  144,
+                  3122
+                ],
+                [
+                  3032,
+                  144,
+                  3120
+                ],
+                [
+                  3032,
+                  144,
+                  3124
+                ],
+                [
+                  3034,
+                  144,
+                  3122
+                ],
+                [
+                  3030,
+                  144,
+                  3121
+                ],
+                [
+                  3030,
+                  144,
+                  3123
+                ],
+                [
+                  3031,
+                  144,
+                  3120
+                ],
+                [
+                  3031,
+                  144,
+                  3124
+                ],
+                [
+                  3033,
+                  144,
+                  3120
+                ],
+                [
+                  3033,
+                  144,
+                  3124
+                ],
+                [
+                  3034,
+                  144,
+                  3121
+                ],
+                [
+                  3034,
+                  144,
+                  3123
+                ]
+              ],
+              "count": 308,
+              "x_range": [
+                3022,
+                3042
+              ],
+              "z_range": [
+                3112,
+                3132
+              ],
+              "depth": 6
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

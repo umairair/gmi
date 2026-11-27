@@ -94,5 +94,6 @@ Every vanilla input has a primitive (above), but two things still bound what the
   comparator mode, observer, piston: `place`, `use_on`), a nether portal (build, light, enter; the
   dimension change is not observed), totem in the off-hand, brush, spyglass, goat horn, horse
   inventory (saddle and armour through the mount's screen: Missing), charged horse jump and camel
-  dash (Missing). Status: Untested. Scored by one blind gap-finding set written to these; misses that
-  trace to the interface are fixed in shared code, not with a skill per mechanic.
+  dash (Missing). Run by the blind `uncommon` set (2026-11-27, `docs/benchmarks/noskill.md`): first run 5/12,
+  tuned 8/12; in-world now: repeater, dust and lever, a nether portal, crossbow loading, a trident, a lava
+  cauldron, a totem, horse saddle and armour; open: pearl, splash potion, axolotl bucket, elytra rockets.
