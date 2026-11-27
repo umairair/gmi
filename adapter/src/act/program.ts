@@ -212,6 +212,7 @@ function player(v: unknown, ctx: ProgramContext, what: string): string {
 }
 
 function target(v: unknown, ctx: ProgramContext, what: string): Target {
+  if (Array.isArray(v)) return { pos: vec(v, `${what}.pos`) }; // a bare [x, y, z] is a position
   const o = obj(v, what, ['pos', 'entity', 'player']);
   const keys = Object.keys(o).filter((k) => o[k] !== null && o[k] !== undefined);
   if (keys.length !== 1) bad(`${what}: exactly one of pos, entity, player`);

@@ -1,0 +1,143 @@
+{
+  "run": "2026-11-27T10-37-04-498Z",
+  "commit": "739cd0c",
+  "dirty": false,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "give_items",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "testerGot": 6,
+      "agentLeft": 4,
+      "hpLoss": 0,
+      "timeS": 7.15,
+      "tickIntervalP95Ms": 51.6
+    },
+    {
+      "scenario": "chest_store",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "agentLeft": 0,
+      "chest": "3018, 141, 3093 has the following block data: [{count: 12, Slot: 0b, id: \"minecraft:wheat\"}]",
+      "hpLoss": 0,
+      "timeS": 3.15,
+      "tickIntervalP95Ms": 51.7
+    },
+    {
+      "scenario": "chest_take",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "got": 3,
+      "barrel": "3016, 141, 3086 has the following block data: [{count: 2, Slot: 0b, id: \"minecraft:iron_ingot\"}, {count: 2, Slot: 5b, id: \"minecraft:apple\"}]",
+      "hpLoss": 0,
+      "timeS": 2.75,
+      "tickIntervalP95Ms": 51.8
+    },
+    {
+      "scenario": "program_basics",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "placed": true,
+      "mined": true,
+      "doorOpen": true,
+      "moved": true,
+      "z": 3095.63,
+      "hpLoss": 0,
+      "timeS": 7.15,
+      "tickIntervalP95Ms": 51.5
+    },
+    {
+      "scenario": "sleep_bed",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "slept": true,
+      "hpLoss": 0,
+      "timeS": 4.45,
+      "tickIntervalP95Ms": 51.6
+    },
+    {
+      "scenario": "mine_iron_hidden",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 6,
+      "doneTick": 2616,
+      "mined": 49,
+      "stray": [],
+      "buried": 7,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [
+        {
+          "kind": "explore",
+          "from": [
+            3034,
+            141,
+            4058
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 11,
+          "found": true,
+          "stop": "found",
+          "at": 694
+        },
+        {
+          "kind": "explore",
+          "from": [
+            3036,
+            141,
+            4059
+          ],
+          "dir": [
+            0,
+            1
+          ],
+          "dug": 13,
+          "found": false,
+          "stop": "length",
+          "at": 2050
+        },
+        {
+          "kind": "explore",
+          "from": [
+            3036,
+            141,
+            4057
+          ],
+          "dir": [
+            0,
+            -1
+          ],
+          "dug": 16,
+          "found": false,
+          "stop": "length",
+          "at": 2565
+        }
+      ],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 6,
+        "cobblestone": 40
+      },
+      "hpLoss": 0,
+      "timeS": 131.1,
+      "tickIntervalP95Ms": 51.6
+    }
+  ]
+}

@@ -422,7 +422,7 @@ async function main() {
       if (bad) { reason = `forbidden: ${bad}`; check = { pass: false }; break; }
       const mine = events.slice(n0);
       // with a later line, the case isn't over until that line has been answered too
-      const plans = mine.filter((e) => e.event === 'chat_plan').length;
+      const plans = mine.filter((e) => e.event === 'chat_plan' || e.event === 'chat_cue').length; // a cue a program took is its answer
       const planned = plans >= (sc.later ? 2 : 1);
       const busy = agent.tasks.arbiter.tasks().some((t) => t.state === 'running');
       idleSince = planned && !busy ? (idleSince ?? Date.now()) : null;

@@ -39,6 +39,8 @@ test('validator: refuses unbounded, malformed and out-of-world programs', () => 
   assert.equal(ok({ body: [{ op: 'wait', ticks: 1e9 }], maxTicks: 1e9 }).maxTicks, LIMITS.maxTicks); // cut to the bound, not refused
   assert.equal((ok({ body: [{ op: 'wait', ticks: 1e9 }] }).body[0] as { ticks: number }).ticks, LIMITS.waitTicks);
   rejected({ body: [{ op: 'wait', ticks: 1 }], maxTicks: -5 });
+  assert.deepEqual((ok({ body: [{ op: 'look', at: [1, 64, 2] }] }).body[0] as { at: unknown }).at, { pos: [1, 64, 2] }); // bare position
+  rejected({ body: [{ op: 'look', at: [1, 9999, 2] }] });
   rejected({ body: [{ op: 'wait', ticks: Infinity }] });
   rejected({ body: [{ op: 'wait', ticks: '100' }] });
   rejected({ body: [{ op: 'keys', keys: ['forward'], ticks: 100000 }] });

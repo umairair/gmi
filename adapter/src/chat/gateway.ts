@@ -108,6 +108,7 @@ const SYSTEM = (self: string) => [
   'Questions about your position, health or hunger, inventory or current task are answered with a report step, not from the game state yourself; the report speaks for itself, so say is null then.',
   'Remarks, reactions and small talk that ask you for nothing get no steps; at most a short say.',
   'Players are named by their exact usernames from the context; "me" is the speaker.',
+  'To hold or take out something you already have ("get your sword out", "hold the torch"), run an equip step; get is only for items you need more of.',
   'For anything a player could do that no other tool covers (put something in a particular place, open a door, sleep in a bed, ride a boat, hold a key), write a run program; take block positions and entity ids from in_sight, and your own position from you.pos.',
 ].join('\n');
 
