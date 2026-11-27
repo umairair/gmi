@@ -1,0 +1,1982 @@
+{
+  "run": "2026-11-27T13-19-15-188Z-holdout6",
+  "set": "holdout6",
+  "commit": "c431839",
+  "dirty": true,
+  "provider": "anthropic:claude-haiku-5-5",
+  "passed": 11,
+  "total": 20,
+  "spentUsd": 0.00708,
+  "results": [
+    {
+      "id": "till_plant_wheat",
+      "line": "till that dirt by the water and plant some wheat",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 6,
+      "farm": false,
+      "wheat": false,
+      "farmland": 0,
+      "crops": 0,
+      "seeds": 8,
+      "planMs": 2147,
+      "actions": [],
+      "tasks": [],
+      "replans": [],
+      "said": [
+        "i don't see any dirt or water near me right now. can you walk me over to it, or give me the coords?"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": []
+      }
+    },
+    {
+      "id": "harvest_replant_ripe_wheat",
+      "line": "grab the wheat that's ready and replant it",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 17,
+      "ages": [
+        7,
+        2,
+        0,
+        0,
+        7,
+        2
+      ],
+      "farm": true,
+      "wheat": 1,
+      "planMs": 3208,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3032,
+                    141,
+                    3110
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3033,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3031,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "collect",
+                  "item": null,
+                  "within": 4
+                },
+                {
+                  "op": "place",
+                  "item": "wheat_seeds",
+                  "pos": [
+                    3033,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "wheat_seeds",
+                  "pos": [
+                    3031,
+                    141,
+                    3109
+                  ]
+                }
+              ],
+              "maxTicks": 600,
+              "check": null
+            },
+            "label": "harvest and replant wheat"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run harvest and replant wheat:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, harvesting the two wheat and replanting.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "wheat",
+            "pos": [
+              3033,
+              141,
+              3109
+            ],
+            "dist": 3.4
+          },
+          {
+            "block": "wheat",
+            "pos": [
+              3031,
+              141,
+              3109
+            ],
+            "dist": 3.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "bonemeal_birch_sapling",
+      "line": "can u bonemeal the birch sapling",
+      "pass": true,
+      "reason": "met",
+      "timeS": 6,
+      "birch": "birch_log",
+      "oak": "oak_sapling",
+      "meal": 15,
+      "planMs": 1677,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3035,
+                    141,
+                    3109
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3035,
+                    141,
+                    3108
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "bonemeal birch sapling"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run bonemeal birch sapling:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, bonemealing the birch sapling.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "birch_sapling",
+            "pos": [
+              3035,
+              141,
+              3108
+            ],
+            "dist": 5.1
+          },
+          {
+            "block": "oak_sapling",
+            "pos": [
+              3029,
+              141,
+              3108
+            ],
+            "dist": 5.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "smoker_raw_beef",
+      "line": "cook the raw beef in the smoker",
+      "pass": true,
+      "reason": "met",
+      "timeS": 17,
+      "total": 5,
+      "cooked": 2,
+      "coal": 0,
+      "smoker": "ollowing block data: [{count: 3, Slot: 0b, id: \"minecraft:beef\"}, {count: 3, Slot: 1b, id: \"minecraft:coal\"}, {count: 1, Slot: 2b, id: \"minecraft:cooked_beef\"}]",
+      "planMs": 2543,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3111
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3034,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "put",
+                  "item": "beef",
+                  "slot": 0,
+                  "count": 5
+                },
+                {
+                  "op": "put",
+                  "item": "coal",
+                  "slot": 1,
+                  "count": 4
+                },
+                {
+                  "op": "wait_until",
+                  "cond": {
+                    "test": "contains",
+                    "item": "cooked_beef",
+                    "count": 1
+                  },
+                  "ticks": 600
+                },
+                {
+                  "op": "withdraw",
+                  "item": "cooked_beef",
+                  "count": "all"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "smoke raw beef in smoker"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run smoke raw beef in smoker:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, smoking the beef now.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "smoker",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8
+          },
+          {
+            "block": "furnace",
+            "pos": [
+              3030,
+              141,
+              3109
+            ],
+            "dist": 3.8
+          }
+        ]
+      }
+    },
+    {
+      "id": "blast_furnace_raw_iron",
+      "line": "smelt this raw iron in the blast furnace",
+      "pass": true,
+      "reason": "met",
+      "timeS": 50.1,
+      "total": 6,
+      "ingots": 6,
+      "coal": 0,
+      "blast": "3032, 141, 3109 has the following block data: [{count: 2, Slot: 1b, id: \"minecraft:coal\"}, {count: 6, Slot: 2b, id: \"minecraft:iron_ingot\"}]",
+      "planMs": 4356,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3032,
+                    141,
+                    3111
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3032,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "put",
+                  "item": "raw_iron",
+                  "slot": 0,
+                  "count": 6
+                },
+                {
+                  "op": "put",
+                  "item": "coal",
+                  "slot": 1,
+                  "count": 3
+                },
+                {
+                  "op": "wait",
+                  "ticks": 700
+                }
+              ],
+              "maxTicks": 1000,
+              "check": null
+            },
+            "label": "load blast furnace with raw iron and coal"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run load blast furnace with raw iron and coal:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, smelting the raw iron in the blast furnace.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "blast_furnace",
+            "pos": [
+              3032,
+              141,
+              3109
+            ],
+            "dist": 3.2
+          },
+          {
+            "block": "furnace",
+            "pos": [
+              3035,
+              141,
+              3109
+            ],
+            "dist": 4.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "fuel_stalled_furnace",
+      "line": "throw some coal in the furnace, it's not going",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 16,
+      "coal": 0,
+      "burning": true,
+      "sand": 8,
+      "furnace": "3032, 141, 3109 has the following block data: [{count: 8, Slot: 0b, id: \"minecraft:sand\"}, {count: 5, Slot: 1b, id: \"minecraft:coal\"}]",
+      "planMs": 2407,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3032,
+                    141,
+                    3111
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3032,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "put",
+                  "item": "coal",
+                  "slot": 1,
+                  "count": 6
+                },
+                {
+                  "op": "close",
+                  "pos": [
+                    3032,
+                    141,
+                    3109
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "put coal into furnace fuel slot"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run put coal into furnace fuel slot:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, loading the furnace with coal.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "furnace",
+            "pos": [
+              3032,
+              141,
+              3109
+            ],
+            "dist": 3.2
+          },
+          {
+            "block": "chest",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8
+          }
+        ]
+      }
+    },
+    {
+      "id": "load_dispenser_arrows",
+      "line": "load the dispenser with my arrows",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 5,
+      "dispenser": 0,
+      "dropper": "3034, 141, 3109 has the following block data: []",
+      "shot": 0,
+      "planMs": 1910,
+      "actions": [
+        {
+          "tool": "store",
+          "args": {
+            "item": "arrow",
+            "count": 32,
+            "at": [
+              3032,
+              141,
+              3109
+            ]
+          }
+        }
+      ],
+      "tasks": [],
+      "replans": [],
+      "said": [
+        "on it, loading the dispenser with my arrows.",
+        "I can't see a chest around here"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "dispenser",
+            "pos": [
+              3032,
+              141,
+              3109
+            ],
+            "dist": 3.2
+          },
+          {
+            "block": "dropper",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8
+          }
+        ]
+      }
+    },
+    {
+      "id": "chest_into_shulker",
+      "line": "move everything from that chest into the shulker box",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 9,
+      "box": "Found no elements matching Items",
+      "chest": "b, id: \"minecraft:gold_ingot\"}, {count: 20, Slot: 2b, id: \"minecraft:redstone\"}]",
+      "held": 0,
+      "planMs": 5702,
+      "actions": [],
+      "tasks": [],
+      "replans": [],
+      "said": [
+        "sorry, I lost my train of thought there, can you say that again?"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "purple_shulker_box",
+            "pos": [
+              3033,
+              141,
+              3109
+            ],
+            "dist": 3.4
+          },
+          {
+            "block": "chest",
+            "pos": [
+              3031,
+              141,
+              3109
+            ],
+            "dist": 3.4
+          },
+          {
+            "block": "barrel",
+            "pos": [
+              3035,
+              141,
+              3109
+            ],
+            "dist": 4.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "torch_on_cobble_pillar",
+      "line": "stick a torch on top of the cobble pillar",
+      "pass": true,
+      "reason": "met",
+      "timeS": 7,
+      "top": "torch",
+      "torches": 1,
+      "held": 7,
+      "planMs": 2271,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3110
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "place",
+                  "item": "torch",
+                  "pos": [
+                    3034,
+                    143,
+                    3109
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "place torch on cobble pillar"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run place torch on cobble pillar:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, torch going on top of the cobble pillar.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "cobblestone",
+            "pos": [
+              3034,
+              142,
+              3109
+            ],
+            "dist": 3.6,
+            "next_to": [
+              "cobblestone"
+            ]
+          },
+          {
+            "block": "cobblestone",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "cobblestone"
+            ]
+          },
+          {
+            "block": "stone_bricks",
+            "pos": [
+              3030,
+              142,
+              3109
+            ],
+            "dist": 3.6,
+            "next_to": [
+              "stone_bricks"
+            ]
+          },
+          {
+            "block": "stone_bricks",
+            "pos": [
+              3030,
+              141,
+              3109
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "stone_bricks"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "cobble_wall_between_posts",
+      "line": "build a wall of cobble between those two fence posts, like 3 high",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 7,
+      "wall": false,
+      "all": 0,
+      "held": 16,
+      "planMs": 3418,
+      "actions": [],
+      "tasks": [],
+      "replans": [],
+      "said": [
+        "I can't do that"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "oak_fence",
+            "pos": [
+              3034,
+              141,
+              3108
+            ],
+            "dist": 4.6
+          },
+          {
+            "block": "oak_fence",
+            "pos": [
+              3030,
+              141,
+              3108
+            ],
+            "dist": 4.6
+          }
+        ]
+      }
+    },
+    {
+      "id": "fill_hole_with_dirt",
+      "line": "fill in that hole with dirt",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 5,
+      "filled": false,
+      "flush": true,
+      "held": 16,
+      "cells": [
+        "air",
+        "air",
+        "air",
+        "air",
+        "air",
+        "air",
+        "air",
+        "air"
+      ],
+      "planMs": 1712,
+      "actions": [],
+      "tasks": [],
+      "replans": [],
+      "said": [
+        "i don't see a hole near me, can you point to where it is? i've got 16 dirt ready."
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": []
+      }
+    },
+    {
+      "id": "breed_pen_cows",
+      "line": "breed the cows",
+      "pass": true,
+      "reason": "met",
+      "timeS": 13,
+      "babies": 1,
+      "parents": 2,
+      "unbred": 0,
+      "sheep": 1,
+      "fences": true,
+      "wheat": 2,
+      "planMs": 2611,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 532
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 532
+                  },
+                  "item": "wheat"
+                },
+                {
+                  "op": "wait",
+                  "ticks": 10
+                },
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 533
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 533
+                  },
+                  "item": "wheat"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "feed two cows wheat to breed"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run feed two cows wheat to breed:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, feeding the cows wheat to breed them.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 532,
+            "type": "cow",
+            "pos": [
+              3036.1,
+              141,
+              3112
+            ],
+            "dist": 3.6
+          },
+          {
+            "id": 533,
+            "type": "cow",
+            "pos": [
+              3036.1,
+              141,
+              3113.5
+            ],
+            "dist": 3.7
+          },
+          {
+            "id": 534,
+            "type": "sheep",
+            "pos": [
+              3037,
+              141,
+              3112.6
+            ],
+            "dist": 4.5
+          }
+        ],
+        "blocks": [
+          {
+            "block": "oak_fence_gate",
+            "pos": [
+              3035,
+              141,
+              3112
+            ],
+            "dist": 3.2,
+            "next_to": [
+              "oak_fence"
+            ]
+          },
+          {
+            "block": "oak_fence",
+            "pos": [
+              3035,
+              141,
+              3113
+            ],
+            "dist": 3.4,
+            "next_to": [
+              "oak_fence_gate",
+              "oak_fence at 3035 141 3114"
+            ]
+          },
+          {
+            "block": "oak_fence",
+            "pos": [
+              3035,
+              141,
+              3111
+            ],
+            "dist": 3.4,
+            "next_to": [
+              "oak_fence_gate",
+              "oak_fence at 3035 141 3110"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "shear_white_sheep",
+      "line": "shear the white sheep",
+      "pass": true,
+      "reason": "met",
+      "timeS": 6,
+      "white": 1,
+      "black": 1,
+      "wool": 4,
+      "blackWool": 0,
+      "planMs": 1660,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 543
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "equip",
+                  "item": "shears",
+                  "to": "hand"
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 543
+                  },
+                  "item": "shears"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "shear white sheep 543"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run shear white sheep 543:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, shearing the white sheep.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 537,
+            "type": "item",
+            "pos": [
+              3034.5,
+              141,
+              3112.2
+            ],
+            "dist": 2.1,
+            "name": "leather"
+          },
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 540,
+            "type": "item",
+            "pos": [
+              3034.8,
+              141,
+              3112.9
+            ],
+            "dist": 2.3,
+            "name": "beef"
+          },
+          {
+            "id": 538,
+            "type": "item",
+            "pos": [
+              3035.1,
+              141,
+              3111.9
+            ],
+            "dist": 2.7,
+            "name": "beef"
+          },
+          {
+            "id": 541,
+            "type": "item",
+            "pos": [
+              3035.2,
+              141,
+              3112.4
+            ],
+            "dist": 2.7,
+            "name": "mutton"
+          },
+          {
+            "id": 542,
+            "type": "item",
+            "pos": [
+              3035.5,
+              141,
+              3112.9
+            ],
+            "dist": 3,
+            "name": "white_wool"
+          },
+          {
+            "id": 543,
+            "type": "sheep",
+            "pos": [
+              3034.5,
+              141,
+              3109.5
+            ],
+            "dist": 3.6
+          },
+          {
+            "id": 544,
+            "type": "sheep",
+            "pos": [
+              3030.5,
+              141,
+              3109.5
+            ],
+            "dist": 3.6,
+            "looks": "black"
+          }
+        ],
+        "blocks": []
+      }
+    },
+    {
+      "id": "milk_the_cow",
+      "line": "go milk that cow",
+      "pass": true,
+      "reason": "met",
+      "timeS": 6,
+      "milk": 1,
+      "bucket": 0,
+      "cow": 1,
+      "pig": 1,
+      "planMs": 1865,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 551
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 551
+                  },
+                  "item": "bucket"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "milk the cow with bucket"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run milk the cow with bucket:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, going to milk the cow.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 548,
+            "type": "item",
+            "pos": [
+              3034.2,
+              141,
+              3110.4
+            ],
+            "dist": 2.7,
+            "name": "mutton"
+          },
+          {
+            "id": 549,
+            "type": "item",
+            "pos": [
+              3031.1,
+              141,
+              3110
+            ],
+            "dist": 2.9,
+            "name": "mutton"
+          },
+          {
+            "id": 550,
+            "type": "item",
+            "pos": [
+              3030.3,
+              141,
+              3110.1
+            ],
+            "dist": 3.3,
+            "name": "black_wool"
+          },
+          {
+            "id": 551,
+            "type": "cow",
+            "pos": [
+              3035.5,
+              141,
+              3109.5
+            ],
+            "dist": 4.2
+          },
+          {
+            "id": 552,
+            "type": "pig",
+            "pos": [
+              3029.5,
+              141,
+              3109.5
+            ],
+            "dist": 4.2
+          }
+        ],
+        "blocks": []
+      }
+    },
+    {
+      "id": "shut_the_gate",
+      "line": "shut the gate, the animals keep getting out",
+      "pass": true,
+      "reason": "met",
+      "timeS": 6,
+      "open": false,
+      "fences": true,
+      "planMs": 1863,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3032,
+                    141,
+                    3110
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "close",
+                  "pos": [
+                    3032,
+                    141,
+                    3108
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "close the fence gate at 3032 141 3108"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run close the fence gate at 3032 141 3108:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, shutting the gate.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 555,
+            "type": "item",
+            "pos": [
+              3029.2,
+              141,
+              3110.3
+            ],
+            "dist": 3.9,
+            "name": "porkchop"
+          },
+          {
+            "id": 554,
+            "type": "item",
+            "pos": [
+              3035.5,
+              141,
+              3109.2
+            ],
+            "dist": 4.5,
+            "name": "beef"
+          },
+          {
+            "id": 553,
+            "type": "item",
+            "pos": [
+              3036,
+              141,
+              3109.1
+            ],
+            "dist": 4.8,
+            "name": "leather"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "oak_fence_gate",
+            "pos": [
+              3032,
+              141,
+              3108
+            ],
+            "dist": 4.2,
+            "next_to": [
+              "oak_fence"
+            ]
+          },
+          {
+            "block": "oak_fence",
+            "pos": [
+              3033,
+              141,
+              3108
+            ],
+            "dist": 4.3,
+            "next_to": [
+              "oak_fence_gate",
+              "oak_fence at 3034 141 3108"
+            ]
+          },
+          {
+            "block": "oak_fence",
+            "pos": [
+              3031,
+              141,
+              3108
+            ],
+            "dist": 4.3,
+            "next_to": [
+              "oak_fence_gate",
+              "oak_fence at 3030 141 3108"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "flip_lever_by_door",
+      "line": "flip the lever by the door",
+      "pass": true,
+      "reason": "met",
+      "timeS": 7,
+      "lever": true,
+      "door": true,
+      "other": false,
+      "stone": true,
+      "planMs": 2081,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3111
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "pos": [
+                      3033,
+                      141,
+                      3109
+                    ]
+                  },
+                  "item": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "flip lever by iron door"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run flip lever by iron door:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, flipping the lever.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "lever",
+            "pos": [
+              3033,
+              141,
+              3109
+            ],
+            "dist": 3.4,
+            "next_to": [
+              "iron_door",
+              "stone at 3033 141 3108"
+            ]
+          },
+          {
+            "block": "iron_door",
+            "pos": [
+              3032,
+              142,
+              3108
+            ],
+            "dist": 4,
+            "next_to": [
+              "lever",
+              "iron_door",
+              "stone at 3033 142 3108",
+              "stone at 3031 142 3108"
+            ]
+          },
+          {
+            "block": "iron_door",
+            "pos": [
+              3032,
+              141,
+              3108
+            ],
+            "dist": 4.2,
+            "next_to": [
+              "lever",
+              "iron_door",
+              "stone at 3033 141 3108",
+              "stone at 3031 141 3108"
+            ]
+          },
+          {
+            "block": "lever",
+            "pos": [
+              3038,
+              141,
+              3109
+            ],
+            "dist": 6.8,
+            "next_to": [
+              "stone at 3038 141 3108"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "stonecutter_brick_stairs",
+      "line": "make stone brick stairs out of these in the stonecutter",
+      "pass": true,
+      "reason": "met",
+      "timeS": 8,
+      "stairs": 4,
+      "bricks": 0,
+      "dropped": 0,
+      "planMs": 2820,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "pos": [
+                      3032,
+                      141,
+                      3109
+                    ]
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3032,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "put",
+                  "item": "stone_bricks",
+                  "slot": 0,
+                  "count": 4
+                },
+                {
+                  "op": "button",
+                  "id": null,
+                  "item": "stone_brick_stairs"
+                },
+                {
+                  "op": "click",
+                  "slot": 1,
+                  "button": "shift",
+                  "hotbar": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "stonecutter stone brick stairs"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run stonecutter stone brick stairs:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, cutting the bricks into stairs.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "stonecutter",
+            "pos": [
+              3032,
+              141,
+              3109
+            ],
+            "dist": 3.2
+          },
+          {
+            "block": "crafting_table",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8
+          }
+        ]
+      }
+    },
+    {
+      "id": "brew_awkward_potions",
+      "line": "brew these water bottles into awkward potions",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 53.1,
+      "awkward": 1,
+      "water": 2,
+      "wart": 0,
+      "blaze": 0,
+      "planMs": 4180,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3032,
+                    141,
+                    3110
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3032,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "put",
+                  "item": "potion",
+                  "slot": 0,
+                  "count": 3
+                },
+                {
+                  "op": "put",
+                  "item": "nether_wart",
+                  "slot": 3,
+                  "count": 1
+                },
+                {
+                  "op": "put",
+                  "item": "blaze_powder",
+                  "slot": 4,
+                  "count": 1
+                },
+                {
+                  "op": "wait",
+                  "ticks": 420
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "brew awkward potions"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run brew awkward potions:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, brewing the awkward potions now.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "brewing_stand",
+            "pos": [
+              3032,
+              141,
+              3109
+            ],
+            "dist": 3.2
+          }
+        ]
+      }
+    },
+    {
+      "id": "boat_to_far_end",
+      "line": "take the boat to the other end of the water",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 6,
+      "boats": 1,
+      "boatZ": 3.5,
+      "riding": true,
+      "water": true,
+      "planMs": 2253,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "mount",
+                  "target": {
+                    "entity": 559
+                  }
+                }
+              ],
+              "maxTicks": 100,
+              "check": null
+            },
+            "label": "board the boat"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run board the boat:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "hopping in the boat, which direction is the other end of the water?",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3034.5,
+              141,
+              3113.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 559,
+            "type": "oak_boat",
+            "pos": [
+              3032.5,
+              140.5,
+              3109.5
+            ],
+            "dist": 3
+          }
+        ],
+        "blocks": []
+      }
+    },
+    {
+      "id": "hop_in_minecart",
+      "line": "hop in the minecart",
+      "pass": true,
+      "reason": "met",
+      "timeS": 6,
+      "riding": "minecart",
+      "rails": true,
+      "planMs": 1734,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3035,
+                    141,
+                    3112
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "mount",
+                  "target": {
+                    "entity": 560
+                  }
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "walk to minecart and mount it"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run walk to minecart and mount it:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, hopping in the minecart.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 511,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 561,
+            "type": "oak_boat",
+            "pos": [
+              3029.5,
+              141,
+              3112.5
+            ],
+            "dist": 3
+          },
+          {
+            "id": 560,
+            "type": "minecart",
+            "pos": [
+              3036.5,
+              141.1,
+              3112.5
+            ],
+            "dist": 4
+          }
+        ],
+        "blocks": [
+          {
+            "block": "rail",
+            "pos": [
+              3036,
+              141,
+              3112
+            ],
+            "dist": 4.2,
+            "next_to": [
+              "rail"
+            ]
+          },
+          {
+            "block": "rail",
+            "pos": [
+              3036,
+              141,
+              3113
+            ],
+            "dist": 4.3,
+            "next_to": [
+              "rail"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

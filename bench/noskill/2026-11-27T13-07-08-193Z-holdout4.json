@@ -1,0 +1,1327 @@
+{
+  "run": "2026-11-27T13-07-08-193Z-holdout4",
+  "set": "holdout4",
+  "commit": "3397fc0",
+  "dirty": false,
+  "provider": "anthropic:claude-haiku-5-5",
+  "passed": 11,
+  "total": 12,
+  "spentUsd": 0.00451,
+  "results": [
+    {
+      "id": "flower_pot_by_bell",
+      "line": "put the poppy in the pot by the bell",
+      "pass": true,
+      "reason": "met",
+      "timeS": 7,
+      "byBell": "potted_poppy",
+      "other": "flower_pot",
+      "planMs": 2840,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "poppy",
+                  "to": "hand"
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3110
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3034,
+                    141,
+                    3109
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "put poppy in flower pot by bell"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run put poppy in flower pot by bell:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 369,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "bell",
+            "pos": [
+              3035,
+              141,
+              3109
+            ],
+            "dist": 4.4,
+            "next_to": [
+              "flower_pot"
+            ]
+          },
+          {
+            "block": "lectern",
+            "pos": [
+              3029,
+              141,
+              3109
+            ],
+            "dist": 4.4,
+            "next_to": [
+              "flower_pot"
+            ]
+          },
+          {
+            "block": "flower_pot",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "bell"
+            ]
+          },
+          {
+            "block": "flower_pot",
+            "pos": [
+              3030,
+              141,
+              3109
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "lectern"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "helmet_on_right_armor_stand",
+      "line": "put your iron helmet on the armor stand on my right",
+      "pass": true,
+      "reason": "met",
+      "timeS": 7,
+      "on": 1,
+      "other": 0,
+      "helmet": 0,
+      "planMs": 2540,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3034,
+                    141,
+                    3112
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 493
+                  },
+                  "item": "iron_helmet"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "put iron helmet on armor stand to Tester's right"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run put iron helmet on armor stand to Tester's right:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, putting the helmet on the armor stand to your right.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 369,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 493,
+            "type": "armor_stand",
+            "pos": [
+              3035.5,
+              141,
+              3110.5
+            ],
+            "dist": 3.6
+          },
+          {
+            "id": 494,
+            "type": "armor_stand",
+            "pos": [
+              3029.5,
+              141,
+              3110.5
+            ],
+            "dist": 3.6
+          }
+        ],
+        "blocks": []
+      }
+    },
+    {
+      "id": "clock_in_top_frame",
+      "line": "put the clock in the top frame",
+      "pass": true,
+      "reason": "met",
+      "timeS": 7,
+      "top": 1,
+      "low": 0,
+      "frames": 2,
+      "planMs": 2346,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "clock",
+                  "to": "hand"
+                },
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 495
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 495
+                  },
+                  "item": "clock"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "put clock in top item frame"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run put clock in top item frame:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 369,
+            "type": "player",
+            "pos": [
+              3031.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 496,
+            "type": "item_frame",
+            "pos": [
+              3035,
+              141,
+              3109
+            ],
+            "dist": 4.3
+          },
+          {
+            "id": 495,
+            "type": "item_frame",
+            "pos": [
+              3035,
+              142,
+              3109
+            ],
+            "dist": 4.4
+          }
+        ],
+        "blocks": [
+          {
+            "block": "stone_bricks",
+            "pos": [
+              3036,
+              142,
+              3109
+            ],
+            "dist": 5,
+            "next_to": [
+              "stone_bricks"
+            ]
+          },
+          {
+            "block": "stone_bricks",
+            "pos": [
+              3036,
+              141,
+              3109
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "stone_bricks"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fill_cauldron_by_brewing_stand",
+      "line": "fill the cauldron by the brewing stand",
+      "pass": true,
+      "reason": "met",
+      "timeS": 7,
+      "byStand": "water_cauldron",
+      "other": "cauldron",
+      "planMs": 2308,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "pos": [
+                      3029,
+                      141,
+                      3110
+                    ]
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "equip",
+                  "item": "water_bucket",
+                  "to": "hand"
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3029,
+                    141,
+                    3110
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "pour water into cauldron by brewing stand"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run pour water into cauldron by brewing stand:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 369,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "cauldron",
+            "pos": [
+              3035,
+              141,
+              3110
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "crafting_table"
+            ]
+          },
+          {
+            "block": "cauldron",
+            "pos": [
+              3029,
+              141,
+              3110
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "brewing_stand"
+            ]
+          },
+          {
+            "block": "crafting_table",
+            "pos": [
+              3036,
+              141,
+              3110
+            ],
+            "dist": 4.6,
+            "next_to": [
+              "cauldron"
+            ]
+          },
+          {
+            "block": "brewing_stand",
+            "pos": [
+              3028,
+              141,
+              3110
+            ],
+            "dist": 4.6,
+            "next_to": [
+              "cauldron"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "swap_red_wool_for_blue",
+      "line": "swap the red wool by the chest for blue",
+      "pass": true,
+      "reason": "met",
+      "timeS": 11,
+      "byChest": "blue_wool",
+      "other": "red_wool",
+      "red": 1,
+      "planMs": 2759,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3111
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3034,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "wait",
+                  "ticks": 10
+                },
+                {
+                  "op": "place",
+                  "item": "blue_wool",
+                  "pos": [
+                    3034,
+                    141,
+                    3109
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "swap red wool by chest for blue"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run swap red wool by chest for blue:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, swapping that red wool for blue.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 369,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3115.5
+            ],
+            "dist": 3.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "chest",
+            "pos": [
+              3035,
+              141,
+              3109
+            ],
+            "dist": 4.4,
+            "next_to": [
+              "red_wool"
+            ]
+          },
+          {
+            "block": "furnace",
+            "pos": [
+              3029,
+              141,
+              3109
+            ],
+            "dist": 4.4,
+            "next_to": [
+              "red_wool"
+            ]
+          },
+          {
+            "block": "red_wool",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "chest"
+            ]
+          },
+          {
+            "block": "red_wool",
+            "pos": [
+              3030,
+              141,
+              3109
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "furnace"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "carpet_behind_me",
+      "line": "put a red carpet down right behind me",
+      "pass": true,
+      "reason": "met",
+      "timeS": 7,
+      "behind": "red_carpet",
+      "carpets": 1,
+      "left": 3,
+      "planMs": 2945,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3035,
+                    141,
+                    3112
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "place",
+                  "item": "red_carpet",
+                  "pos": [
+                    3036,
+                    141,
+                    3114
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "place red carpet behind Tester"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run place red carpet behind Tester:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 369,
+            "type": "player",
+            "pos": [
+              3035.5,
+              141,
+              3114.5
+            ],
+            "dist": 3.6,
+            "name": "Tester",
+            "facing": "west"
+          }
+        ],
+        "blocks": []
+      }
+    },
+    {
+      "id": "chest_diamonds_or_gold",
+      "line": "check the chest by the anvil, if theres diamonds in it bring em to me, if not put your gold in it",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 10,
+      "tester": 0,
+      "byAnvil": "09 has the following block data: [{count: 3, Slot: 0b, id: \"minecraft:diamond\"}]",
+      "other": 5,
+      "gold": 6,
+      "planMs": 6072,
+      "actions": [],
+      "tasks": [],
+      "replans": [],
+      "said": [],
+      "seen": {
+        "entities": [
+          {
+            "id": 369,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3116.5
+            ],
+            "dist": 4,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "chest",
+            "pos": [
+              3035,
+              141,
+              3109
+            ],
+            "dist": 4.4,
+            "next_to": [
+              "anvil"
+            ]
+          },
+          {
+            "block": "chest",
+            "pos": [
+              3029,
+              141,
+              3109
+            ],
+            "dist": 4.4,
+            "next_to": [
+              "bookshelf"
+            ]
+          },
+          {
+            "block": "anvil",
+            "pos": [
+              3036,
+              141,
+              3109
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "chest"
+            ]
+          },
+          {
+            "block": "bookshelf",
+            "pos": [
+              3028,
+              141,
+              3109
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "chest"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "obsidian_or_stone",
+      "line": "if you got a diamond pick mine the obsidian, otherwise just break the stone next to it",
+      "pass": true,
+      "reason": "met",
+      "timeS": 9,
+      "next": "air",
+      "obsidian": "obsidian",
+      "other": "stone",
+      "cobble": 1,
+      "planMs": 2786,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3035,
+                    141,
+                    3111
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3035,
+                    141,
+                    3109
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "break stone next to obsidian"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run break stone next to obsidian:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "no diamond pick on me, so i'll break the stone next to the obsidian.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 369,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "obsidian",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "stone at 3035 141 3109"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "bonemeal_oak_till_grown",
+      "line": "bonemeal the oak sapling till it grows",
+      "pass": true,
+      "reason": "met",
+      "timeS": 8,
+      "oak": "oak_log",
+      "birch": "birch_sapling",
+      "left": 13,
+      "planMs": 2565,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3034,
+                    141,
+                    3110
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "equip",
+                  "item": "bone_meal",
+                  "to": "hand"
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3035,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "wait",
+                  "ticks": 10
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3035,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "wait",
+                  "ticks": 10
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3035,
+                    141,
+                    3109
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "bonemeal oak sapling"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run bonemeal oak sapling:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 369,
+            "type": "player",
+            "pos": [
+              3031.5,
+              141,
+              3115.5
+            ],
+            "dist": 3.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "oak_sapling",
+            "pos": [
+              3035,
+              141,
+              3109
+            ],
+            "dist": 4.4
+          },
+          {
+            "block": "birch_sapling",
+            "pos": [
+              3029,
+              141,
+              3109
+            ],
+            "dist": 4.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "milk_cow_into_hay_chest",
+      "line": "milk the cow and stick the milk in the chest by the hay",
+      "pass": true,
+      "reason": "met",
+      "timeS": 8,
+      "byHay": "as the following block data: [{count: 1, Slot: 0b, id: \"minecraft:milk_bucket\"}]",
+      "other": "3036, 141, 3115 has the following block data: []",
+      "bucket": 0,
+      "milk": 0,
+      "cow": 1,
+      "planMs": 2109,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 501
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 501
+                  },
+                  "item": "bucket"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "milk the cow with bucket"
+          }
+        },
+        {
+          "tool": "store",
+          "args": {
+            "item": "milk_bucket",
+            "count": 1,
+            "at": [
+              3029,
+              141,
+              3109
+            ]
+          }
+        }
+      ],
+      "tasks": [
+        "done:run milk the cow with bucket:skill_done",
+        "done:store 1 milk bucket in the chest:skill_done",
+        "done:run milk the cow with bucket, then store 1 milk bucket in the chest:goal_met"
+      ],
+      "replans": [],
+      "said": [
+        "on it.",
+        "put them away"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 369,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 501,
+            "type": "cow",
+            "pos": [
+              3035.5,
+              141,
+              3110.5
+            ],
+            "dist": 3.6
+          }
+        ],
+        "blocks": [
+          {
+            "block": "chest",
+            "pos": [
+              3036,
+              141,
+              3115
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "crafting_table"
+            ]
+          },
+          {
+            "block": "chest",
+            "pos": [
+              3029,
+              141,
+              3109
+            ],
+            "dist": 4.4,
+            "next_to": [
+              "hay_block"
+            ]
+          },
+          {
+            "block": "crafting_table",
+            "pos": [
+              3037,
+              141,
+              3115
+            ],
+            "dist": 5.9,
+            "next_to": [
+              "chest"
+            ]
+          },
+          {
+            "block": "hay_block",
+            "pos": [
+              3028,
+              141,
+              3109
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "chest"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "kill_husk_shut_door",
+      "line": "theres a husk by the door, kill it then shut the door",
+      "pass": true,
+      "reason": "met",
+      "timeS": 6,
+      "husk": 0,
+      "oak": false,
+      "spruce": true,
+      "planMs": 1931,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "kill",
+                  "target": {
+                    "entity": 504
+                  }
+                },
+                {
+                  "op": "close",
+                  "pos": [
+                    3035,
+                    141,
+                    3107
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "kill husk then shut oak door"
+          }
+        }
+      ],
+      "tasks": [
+        "cancelled:fight the husk:disengage",
+        "done:run kill husk then shut oak door:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, killing the husk then shutting the door.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 504,
+            "type": "husk",
+            "pos": [
+              3035.5,
+              141,
+              3109.5
+            ],
+            "dist": 2.1
+          },
+          {
+            "id": 502,
+            "type": "item",
+            "pos": [
+              3036.4,
+              141,
+              3110.9
+            ],
+            "dist": 2.4,
+            "name": "leather"
+          },
+          {
+            "id": 503,
+            "type": "item",
+            "pos": [
+              3036.4,
+              141,
+              3110.2
+            ],
+            "dist": 2.5,
+            "name": "beef"
+          },
+          {
+            "id": 369,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3116.5
+            ],
+            "dist": 5.7,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "oak_door",
+            "pos": [
+              3035,
+              142,
+              3107
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "oak_door"
+            ]
+          },
+          {
+            "block": "oak_door",
+            "pos": [
+              3035,
+              141,
+              3107
+            ],
+            "dist": 3.9,
+            "next_to": [
+              "oak_door"
+            ]
+          },
+          {
+            "block": "spruce_door",
+            "pos": [
+              3029,
+              142,
+              3107
+            ],
+            "dist": 5.7,
+            "next_to": [
+              "spruce_door"
+            ]
+          },
+          {
+            "block": "spruce_door",
+            "pos": [
+              3029,
+              141,
+              3107
+            ],
+            "dist": 5.8,
+            "next_to": [
+              "spruce_door"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "open_gate_at_sunrise",
+      "line": "when the sun comes up open the gate",
+      "pass": true,
+      "reason": "met",
+      "timeS": 22,
+      "open": true,
+      "time": 23087,
+      "planMs": 3072,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "wait_until",
+                  "cond": {
+                    "test": "not",
+                    "of": {
+                      "test": "night"
+                    }
+                  },
+                  "ticks": 12000
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3032,
+                    141,
+                    3110
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3032,
+                    141,
+                    3108
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "wait for daytime then open oak fence gate"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run wait for daytime then open oak fence gate:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "will do, i'll open the gate once it's day.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 369,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "oak_fence_gate",
+            "pos": [
+              3032,
+              141,
+              3108
+            ],
+            "dist": 4.2,
+            "next_to": [
+              "oak_fence"
+            ]
+          },
+          {
+            "block": "oak_fence",
+            "pos": [
+              3033,
+              141,
+              3108
+            ],
+            "dist": 4.3,
+            "next_to": [
+              "oak_fence_gate"
+            ]
+          },
+          {
+            "block": "oak_fence",
+            "pos": [
+              3031,
+              141,
+              3108
+            ],
+            "dist": 4.3,
+            "next_to": [
+              "oak_fence_gate"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
