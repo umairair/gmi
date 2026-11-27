@@ -1,0 +1,112 @@
+{
+  "run": "2026-11-27T23-10-15-172Z",
+  "commit": "b52333c",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-27T23-00-09-475Z",
+  "continued": true,
+  "dragon": {
+    "seed": "-848240077258153",
+    "legs": 2,
+    "playedS": 1200,
+    "deaths": [],
+    "nightSamples": 250,
+    "shelteredNightSamples": 250,
+    "shelter": {
+      "playS": 440,
+      "worldTime": 8779,
+      "leg": 1,
+      "pos": [
+        -97,
+        70,
+        189
+      ]
+    },
+    "worldTimeEnd": 23999,
+    "nightShelter": {
+      "playS": 651,
+      "worldTime": 13039,
+      "leg": 2,
+      "pos": [
+        -97,
+        70,
+        189
+      ]
+    },
+    "stages": {
+      "night": false,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": 1,
+      "atS": {}
+    }
+  },
+  "inventoryStart": {
+    "acacia_log": 4,
+    "wooden_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "acacia_sapling": 2,
+    "stick": 2,
+    "acacia_planks": 24
+  },
+  "inventoryEnd": {
+    "acacia_log": 4,
+    "wooden_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "acacia_sapling": 2,
+    "stick": 2,
+    "acacia_planks": 26
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.11446,
+  "usdPerPlayHour": 0.6868,
+  "mindUsdPerPlayHour": 0.6868,
+  "modelCalls": 10,
+  "callsPerMinute": 1,
+  "byPurpose": {
+    "mind": {
+      "calls": 10,
+      "usd": 0.11446,
+      "inputTokens": 68557,
+      "cachedInputTokens": 59480,
+      "outputTokens": 2718
+    }
+  },
+  "mindDecisions": 10,
+  "outcomes": {
+    "acted": 3,
+    "said": 0,
+    "nothing": 7,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 10,
+    "median": 1830,
+    "max": 2005
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "run plank shelter on open ground",
+    "run leave shelter and scout for stone"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get iron tools",
+      "reason": "have stone pickaxe and shelter now"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}

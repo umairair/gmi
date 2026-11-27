@@ -1,0 +1,176 @@
+{
+  "run": "2026-11-27T23-09-55-519Z",
+  "commit": "b52333c",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-27T22-59-49-420Z",
+  "continued": true,
+  "dragon": {
+    "seed": "-1183908723207943",
+    "legs": 2,
+    "playedS": 1198,
+    "deaths": [],
+    "nightSamples": 250,
+    "shelteredNightSamples": 227,
+    "shelter": {
+      "playS": 137,
+      "worldTime": 2759,
+      "leg": 1,
+      "pos": [
+        0,
+        91,
+        -8
+      ]
+    },
+    "worldTimeEnd": 24019,
+    "nightShelter": {
+      "playS": 647,
+      "worldTime": 13019,
+      "leg": 2,
+      "pos": [
+        5,
+        68,
+        -1
+      ]
+    },
+    "ironPickaxe": {
+      "playS": 970,
+      "worldTime": 19459,
+      "leg": 2
+    },
+    "firstDawn": {
+      "playS": 1198,
+      "worldTime": 24019,
+      "leg": 2,
+      "deathsBefore": 0
+    },
+    "stages": {
+      "night": true,
+      "shelter": true,
+      "ironAndShelter": true,
+      "nightShelteredShare": 0.91,
+      "atS": {
+        "night": 1198,
+        "ironAndShelter": 970
+      }
+    }
+  },
+  "inventoryStart": {
+    "spruce_log": 17,
+    "spruce_planks": 3,
+    "coal": 2,
+    "stick": 3,
+    "stone_axe": 1,
+    "stone_sword": 1,
+    "dirt": 4,
+    "spruce_sapling": 1,
+    "wooden_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "cobblestone": 45,
+    "torch": 7
+  },
+  "inventoryEnd": {
+    "spruce_log": 16,
+    "stick": 2,
+    "dirt": 4,
+    "spruce_sapling": 1,
+    "iron_axe": 1,
+    "stone_axe": 1,
+    "stone_sword": 1,
+    "cobblestone": 173,
+    "raw_iron": 7,
+    "spruce_planks": 1,
+    "iron_sword": 1,
+    "iron_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "torch": 6,
+    "gravel": 4,
+    "raw_copper": 4
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.68024,
+  "usdPerPlayHour": 4.0814,
+  "mindUsdPerPlayHour": 4.0814,
+  "modelCalls": 41,
+  "callsPerMinute": 4.1,
+  "byPurpose": {
+    "mind": {
+      "calls": 41,
+      "usd": 0.68024,
+      "inputTokens": 310685,
+      "cachedInputTokens": 243868,
+      "outputTokens": 15771
+    }
+  },
+  "mindDecisions": 41,
+  "outcomes": {
+    "acted": 24,
+    "said": 0,
+    "nothing": 17,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 41,
+    "median": 3008,
+    "max": 4932
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "have 1 iron_pickaxe",
+    "run staircase down looking for iron",
+    "run staircase down looking for iron",
+    "run staircase down east for iron",
+    "run staircase down east for iron",
+    "run staircase down east from 9 64",
+    "run staircase down east from 13 60",
+    "run staircase down east from 13 60",
+    "run staircase down east from 13 60",
+    "run staircase down east from 9 64",
+    "run staircase down east from 13 60",
+    "run mine iron ore below",
+    "run mine iron ore and collect",
+    "run pick up raw iron and mine ore",
+    "run dig down to raw iron and ore",
+    "run mine nearby iron ore",
+    "run grab dropped iron and mine ore",
+    "run pick up dropped raw iron",
+    "run collect nearby raw iron",
+    "run mine two adjacent iron ores",
+    "have 1 iron_pickaxe",
+    "have 1 iron_sword",
+    "have 1 iron_axe",
+    "have 8 raw_iron"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get iron tools",
+      "reason": "stone tools and shelter done"
+    },
+    {
+      "atS": 434,
+      "type": "done",
+      "goal": "get iron tools",
+      "reason": "iron tools done, armor next"
+    },
+    {
+      "atS": 434,
+      "type": "chosen",
+      "goal": "get iron armor",
+      "reason": "iron tools done, armor next"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}
