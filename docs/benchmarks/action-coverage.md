@@ -70,3 +70,19 @@ after a `mount` hung and the tick limit never ran out (programs now keep a 20 Hz
 riding); mineflayer's `dismount` sends jump (1.21.2+ gets out on sneak) and never noticed getting
 out of a boat (`fixDismount`); `stone` in a program meant cobblestone (exact item ids are kept now,
 except in `get`).
+
+## Universal-control audit (2026-11-27, founder direction; ROADMAP A11 "Input combinations", "Uncommon mechanics")
+Every vanilla input has a primitive (above), but two things still bound what the model can do:
+- **Inputs can't combine on one tick.** A program runs one step at a time, so it can't hold keys
+  while it looks, attacks or uses: no sprint-jump critical hit, no strafing while drawing a bow, no
+  sneak-backwards bridging, no rocket while gliding (`glide` is a single step), no mining while walking.
+  Fix: one `input` step, a list of tick frames (movement keys, a look target or angles, attack and use
+  held or tapped), run by the interpreter with the fall guard still on. Existing steps stay as shortcuts.
+- **Uncommon mechanics are covered by shared primitives but never run:** throwables (snowball, egg,
+  ender pearl, splash potion: `look` + `use`), crossbow (load by holding `use`, then fire), trident
+  (throw, riptide), buckets (water, lava, powder snow, fish: `use_on`), redstone (dust, repeater delay,
+  comparator mode, observer, piston: `place`, `use_on`), a nether portal (build, light, enter; the
+  dimension change is not observed), totem in the off-hand, brush, spyglass, goat horn, horse
+  inventory (saddle and armour through the mount's screen: Missing), charged horse jump and camel
+  dash (Missing). Status: Untested. Scored by one blind gap-finding set written to these; misses that
+  trace to the interface are fixed in shared code, not with a skill per mechanic.
