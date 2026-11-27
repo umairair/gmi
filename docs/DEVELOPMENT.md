@@ -39,7 +39,7 @@ npm run check           # roadmap check + tsc + TS tests + cargo fmt/clippy/test
 npm run roadmap         # release-gate readiness computed from docs/ROADMAP.md
 npm run server:stop     # clean save + shutdown; server:reset deletes the world
 ```
-Server state lives in `.local/` (gitignored); the RCON password is generated into `.local/rcon-password`. Ports, seed and heap can be overridden with `MC_PORT`, `MC_RCON_PORT`, `MC_SEED`, `MC_HEAP`.
+Server state lives in `.local/` (gitignored); the RCON password is generated into `.local/rcon-password`. Ports, seed and heap can be overridden with `MC_PORT`, `MC_RCON_PORT`, `MC_SEED`, `MC_HEAP`. While someone is on the main server (a founder playtest), harnesses can use a second disposable server instead: `export MC_SERVER_DIR=.local/server-alt MC_PORT=25566 MC_RCON_PORT=25576`, then `npm run server:start` and `npm run smoke` (or another harness) in that shell; stop it with `npm run server:stop` in the same environment.
 
 Founder playtest: start the server, `npm run bot`, then in the Minecraft launcher pick release 1.21.11 → Multiplayer → Direct Connect `localhost`. Chat `come here`, `follow me`, `stop`, `go to x y z` / `go to x z`.
 
