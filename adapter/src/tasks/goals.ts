@@ -10,6 +10,8 @@
  * predicate has held in turn (the step index is part of the task record, so it persists).
  */
 
+import { countOf } from './acquire.ts';
+
 export type AgentId = string;
 
 export type GoalSpec =
@@ -21,7 +23,7 @@ export type GoalSpec =
   | { kind: 'at'; pos: [number, number, number]; range: number; xz?: boolean }
   /** food level at least this (0-20) */
   | { kind: 'fed'; atLeast: number }
-  /** hold at least `count` of an item; a container or a region would make it a shared goal later */
+  /** hold at least `count` of an item or of a family (`log`, `planks`: acquire.ts); a container or a region would make it a shared goal later */
   | { kind: 'have'; item: string; count: number }
   /** this mob is no longer a threat to us: dead or gone from what we perceive (`mob` is for logs and replies) */
   | { kind: 'defeat'; entityId: number; mob: string }
@@ -70,7 +72,7 @@ export function isComplete(goal: GoalSpec, w: WorldView): boolean | null {
     case 'fed':
       return w.food >= goal.atLeast;
     case 'have':
-      return (w.inventory[goal.item] ?? 0) >= goal.count;
+      return countOf(w.inventory, goal.item) >= goal.count;
     case 'defeat':
       return w.entityPos(goal.entityId) === null;
     case 'away_from': {

@@ -52,7 +52,7 @@ export function planAfterRespawn(tasks: readonly TaskRecord[], w: WorldView, dea
   return { resume, abandon };
 }
 
-/** Emits 'attack' (AttackLog) for every melee hit we send, 'died' (DeathEvent) and 'respawned' (RespawnEvent). */
+/** Emits 'work' (WorkLog: mined, crafted, placed), 'attack' (AttackLog) for every melee hit we send, 'died' (DeathEvent) and 'respawned' (RespawnEvent). */
 export class TaskRuntime extends EventEmitter {
   readonly arbiter: Arbiter;
   readonly eat: EatReflex;
@@ -92,7 +92,7 @@ export class TaskRuntime extends EventEmitter {
   constructor(private bot: Bot, private loco: Mover, readonly agentId: string = bot.username) {
     super();
     const isDead = (id: number) => this.dead.has(id);
-    this.arbiter = new Arbiter(agentId, () => worldView(bot, agentId, isDead), makeSkillFactory(bot, loco, { isDead, onAttack: (a: AttackLog) => this.emit('attack', a), style: () => this.style }));
+    this.arbiter = new Arbiter(agentId, () => worldView(bot, agentId, isDead), makeSkillFactory(bot, loco, { isDead, onAttack: (a: AttackLog) => this.emit('attack', a), style: () => this.style, onWork: (w) => this.emit('work', w) }));
     this.eat = new EatReflex(this.arbiter);
     this.threat = new ThreatReflex(this.arbiter);
     this.sensor = new ThreatSensor(bot, isDead);

@@ -6,7 +6,9 @@
  * fields, out-of-world coordinates and players who aren't online are rejected.
  */
 
+import mcData from 'minecraft-data';
 import { STYLES, type StyleName } from '../playstyle.ts';
+import { Acquirer, type Registry } from '../tasks/acquire.ts';
 
 export const ROLES = ['companion', 'bodyguard', 'independent', 'rival'] as const;
 export type Role = (typeof ROLES)[number];
@@ -21,7 +23,8 @@ export type Action =
   | { tool: 'eat'; args: Record<string, never> }
   | { tool: 'report'; args: { what: ReportKind } }
   | { tool: 'set_role'; args: { role: Role } }
-  | { tool: 'set_mode'; args: { mode: StyleName } };
+  | { tool: 'set_mode'; args: { mode: StyleName } }
+  | { tool: 'get'; args: { item: string; count: number } };
 export type ToolName = Action['tool'];
 
 /** A raw call from the fallback parser or a model: untrusted until `validateCall` accepts it. */
@@ -34,7 +37,19 @@ export interface ToolContext {
   speaker: string;
   /** players online (from the server's player list), not including this agent */
   players: readonly string[];
+  /** an item request's words as a plannable item name, or null (default: the game's item table, GAME_VERSION) */
+  item?: (raw: string) => string | null;
 }
+
+export const GAME_VERSION = '1.21.11';
+let defaultAcquirer: Acquirer | null = null;
+export function canonicalItem(raw: string): string | null {
+  defaultAcquirer ??= new Acquirer(mcData(GAME_VERSION) as unknown as Registry);
+  return defaultAcquirer.canonical(raw);
+}
+/** tools, armour and blocks you place one of: "make a pickaxe" means one */
+const SINGLE = /(_pickaxe|_axe|_shovel|_hoe|_sword|_helmet|_chestplate|_leggings|_boots|^crafting_table|^furnace|^chest|^shield|^bucket)$/;
+const MAX_GET = 256;
 
 /** A JSON Schema tool definition, the form every provider's tool-calling API accepts. */
 export interface ModelTool { name: string; description: string; parameters: { type: 'object'; properties: Record<string, unknown>; required: string[]; additionalProperties: false } }
@@ -54,6 +69,10 @@ export const TOOL_DEFS: readonly ToolDef[] = [
   { name: 'eat', description: 'Eat food from your inventory now.', parameters: obj({}) },
   { name: 'report', description: 'Tell the speaker your position, health, inventory or current task (answered from game state).', parameters: obj({ what: { type: 'string', enum: REPORTS } }, ['what']) },
   { name: 'set_role', description: 'Change how you play alongside the speaker: companion (the default, normal mode: hang out, keep them company), bodyguard (stays close and protects them; already includes following), independent (do your own thing), rival (compete).', parameters: obj({ role: { type: 'string', enum: ROLES } }, ['role']) },
+  {
+    name: 'get', description: "Gather, mine or craft items (chop wood, mine stone, make tools). item: a Minecraft item id (oak_log, cobblestone, wooden_pickaxe, stone_pickaxe, crafting_table, stick), or log / planks for any kind; 'wood' is log; a pickaxe with no material named is wooden_pickaxe. count: how many, or null if they didn't say.",
+    parameters: obj({ item: { type: 'string' }, count: { type: ['integer', 'null'] } }, ['item', 'count']),
+  },
   { name: 'set_mode', description: 'Change your play style, i.e. how skilled and fast your hands are (not your role): human (the default: plays like a normal person), expert (plays like a very strong player: tryhard, pro, sweaty), unrestrained (full machine precision and speed, no holding back).', parameters: obj({ mode: { type: 'string', enum: STYLES } }, ['mode']) },
 ];
 
@@ -157,6 +176,14 @@ export function validateCall(call: ToolCall, ctx: ToolContext): Validation {
       return (ROLES as readonly unknown[]).includes(args.role) ? { ok: true, action: { tool: 'set_role', args: { role: args.role as Role } } } : fail('unknown role');
     case 'set_mode':
       return (STYLES as readonly unknown[]).includes(args.mode) ? { ok: true, action: { tool: 'set_mode', args: { mode: args.mode as StyleName } } } : fail('unknown mode');
+    case 'get': {
+      if (typeof args.item !== 'string' || args.item.length > 40) return fail('not an item');
+      const item = (ctx.item ?? canonicalItem)(args.item);
+      if (!item) return fail('unknown item');
+      const n = args.count === null || args.count === undefined ? (SINGLE.test(item) ? 1 : 8) : coord(args.count, 1, MAX_GET);
+      if (n === undefined) return fail('bad count');
+      return { ok: true, action: { tool: 'get', args: { item, count: n } } };
+    }
   }
 }
 

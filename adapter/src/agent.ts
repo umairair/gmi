@@ -19,6 +19,8 @@ import { TaskRuntime, type RespawnEvent } from './tasks/runtime.ts';
 import type { TaskEvent, TaskRecord } from './tasks/arbiter.ts';
 import { currentStep, describeGoal, isMaintained, type StepGoal } from './tasks/goals.ts';
 import { bestFood } from './tasks/skills.ts';
+import { countOf, FAMILIES } from './tasks/acquire.ts';
+import { acquirerFor, inventory } from './tasks/gather.ts';
 import type { StyleName } from './playstyle.ts';
 
 export interface AgentOptions {
@@ -47,6 +49,9 @@ const FAIL_LINES: Record<string, string> = {
   died: 'ugh, I died',
   internal_error: 'something went wrong with my movement, stopping',
   goal_unmet: "I keep missing you, I'll stop here",
+  no_source: "I can't see any of that around here",
+  no_progress: "I can't get at it from here",
+  too_long: "this is taking too long, I'll stop",
   no_skill: "I don't know how to do that yet",
 };
 
@@ -96,8 +101,11 @@ export function createAgent(opts: AgentOptions): AgentBot {
       // a failed step fails its sequence with the same reason: say it once, for the sequence
       if (e.type === 'failed' && e.task.source === 'player' && !e.task.parentId) {
         const reason = e.task.reason ?? 'unknown';
-        say(FAIL_LINES[reason] ?? `I can't make it (${reason})`);
+        say(FAIL_LINES[reason] ?? (reason.startsWith('no_tool_for_') ? "I can't get the tool I'd need for that" : reason.startsWith('gather:') ? "I couldn't finish getting that" : `I can't make it (${reason})`));
       }
+      // errands end with a word (following and walking show themselves)
+      const last = e.task.goal.kind === 'sequence' ? e.task.goal.steps.at(-1) : e.task.goal;
+      if (e.type === 'done' && e.task.source === 'player' && !e.task.parentId && last?.kind === 'have') say(`got it, ${countOf(inventory(bot), last.item)} ${itemWords(last.item)}`);
     });
     bot.tasks.on('died', (e) => log('died', e));
     bot.tasks.on('respawned', (e: RespawnEvent) => {
@@ -188,6 +196,12 @@ export function createAgent(opts: AgentOptions): AgentBot {
           if (bot.players[username]?.entity) addStep({ kind: 'follow', player: username, distance: followDistance() }, '');
           break;
         }
+        case 'get': {
+          // "get 8 logs" means 8 more than we hold now; the goal is the inventory it leaves us with
+          const { item, count } = a.args;
+          addStep({ kind: 'have', item, count: countOf(inventory(bot), item) + count }, `getting ${count === 1 && /_/.test(item) ? `a ${itemWords(item)}` : `${count} ${itemWords(item)}`}`);
+          break;
+        }
         case 'set_mode':
           // a parameter change, not a task: whatever is running carries on in the new style
           tasks.setPlayStyle(a.args.mode);
@@ -229,8 +243,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     const id = ++seq;
     latest.set(username, id);
     const now = Date.now();
-    const inv: Record<string, number> = {};
-    for (const it of bot.inventory.items()) inv[it.name] = (inv[it.name] ?? 0) + it.count;
+    const inv = inventory(bot);
     const others = Object.keys(bot.players).filter((n) => n !== bot.username);
     const inConversation = now - (lastExchange.get(username) ?? 0) < 60_000;
     // turn to whoever is talking to us when the line arrives, not after the model answers (a player
@@ -242,7 +255,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     const running = bot.tasks.arbiter.tasks().find((x) => x.state === 'running' && !x.parentId);
     const plan = await gateway.interpret(message, {
       self: bot.username, speaker: username,
-      players: others,
+      players: others, item: (raw) => acquirerFor(bot).canonical(raw),
       pos: bot.entity.position.toArray() as [number, number, number], health: bot.health, food: bot.food,
       inventory: inv, task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle,
       inConversation,
@@ -280,4 +293,9 @@ export function createAgent(opts: AgentOptions): AgentBot {
   bot.on('error', (err) => log('error', { message: err.message }));
   bot.on('end', (reason) => log('end', { reason }));
   return bot;
+}
+
+/** an item name as a player would type it ("log" -> "logs", "wooden_pickaxe" -> "wooden pickaxe") */
+export function itemWords(item: string): string {
+  return FAMILIES[item] ? (item.endsWith('s') ? item : `${item}s`) : item.replace(/_/g, ' ');
 }

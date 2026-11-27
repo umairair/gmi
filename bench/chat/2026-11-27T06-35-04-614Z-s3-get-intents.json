@@ -1,0 +1,2674 @@
+{
+ "run": "2026-11-27T06-35-04-614Z",
+ "commit": "2b43e58",
+ "provider": "anthropic:claude-haiku-5-5",
+ "set": "scripts/chat/intents.jsonl",
+ "n": 120,
+ "passed": 117,
+ "accuracy": 0.975,
+ "byTag": {
+  "simple": {
+   "pass": 35,
+   "n": 35
+  },
+  "typo": {
+   "pass": 15,
+   "n": 15
+  },
+  "coords": {
+   "pass": 12,
+   "n": 12
+  },
+  "player": {
+   "pass": 8,
+   "n": 8
+  },
+  "report": {
+   "pass": 12,
+   "n": 12
+  },
+  "role": {
+   "pass": 9,
+   "n": 10
+  },
+  "multi": {
+   "pass": 10,
+   "n": 12
+  },
+  "none": {
+   "pass": 14,
+   "n": 14
+  },
+  "get": {
+   "pass": 2,
+   "n": 2
+  }
+ },
+ "sources": {
+  "fast": 21,
+  "model": 97,
+  "ignored": 2
+ },
+ "latency": {
+  "n": 97,
+  "p50": 972,
+  "p95": 1523,
+  "max": 1660
+ },
+ "results": [
+  {
+   "text": "follow me",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "fast",
+   "ms": 2
+  },
+  {
+   "text": "sol come here",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "stay there",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 962
+  },
+  {
+   "text": "hold up",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 1034
+  },
+  {
+   "text": "eat something",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "stick with me",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1026
+  },
+  {
+   "text": "tail me",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 889
+  },
+  {
+   "text": "come over here pls",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "fast",
+   "ms": 1
+  },
+  {
+   "text": "get over here",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1134
+  },
+  {
+   "text": "freeze",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "wait here",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 944
+  },
+  {
+   "text": "ok stop following me",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 1189
+  },
+  {
+   "text": "youre starving go eat",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 1136
+  },
+  {
+   "text": "grab a bite",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 1270
+  },
+  {
+   "text": "can you come to me real quick",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 886
+  },
+  {
+   "text": "keep up with me",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1053
+  },
+  {
+   "text": "sol stop",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "STOP",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "dont move",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 1020
+  },
+  {
+   "text": "Would you mind following me for a bit please?",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 922
+  },
+  {
+   "text": "come find me",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 848
+  },
+  {
+   "text": "eat up your health is low",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 1191
+  },
+  {
+   "text": "chill there for a sec",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 1135
+  },
+  {
+   "text": "walk with me",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 892
+  },
+  {
+   "text": "stay put",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 773
+  },
+  {
+   "text": "come back",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1303
+  },
+  {
+   "text": "sol eat",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "hey sol could you come over to where i am",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 924
+  },
+  {
+   "text": "follow",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "fast",
+   "ms": 1
+  },
+  {
+   "text": "quit following me",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 1139
+  },
+  {
+   "text": "you can stop now",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 1008
+  },
+  {
+   "text": "come to me",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "please eat something before you die lol",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 1337
+  },
+  {
+   "text": "lets go, follow",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 913
+  },
+  {
+   "text": "halt",
+   "tag": "simple",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 821
+  },
+  {
+   "text": "folow me",
+   "tag": "typo",
+   "pass": true,
+   "got": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "foloow me sol",
+   "tag": "typo",
+   "pass": true,
+   "got": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "cmoe here",
+   "tag": "typo",
+   "pass": true,
+   "got": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 916
+  },
+  {
+   "text": "come hre",
+   "tag": "typo",
+   "pass": true,
+   "got": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "stpo",
+   "tag": "typo",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "eaat something",
+   "tag": "typo",
+   "pass": true,
+   "got": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 1004
+  },
+  {
+   "text": "fllow me plz",
+   "tag": "typo",
+   "pass": true,
+   "got": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "ur hungry go eta",
+   "tag": "typo",
+   "pass": true,
+   "got": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 1258
+  },
+  {
+   "text": "sotp following me",
+   "tag": "typo",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "STAHP",
+   "tag": "typo",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 1145
+  },
+  {
+   "text": "wats ur hp",
+   "tag": "typo",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "health"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "health"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 871
+  },
+  {
+   "text": "wher r u",
+   "tag": "typo",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "position"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "position"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 909
+  },
+  {
+   "text": "comee to me",
+   "tag": "typo",
+   "pass": true,
+   "got": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 799
+  },
+  {
+   "text": "follo me pls",
+   "tag": "typo",
+   "pass": true,
+   "got": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "fast",
+   "ms": 1
+  },
+  {
+   "text": "whats in ur invntory",
+   "tag": "typo",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "inventory"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "inventory"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 984
+  },
+  {
+   "text": "go to 100 64 -200",
+   "tag": "coords",
+   "pass": true,
+   "got": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 100,
+      "y": 64,
+      "z": -200
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 100,
+      "y": 64,
+      "z": -200
+     }
+    }
+   ],
+   "source": "fast",
+   "ms": 1
+  },
+  {
+   "text": "head to 250, 70, 30",
+   "tag": "coords",
+   "pass": true,
+   "got": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 250,
+      "y": 70,
+      "z": 30
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 250,
+      "y": 70,
+      "z": 30
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 884
+  },
+  {
+   "text": "meet me at x: -45 z: 812",
+   "tag": "coords",
+   "pass": true,
+   "got": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": -45,
+      "y": null,
+      "z": 812
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": -45,
+      "y": null,
+      "z": 812
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 907
+  },
+  {
+   "text": "walk to -1200 -340",
+   "tag": "coords",
+   "pass": true,
+   "got": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": -1200,
+      "y": null,
+      "z": -340
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": -1200,
+      "y": null,
+      "z": -340
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1177
+  },
+  {
+   "text": "can you go to 12 80 -7 please",
+   "tag": "coords",
+   "pass": true,
+   "got": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 12,
+      "y": 80,
+      "z": -7
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 12,
+      "y": 80,
+      "z": -7
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 919
+  },
+  {
+   "text": "goto 0 0",
+   "tag": "coords",
+   "pass": true,
+   "got": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 0,
+      "y": null,
+      "z": 0
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 0,
+      "y": null,
+      "z": 0
+     }
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "run over to 55,-30",
+   "tag": "coords",
+   "pass": true,
+   "got": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 55,
+      "y": null,
+      "z": -30
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 55,
+      "y": null,
+      "z": -30
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 895
+  },
+  {
+   "text": "the village is at 300 68 -90 go there",
+   "tag": "coords",
+   "pass": true,
+   "got": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 300,
+      "y": 68,
+      "z": -90
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 300,
+      "y": 68,
+      "z": -90
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1156
+  },
+  {
+   "text": "go 64 72 1024",
+   "tag": "coords",
+   "pass": true,
+   "got": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 64,
+      "y": 72,
+      "z": 1024
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 64,
+      "y": 72,
+      "z": 1024
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1030
+  },
+  {
+   "text": "coords -88 63 145 go",
+   "tag": "coords",
+   "pass": true,
+   "got": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": -88,
+      "y": 63,
+      "z": 145
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": -88,
+      "y": 63,
+      "z": 145
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1144
+  },
+  {
+   "text": "head over to x=500 y=65 z=-500",
+   "tag": "coords",
+   "pass": true,
+   "got": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 500,
+      "y": 65,
+      "z": -500
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 500,
+      "y": 65,
+      "z": -500
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 838
+  },
+  {
+   "text": "go to x 20 z 40",
+   "tag": "coords",
+   "pass": true,
+   "got": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 20,
+      "y": null,
+      "z": 40
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 20,
+      "y": null,
+      "z": 40
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 931
+  },
+  {
+   "text": "follow ben",
+   "tag": "player",
+   "pass": true,
+   "got": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "go to ben",
+   "tag": "player",
+   "pass": true,
+   "got": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1155
+  },
+  {
+   "text": "go stand next to Ben",
+   "tag": "player",
+   "pass": true,
+   "got": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 799
+  },
+  {
+   "text": "ben follow me",
+   "tag": "player",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "ignored",
+   "ms": 0
+  },
+  {
+   "text": "stick with ben for a while",
+   "tag": "player",
+   "pass": true,
+   "got": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 940
+  },
+  {
+   "text": "go find ben",
+   "tag": "player",
+   "pass": true,
+   "got": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1165
+  },
+  {
+   "text": "ben come here",
+   "tag": "player",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "ignored",
+   "ms": 0
+  },
+  {
+   "text": "keep an eye on ben, follow him around",
+   "tag": "player",
+   "pass": true,
+   "got": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 983
+  },
+  {
+   "text": "where are you",
+   "tag": "report",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "position"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "position"
+     }
+    }
+   ],
+   "source": "fast",
+   "ms": 0
+  },
+  {
+   "text": "hows your health",
+   "tag": "report",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "health"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "health"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 788
+  },
+  {
+   "text": "what u got on you",
+   "tag": "report",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "inventory"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "inventory"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1270
+  },
+  {
+   "text": "what are you doing",
+   "tag": "report",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "task"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "task"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 937
+  },
+  {
+   "text": "coords?",
+   "tag": "report",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "position"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "position"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 919
+  },
+  {
+   "text": "hp?",
+   "tag": "report",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "health"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "health"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 919
+  },
+  {
+   "text": "what are you up to rn",
+   "tag": "report",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "task"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "task"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1156
+  },
+  {
+   "text": "send me your coords",
+   "tag": "report",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "position"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "position"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 850
+  },
+  {
+   "text": "show me what you're carrying",
+   "tag": "report",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "inventory"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "inventory"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 813
+  },
+  {
+   "text": "how many hearts you have left",
+   "tag": "report",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "health"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "health"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 775
+  },
+  {
+   "text": "where you at",
+   "tag": "report",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "position"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "position"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 830
+  },
+  {
+   "text": "whats your current task",
+   "tag": "report",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "task"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "task"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 700
+  },
+  {
+   "text": "be my bodyguard",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 904
+  },
+  {
+   "text": "protect me",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 843
+  },
+  {
+   "text": "go do your own thing",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "independent"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "independent"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1018
+  },
+  {
+   "text": "youre on your own now, do whatever you want",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "independent"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "independent"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1228
+  },
+  {
+   "text": "lets compete, you're my rival now",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "rival"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "rival"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 801
+  },
+  {
+   "text": "ok back to normal, just hang out with me",
+   "tag": "role",
+   "pass": false,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "companion"
+     }
+    },
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "companion"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1554
+  },
+  {
+   "text": "watch my back while i mine",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1151
+  },
+  {
+   "text": "go off and play by yourself for a while",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "independent"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "independent"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 972
+  },
+  {
+   "text": "just keep me company",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "companion"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "companion"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 788
+  },
+  {
+   "text": "guard me pls",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 876
+  },
+  {
+   "text": "eat then come to me",
+   "tag": "multi",
+   "pass": true,
+   "got": [
+    {
+     "tool": "eat",
+     "args": {}
+    },
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "eat",
+     "args": {}
+    },
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1026
+  },
+  {
+   "text": "stop and eat",
+   "tag": "multi",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    },
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    },
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 1227
+  },
+  {
+   "text": "go to 40 64 80 and then come back to me",
+   "tag": "multi",
+   "pass": true,
+   "got": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 40,
+      "y": 64,
+      "z": 80
+     }
+    },
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": 40,
+      "y": 64,
+      "z": 80
+     }
+    },
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1536
+  },
+  {
+   "text": "eat something and tell me your health",
+   "tag": "multi",
+   "pass": true,
+   "got": [
+    {
+     "tool": "eat",
+     "args": {}
+    },
+    {
+     "tool": "report",
+     "args": {
+      "what": "health"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "eat",
+     "args": {}
+    },
+    {
+     "tool": "report",
+     "args": {
+      "what": "health"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1230
+  },
+  {
+   "text": "where are you and what are you doing",
+   "tag": "multi",
+   "pass": false,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "position"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "position"
+     }
+    },
+    {
+     "tool": "report",
+     "args": {
+      "what": "task"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 902
+  },
+  {
+   "text": "stop following me and be independent",
+   "tag": "multi",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    },
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "independent"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    },
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "independent"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1080
+  },
+  {
+   "text": "go to ben then follow me",
+   "tag": "multi",
+   "pass": true,
+   "got": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ben"
+     }
+    },
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ben"
+     }
+    },
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1353
+  },
+  {
+   "text": "be my bodyguard and follow me",
+   "tag": "multi",
+   "pass": false,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    },
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1168
+  },
+  {
+   "text": "check ur inventory and hp",
+   "tag": "multi",
+   "pass": true,
+   "got": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "inventory"
+     }
+    },
+    {
+     "tool": "report",
+     "args": {
+      "what": "health"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "report",
+     "args": {
+      "what": "inventory"
+     }
+    },
+    {
+     "tool": "report",
+     "args": {
+      "what": "health"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1027
+  },
+  {
+   "text": "head to -300 70 150, then eat",
+   "tag": "multi",
+   "pass": true,
+   "got": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": -300,
+      "y": 70,
+      "z": 150
+     }
+    },
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "expect": [
+    {
+     "tool": "goto",
+     "args": {
+      "x": -300,
+      "y": 70,
+      "z": 150
+     }
+    },
+    {
+     "tool": "eat",
+     "args": {}
+    }
+   ],
+   "source": "model",
+   "ms": 1228
+  },
+  {
+   "text": "eat first then follow ben",
+   "tag": "multi",
+   "pass": true,
+   "got": [
+    {
+     "tool": "eat",
+     "args": {}
+    },
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "eat",
+     "args": {}
+    },
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 933
+  },
+  {
+   "text": "stop, eat, then come here",
+   "tag": "multi",
+   "pass": true,
+   "got": [
+    {
+     "tool": "stop",
+     "args": {}
+    },
+    {
+     "tool": "eat",
+     "args": {}
+    },
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "stop",
+     "args": {}
+    },
+    {
+     "tool": "eat",
+     "args": {}
+    },
+    {
+     "tool": "come",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1348
+  },
+  {
+   "text": "hi sol",
+   "tag": "none",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "model",
+   "ms": 769
+  },
+  {
+   "text": "thanks!",
+   "tag": "none",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "model",
+   "ms": 737
+  },
+  {
+   "text": "lol",
+   "tag": "none",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "model",
+   "ms": 698
+  },
+  {
+   "text": "gg",
+   "tag": "none",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "model",
+   "ms": 634
+  },
+  {
+   "text": "mine some iron for me",
+   "tag": "get",
+   "pass": true,
+   "got": [
+    {
+     "tool": "get",
+     "args": {
+      "item": "raw_iron",
+      "count": 8
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "get",
+     "args": {
+      "item": "raw_iron",
+      "count": 8
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1335
+  },
+  {
+   "text": "can you build a house next to mine",
+   "tag": "none",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "model",
+   "ms": 1541
+  },
+  {
+   "text": "craft me a pickaxe",
+   "tag": "get",
+   "pass": true,
+   "got": [
+    {
+     "tool": "get",
+     "args": {
+      "item": "wooden_pickaxe",
+      "count": 1
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "get",
+     "args": {
+      "item": "wooden_pickaxe",
+      "count": 1
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1214
+  },
+  {
+   "text": "give me some food",
+   "tag": "none",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "model",
+   "ms": 1660
+  },
+  {
+   "text": "kill that zombie",
+   "tag": "none",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "model",
+   "ms": 1523
+  },
+  {
+   "text": "nice job",
+   "tag": "none",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "model",
+   "ms": 713
+  },
+  {
+   "text": "its getting dark",
+   "tag": "none",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "model",
+   "ms": 837
+  },
+  {
+   "text": "what do you think of my house",
+   "tag": "none",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "model",
+   "ms": 1212
+  },
+  {
+   "text": "brb dinner",
+   "tag": "none",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "model",
+   "ms": 749
+  },
+  {
+   "text": "i found diamonds!!",
+   "tag": "none",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "model",
+   "ms": 778
+  },
+  {
+   "text": "ben where are you",
+   "tag": "none",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "model",
+   "ms": 1204
+  },
+  {
+   "text": "gn everyone",
+   "tag": "none",
+   "pass": true,
+   "got": [],
+   "expect": [],
+   "source": "model",
+   "ms": 650
+  }
+ ]
+}

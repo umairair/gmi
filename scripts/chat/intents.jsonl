@@ -106,9 +106,9 @@
 {"text": "thanks!", "expect": [], "tag": "none"}
 {"text": "lol", "expect": [], "tag": "none"}
 {"text": "gg", "expect": [], "tag": "none"}
-{"text": "mine some iron for me", "expect": [], "tag": "none"}
+{"text": "mine some iron for me", "expect": [{"tool": "get", "args": {"item": "raw_iron", "count": 8}}], "tag": "get"}
 {"text": "can you build a house next to mine", "expect": [], "tag": "none"}
-{"text": "craft me a pickaxe", "expect": [], "tag": "none"}
+{"text": "craft me a pickaxe", "expect": [{"tool": "get", "args": {"item": "wooden_pickaxe", "count": 1}}], "tag": "get"}
 {"text": "give me some food", "expect": [], "tag": "none"}
 {"text": "kill that zombie", "expect": [], "tag": "none"}
 {"text": "nice job", "expect": [], "tag": "none"}

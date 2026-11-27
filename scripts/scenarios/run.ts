@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -22,6 +22,8 @@ import { TaskRuntime, type RespawnEvent } from '../../adapter/src/tasks/runtime.
 import { respawnLine } from '../../adapter/src/agent.ts';
 import type { TaskEvent } from '../../adapter/src/tasks/arbiter.ts';
 import { SLOT as COMBAT_SLOT, type AttackLog } from '../../adapter/src/tasks/combat.ts';
+import type { WorkLog } from '../../adapter/src/tasks/gather.ts';
+import { countOf } from '../../adapter/src/tasks/acquire.ts';
 import { ARENAS, buildArena, ensureArenas, world, type Arena } from '../movement/arenas.ts';
 import { assertServerFree } from '../harness-guard.ts';
 import { DEFAULT_STYLE, STYLES, type StyleName } from '../../adapter/src/playstyle.ts';
@@ -48,11 +50,13 @@ interface Ctx {
   /** melee hits the agent sent, hits players took from the agent, explosions seen, agent deaths (reset per run) */
   /** locomotion mode/plan/failure events (for diagnosis) */
   loco_: Array<{ at: number; ev: string; data: unknown }>;
+  /** blocks mined, items crafted, blocks placed by the gather skill */
+  work: Array<WorkLog & { at: number }>;
   attacks: Array<AttackLog & { at: number }>; friendlyHits: Array<{ at: number; victim: string }>; explosions: number[]; deaths: number[];
 }
 interface Outcome { pass: boolean; reason: string; extra?: Record<string, unknown> }
 interface Running { done: () => boolean; evaluate: (s: TickSample[]) => Outcome; onTick?: () => void; cleanup?: () => void }
-interface Scenario { name: string; arena: string; timeoutS: number; /** damage is part of the scenario (fights): pass doesn't require 0 hp lost */ allowDamage?: boolean; setup: (c: Ctx, a: Arena) => Promise<void>; run: (c: Ctx, a: Arena) => Promise<Running> }
+interface Scenario { name: string; arena: string; timeoutS: number; /** the run consumes the arena (mining): rebuild it first */ rebuild?: boolean; /** damage is part of the scenario (fights): pass doesn't require 0 hp lost */ allowDamage?: boolean; setup: (c: Ctx, a: Arena) => Promise<void>; run: (c: Ctx, a: Arena) => Promise<Running> }
 
 const v = (a: Arena, p: [number, number, number]) => new Vec3(...world(a, p[0] + 0.5, p[1], p[2] + 0.5));
 
@@ -525,7 +529,67 @@ function guardScenario(role: 'bodyguard' | 'companion'): Scenario {
   };
 }
 
+/**
+ * Gathering from an empty inventory in the grove (S3, A6): submit a `have` goal and let the
+ * planner and gather skill do the rest. Pass: the goal is met in time, every block broken was one
+ * the plan needed (no stray digging), and nothing it mined was out of its sight when it chose it
+ * (the skill only targets blocks in line of sight; the buried ore stays untouched).
+ */
+function gatherScenario(name: string, item: string, n: number, timeoutS: number, opts: { hunger?: boolean } = {}): Scenario {
+  const allowed = item === 'cobblestone' || item === 'stone_pickaxe' ? /_log$|^stone$/ : /_log$/;
+  return {
+    name, arena: 'grove', timeoutS, rebuild: true,
+    async setup(c, a) {
+      await place(c, c.agent, v(a, a.start), v(a, [12, 1, 16]));
+      await setInventory(c, opts.hunger ? [['bread', 4]] : []);
+    },
+    async run(c, a) {
+      const task = c.rt.arbiter.submit({ kind: 'have', item, count: n }, { slot: 'directive' })!;
+      let drained = false, draining = false;
+      const onTick = () => {
+        // hunger strikes once, after the first block is mined: eat, then carry on gathering
+        if (opts.hunger && !drained && !draining && c.work.some((w) => w.kind === 'mined')) {
+          draining = true;
+          void drainFood(c, 6).catch((e) => console.log(`drain: ${(e as Error).message}`)).finally(() => { draining = false; drained = true; });
+        }
+      };
+      const ended = () => c.events.find((e) => e.ev.task.id === task.id && ['done', 'failed', 'cancelled'].includes(e.ev.type));
+      return {
+        onTick,
+        done: () => Boolean(ended()) && !draining,
+        evaluate: () => {
+          const end = ended();
+          const mined = c.work.filter((w) => w.kind === 'mined') as Array<Extract<WorkLog, { kind: 'mined' }> & { at: number }>;
+          // picking up a table it put down itself is tidy, not stray
+          const ours = new Set(c.work.filter((w) => w.kind === 'placed').map((w) => (w as { pos: number[] }).pos.join(',')));
+          const stray = mined.filter((w) => !allowed.test(w.block) && !ours.has(w.pos.join(','))).map((w) => w.block);
+          const [bx, by, bz] = world(a, 40, 2, 16);
+          const buriedTouched = mined.filter((w) => w.pos[0] >= bx && w.pos[0] <= bx + 1 && w.pos[1] >= by && w.pos[1] <= by + 1 && w.pos[2] >= bz && w.pos[2] <= bz + 2).length;
+          const inv: Record<string, number> = {};
+          for (const it of c.agent.inventory.items()) inv[it.name] = (inv[it.name] ?? 0) + it.count;
+          const meals = c.events.filter((e) => e.ev.task.slot === 'reflex:eat' && e.ev.type === 'done').length;
+          const resumed = c.events.some((e) => e.ev.task.id === task.id && e.ev.type === 'resumed');
+          const have = countOf(inv, item);
+          return {
+            pass: end?.ev.type === 'done' && have >= n && stray.length === 0 && buriedTouched === 0 && (!opts.hunger || (meals >= 1 && resumed)),
+            reason: end ? `${end.ev.type}:${end.ev.task.reason ?? ''}` : 'not_ended',
+            extra: {
+              have, doneTick: end?.tick ?? null, mined: mined.length, stray, buriedTouched,
+              crafted: c.work.filter((w) => w.kind === 'crafted').map((w) => (w as { item: string }).item),
+              placed: c.work.filter((w) => w.kind === 'placed').length, meals, resumed, inv,
+            },
+          };
+        },
+      };
+    },
+  };
+}
+
 const SCENARIOS: Scenario[] = [
+  gatherScenario('gather_logs', 'log', 8, 90),
+  gatherScenario('craft_pickaxe', 'wooden_pickaxe', 1, 120),
+  gatherScenario('gather_hungry', 'log', 6, 120, { hunger: true }),
+  gatherScenario('stone_pickaxe', 'stone_pickaxe', 1, 180),
   guardScenario('bodyguard'),
   guardScenario('companion'),
   NIGHT_FOLLOW,
@@ -851,6 +915,7 @@ function takeLock() {
 async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
   const a = ARENAS[sc.arena]!;
   c.rt.stop('reset', false);
+  if (sc.rebuild) await buildArena(c.cmd, a);
   await clearMobs(c, a);
   for (const s of ['time set 6000', `gamemode survival ${c.tester.username}`, `effect clear ${c.tester.username}`, `clear ${c.agent.username}`]) await c.cmd(s);
   await c.cmd(`effect clear ${c.agent.username}`);
@@ -858,7 +923,7 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
   await c.cmd(`effect give ${c.agent.username} minecraft:instant_health 1 5 true`);
   await sc.setup(c, a);
   c.events.length = 0;
-  c.loco_.length = 0; c.attacks.length = 0; c.friendlyHits.length = 0; c.explosions.length = 0; c.deaths.length = 0;
+  c.loco_.length = 0; c.work.length = 0; c.attacks.length = 0; c.friendlyHits.length = 0; c.explosions.length = 0; c.deaths.length = 0;
   c.resetTick(); // episode ticks line up with per-run tick arrays
   const rec = startRecording(c.agent);
   const hp0 = c.agent.health;
@@ -884,7 +949,7 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
     scenario: sc.name, rep, pass: !timedOut && outcome.pass && (sc.allowDamage || hpLoss === 0), reason: timedOut ? 'timeout' : outcome.reason, ...outcome.extra,
     hpLoss, timeS: +(recording.samples.length / 20).toFixed(2), tickIntervalP95Ms: +recording.tickIntervalMs.p95.toFixed(1),
   };
-  writeFileSync(`${outDir}/${sc.name}-${rep}.json`, JSON.stringify({ result, events: c.events, loco: c.loco_, attacks: c.attacks, friendlyHits: c.friendlyHits, explosions: c.explosions, deaths: c.deaths, samples: recording.samples }));
+  writeFileSync(`${outDir}/${sc.name}-${rep}.json`, JSON.stringify({ result, events: c.events, work: c.work, loco: c.loco_, attacks: c.attacks, friendlyHits: c.friendlyHits, explosions: c.explosions, deaths: c.deaths, samples: recording.samples }));
   return result;
 }
 
@@ -921,7 +986,8 @@ async function main() {
   agent.on('physicsTick', () => { tickNo++; });
   const events: Ctx['events'] = [];
   rt.arbiter.on('task', (ev: TaskEvent) => events.push({ tick: tickNo, ev }));
-  const ctx: Ctx = { agent, tester, loco, rt, cmd, events, tick: () => tickNo, resetTick: () => { tickNo = 0; }, loco_: [], attacks: [], friendlyHits: [], explosions: [], deaths: [] };
+  const ctx: Ctx = { agent, tester, loco, rt, cmd, events, tick: () => tickNo, resetTick: () => { tickNo = 0; }, loco_: [], work: [], attacks: [], friendlyHits: [], explosions: [], deaths: [] };
+  rt.on('work', (w: WorkLog) => ctx.work.push({ ...w, at: tickNo }));
   rt.on('attack', (x: AttackLog) => ctx.attacks.push({ ...x, at: tickNo }));
   for (const ev of ['mode', 'plan', 'plan_start', 'failed', 'arrived']) loco.on(ev, (data: unknown) => ctx.loco_.push({ at: tickNo, ev, data: ev === 'plan' ? { ...(data as object), path: undefined } : data }));
   // the tester sees its own hits; the agent's view covers any other player (no double count)

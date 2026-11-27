@@ -106,14 +106,14 @@
 {"text": "hey", "expect": [], "tag": "none"}
 {"text": "thanks!", "expect": [], "tag": "none"}
 {"text": "can you build me a castle", "expect": [], "tag": "none"}
-{"text": "get me 10 oak logs", "expect": [], "tag": "none"}
+{"text": "get me 10 oak logs", "expect": [{"tool": "get", "args": {"item": "oak_log", "count": 10}}], "tag": "get"}
 {"text": "give me your sword", "expect": [], "tag": "none"}
 {"text": "i'm going to follow the river", "expect": [], "tag": "none"}
 {"text": "I'll stop by later", "expect": [], "tag": "none"}
 {"text": "the creeper followed me home lol", "expect": [], "tag": "none"}
 {"text": "come on, really?", "expect": [], "tag": "none"}
 {"text": "are you a bot?", "expect": [], "tag": "none"}
-{"text": "mine some diamonds", "expect": [], "tag": "none"}
+{"text": "mine some diamonds", "expect": [{"tool": "get", "args": {"item": "diamond", "count": 8}}], "tag": "get"}
 {"text": "kill that zombie", "expect": [], "tag": "none"}
 {"text": "don't follow me", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
 {"text": "switch to expert mode", "expect": [{"tool": "set_mode", "args": {"mode": "expert"}}], "tag": "mode"}

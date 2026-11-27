@@ -259,7 +259,31 @@ function underground(): Omit<Arena, 'origin'> {
   UNDERGROUND_LANES.cave.goal = [56, cols.at(-1)!.h, 33];
 }
 
-const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool, cliff, underground];
+/**
+ * Gathering (slice S3): oak and birch trees on one side, a stone mound on the other with coal and
+ * iron ore showing on its surface and more buried inside (unseen: a no-x-ray check). Rebuilt
+ * before each gathering run, since the run consumes it.
+ */
+function grove(): Omit<Arena, 'origin'> {
+  const L = 56, W = 32;
+  const ops = frame(L, W);
+  ops.push([0, -3, 0, L - 1, -1, W - 1, 'dirt']); // something under the grass to dig into
+  const trees: Array<[number, number, number, string]> = [
+    [10, 6, 5, 'oak'], [14, 11, 4, 'oak'], [9, 17, 6, 'birch'], [15, 22, 5, 'oak'], [10, 27, 4, 'birch'], [19, 15, 6, 'oak'], [20, 6, 5, 'birch'], [21, 26, 4, 'oak'],
+  ];
+  for (const [x, z, h, kind] of trees) {
+    ops.push([x - 2, h - 1, z - 2, x + 2, h, z + 2, `${kind}_leaves[persistent=true]`]);
+    ops.push([x - 1, h + 1, z - 1, x + 1, h + 1, z + 1, `${kind}_leaves[persistent=true]`]);
+    ops.push([x, 1, z, x, h, z, `${kind}_log`]);
+  }
+  // stone mound: 12 x 16, 4 high, stepped edges
+  ops.push([34, 1, 8, 47, 1, 25, 'stone'], [35, 2, 9, 46, 2, 24, 'stone'], [36, 3, 10, 45, 3, 23, 'stone'], [37, 4, 11, 44, 4, 22, 'stone']);
+  ops.push([39, 4, 13, 40, 4, 14, 'coal_ore'], [42, 3, 23, 43, 3, 23, 'coal_ore'], [34, 1, 16, 34, 1, 17, 'iron_ore'], [44, 4, 20, 44, 4, 20, 'iron_ore']);
+  ops.push([40, 2, 16, 41, 3, 18, 'iron_ore']); // buried: only mining in finds it
+  return { name: 'grove', size: { x: L, z: W }, ops, start: [4, 1, 16], goal: [30, 1, 16], note: 'oak and birch trees, a stone mound with surface and buried coal/iron: gathering, crafting, mining' };
+}
+
+const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool, cliff, underground, grove];
 
 export const ARENAS: Record<string, Arena> = Object.fromEntries(
   DEFS.map((f, i) => {

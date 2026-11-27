@@ -1,5 +1,5 @@
 /**
- * Skills for slice S1: bounded executors for goals, on top of the locomotion controller (which
+ * Skills: bounded executors for goals, on top of the locomotion controller (which
  * stays the only writer of movement keys and camera) and mineflayer's item use.
  */
 import type { Bot } from 'mineflayer';
@@ -10,6 +10,7 @@ import type { Channel, Skill, SkillCtl, SkillFactory, TaskRecord } from './arbit
 import type { WorldView } from './goals.ts';
 import { CombatSkill, type AttackLog, type CombatMover } from './combat.ts';
 import type { PlayStyle } from '../playstyle.ts';
+import { GatherSkill, inventory, type WorkLog, type WorkMover } from './gather.ts';
 
 export type Mover = Locomotion | BaselineLocomotion;
 
@@ -100,6 +101,8 @@ export interface SkillDeps {
   onAttack?: (a: AttackLog) => void;
   /** the agent's current play style (read at each swing, so a change applies mid-fight) */
   style?: () => PlayStyle;
+  /** blocks mined, items crafted, blocks placed (logs and scenario checks) */
+  onWork?: (w: WorkLog) => void;
 }
 
 export function makeSkillFactory(bot: Bot, loco: Mover, deps: SkillDeps = { isDead: () => false }): SkillFactory {
@@ -125,7 +128,7 @@ export function makeSkillFactory(bot: Bot, loco: Mover, deps: SkillDeps = { isDe
       case 'fed':
         return new EatSkill(bot, loco, g.atLeast);
       case 'have':
-        return null; // gathering arrives in S3
+        return new GatherSkill(bot, loco as unknown as WorkMover, g.item, g.count, deps.onWork);
       case 'sequence':
         return null; // the arbiter runs its steps as child tasks; it never asks for a skill
       case 'defeat':
@@ -136,8 +139,7 @@ export function makeSkillFactory(bot: Bot, loco: Mover, deps: SkillDeps = { isDe
 }
 
 export function worldView(bot: Bot, agentId: string, isDead: (id: number) => boolean = () => false): WorldView {
-  const inv: Record<string, number> = {};
-  for (const it of bot.inventory?.items() ?? []) inv[it.name] = (inv[it.name] ?? 0) + it.count;
+  const inv = inventory(bot);
   const p = bot.entity?.position;
   return {
     agentId,

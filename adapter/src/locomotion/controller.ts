@@ -102,6 +102,8 @@ export class Locomotion extends EventEmitter {
   private pace: Pace = 'sprintJump';
   private paceHoldUntil = 0;
   private attention: Entity | null = null;
+  /** a point to look at while standing (a block being mined or a table being used); beats `attention` */
+  private lookPoint: Vec3 | null = null;
   private failCount = 0;
   private bestGoalDist = Infinity; // closest we've got to the goal across partial plans
   private partialStalls = 0;
@@ -226,6 +228,9 @@ export class Locomotion extends EventEmitter {
     this.attention = entity;
     if (flick && entity) this.cam.flick = 10;
   }
+
+  /** Look at a point while not travelling (the block we are mining, the table we use); null to release. */
+  lookAt(point: Vec3 | null): void { this.lookPoint = point ? point.clone() : null; }
 
   /** Alert (a fight is on): the camera turns with the faster threat profile until cleared. */
   setAlert(on: boolean): void { this.cam.alert = on; }
@@ -1513,6 +1518,15 @@ export class Locomotion extends EventEmitter {
   }
 
   private idleLook(): void {
+    const lp = this.lookPoint;
+    if (lp) {
+      const me = this.bot.entity.position;
+      const body = this.sim.body();
+      applyCoast(body, this.cam, yawTo(me.x, me.z, lp.x, lp.z));
+      this.bot.entity.yaw = body.yaw;
+      this.applyPitch(pitchTo(lp.x - me.x, lp.y - (me.y + STAND_EYE), lp.z - me.z));
+      return;
+    }
     const a = this.attention;
     if (!a || !this.bot.entities[a.id]) return;
     const me = this.bot.entity.position;

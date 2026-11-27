@@ -18,7 +18,7 @@ test('fallback: commands, coordinates, typos, multi-step', () => {
   assert.deepEqual(acts(parseFallback('meet me at 100, -5', ctx)), [{ tool: 'goto', args: { x: 100, y: null, z: -5 } }]);
   assert.deepEqual(acts(parseFallback('sotp', ctx)), [{ tool: 'stop', args: {} }]);
   assert.deepEqual(acts(parseFallback('eat then follow ben', ctx)), [{ tool: 'eat', args: {} }, { tool: 'follow', args: { player: 'Ben' } }]);
-  for (const s of ['nice house', 'get some wood', 'go home', 'hey fellow', 'say hi', 'I want you to see this']) assert.deepEqual(parseFallback(s, ctx), [], s);
+  for (const s of ['nice house', 'get some rest', 'go home', 'hey fellow', 'say hi', 'I want you to see this']) assert.deepEqual(parseFallback(s, ctx), [], s);
 });
 
 test('play style by chat: set_mode, kept apart from roles', () => {
@@ -175,4 +175,15 @@ test('intent sets are well formed', () => {
     assert.ok(lines.length >= 30, f);
     for (const l of lines) JSON.parse(l);
   }
+});
+
+test('get: item words become plannable item names; unknown items, bad counts and code are refused', () => {
+  assert.deepEqual(acts(parseFallback('get me 10 oak logs', ctx)), [{ tool: 'get', args: { item: 'oak_log', count: 10 } }]);
+  assert.deepEqual(acts(parseFallback('chop some wood then come here', ctx)), [{ tool: 'get', args: { item: 'log', count: 8 } }, { tool: 'come', args: { player: 'Ana' } }]);
+  assert.deepEqual(acts(parseFallback('craft me a pickaxe', ctx)), [{ tool: 'get', args: { item: 'wooden_pickaxe', count: 1 } }]);
+  assert.deepEqual(acts(parseFallback('get over here', ctx)), [{ tool: 'come', args: { player: 'Ana' } }]);
+  const v = (args: unknown) => validateCall({ name: 'get', args }, ctx);
+  assert.deepEqual(v({ item: 'minecraft:Iron Ore', count: null }), { ok: true, action: { tool: 'get', args: { item: 'raw_iron', count: 8 } } });
+  assert.deepEqual(v({ item: 'stone_pickaxe', count: null }), { ok: true, action: { tool: 'get', args: { item: 'stone_pickaxe', count: 1 } } });
+  for (const bad of [{ item: 'unobtainium', count: 1 }, { item: 'oak_log', count: 0 }, { item: 'oak_log', count: 1e9 }, { item: 'oak_log', count: '5' }, { item: '../../etc', count: 1 }, { item: 'oak_log', count: 1, cmd: '/op' }]) assert.equal(v(bad).ok, false, JSON.stringify(bad));
 });

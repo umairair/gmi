@@ -6,7 +6,7 @@
  * Handles paraphrases, common typos (one edit from a command word), coordinates (bare, comma or
  * x/y/z labelled) and multi-step lines split on "then" / "and" / commas.
  */
-import type { ToolCall, ToolContext } from './tools.ts';
+import { canonicalItem, type ToolCall, type ToolContext } from './tools.ts';
 
 const TYPOS: Record<string, string> = { cmon: 'come', com: 'come', cmere: 'come here', "c'mere": 'come here', hre: 'here', herre: 'here', ur: 'you are', u: 'you', r: 'are', pls: '', plz: '', please: '', followme: 'follow me' };
 /** Command words corrected when a word is one typo away. Short words like "come" aren't: "some" and "home" are one edit from it. */
@@ -84,6 +84,11 @@ function parseClause(c: string, ctx: ToolContext, lastPlayer: string | null, pre
   if (/\b(inventory|what (do )?you (have|got)|what items|on you)\b/.test(c)) return { name: 'report', args: { what: 'inventory' } };
   if (/\b(what (are )?you (doing|up to)|wyd|busy)\b/.test(c)) return { name: 'report', args: { what: 'task' } };
 
+  const get = c.match(/\b(?:get|gather|grab|collect|chop|cut|mine|dig|craft|make|bring)(?: (?:me|us))?(?: (some|a|an|\d+))?(?: more)? ([a-z_ ]+?)(?: (?:for|to) (?:me|us))?(?: please| pls)?$/);
+  if (get && !/\bget (over|here)\b/.test(c)) {
+    const item = (ctx.item ?? canonicalItem)(get[2]!);
+    if (item) return { name: 'get', args: { item, count: get[1] && /\d/.test(get[1]) ? Number(get[1]) : get[1] === 'a' || get[1] === 'an' ? 1 : null } };
+  }
   if (/\b(eat|snack|food|hungry)\b/.test(c)) return { name: 'eat' };
   if (/\b(follow|following|stick with|keep up|tag along|walk with|come with|stay (with|close|near))\b/.test(c) || /^(on me|let's go|lets go)$/.test(c)) return { name: 'follow', args: { player: who } };
   if (/\bcome on\b/.test(c) && !/\bcome on (here|over)\b/.test(c)) return null; // interjection
