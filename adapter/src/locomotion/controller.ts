@@ -25,7 +25,7 @@ export type Pace = 'walk' | 'sprint' | 'sprintJump';
 export type LocoState = 'idle' | 'moving' | 'holding' | 'arrived' | 'failed';
 
 export interface GoToOptions { range?: number; /** stop facing this entity */ face?: Entity | null; /** only x/z matter ("go to 100 200") */ xz?: boolean }
-export interface FollowOptions { distance?: number }
+export interface FollowOptions { distance?: number; /** step back while facing them when closer than this (default 1.4: personal space; melee keeps a mob at arm's length) */ backoff?: number }
 
 interface Intent {
   kind: 'goto' | 'follow';
@@ -34,6 +34,7 @@ interface Intent {
   range: number;
   face: Entity | null;
   xz?: boolean;
+  backoff?: number;
 }
 
 interface Plan {
@@ -202,7 +203,7 @@ export class Locomotion extends EventEmitter {
   }
 
   follow(entity: Entity, opts: FollowOptions = {}): void {
-    this.setIntent({ kind: 'follow', target: entity.position.clone(), entity, range: opts.distance ?? 3, face: entity });
+    this.setIntent({ kind: 'follow', target: entity.position.clone(), entity, range: opts.distance ?? 3, face: entity, backoff: opts.backoff });
   }
 
   stop(): void {
@@ -1475,7 +1476,7 @@ export class Locomotion extends EventEmitter {
     const body = this.sim.body();
     const me = this.bot.entity.position;
     const yaw = yawTo(me.x, me.z, target.position.x, target.position.z);
-    if (d < 1.4) {
+    if (d < (this.intent?.backoff ?? 1.4)) {
       // they walked into our space: step back while keeping them in view
       const away = yawTo(target.position.x, target.position.z, me.x, me.z);
       applyDrive(body, this.cam, { aimX: me.x - Math.sin(away) * 2, aimZ: me.z - Math.cos(away) * 2, sprint: false, jump: 'never', lookYaw: yaw }, this.sim.world, this.bot.food);

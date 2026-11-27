@@ -36,7 +36,7 @@ export class BaselineLocomotion extends EventEmitter {
     const p = entity.position;
     this.bot.pathfinder.setGoal(new goals.GoalNear(p.x, p.y, p.z, Math.round(opts.distance ?? 2)));
   }
-  follow(entity: Entity, opts: { distance?: number } = {}) {
+  follow(entity: Entity, opts: { distance?: number; backoff?: number } = {}) {
     this.state = 'moving';
     this.bot.pathfinder.setGoal(new goals.GoalFollow(entity, opts.distance ?? 3), true);
   }

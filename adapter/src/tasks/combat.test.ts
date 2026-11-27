@@ -1,0 +1,82 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vec3 } from 'vec3';
+import { Arbiter, PRIORITY } from './arbiter.ts';
+import { chooseTarget, reachTo, sweepRisk, SLOT, ThreatReflex, type Threat } from './combat.ts';
+import type { WorldView } from './goals.ts';
+
+const z = (id: number, dist: number, over: Partial<Threat> = {}): Threat => ({ id, name: 'zombie', dist, dy: 0, visible: true, ...over });
+
+test('target choice: nearest visible, keeps the current one unless another is clearly closer', () => {
+  assert.equal(chooseTarget([z(1, 8), z(2, 5)], null, null)?.id, 2);
+  assert.equal(chooseTarget([z(1, 6), z(2, 4)], 1, null)?.id, 1, 'hysteresis: 2 blocks closer is not enough to switch');
+  assert.equal(chooseTarget([z(1, 9), z(2, 4)], 1, null)?.id, 2);
+  assert.equal(chooseTarget([z(1, 14)], null, null), null, 'beyond engage range');
+  assert.equal(chooseTarget([z(1, 14)], 1, null)?.id, 1, 'a current target is kept out to the disengage range');
+  assert.equal(chooseTarget([z(1, 8, { visible: false })], null, null), null, 'occluded and not close');
+  assert.equal(chooseTarget([z(1, 8, { visible: false })], null, 1)?.id, 1, 'it hurt us');
+  assert.equal(chooseTarget([z(1, 14, { name: 'skeleton' })], null, null)?.id, 1, 'ranged mobs engage further out');
+  assert.equal(chooseTarget([z(1, 5), z(2, 4.5, { name: 'creeper' })], 1, null)?.id, 2, 'a close creeper comes first');
+  assert.equal(chooseTarget([z(1, 3)], null, null, new Set([1])), null, 'ignored after a failed fight');
+  assert.equal(chooseTarget([z(1, 3, { dy: 9 })], null, null), null, 'far above or below');
+});
+
+function rig() {
+  const w: WorldView = { agentId: 'a', pos: [0, 0, 0], food: 20, health: 20, inventory: {}, playerPos: () => null, entityPos: (id) => (alive.has(id) ? [3, 0, 0] : null) };
+  const alive = new Set<number>([1, 2]);
+  const arb = new Arbiter('a', () => w, () => ({ channels: ['move', 'look', 'hands'], start() {}, suspend() {}, cancel() {} }));
+  return { arb, alive, reflex: new ThreatReflex(arb) };
+}
+
+test('threat reflex: one fight at a time, flees at low health, holds after stop except self-defence', () => {
+  const { arb, alive, reflex } = rig();
+  const quiet = { health: 20, hurtBy: null, hurtRecently: false };
+  reflex.tick({ ...quiet, threats: [z(1, 6)] });
+  reflex.tick({ ...quiet, threats: [z(1, 6)] });
+  let t = arb.tasks().filter((x) => x.slot === SLOT);
+  assert.equal(t.length, 1);
+  assert.deepEqual(t[0]!.goal, { kind: 'defeat', entityId: 1, mob: 'zombie' });
+  assert.equal(t[0]!.priority, PRIORITY.reflex + 5);
+  // low health: the same mob becomes something to get away from, at safety priority
+  reflex.tick({ ...quiet, health: 5, threats: [z(1, 3)] });
+  t = arb.tasks().filter((x) => x.slot === SLOT);
+  assert.equal(t.length, 1);
+  assert.equal(t[0]!.goal.kind, 'away_from');
+  assert.equal(t[0]!.priority, PRIORITY.safety);
+  // health 8 is not yet recovered (hysteresis): still fleeing
+  reflex.tick({ ...quiet, health: 8, threats: [z(1, 3)] });
+  assert.equal(arb.find((x) => x.slot === SLOT)!.goal.kind, 'away_from');
+  reflex.tick({ ...quiet, health: 12, threats: [z(1, 3)] });
+  assert.equal(arb.find((x) => x.slot === SLOT)!.goal.kind, 'defeat');
+  // the mob walks off: the fight is dropped
+  reflex.tick({ ...quiet, threats: [z(1, 25)] });
+  assert.equal(arb.find((x) => x.slot === SLOT), undefined);
+  // stop: no new fight for the hold, unless it hurts us after the first second
+  arb.stop(); reflex.hold(100);
+  for (let i = 0; i < 25; i++) reflex.tick({ ...quiet, threats: [z(2, 4)] });
+  assert.equal(arb.find((x) => x.slot === SLOT), undefined, 'held after stop');
+  reflex.tick({ health: 20, hurtBy: 2, hurtRecently: true, threats: [z(2, 2)] });
+  assert.equal(arb.find((x) => x.slot === SLOT)?.goal.kind, 'defeat', 'self-defence after 1 s');
+  alive.delete(1);
+});
+
+test('a failed fight is not retried against the same mob straight away', () => {
+  const { arb, reflex } = rig();
+  const quiet = { health: 20, hurtBy: null, hurtRecently: false };
+  reflex.tick({ ...quiet, threats: [z(1, 6)] });
+  arb.tick();
+  const t = arb.find((x) => x.slot === SLOT)!;
+  arb.emit('task', { type: 'failed', task: { ...t, state: 'failed', reason: 'unreachable' } });
+  arb.cancel(t.id);
+  reflex.tick({ ...quiet, threats: [z(1, 6)] });
+  assert.equal(arb.find((x) => x.slot === SLOT), undefined);
+});
+
+test('reach is measured eye to hitbox; sweep risk when a player stands by the target', () => {
+  const ent = (x: number, y: number, z: number) => ({ position: new Vec3(x, y, z), width: 0.6, height: 1.95 }) as never;
+  assert.ok(Math.abs(reachTo(new Vec3(0, 0, 0), ent(3.2, 0, 0)) - 2.9) < 1e-9);
+  assert.ok(reachTo(new Vec3(0, 0, 0), ent(3.5, 0, 0)) > 2.95);
+  assert.equal(sweepRisk({ x: 0, z: 0, width: 0.6 }, [{ x: 1.8, z: 0 }]), true);
+  assert.equal(sweepRisk({ x: 0, z: 0, width: 0.6 }, [{ x: 1.6, z: 1.6 }]), true, 'the sweep zone is a box, corners included');
+  assert.equal(sweepRisk({ x: 0, z: 0, width: 0.6 }, [{ x: 2.5, z: 0 }]), false);
+});

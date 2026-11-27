@@ -8,6 +8,7 @@ import type { Locomotion } from '../locomotion/controller.ts';
 import type { BaselineLocomotion } from '../locomotion/baseline.ts';
 import type { Channel, Skill, SkillCtl, SkillFactory, TaskRecord } from './arbiter.ts';
 import type { WorldView } from './goals.ts';
+import { CombatSkill, type AttackLog, type CombatMover } from './combat.ts';
 
 export type Mover = Locomotion | BaselineLocomotion;
 
@@ -92,7 +93,13 @@ export function bestFood(bot: Bot) {
   return best;
 }
 
-export function makeSkillFactory(bot: Bot, loco: Mover): SkillFactory {
+export interface SkillDeps {
+  /** the server told us this entity died (it lingers ~1 s for the death animation) */
+  isDead: (id: number) => boolean;
+  onAttack?: (a: AttackLog) => void;
+}
+
+export function makeSkillFactory(bot: Bot, loco: Mover, deps: SkillDeps = { isDead: () => false }): SkillFactory {
   return (task: Readonly<TaskRecord>): Skill | null => {
     const g = task.goal;
     switch (g.kind) {
@@ -116,11 +123,14 @@ export function makeSkillFactory(bot: Bot, loco: Mover): SkillFactory {
         return new EatSkill(bot, loco, g.atLeast);
       case 'have':
         return null; // gathering arrives in S3
+      case 'defeat':
+      case 'away_from':
+        return new CombatSkill(bot, loco as unknown as CombatMover, g.entityId, g.kind === 'defeat' ? 'fight' : 'flee', deps.isDead, deps.onAttack);
     }
   };
 }
 
-export function worldView(bot: Bot, agentId: string): WorldView {
+export function worldView(bot: Bot, agentId: string, isDead: (id: number) => boolean = () => false): WorldView {
   const inv: Record<string, number> = {};
   for (const it of bot.inventory?.items() ?? []) inv[it.name] = (inv[it.name] ?? 0) + it.count;
   const p = bot.entity?.position;
@@ -131,5 +141,6 @@ export function worldView(bot: Bot, agentId: string): WorldView {
     health: bot.health ?? 20,
     inventory: inv,
     playerPos: (name) => { const e = bot.players[name]?.entity; return e ? [e.position.x, e.position.y, e.position.z] : null; },
+    entityPos: (id) => { const e = bot.entities[id]; return e && !isDead(id) ? [e.position.x, e.position.y, e.position.z] : null; },
   };
 }

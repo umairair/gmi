@@ -20,7 +20,11 @@ export type GoalSpec =
   /** food level at least this (0-20) */
   | { kind: 'fed'; atLeast: number }
   /** hold at least `count` of an item; a container or a region would make it a shared goal later */
-  | { kind: 'have'; item: string; count: number };
+  | { kind: 'have'; item: string; count: number }
+  /** this mob is no longer a threat to us: dead or gone from what we perceive (`mob` is for logs and replies) */
+  | { kind: 'defeat'; entityId: number; mob: string }
+  /** at least `distance` from this entity (or it is gone): getting clear of a creeper, or of a fight at low health */
+  | { kind: 'away_from'; entityId: number; mob: string; distance: number };
 
 /** What a goal predicate may read: only what this agent legitimately perceives. */
 export interface WorldView {
@@ -32,6 +36,8 @@ export interface WorldView {
   inventory: Record<string, number>;
   /** a player's position if visible to us (an entity the server sent), else null */
   playerPos(name: string): [number, number, number] | null;
+  /** a living entity's position if we perceive it, else null (dead, despawned or out of range) */
+  entityPos(id: number): [number, number, number] | null;
 }
 
 /** true / false, or null when the goal has no completion predicate (maintained goals). */
@@ -49,6 +55,12 @@ export function isComplete(goal: GoalSpec, w: WorldView): boolean | null {
       return w.food >= goal.atLeast;
     case 'have':
       return (w.inventory[goal.item] ?? 0) >= goal.count;
+    case 'defeat':
+      return w.entityPos(goal.entityId) === null;
+    case 'away_from': {
+      const p = w.entityPos(goal.entityId);
+      return p === null || dist(p, w.pos, false) >= goal.distance;
+    }
   }
 }
 
@@ -66,6 +78,8 @@ export function describeGoal(g: GoalSpec): string {
     case 'at': return `go to ${g.pos.join(' ')}`;
     case 'fed': return `eat (food >= ${g.atLeast})`;
     case 'have': return `have ${g.count} ${g.item}`;
+    case 'defeat': return `fight the ${g.mob}`;
+    case 'away_from': return `get away from the ${g.mob}`;
   }
 }
 

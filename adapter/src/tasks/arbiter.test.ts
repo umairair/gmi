@@ -6,7 +6,7 @@ import { EatReflex } from './reflexes.ts';
 
 /** A fake world + skills that record which task holds which control, tick by tick. */
 function rig() {
-  const world: WorldView & { food: number } = { agentId: 'a1', pos: [0, 0, 0], food: 20, health: 20, inventory: { bread: 3 }, playerPos: () => [5, 0, 0] };
+  const world: WorldView & { food: number } = { agentId: 'a1', pos: [0, 0, 0], food: 20, health: 20, inventory: { bread: 3 }, playerPos: () => [5, 0, 0], entityPos: () => null };
   const controls: Record<Channel, string | null> = { move: null, look: null, hands: null };
   const log: string[] = [];
   const ctls = new Map<string, SkillCtl>();
@@ -147,7 +147,7 @@ test('two agents in one process: independent arbiters, ids carry the agent', () 
 });
 
 test('goal predicates and splitting', () => {
-  const w: WorldView = { agentId: 'a', pos: [0, 64, 0], food: 12, health: 20, inventory: { oak_log: 10 }, playerPos: (n) => (n === 'P' ? [2, 64, 0] : null) };
+  const w: WorldView = { agentId: 'a', pos: [0, 64, 0], food: 12, health: 20, inventory: { oak_log: 10 }, playerPos: (n) => (n === 'P' ? [2, 64, 0] : null), entityPos: () => null };
   assert.equal(isComplete({ kind: 'follow', player: 'P', distance: 3 }, w), null);
   assert.equal(isComplete({ kind: 'near_player', player: 'P', distance: 3 }, w), true);
   assert.equal(isComplete({ kind: 'near_player', player: 'Q', distance: 3 }, w), false);
