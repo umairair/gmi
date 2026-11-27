@@ -14,7 +14,7 @@ These are starting points, not a validated competitive audit. Inspect primary so
 | [MinePilot](https://github.com/weidakuang/MinePilot) | Player-like survival skills, navigation, account and server architecture. |
 | [Player Two](https://github.com/alfonza1/minecraft-companion) | Planning, execution, memory and tool interfaces. |
 | [Golem](https://github.com/mab-go/golem) | Character persistence, autonomy and world memory. |
-| [Voyager](https://voyager.minedojo.org/) | Curriculum, skill reuse, feedback and recovery. |
+| [Voyager](https://voyager.minedojo.org/) | Curriculum, skill reuse, feedback and recovery. Reviewed with Mindcraft for A11: `docs/research/skill-libraries.md`. |
 | [OpenAI VPT](https://github.com/openai/Video-Pre-Training) / [STEVE-1](https://github.com/Shalev-Lifshitz/STEVE-1) | Human demonstrations and learned motor policies. |
 | [MineRL](https://minerl.io/) | Human behavior datasets and action representation. |
 | GDMC (Generative Design in Minecraft competition) / GDPC library | Procedural settlement and architecture generation in Minecraft; evaluation criteria for adaptivity and aesthetics (for B10). |

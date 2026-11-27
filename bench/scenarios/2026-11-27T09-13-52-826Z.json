@@ -1,7 +1,7 @@
 {
-  "run": "2026-11-27T08-49-55-218Z",
-  "commit": "86949e5",
-  "dirty": true,
+  "run": "2026-11-27T09-13-52-826Z",
+  "commit": "980e018",
+  "dirty": false,
   "style": "human",
   "mcVersion": "1.21.11",
   "node": "v24.13.0",
@@ -15,7 +15,7 @@
       "testerGot": 6,
       "agentLeft": 4,
       "hpLoss": 0,
-      "timeS": 5.2,
+      "timeS": 7.15,
       "tickIntervalP95Ms": 51.1
     },
     {
@@ -26,8 +26,8 @@
       "testerGot": 6,
       "agentLeft": 4,
       "hpLoss": 0,
-      "timeS": 5.2,
-      "tickIntervalP95Ms": 51.2
+      "timeS": 7.15,
+      "tickIntervalP95Ms": 51.3
     },
     {
       "scenario": "give_items",
@@ -37,8 +37,8 @@
       "testerGot": 6,
       "agentLeft": 4,
       "hpLoss": 0,
-      "timeS": 5.2,
-      "tickIntervalP95Ms": 51
+      "timeS": 7.25,
+      "tickIntervalP95Ms": 51.7
     },
     {
       "scenario": "chest_store",
@@ -49,7 +49,7 @@
       "chest": "3018, 141, 3093 has the following block data: [{count: 12, Slot: 0b, id: \"minecraft:wheat\"}]",
       "hpLoss": 0,
       "timeS": 3.15,
-      "tickIntervalP95Ms": 51.1
+      "tickIntervalP95Ms": 51.6
     },
     {
       "scenario": "chest_store",
@@ -60,7 +60,7 @@
       "chest": "3018, 141, 3093 has the following block data: [{count: 12, Slot: 0b, id: \"minecraft:wheat\"}]",
       "hpLoss": 0,
       "timeS": 3.15,
-      "tickIntervalP95Ms": 51.3
+      "tickIntervalP95Ms": 51.5
     },
     {
       "scenario": "chest_store",
@@ -71,7 +71,7 @@
       "chest": "3018, 141, 3093 has the following block data: [{count: 12, Slot: 0b, id: \"minecraft:wheat\"}]",
       "hpLoss": 0,
       "timeS": 3.15,
-      "tickIntervalP95Ms": 51.2
+      "tickIntervalP95Ms": 51.6
     },
     {
       "scenario": "chest_take",
@@ -82,7 +82,7 @@
       "barrel": "3016, 141, 3086 has the following block data: [{count: 2, Slot: 0b, id: \"minecraft:iron_ingot\"}, {count: 2, Slot: 5b, id: \"minecraft:apple\"}]",
       "hpLoss": 0,
       "timeS": 2.75,
-      "tickIntervalP95Ms": 51.7
+      "tickIntervalP95Ms": 51.6
     },
     {
       "scenario": "chest_take",
@@ -92,8 +92,8 @@
       "got": 3,
       "barrel": "3016, 141, 3086 has the following block data: [{count: 2, Slot: 0b, id: \"minecraft:iron_ingot\"}, {count: 2, Slot: 5b, id: \"minecraft:apple\"}]",
       "hpLoss": 0,
-      "timeS": 2.8,
-      "tickIntervalP95Ms": 51.3
+      "timeS": 2.75,
+      "tickIntervalP95Ms": 51.7
     },
     {
       "scenario": "chest_take",
@@ -117,8 +117,8 @@
       "moved": true,
       "z": 3095.12,
       "hpLoss": 0,
-      "timeS": 6.15,
-      "tickIntervalP95Ms": 51.3
+      "timeS": 6.2,
+      "tickIntervalP95Ms": 51.5
     },
     {
       "scenario": "program_basics",
@@ -129,10 +129,10 @@
       "mined": true,
       "doorOpen": true,
       "moved": true,
-      "z": 3095.12,
+      "z": 3095.27,
       "hpLoss": 0,
-      "timeS": 6.15,
-      "tickIntervalP95Ms": 51.3
+      "timeS": 6.35,
+      "tickIntervalP95Ms": 51.7
     },
     {
       "scenario": "program_basics",
@@ -145,8 +145,8 @@
       "moved": true,
       "z": 3095.12,
       "hpLoss": 0,
-      "timeS": 6.3,
-      "tickIntervalP95Ms": 51.2
+      "timeS": 6.2,
+      "tickIntervalP95Ms": 51.3
     },
     {
       "scenario": "sleep_bed",
@@ -155,8 +155,8 @@
       "reason": "done:skill_done",
       "slept": true,
       "hpLoss": 0,
-      "timeS": 4.5,
-      "tickIntervalP95Ms": 51.2
+      "timeS": 4.45,
+      "tickIntervalP95Ms": 51.5
     },
     {
       "scenario": "sleep_bed",
@@ -166,7 +166,7 @@
       "slept": true,
       "hpLoss": 0,
       "timeS": 4.45,
-      "tickIntervalP95Ms": 51.2
+      "tickIntervalP95Ms": 51.3
     },
     {
       "scenario": "sleep_bed",
@@ -176,7 +176,7 @@
       "slept": true,
       "hpLoss": 0,
       "timeS": 4.45,
-      "tickIntervalP95Ms": 51.2
+      "tickIntervalP95Ms": 51.5
     }
   ]
 }

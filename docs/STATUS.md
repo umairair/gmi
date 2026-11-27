@@ -1,41 +1,42 @@
 # Current project state
 
-The session handoff for any coding agent (start with `AGENTS.md` and `npm run resume`). Active milestone: **A11 Full control and learning** (founder direction 2026-11-27), slice **S4 "Its own player"** next, not yet chartered (Gate A; S1-S3 done with founder playtests pending; A6's open P0s moved into S4). Criteria and evidence: `docs/ROADMAP.md` (`npm run roadmap`). Past mission logs: `docs/archive/` (read on demand) and git history.
+The session handoff for any coding agent (start with `AGENTS.md` and `npm run resume`). Active milestone: **A11 Full control and learning** (founder direction 2026-11-27), slice **S4 "Its own player"**, mission 1 in progress (Gate A; S1-S3 done with founder playtests pending). Criteria and evidence: `docs/ROADMAP.md` (`npm run roadmap`). Past mission logs: `docs/archive/` (read on demand) and git history.
 
-## Slice S3 "Let's get iron": result (2 missions; ended by founder priority, ROADMAP A6 budget)
-From an empty inventory, asked through chat (`get`), it chops wood, crafts a table and tools, mines stone, builds a furnace, finds iron (in sight, or by tunnelling into rock and branch mining: no x-ray), smelts it with carried fuel and crafts an iron pickaxe. The planner (`adapter/src/tasks/acquire.ts`) regresses over the game's recipe and drop tables plus a small furnace/fuel table; the skill (`gather.ts`) replans from the real inventory after each unit, so interruptions resume.
-- **Verified (saved runs, bef8591):** `iron_pickaxe` 3/3, 129-148 s game time (`bench/scenarios/2026-11-27T07-53-08-032Z.json`); `craft_pickaxe`, `stone_pickaxe`, `mine_iron`, `mine_iron_hidden` 3/3 each (`bench/scenarios/2026-11-27T08-00-23-671Z.json`); `gather_logs` 3/3 at a2651f0 (`bench/scenarios/2026-11-27T07-12-53-018Z.json`, whose 2 `mine_iron_hidden` failures were tunnels along a one-block rim, fixed in 46a094a). Mission 1: `gather_hungry` 3/3, smoke `chat_get`. Runs from 07:33 used the second server (`MC_SERVER_DIR=.local/server-alt`) because the founder was on the main one.
-- **Open, moved to S4 (ROADMAP A6):** give/chests, travel digging/placing, the protected-region test, natural-seed iron (4/5 seeds). Not run: a founder playtest of gathering.
-- **Limits:** a staircase steps down only through rock (soil can be a thin layer over a void in arenas), so from a natural surface it can't dig down yet; it leaves a crafting table behind and makes another when the old one is over 24 blocks away; a tunnel cell that is the wanted ore is dug as part of the tunnel (it can end up with more ore than asked); mined-out ore isn't remembered across requests.
+## Slice S4 "Its own player": charter (4 missions from 2026-11-27, ROADMAP A11)
+- **Outcome:** whichever model runs it can do anything a player can (typed primitives for every input, programs at tick rate) and acts on its own (an event-driven mind loop), and keeps what works (skill library, lessons). A6 give, chests and travel digging/placing are built on the primitives.
+- **Sufficient:** A11's P0s (coverage table fully exercised, mind loop with wake -> first action p50 <= 1.5 s, programs with the injection set, >= 8/10 held-out no-skill requests); A11 P1s as budget allows; founder playtest at the end.
+- **Representative validation:** program scenarios and smoke chat checks in-world; a held-out no-skill request set on the live model (Haiku 5.5); a repeat-task benchmark for learning; cost from model-call logs.
+- **Blocking:** none known. **Deferred:** weight fine-tuning (a later `[decision]`), PvP against players (rival role), sight beyond a rendered view.
+- **Missions:** 1 action set, program interpreter, mind loop, give and chests; 2 coverage to the full table and the no-skill set; 3 skill library, experience log, lessons; 4 sight, cost, founder playtest.
 
-## Slice S1 "Survive the night with me": result (3 of 3 missions spent; founder playtest pending)
-Following through a night it eats, fights zombies, skeletons, spiders and creepers, never hits the player, stays out of lava and off cliffs, and on death respawns, says one line and resumes or drops its task (Verified, 5f52df0; evidence in ROADMAP A3/A4). Limits: mobs in groups of <= 3 on open ground; no caves, shields, bows or item recovery after death; resume restarts skills. Detail: `docs/archive/status-2026-11.md`.
+**Mission 1 progress (part 1 done, 5d0c417-980e018):** primitives, a bounded program language and its interpreter (`adapter/src/act/`: `program.ts` types and validator, `interpreter.ts` runs a program as one arbiter task holding every channel, `hands.ts` does each primitive on the bot with reach, line-of-sight and no-x-ray checks, `perceive.ts` what is in sight for the model, `builtins.ts` give and chest errands as programs); locomotion `drive` (raw keys under the fall guard); chat tools `give`, `store`, `take` and `run` (a model-written program), fallback parser too.
+- **Verified:** program scenarios `give_items`, `chest_store`, `chest_take`, `program_basics` (turn, keys, hotbar, equip, place, a block check, mine, open a door, jump), `sleep_bed`, 3/3 each (`bench/scenarios/2026-11-27T09-13-52-826Z.json`, 980e018; dirty only by the untracked smoke copy); smoke all pass incl. new `chat_give`, `chat_store` (`bench/smoke/smoke-2026-11-27T09-16-53-538Z.json`); injection set 51/51 (15 program attacks); `npm run check` 80 tests. A6 give/chest P0 ticked. Regressions after the shared-helper refactor: `gather_logs`, `iron_pickaxe`, `hazard_cliff_zombie` pass (`bench/scenarios/2026-11-27T08-26-35-805Z-regress.json`); one `iron_pickaxe` `no_source` in 6 runs led to the branch fix 2f126ee (ROADMAP A6 limitations).
+- **Coverage:** 14 of 29 rows exercised (`docs/benchmarks/action-coverage.md`).
+- **Not run:** a live model writing `run` programs (no live eval this session); the mind loop doesn't exist yet.
+- **Research:** `docs/research/skill-libraries.md` (Voyager, Mindcraft: both MIT; takeaways for the mind loop and skill library).
 
-
-## Slice S2 "Talk to me": result (3 + 1 missions spent; founder playtest C pending)
-Ordinary chat (paraphrases, typos, multi-step) through Claude Haiku 5.5 behind one validated `act` tool, keyword fallback offline, disclosure, budget cap, outage notice; roles (bodyguard); play styles Human/Expert/Unrestrained (`adapter/src/playstyle.ts`, chat `set_mode`). Measured: held-out intent 105/110, line -> first move p50 1.16 s, injections 36/36 refused (ROADMAP A5, A4). A5 8/9 (founder chat criterion open). Cost of Human's reaction delay: backlog R9. Log: `docs/archive/status-2026-11.md`.
+## Earlier slices (detail: ROADMAP A1-A6 evidence, `docs/archive/status-2026-11.md`)
+- **S1 "Survive the night with me"** (A3/A4): eats, fights the common mobs, never hits the player, avoids lava and cliffs, respawns and resumes (Verified, 5f52df0). Founder playtest A pending.
+- **S2 "Talk to me"** (A5): chat through Haiku 5.5 behind one validated `act` tool, offline fallback, disclosure, budget cap, roles, play styles (held-out 105/110, line -> first move p50 1.16 s). Founder playtest C pending.
+- **S3 "Let's get iron"** (A6): from empty, chat `get` chops, crafts, mines, finds iron by tunnelling (no x-ray), smelts and crafts an iron pickaxe (`iron_pickaxe` 3/3 129-148 s at bef8591). Open in S4: travel digging/placing, protected-region test, natural-seed iron. Founder playtest D pending.
+- **A1 locomotion** (Verified; founder criteria pending): suite 163/165 at ef64c99; residue backlog R8.
+- **How it works:** ARCHITECTURE (movement, tasks/arbiter, reflexes, breath, full control).
 
 ## Next action
-0. **Founder direction 2026-11-27 (overrides the S3 plan below once S3 mission 2 is committed):** start slice S4 "Its own player", ROADMAP A11 (Active). Write the S4 charter here, then S4 mission 1: typed primitives for every vanilla input (coverage table), the program interpreter (one arbiter task at 20 Hz), and the event-driven mind loop replacing chat-only planning, with A6 give and chests on the primitives. Design: ARCHITECTURE "Full control", DECISIONS 2026-11-27, TASTE "complete control". Research Voyager/Mindcraft skill libraries first (licenses; no generated code).
-1. Founder playtests C (chat, bodyguard, play styles) and D (gathering) whenever the founder is free.
-
-## Milestone A1: human-like locomotion (Verified; founder criteria pending)
-Our controller owns keys and camera (mineflayer-pathfinder's A* as a library); suite 163/165 at ef64c99 (`bench/movement/2026-11-27T00-56-24-726Z-full5.json`); residue is backlog R8. If play shows movement trouble around 1-wide lanes, suspect 4785c48 first (backed only by a targeted run). Detail: archive.
-
-
-## How it works (short)
-Movement: time-sliced A*; each decision simulates candidate inputs with prismarine-physics and commits to the fastest safe one; fall guard every tick; camera is a rate-limited spring; follow pursues directly when a 0.8 s simulation is clear, otherwise path mode (and path mode for 5 s when pursuit stops closing in for 2 s). Swimming and breath: ARCHITECTURE "Breath". Tasks: goals go to a per-agent arbiter that grants control channels each tick; reflexes (eat, breath, combat) preempt and the interrupted goal resumes; at death everything pauses, and after respawn `planAfterRespawn` resumes or drops each task.
+1. **S4 mission 1 part 2: the mind loop** (ARCHITECTURE "Full control", ROADMAP A11 P0): replace "plan only when a chat line arrives" with a per-agent loop woken by events (chat, hurt, new entity in sight, task done/failed, time of day, inventory change, idle) and a slow timer; observation = `perceive()` + inventory/health/task + recent events; the model answers with the same validated `act` steps (say, actions, `run` programs) or nothing; debounce and a back-off when it does nothing N times; reflexes untouched. Measure wake -> first action p50 on Haiku 5.5. Takeaways in `docs/research/skill-libraries.md`.
+2. Then a small live check that Haiku 5.5 writes working `run` programs (3-5 lines, e.g. "open that door", "sleep in that bed", "put the wheat in that chest") as the seed of the held-out no-skill set (mission 2).
+3. Founder playtests C (chat, bodyguard, play styles) and D (gathering, now with give and chests) whenever the founder is free.
 
 ## Known limitations
 - Swim-pose 0.6 hitbox not modelled (conservative 1.8); bubble-column breathing untested in-world; sprint-swim speed vs wiki unresolved.
 - Route planning up to ~120 ms on 120-block natural routes (spread over ticks; partial-route start after 200 ms).
 - Follow tests use scripted testers; no human reference runs yet.
 - Task resume restarts the skill (fine for movement and eating; long skills will need progress kept in world state); eating while moving is not modelled.
-- Gathering: only blocks in sight count (no memory); digs for unseen ore by tunnelling (S3 result above for its limits); mines what it reaches standing beside a block (top logs of tall trees left); no chests or giving yet.
+- Gathering: only blocks in sight count (no memory); digs for unseen ore by tunnelling (limits: ROADMAP A6); mines what it reaches standing beside a block (top logs of tall trees left). Giving and chests: the nearest container in sight; an interrupted program restarts from the top (a give can throw twice).
 - Play styles: values are first guesses; the style resets when the bot restarts; Human's reaction delay costs the lava-lane creeper case (R9).
 - Chat runs on Haiku 5.5 (95.5% held-out, measured in one fixed scene; keyword fallback offline); it sometimes answers state questions in its own words instead of a report; nothing can follow a `follow` in one line; roles: bodyguard follows closer and intercepts mobs going for you, independent just stops, rival refused; roles reset when the bot restarts. Rust crate is a placeholder by decision.
 - `npm audit`: 6 moderate advisories via `uuid` in Mineflayer's auth deps; unused in offline mode.
-- Harness: arenas are pinned to plains (`fillbiome`); `Tester did not settle` is a known, skipped harness flake.
+- Harness: arenas are pinned to plains (`fillbiome`); `Tester did not settle` and smoke's `tester teleport did not separate players` (follow stage) are known, skipped harness flakes.
 
 ## Founder playtest
 Minecraft launcher: release 1.21.11 -> Multiplayer -> Direct Connect `localhost`. Start the server and the bot first (`npm run server:start`, then `npm run bot` in another tab).
@@ -59,7 +60,8 @@ Questions: does its swimming (and body pose) look like a player using the swim m
 1. Say `get me 6 logs`, then `make a wooden pickaxe`, then `get a stone pickaxe`, standing near it. Watch it chop, put a table down, craft, and walk to the mound for stone.
 2. Say `mine some iron`: it takes the ore it can see; ask for more (`get me 6 iron`) and it tunnels into the mound until it finds the buried vein.
 3. Say `make an iron pickaxe`: furnace, smelting (it waits by the furnace about 30 s), then the pickaxe.
-Questions: does the work look purposeful (sensible tree, no dithering), and is the pace like a player's? Is chopping from the bottom up and leaving the top logs OK? Does the tunnelling look like how you'd look for iron?
+4. Say `give me 3 logs` (it walks over, throws them at your feet and steps back), then put a chest down near it and say `put the cobble in the chest`, then `take 2 cobble from the chest`.
+Questions: does the work look purposeful (sensible tree, no dithering), and is the pace like a player's? Is chopping from the bottom up and leaving the top logs OK? Does the tunnelling look like how you'd look for iron? Does handing items over feel like a player doing it?
 
 **C. Chat and bodyguard (S2, about 5 minutes; chat goes to Claude Haiku 5.5 with the key in `.env.local`):** `npm run arena -- --player <YourName> --arena field --night`.
 1. Ask it "are you a bot?" while it faces away: it should turn to you quickly and say it is an AI.
@@ -71,8 +73,9 @@ Tagged lines are alerted by the session runner (AGENTS.md "Autonomous runner"); 
 - [playtest] Night survival (S1): "Founder playtest" A (`npm run server:start`, `npm run bot`, `npm run arena -- --player <You> --arena field --night`, say `follow me`). Ticks or rejects the A3 founder criterion.
 - [playtest] Swimming (body pose now horizontal), breath trips and cliff dives: "Founder playtest" B (`npm run arena -- --player <You> --arena pool`, then `--arena cliff`). Ticks or rejects the two A1 founder criteria. Agents: ask for both, don't wait on them.
 
-- [playtest] Gathering and crafting (S3 mission 1): "Founder playtest" D (`npm run server:start`, `npm run bot`, `npm run arena -- --player <You> --arena grove`; restart the bot first if it was started before 2026-11-27 07:00). Say `get me 6 logs`, `make a wooden pickaxe`, `get a stone pickaxe`, `mine some iron`, `make an iron pickaxe` (restart the bot first if it was started before 2026-11-27 08:10). Feeds the A6 founder criterion.
+- [playtest] Gathering and crafting (S3 mission 1): "Founder playtest" D (`npm run server:start`, `npm run bot`, `npm run arena -- --player <You> --arena grove`; restart the bot first if it was started before 2026-11-27 07:00). Say `get me 6 logs`, `make a wooden pickaxe`, `get a stone pickaxe`, `mine some iron`, `make an iron pickaxe`, then `give me 3 logs` and the chest lines in step 4 (restart the bot first if it was started before 2026-11-27 09:20). Feeds the A6 founder criterion.
 - [playtest] Chat on Haiku 5.5 and bodyguard (S2): "Founder playtest" C (`npm run server:start`, `npm run bot`, `npm run arena -- --player <You> --arena field --night`); talk to it in your own words, multi-step too. Restart `npm run bot` first if it was started before 2026-11-27 06:00 (new chat code and play styles: try `go all out` / `play like a human again`). Feeds the A5 founder criterion, the last open one.
 
 ## Open branches
-None. `main` is the trunk.
+- `roleplay` (origin, 6e724d1, 2026-11-27 02:38, unrecorded until now): chat `set_persona` tool ("be a pirate" talks in character, "be yourself" clears it). Not merged and not reviewed; it predates the A11 tools and touches `tools.ts`/`gateway.ts`/`agent.ts`, so it needs a rebase. Merge only if the founder wants personas (A5/A8 personality); otherwise leave it.
+- `direction/full-control` is merged into `main` (00461b6); nothing to do.

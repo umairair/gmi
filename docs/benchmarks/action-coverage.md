@@ -1,0 +1,42 @@
+# Action coverage (ROADMAP A11 "Complete action set")
+
+Every vanilla Java 1.21.11 player input and interaction, and how a program can do it
+(`adapter/src/act/program.ts` primitives, run by `act/interpreter.ts` through `act/hands.ts`).
+**Status:** Exercised = run in-world by a saved scenario or smoke check (named); Implemented = a
+validated primitive exists, not yet run in-world; Partial = only part of the input is covered;
+Missing = nothing yet. The criterion is met when every row is Exercised.
+
+Evidence at 980e018: `bench/scenarios/2026-11-27T09-13-52-826Z.json` (give_items, chest_store,
+chest_take, program_basics, sleep_bed, 3/3 each), `bench/smoke/smoke-2026-11-27T09-16-53-538Z.json`
+(chat_give, chat_store).
+
+| Input / interaction | Primitive | Status | Where exercised / what is missing |
+|---|---|---|---|
+| Move forward/back/strafe | `keys` (held N ticks, fall guard on) | Exercised | program_basics (forward 15 ticks), give_items (back) |
+| Jump | `keys jump` | Exercised | program_basics (3 jumps) |
+| Sneak | `keys sneak` | Implemented | not run; no edge-sneak in our physics model |
+| Sprint | `keys sprint` | Implemented | not run |
+| Look at point/entity/player | `look` | Exercised | give_items, every block primitive aims first |
+| Look by angle | `turn` | Exercised | program_basics |
+| Walk to / approach | `goto`, `approach` | Exercised | chest_store, give_items, sleep_bed |
+| Attack (tap) | `attack` | Implemented | not run in a program (combat skill swings via the same call); players refused |
+| Attack (hold: mining) | `mine` | Exercised | program_basics |
+| Use item (tap / hold) | `use` | Implemented | eat, bow, shield, fishing rod cast: not run in a program |
+| Use on block | `use_on` | Exercised | program_basics (door opened) |
+| Place block | `place` | Exercised | program_basics |
+| Hotbar slot | `hotbar` | Exercised | program_basics |
+| Equip (hand, off-hand, armour) | `equip` | Exercised (hand) | off-hand and armour not run |
+| Swap hands (F) | — | Missing | `equip ... off-hand` covers the effect, not the key |
+| Drop (Q, stack) | `drop` (optionally aimed `to`) | Exercised | give_items, chat_give |
+| Inventory clicks (move, split, swap slots) | — | Missing | only container transfers and crafting below |
+| Chest / barrel | `open`, `deposit`, `withdraw`, `close` | Exercised | chest_store, chest_take, chat_store |
+| Crafting (2x2, table) | `craft` | Implemented | the gather skill crafts (iron_pickaxe scenario), the primitive itself not run |
+| Furnace | — | Partial | gather skill smelts (`smelt` step); no program primitive for furnace slots |
+| Anvil, enchanting, brewing, smithing, grindstone, stonecutter, loom | — | Missing | |
+| Trade (villager) | `interact` opens it | Partial | no trade-selection primitive |
+| Ride (boat, minecart, horse) | `mount`, `dismount`, `keys` steer | Implemented | not run |
+| Breed, shear, leash, name tag | `interact` with the item held | Implemented | not run |
+| Sleep / wake | `sleep`, `wake` | Exercised | sleep_bed |
+| Fish | `use` with a rod | Implemented | no reel-in-on-bite (needs a `wait_for` bobber event) |
+| Chat | `say` (sanitized, rate-limited) | Exercised | program_basics |
+| A skill as one step | `get` (gather/mine/craft) | Implemented | not run inside a program |
