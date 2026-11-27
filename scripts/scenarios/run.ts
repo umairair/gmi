@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,iron_pickaxe] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -532,11 +532,12 @@ function guardScenario(role: 'bodyguard' | 'companion'): Scenario {
 /**
  * Gathering from an empty inventory in the grove (S3, A6): submit a `have` goal and let the
  * planner and gather skill do the rest. Pass: the goal is met in time, every block broken was one
- * the plan needed (no stray digging), and nothing it mined was out of its sight when it chose it
- * (the skill only targets blocks in line of sight; the buried ore stays untouched).
+ * the plan needed (no stray digging), and no x-ray: every buried ore it mined had a neighbour it
+ * had already dug out (a tunnel opened it to view), since those have no open face otherwise.
  */
 function gatherScenario(name: string, item: string, n: number, timeoutS: number, opts: { hunger?: boolean; give?: Array<[string, number]>; expectFail?: string } = {}): Scenario {
-  const allowed = item === 'raw_iron' ? /^iron_ore$/ : item === 'cobblestone' || item === 'stone_pickaxe' ? /_log$|^stone$/ : /_log$/;
+  // tunnelling for iron goes through the mound's stone (and any coal in the way)
+  const allowed = item === 'raw_iron' || item === 'iron_pickaxe' ? /_log$|^stone$|^iron_ore$|^coal_ore$/ : item === 'cobblestone' || item === 'stone_pickaxe' ? /_log$|^stone$/ : /_log$/;
   return {
     name, arena: 'grove', timeoutS, rebuild: true,
     async setup(c, a) {
@@ -564,7 +565,9 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
           const ours = new Set(c.work.filter((w) => w.kind === 'placed').map((w) => (w as { pos: number[] }).pos.join(',')));
           const stray = mined.filter((w) => !allowed.test(w.block) && !ours.has(w.pos.join(','))).map((w) => w.block);
           const [bx, by, bz] = world(a, 40, 2, 16);
-          const buriedTouched = mined.filter((w) => w.pos[0] >= bx && w.pos[0] <= bx + 1 && w.pos[1] >= by && w.pos[1] <= by + 1 && w.pos[2] >= bz && w.pos[2] <= bz + 2).length;
+          const buried = mined.filter((w) => w.pos[0] >= bx && w.pos[0] <= bx + 1 && w.pos[1] >= by && w.pos[1] <= by + 1 && w.pos[2] >= bz && w.pos[2] <= bz + 2);
+          const dugBefore = (i: number, p: number[]) => mined.slice(0, i).some((m) => Math.abs(m.pos[0] - p[0]!) + Math.abs(m.pos[1] - p[1]!) + Math.abs(m.pos[2] - p[2]!) === 1);
+          const unexposed = buried.filter((w) => !dugBefore(mined.indexOf(w), w.pos)).length;
           const inv: Record<string, number> = {};
           for (const it of c.agent.inventory.items()) inv[it.name] = (inv[it.name] ?? 0) + it.count;
           const meals = c.events.filter((e) => e.ev.task.slot === 'reflex:eat' && e.ev.type === 'done').length;
@@ -572,11 +575,13 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
           const have = countOf(inv, item);
           return {
             pass: (opts.expectFail ? end?.ev.type === 'failed' && end.ev.task.reason === opts.expectFail : end?.ev.type === 'done' && have >= n)
-              && stray.length === 0 && buriedTouched === 0 && (!opts.hunger || (meals >= 1 && resumed)),
+              && stray.length === 0 && unexposed === 0 && (!opts.hunger || (meals >= 1 && resumed)),
             reason: end ? `${end.ev.type}:${end.ev.task.reason ?? ''}` : 'not_ended',
             extra: {
-              have, doneTick: end?.tick ?? null, mined: mined.length, stray, buriedTouched,
+              have, doneTick: end?.tick ?? null, mined: mined.length, stray, buried: buried.length, unexposed,
               crafted: c.work.filter((w) => w.kind === 'crafted').map((w) => (w as { item: string }).item),
+              smelted: c.work.filter((w) => w.kind === 'smelted'),
+              explores: c.work.filter((w) => w.kind === 'explore'),
               placed: c.work.filter((w) => w.kind === 'placed').length, meals, resumed, inv,
             },
           };
@@ -594,8 +599,12 @@ const SCENARIOS: Scenario[] = [
   // iron ore: two blocks show on the mound's west face (the side it comes from), one on the far
   // edge of its top (out of sight from the west), twelve are buried inside
   gatherScenario('mine_iron', 'raw_iron', 2, 120, { give: [['stone_pickaxe', 1]] }),
-  // asked for more than it can see: takes the visible two, then says it sees no more (no x-ray)
-  gatherScenario('mine_iron_hidden', 'raw_iron', 5, 120, { give: [['stone_pickaxe', 1]], expectFail: 'no_source' }),
+  // asked for more than it can see: takes the visible two, then tunnels into the mound until the
+  // buried ore shows (no x-ray: each buried ore mined had a dug-out neighbour)
+  gatherScenario('mine_iron_hidden', 'raw_iron', 5, 180, { give: [['stone_pickaxe', 1]] }),
+  // the whole tool chain from nothing: wood, table, wooden and stone pickaxes, a furnace, iron
+  // (two in sight, the third found by tunnelling), smelting with planks, the iron pickaxe
+  gatherScenario('iron_pickaxe', 'iron_pickaxe', 1, 420),
   guardScenario('bodyguard'),
   guardScenario('companion'),
   NIGHT_FOLLOW,

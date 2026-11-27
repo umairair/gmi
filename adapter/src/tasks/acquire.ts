@@ -10,7 +10,9 @@
  * failed plan simply continues from the world as it is (ARCHITECTURE "Intelligence architecture",
  * goals as world-state predicates).
  *
- * Smelting (iron) is not here yet: an item that needs it has no plan (slice S3, mission 2).
+ * Smelting is planned the same way: input and fuel acquired first, a furnace placed if none is
+ * near. minecraft-data has no furnace recipes, so the few a survival player needs are listed here
+ * (vanilla values, https://minecraft.wiki/w/Smelting and https://minecraft.wiki/w/Fuel).
  */
 
 /** Interchangeable item groups a player asks for by kind ("some logs", "planks"). */
@@ -37,22 +39,42 @@ export interface Registry {
 type Ingredient = number | { id: number } | null;
 interface RawRecipe { result: { id: number; count: number }; inShape?: Ingredient[][]; ingredients?: Ingredient[] }
 
+/** furnace recipes: [input item or family, output] */
+const SMELTING: Array<[string, string]> = [
+  ['raw_iron', 'iron_ingot'], ['raw_gold', 'gold_ingot'], ['raw_copper', 'copper_ingot'],
+  ['cobblestone', 'stone'], ['stone', 'smooth_stone'], ['sand', 'glass'], ['clay_ball', 'brick'], ['log', 'charcoal'],
+  ['beef', 'cooked_beef'], ['porkchop', 'cooked_porkchop'], ['chicken', 'cooked_chicken'], ['mutton', 'cooked_mutton'],
+  ['rabbit', 'cooked_rabbit'], ['cod', 'cooked_cod'], ['salmon', 'cooked_salmon'], ['potato', 'baked_potato'], ['kelp', 'dried_kelp'],
+];
+/** fuels a player uses, with the items one unit smelts */
+const FUELS: Array<[string, number]> = [
+  ['coal', 8], ['charcoal', 8], ['planks', 1.5], ['log', 1.5], ['stick', 0.5],
+  ['wooden_pickaxe', 1], ['wooden_axe', 1], ['wooden_shovel', 1], ['wooden_sword', 1], ['wooden_hoe', 1],
+];
+/** what we burn first from what we carry: coal, then wood we have no other use for, sticks last */
+const CARRIED_FUEL_ORDER = ['coal', 'charcoal', 'wooden_axe', 'wooden_shovel', 'wooden_sword', 'wooden_hoe', 'wooden_pickaxe', 'log', 'planks', 'stick'];
+
 export type Step =
   /** mine `count` more blocks of these kinds (all drop `item`) with a harvest tool if one is needed */
   | { kind: 'mine'; item: string; blocks: string[]; count: number; tool: string | null }
   /** craft `item` `times` times (each makes `makes`); `table`: needs a crafting table in reach */
   | { kind: 'craft'; item: string; times: number; makes: number; table: boolean }
-  /** put a crafting table down next to us */
-  | { kind: 'place_table' };
+  /** smelt `times` of `input` (an item or family) into `item`, burning these fuels (items or families) in order */
+  | { kind: 'smelt'; item: string; input: string; times: number; fuel: Array<{ item: string; count: number }> }
+  /** put a crafting table or furnace down next to us */
+  | { kind: 'place'; block: 'crafting_table' | 'furnace' };
 
 export interface AcquireWorld {
   /** distance to the nearest perceived block of one of these kinds, or null if we see none */
   nearest(blocks: string[]): number | null;
   /** a crafting table is in reach or close by */
   tableNear: boolean;
+  /** a furnace is close by */
+  furnaceNear?: boolean;
 }
 
-export type Plan = { ok: true; steps: Step[] } | { ok: false; reason: string };
+/** `missing`: an item that could be mined but whose source we can't see (what exploring would look for) */
+export type Plan = { ok: true; steps: Step[] } | { ok: false; reason: string; missing?: string };
 
 const ALIASES: Record<string, string> = {
   wood: 'log', logs: 'log', wood_log: 'log', wood_logs: 'log', plank: 'planks', wood_planks: 'planks', wooden_planks: 'planks',
@@ -65,8 +87,20 @@ const ALIASES: Record<string, string> = {
 const TIER = ['wooden', 'stone', 'copper', 'iron', 'diamond', 'netherite'];
 const MAX_DEPTH = 12;
 
-interface State { inv: Record<string, number>; table: boolean; steps: Step[]; cost: number }
-const clone = (s: State): State => ({ inv: { ...s.inv }, table: s.table, steps: [...s.steps], cost: s.cost });
+interface State { inv: Record<string, number>; table: boolean; furnace: boolean; steps: Step[]; cost: number }
+const clone = (s: State): State => ({ inv: { ...s.inv }, table: s.table, furnace: s.furnace, steps: [...s.steps], cost: s.cost });
+
+/** spend `n` of an item (any members of a family) from a virtual inventory */
+function take(inv: Record<string, number>, item: string, n: number): void {
+  const fam = FAMILIES[item];
+  if (!fam) { inv[item] = (inv[item] ?? 0) - n; return; }
+  for (const k of Object.keys(inv).filter(fam).sort((a, b) => inv[b]! - inv[a]!)) {
+    const d = Math.min(n, Math.max(0, inv[k]!));
+    inv[k]! -= d; n -= d;
+    if (n <= 0) return;
+  }
+  if (n > 0) inv[item] = (inv[item] ?? 0) - n;
+}
 
 export class Acquirer {
   private dropsBy = new Map<string, string[]>(); // item -> block names that drop it
@@ -125,8 +159,13 @@ export class Acquirer {
     this.world = world;
     this.noSource.clear();
     this.lastFail = 'no_source';
-    const r = this.acquire({ inv: { ...inv }, table: world.tableNear, steps: [], cost: 0 }, item, count, 0, new Set());
-    if (!r) return { ok: false, reason: this.lastFail };
+    this.unseen = [];
+    const r = this.acquire({ inv: { ...inv }, table: world.tableNear, furnace: Boolean(world.furnaceNear), steps: [], cost: 0 }, item, count, 0, new Set());
+    if (!r) {
+      // what to look for: an ore first (digging finds those), else whatever we saw no source for first
+      const missing = this.unseen.find((m) => this.sources(m).some((b) => b.endsWith('_ore'))) ?? this.unseen[0];
+      return { ok: false, reason: this.lastFail, ...(missing ? { missing } : {}) };
+    }
     return { ok: true, steps: batchSteps(r.steps) };
   }
 
@@ -134,6 +173,8 @@ export class Acquirer {
   /** items with no recipe and no perceived source this pass (pruning) */
   private noSource = new Set<string>();
   private lastFail = 'no_source';
+  /** items with mining sources none of which we can see, in the order we hit them */
+  private unseen: string[] = [];
 
   private acquire(s: State, item: string, n: number, depth: number, stack: Set<string>): State | null {
     if (countOf(s.inv, item) >= n) return s;
@@ -147,9 +188,11 @@ export class Acquirer {
       const id = this.reg.itemsByName[m]?.id;
       if (id === undefined) continue;
       for (const rec of this.reg.recipes[id] ?? []) consider(this.viaRecipe(s, m, rec, deficit, depth, next));
+      for (const [input, out] of SMELTING) if (out === m) consider(this.viaSmelting(s, m, input, deficit, depth, next));
       consider(this.viaMining(s, m, deficit, depth, next));
     }
-    if (!best && !FAMILIES[item] && depth > 0 && !(this.reg.recipes[this.reg.itemsByName[item]?.id ?? -1]?.length)) this.noSource.add(item);
+    const hasRecipe = Boolean(this.reg.recipes[this.reg.itemsByName[item]?.id ?? -1]?.length) || SMELTING.some(([, out]) => out === item);
+    if (!best && !FAMILIES[item] && depth > 0 && !hasRecipe) this.noSource.add(item);
     return best;
   }
 
@@ -161,23 +204,72 @@ export class Acquirer {
     let s = clone(s0);
     const table = needsTable(rec);
     if (table && !s.table) {
-      const t = this.acquire(s, 'crafting_table', 1, depth + 1, stack);
+      const t = this.station(s, 'crafting_table', depth, stack);
       if (!t) return null;
-      s = clone(t);
-      s.inv.crafting_table = (s.inv.crafting_table ?? 0) - 1;
-      s.table = true;
-      s.steps.push({ kind: 'place_table' });
-      s.cost += 1;
+      s = t;
     }
     for (const [ing, per] of need) {
       const r = this.acquire(s, ing, per * times, depth + 1, stack);
       if (!r) return null;
       s = clone(r);
-      s.inv[ing] = (s.inv[ing] ?? 0) - per * times; // consumed now, so a later ingredient can't spend it
+      take(s.inv, ing, per * times); // consumed now, so a later ingredient can't spend it
     }
     s.inv[item] = (s.inv[item] ?? 0) + makes * times;
     s.steps.push({ kind: 'craft', item, times, makes, table });
     s.cost += 0.5;
+    return s;
+  }
+
+  /** get a crafting table or furnace and put it down (it stays where it is for later steps) */
+  private station(s0: State, block: 'crafting_table' | 'furnace', depth: number, stack: Set<string>): State | null {
+    const t = this.acquire(s0, block, 1, depth + 1, stack);
+    if (!t) return null;
+    const s = clone(t);
+    take(s.inv, block, 1);
+    if (block === 'furnace') s.furnace = true; else s.table = true;
+    s.steps.push({ kind: 'place', block });
+    s.cost += 1;
+    return s;
+  }
+
+  private viaSmelting(s0: State, item: string, input: string, deficit: number, depth: number, stack: Set<string>): State | null {
+    if (stack.has(input)) return null;
+    let s = s0;
+    if (!s.furnace) { const f = this.station(s, 'furnace', depth, stack); if (!f) return null; s = f; }
+    const withInput = this.acquire(s, input, deficit, depth + 1, stack);
+    if (!withInput) return null;
+    s = clone(withInput);
+    take(s.inv, input, deficit);
+    // fuel: burn what we carry first (a mix is fine: the furnace takes one after another), then
+    // the cheapest one to get for the rest; never the input or the output itself
+    const usable = (f: string) => f !== input && f !== item && !stack.has(f);
+    const fuel: Array<{ item: string; count: number }> = [];
+    let left = deficit;
+    for (const f of CARRIED_FUEL_ORDER) {
+      if (left <= 0 || !usable(f)) continue;
+      const per = FUELS.find(([x]) => x === f)![1];
+      const n = Math.min(countOf(s.inv, f), Math.ceil(left / per));
+      if (n <= 0) continue;
+      take(s.inv, f, n);
+      fuel.push({ item: f, count: n });
+      left -= n * per;
+    }
+    if (left > 0) {
+      let best: { st: State; fuel: string; n: number } | null = null;
+      for (const [f, per] of FUELS) {
+        if (!usable(f)) continue;
+        const n = Math.ceil(left / per);
+        const r = this.acquire(s, f, n, depth + 1, new Set(stack).add(input));
+        if (r && (!best || r.cost < best.st.cost)) best = { st: r, fuel: f, n };
+      }
+      if (!best) return null;
+      s = clone(best.st);
+      take(s.inv, best.fuel, best.n);
+      fuel.push({ item: best.fuel, count: best.n });
+    }
+    s.inv[item] = (s.inv[item] ?? 0) + deficit;
+    s.steps.push({ kind: 'smelt', item, input, times: deficit, fuel });
+    s.cost += 0.5 + 0.6 * deficit; // ten seconds an item
     return s;
   }
 
@@ -191,7 +283,7 @@ export class Acquirer {
     }
     for (const [key, blocks] of byTools) {
       const d = this.world.nearest(blocks);
-      if (d === null) continue;
+      if (d === null) { if (!this.unseen.includes(item)) this.unseen.push(item); continue; }
       let s = s0, tool: string | null = null;
       const tools = key ? key.split(',') : [];
       if (tools.length) {
@@ -246,7 +338,7 @@ export function needsTable(rec: { inShape?: unknown[][]; ingredients?: unknown[]
  */
 function batchSteps(steps: Step[]): Step[] {
   const first = steps[0];
-  if (!first || first.kind === 'place_table') return steps;
+  if (!first || first.kind === 'place' || first.kind === 'smelt') return steps;
   const same = (st: Step) => st.kind === first.kind && st.item === first.item;
   const total = steps.reduce((n, st) => n + (!same(st) ? 0 : st.kind === 'mine' ? st.count : st.kind === 'craft' ? st.times : 0), 0);
   const head: Step = first.kind === 'mine' ? { ...first, count: total } : { ...first, times: total };

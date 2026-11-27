@@ -5,19 +5,20 @@ import { Acquirer, countOf, type AcquireWorld, type Registry } from './acquire.t
 
 const reg = mcData('1.21.11') as unknown as Registry;
 const acq = new Acquirer(reg);
-const sees = (dist: Record<string, number>, tableNear = false): AcquireWorld => ({
+const sees = (dist: Record<string, number>, tableNear = false, furnaceNear = false): AcquireWorld => ({
   nearest: (blocks) => { const d = blocks.map((b) => dist[b]).filter((x): x is number => x !== undefined); return d.length ? Math.min(...d) : null; },
-  tableNear,
+  tableNear, furnaceNear,
 });
+const kindsOf = (steps: Parameters<typeof JSON.stringify>[0][]) => steps.map((s: any) => s.kind === 'craft' ? `craft:${s.item}` : s.kind === 'mine' ? `mine:${s.item}x${s.count}` : s.kind === 'smelt' ? `smelt:${s.item}x${s.times}:${s.fuel.map((f: any) => `${f.item}x${f.count}`).join('+')}` : `place:${s.block}`);
 
 test('wooden pickaxe from nothing next to oak trees: logs first (all of them), then planks, table, sticks, pickaxe', () => {
   const t0 = performance.now();
   const p = acq.plan('wooden_pickaxe', 1, {}, sees({ oak_log: 5 }));
   const ms = performance.now() - t0;
   assert.ok(p.ok, JSON.stringify(p));
-  const kinds = p.steps.map((s) => s.kind === 'craft' ? `craft:${s.item}` : s.kind === 'mine' ? `mine:${s.item}x${s.count}` : s.kind);
+  const kinds = kindsOf(p.steps);
   assert.equal(kinds[0], 'mine:oak_logx3'); // 9 planks = 3 logs, gathered in one go
-  assert.ok(kinds.indexOf('place_table') < kinds.indexOf('craft:wooden_pickaxe'));
+  assert.ok(kinds.indexOf('place:crafting_table') < kinds.indexOf('craft:wooden_pickaxe'));
   assert.ok(kinds.indexOf('craft:stick') < kinds.indexOf('craft:wooden_pickaxe'));
   assert.equal(kinds.at(-1), 'craft:wooden_pickaxe');
   assert.ok(ms < 200, `planning took ${ms.toFixed(0)} ms`);
@@ -47,4 +48,31 @@ test('families: "log" counts any log; already holding enough is an empty plan', 
   const p = acq.plan('log', 5, { oak_log: 2, birch_log: 3 }, sees({}));
   assert.deepEqual(p, { ok: true, steps: [] });
   assert.equal(acq.isKnown('log') && acq.isKnown('cobblestone') && !acq.isKnown('rm -rf'), true);
+});
+
+test('iron pickaxe with a stone pickaxe and iron in sight: furnace from cobblestone, 3 ore, smelted with planks', () => {
+  const t0 = performance.now();
+  const p = acq.plan('iron_pickaxe', 1, { stone_pickaxe: 1, oak_planks: 4 }, sees({ oak_log: 6, stone: 4, iron_ore: 8 }, true));
+  const ms = performance.now() - t0;
+  assert.ok(p.ok, JSON.stringify(p));
+  const kinds = kindsOf(p.steps);
+  assert.equal(kinds.join(' '), 'mine:cobblestonex8 craft:furnace place:furnace mine:raw_ironx3 smelt:iron_ingotx3:planksx2 craft:stick craft:iron_pickaxe');
+  const smelt = kinds.findIndex((k) => k.startsWith('smelt:iron_ingotx3'));
+  assert.ok(kinds.indexOf('place:furnace') < smelt && smelt < kinds.indexOf('craft:iron_pickaxe'), kinds.join(' '));
+  assert.match(kinds[smelt]!, /:planksx2$/); // 3 items at 1.5 a plank
+  assert.ok(ms < 300, `planning took ${ms.toFixed(0)} ms`);
+  // coal carried is the cheaper fuel; a furnace already near isn't rebuilt
+  const q = acq.plan('iron_ingot', 3, { raw_iron: 3, coal: 1 }, sees({}, true, true));
+  assert.ok(q.ok);
+  assert.deepEqual(q.steps, [{ kind: 'smelt', item: 'iron_ingot', input: 'raw_iron', times: 3, fuel: [{ item: 'coal', count: 1 }] }]);
+  // no single fuel is enough: the spare wooden pickaxe, then the plank, then sticks
+  const r = acq.plan('iron_ingot', 3, { raw_iron: 3, stick: 4, oak_planks: 1, wooden_pickaxe: 1, stone_pickaxe: 1 }, sees({}, true, true));
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.deepEqual(kindsOf(r.steps), ['smelt:iron_ingotx3:wooden_pickaxex1+planksx1+stickx1']);
+});
+
+test('no iron in sight: no plan, and the planner says raw iron is what to look for', () => {
+  const p = acq.plan('iron_pickaxe', 1, { stone_pickaxe: 1 }, sees({ oak_log: 6, stone: 4 }, true));
+  assert.equal(p.ok, false);
+  assert.equal(!p.ok && p.missing, 'raw_iron');
 });

@@ -6,13 +6,16 @@
  *
  * Legitimate perception only: a block is a candidate only if a ray from our eyes reaches it
  * through air and see-through blocks (leaves, glass, plants), within 32 blocks; nothing behind
- * solid blocks (no x-ray). Locomotion stays the only writer of movement keys and camera: we ask it
- * to walk, then to look at the block, and dig or place without mineflayer's own instant look.
+ * solid blocks (no x-ray). When what we need is an ore none of which is in sight, we explore the
+ * way a player does: tunnel into natural stone in a straight line from where we stand (later
+ * tunnels branch off the earlier ones), and every block a tunnel opens up is then legitimately
+ * seen. Locomotion stays the only writer of movement keys and camera: we ask it to walk, then to
+ * look at the block, and dig or place without mineflayer's own instant look.
  */
 import type { Bot } from 'mineflayer';
 import type { Block } from 'prismarine-block';
 import { Vec3 } from 'vec3';
-import { Acquirer, countOf, type AcquireWorld, type Registry, type Step } from './acquire.ts';
+import { Acquirer, countOf, FAMILIES, type AcquireWorld, type Registry, type Step } from './acquire.ts';
 import type { Channel, Skill, SkillCtl } from './arbiter.ts';
 import { pitchTo, wrap, yawTo } from '../locomotion/motion.ts';
 
@@ -29,6 +32,8 @@ export type WorkLog =
   | { kind: 'mined'; block: string; pos: [number, number, number]; tool: string | null; ms: number }
   | { kind: 'crafted'; item: string; times: number }
   | { kind: 'placed'; block: string; pos: [number, number, number] }
+  | { kind: 'smelted'; item: string; count: number; fuel: string[]; ms: number }
+  | { kind: 'explore'; from: [number, number, number]; dir: [number, number]; dug: number; found: boolean; stop: string }
   | { kind: 'plan'; steps: number; first: string; inv: Record<string, number> };
 
 const REACH = 4.3; // vanilla block interaction range is 4.5 from the eyes; keep a margin
@@ -38,6 +43,15 @@ const EYE = 1.62;
 const MAX_UNITS = 400;
 const CRAFT_SETTLE_TICKS = 6;
 const MAX_IDLE_UNITS = 6; // units in a row that changed nothing in the inventory or world
+const SMELT_TICKS = 200; // vanilla furnace: 10 s an item
+/** natural blocks a tunnel may go through (never planks, cobblestone, bricks: those are someone's build) */
+const TUNNEL = /^(stone|deepslate|granite|diorite|andesite|tuff|calcite|dirt|coarse_dirt|gravel|(deepslate_)?\w+_ore)$/;
+const FLUID = /^(lava|water)$/;
+/** what a tunnel starts into */
+const ROCK = /^(stone|deepslate|granite|diorite|andesite|tuff|calcite)$/;
+const TUNNEL_LEN = 24; // blocks along one tunnel
+const EXPLORE_DIG_BUDGET = 64; // tunnel blocks dug per gather run before we say we can't find any
+const EXPLORE_TRIES = 6;
 
 const acquirers = new WeakMap<object, Acquirer>();
 /** one planner per registry (the tables are read-only; per-agent state lives in the skill) */
@@ -55,8 +69,14 @@ export class GatherSkill implements Skill {
   private token: SkillCtl['token'] | null = null;
   /** blocks we failed to reach or break this run (skip them) */
   private skip = new Set<string>();
-  /** tables we put down: we know where they are without looking */
-  private tables: Vec3[] = [];
+  /** tables and furnaces we put down: we know where they are without looking */
+  private placed: Record<'crafting_table' | 'furnace', Vec3[]> = { crafting_table: [], furnace: [] };
+  /** a furnace we loaded and haven't emptied (its contents are ours, even after an interruption) */
+  private loaded: Vec3 | null = null;
+  private explored = 0;
+  private explores = 0;
+  /** the first tunnel's heading; later tunnels branch off it */
+  private mainDir: [number, number] | null = null;
 
   constructor(private bot: Bot, private loco: WorkMover, private item: string, private count: number, private onWork?: (w: WorkLog) => void) {}
 
@@ -83,8 +103,21 @@ export class GatherSkill implements Skill {
     for (let unit = 0; unit < MAX_UNITS; unit++) {
       this.check(ctl);
       if (countOf(inventory(this.bot), this.item) >= this.count) { ctl.done(); return; }
+      if (this.loaded) { await this.emptyFurnace(ctl); continue; }
       const world = this.world();
-      const plan = acq.plan(this.item, this.count, inventory(this.bot), world);
+      let plan = acq.plan(this.item, this.count, inventory(this.bot), world);
+      if (!plan.ok && plan.missing) {
+        // an ore we can't see: get the pickaxe it needs, then dig for it
+        const ores = acq.sources(plan.missing).filter((b) => b.endsWith('_ore'));
+        const tools = ores.length ? acq.toolsFor(ores[0]!) : [];
+        const held = tools.some((t) => (inventory(this.bot)[t] ?? 0) > 0);
+        if (ores.length && tools.length && !held) {
+          const tp = acq.plan(tools[0]!, 1, inventory(this.bot), world);
+          if (tp.ok) plan = tp;
+        } else if (ores.length && this.explored < EXPLORE_DIG_BUDGET && this.explores < EXPLORE_TRIES) {
+          if (await this.explore(ctl, ores)) { idle = 0; continue; }
+        }
+      }
       if (!plan.ok) { ctl.fail(plan.reason); return; }
       const step = plan.steps[0];
       if (!step) { ctl.done(); return; }
@@ -111,7 +144,8 @@ export class GatherSkill implements Skill {
         return any;
       }
       case 'craft': return this.craft(ctl, step.item, step.times, step.table);
-      case 'place_table': return this.placeTable(ctl);
+      case 'smelt': return this.smelt(ctl, step);
+      case 'place': return this.place(ctl, step.block);
     }
   }
 
@@ -125,16 +159,17 @@ export class GatherSkill implements Skill {
         if (!cache.has(k)) { const b = this.visible(blocks, 1)[0]; cache.set(k, b ? b.position.offset(0.5, 0.5, 0.5).distanceTo(this.eye()) : null); }
         return cache.get(k)!;
       },
-      tableNear: this.table() !== null,
+      tableNear: this.station('crafting_table') !== null,
+      furnaceNear: this.station('furnace') !== null,
     };
   }
 
-  /** the nearest table we placed (still there) or can see, within TABLE_RANGE */
-  private table(): Block | null {
+  /** the nearest table or furnace we placed (still there) or can see, within TABLE_RANGE */
+  private station(name: 'crafting_table' | 'furnace'): Block | null {
     const me = this.bot.entity.position;
-    this.tables = this.tables.filter((p) => this.bot.blockAt(p)?.name === 'crafting_table');
-    const mine = this.tables.filter((p) => p.distanceTo(me) <= TABLE_RANGE).sort((a, b) => a.distanceTo(me) - b.distanceTo(me))[0];
-    return (mine && this.bot.blockAt(mine)) || (this.visible(['crafting_table'], 1, TABLE_RANGE)[0] ?? null);
+    this.placed[name] = this.placed[name].filter((p) => this.bot.blockAt(p)?.name === name);
+    const mine = this.placed[name].filter((p) => p.distanceTo(me) <= TABLE_RANGE).sort((a, b) => a.distanceTo(me) - b.distanceTo(me))[0];
+    return (mine && this.bot.blockAt(mine)) || (this.visible([name], 1, TABLE_RANGE)[0] ?? null);
   }
 
   private eye(): Vec3 { return this.bot.entity.position.offset(0, EYE, 0); }
@@ -146,8 +181,10 @@ export class GatherSkill implements Skill {
     const eye = this.eye(), feet = this.bot.entity.position.y;
     // nearest first, lower blocks before higher ones (chop a trunk from the bottom up, as a player does)
     const score = (p: Vec3) => p.offset(0.5, 0.5, 0.5).distanceTo(eye) + 0.6 * Math.max(0, p.y - feet);
-    const found = this.bot.findBlocks({ matching: ids, maxDistance: range, count: 256 })
-      .filter((p) => !this.skip.has(p.toString()))
+    // findBlocks keeps only the nearest `count`: buried ones (the dirt under our feet) would crowd
+    // out the ones in view, so take many and drop those with no open face before any ray
+    const found = this.bot.findBlocks({ matching: ids, maxDistance: range, count: 8192 })
+      .filter((p) => !this.skip.has(p.toString()) && this.exposed(p))
       .sort((a, b) => score(a) - score(b));
     const out: Block[] = [];
     for (const p of found) {
@@ -155,6 +192,11 @@ export class GatherSkill implements Skill {
       if (out.length >= max) break;
     }
     return out;
+  }
+
+  /** some face of the block borders air or a see-through block (else nobody can see it) */
+  private exposed(p: Vec3): boolean {
+    return FACES.some(([dx, dy, dz]) => { const n = this.bot.blockAt(p.offset(dx, dy, dz)); return !n || n.boundingBox !== 'block' || n.transparent; });
   }
 
   // ---- units of work --------------------------------------------------------------------------
@@ -202,14 +244,9 @@ export class GatherSkill implements Skill {
   private async craft(ctl: SkillCtl, item: string, times: number, needTable: boolean): Promise<boolean> {
     let table: Block | null = null;
     if (needTable) {
-      table = this.table();
+      table = this.station('crafting_table');
       if (!table) throw new Error('no_table');
-      const c = table.position.offset(0.5, 0.5, 0.5);
-      if (c.distanceTo(this.eye()) > REACH) {
-        await this.walk(ctl, new Vec3(c.x, this.bot.entity.position.y, c.z), 2.2, true);
-        if (c.distanceTo(this.eye()) > REACH) { this.skip.add(table.position.toString()); return false; }
-      }
-      await this.aim(ctl, c);
+      if (!(await this.approach(ctl, table))) return false;
     }
     const id = this.bot.registry.itemsByName[item]?.id;
     if (id === undefined) throw new Error(`unknown_item_${item}`);
@@ -230,20 +267,93 @@ export class GatherSkill implements Skill {
     return true;
   }
 
-  private async placeTable(ctl: SkillCtl): Promise<boolean> {
+  /** Walk into reach of a block we use (table, furnace) and look at it. false: can't reach it. */
+  private async approach(ctl: SkillCtl, b: Block): Promise<boolean> {
+    const c = b.position.offset(0.5, 0.5, 0.5);
+    if (c.distanceTo(this.eye()) > REACH) await this.walk(ctl, new Vec3(c.x, this.bot.entity.position.y, c.z), 2.2, true);
+    // beside it on the map but above or below it (on a ledge, in a tunnel): walk to the block itself
+    if (c.distanceTo(this.eye()) > REACH) await this.walk(ctl, c, 3, false);
+    if (c.distanceTo(this.eye()) > REACH) { this.skip.add(b.position.toString()); return false; }
+    await this.aim(ctl, c);
+    return true;
+  }
+
+  /**
+   * Smelt: load the furnace with the input and fuel, wait beside it as a player would, take the
+   * output. If we are interrupted while it cooks, `loaded` brings us back to empty it first.
+   */
+  private async smelt(ctl: SkillCtl, step: Extract<Step, { kind: 'smelt' }>): Promise<boolean> {
+    const f = this.station('furnace');
+    if (!f) throw new Error('no_furnace');
+    if (!(await this.approach(ctl, f))) return false;
+    const carried = (item: string) => this.bot.inventory.items().filter((i) => (FAMILIES[item] ? FAMILIES[item]!(i.name) : i.name === item)).sort((a, b) => b.count - a.count)[0];
+    const input = carried(step.input);
+    if (!input) return false;
+    const t0 = Date.now();
+    const furnace = await this.bot.openFurnace(f);
+    try {
+      if (furnace.outputItem()) await furnace.takeOutput();
+      const n = Math.min(step.times, input.count);
+      await furnace.putInput(input.type, null, n);
+      this.loaded = f.position.clone();
+      this.check(ctl);
+      // one fuel at a time in the slot; the next goes in when the last is used up
+      const fuels = step.fuel.map((x) => ({ ...x }));
+      const refuel = async () => {
+        if (furnace.fuelItem()) return;
+        const next = fuels.find((x) => x.count > 0 && carried(x.item));
+        if (!next) return;
+        const it = carried(next.item)!;
+        const k = Math.min(it.count, next.count);
+        await furnace.putFuel(it.type, null, k);
+        next.count -= k;
+      };
+      await this.waitFurnace(ctl, furnace, n, refuel);
+    } finally { furnace.close(); }
+    this.onWork?.({ kind: 'smelted', item: step.item, count: step.times, fuel: step.fuel.map((x) => `${x.item}x${x.count}`), ms: Date.now() - t0 });
+    return true;
+  }
+
+  /** Wait until the furnace has cooked everything in it (or stopped: out of fuel), then take the output. */
+  private async waitFurnace(ctl: SkillCtl, furnace: Awaited<ReturnType<Bot['openFurnace']>>, n: number, refuel?: () => Promise<void>): Promise<void> {
+    let lastProgress = Date.now(), lastIn = furnace.inputItem()?.count ?? 0;
+    for (let t = 0; t < (n + 1) * SMELT_TICKS; t += 10) {
+      await refuel?.();
+      await this.bot.waitForTicks(10);
+      this.check(ctl);
+      const left = furnace.inputItem()?.count ?? 0;
+      if (left !== lastIn) { lastIn = left; lastProgress = Date.now(); }
+      if (left === 0) break;
+      if (Date.now() - lastProgress > (SMELT_TICKS / 20 + 3) * 1000) break; // nothing cooked for a whole item's time: out of fuel
+    }
+    await this.bot.waitForTicks(2);
+    if (furnace.outputItem()) await furnace.takeOutput();
+    if (!furnace.inputItem()) this.loaded = null;
+  }
+
+  /** Go back to a furnace we loaded (after an interruption) and take what it has cooked. */
+  private async emptyFurnace(ctl: SkillCtl): Promise<void> {
+    const b = this.loaded && this.bot.blockAt(this.loaded);
+    if (!b || b.name !== 'furnace' || !(await this.approach(ctl, b))) { this.loaded = null; return; }
+    const furnace = await this.bot.openFurnace(b);
+    try { await this.waitFurnace(ctl, furnace, furnace.inputItem()?.count ?? 0); } finally { furnace.close(); }
+    this.loaded = null;
+  }
+
+  private async place(ctl: SkillCtl, name: 'crafting_table' | 'furnace'): Promise<boolean> {
     const spot = this.placeSpot();
-    if (!spot) throw new Error('no_place_for_table');
-    const it = this.bot.inventory.items().find((i) => i.name === 'crafting_table');
-    if (!it) throw new Error('no_table_item');
+    if (!spot) throw new Error(`no_place_for_${name}`);
+    const it = this.bot.inventory.items().find((i) => i.name === name);
+    if (!it) throw new Error(`no_${name}_item`);
     await this.bot.equip(it, 'hand');
     const below = this.bot.blockAt(spot.offset(0, -1, 0))!;
     await this.aim(ctl, spot.offset(0.5, 0.05, 0.5));
-    const held = countOf(inventory(this.bot), 'crafting_table');
+    const held = countOf(inventory(this.bot), name);
     await (this.bot as unknown as { _placeBlockWithOptions(b: Block, f: Vec3, o: object): Promise<void> })._placeBlockWithOptions(below, new Vec3(0, 1, 0), { forceLook: 'ignore', swingArm: 'right' });
-    // the block update comes before the slot update: plan only once the table has left our hands
-    for (let i = 0; i < 10 && countOf(inventory(this.bot), 'crafting_table') >= held; i++) await this.bot.waitForTicks(1);
-    this.tables.push(spot.clone());
-    this.onWork?.({ kind: 'placed', block: 'crafting_table', pos: [spot.x, spot.y, spot.z] });
+    // the block update comes before the slot update: plan only once the block has left our hands
+    for (let i = 0; i < 10 && countOf(inventory(this.bot), name) >= held; i++) await this.bot.waitForTicks(1);
+    this.placed[name].push(spot.clone());
+    this.onWork?.({ kind: 'placed', block: name, pos: [spot.x, spot.y, spot.z] });
     this.check(ctl);
     return true;
   }
@@ -267,6 +377,97 @@ export class GatherSkill implements Skill {
     }
     return best;
   }
+
+  // ---- exploring ------------------------------------------------------------------------------
+
+  /**
+   * Tunnel for an ore we can't see. The first tunnel goes straight into the nearest rock face in
+   * sight at our feet or head height (through the face we see, as a player digs into a wall); later
+   * ones branch off where the last one ended, left, then right, then on. Each is a 1x2 tunnel dug
+   * and walked into until one of `ores` comes into sight, it would open into fluid, a drop or a
+   * block that isn't natural stone, it comes out into the open, or it reaches its length.
+   * true: we dug something (look again).
+   */
+  private async explore(ctl: SkillCtl, ores: string[]): Promise<boolean> {
+    const me = this.bot.entity.position;
+    const fy = Math.floor(me.y + 0.2);
+    const rock = Object.keys(this.bot.registry.blocksByName).filter((n) => ROCK.test(n));
+    const level = this.visible(rock, 64, 16).filter((b) => b.position.y === fy || b.position.y === fy + 1);
+    const log = (stop: string, from = me.floored(), dir: [number, number] = [0, 0]) => { this.onWork?.({ kind: 'explore', from: [from.x, from.y, from.z], dir, dug: 0, found: false, stop }); return false; };
+    if (!level.length) return log('no_rock_in_sight');
+    let dir: [number, number];
+    if (!this.mainDir) {
+      // into the nearest face: the open side of that block that faces us most
+      const b = level[0]!.position, eye = this.eye();
+      let bestDot = -Infinity;
+      dir = [1, 0];
+      for (const [dx, , dz] of FACES.filter(([, dy]) => dy === 0)) {
+        if (this.solid(b.offset(dx, 0, dz))) continue;
+        const dot = (eye.x - b.x - 0.5) * dx + (eye.z - b.z - 0.5) * dz;
+        if (dot > bestDot) { bestDot = dot; dir = [-dx, -dz]; }
+      }
+      this.mainDir = dir;
+    } else {
+      const [mx, mz] = this.mainDir;
+      dir = ([[-mz, mx], [mz, -mx], [mx, mz]] as Array<[number, number]>)[(this.explores - 1) % 3]!; // left, right, on
+    }
+    this.explores++;
+    // the nearest stone at our level that lies that way, else tunnel from where we stand
+    const ahead = level.find((b) => { const o = b.position.offset(0.5, 0, 0.5).minus(me); return o.x * dir[0] + o.z * dir[1] > Math.abs(o.x * dir[1] - o.z * dir[0]); });
+    const start = ahead?.position ?? new Vec3(Math.floor(me.x) + dir[0], fy, Math.floor(me.z) + dir[1]);
+    // stand in the cell before the first tunnel block, on our own level
+    let cur = new Vec3(start.x - dir[0], fy, start.z - dir[1]);
+    if (!this.passable(cur) || !this.passable(cur.offset(0, 1, 0)) || !this.solid(cur.offset(0, -1, 0))) {
+      cur = new Vec3(Math.floor(me.x), fy, Math.floor(me.z));
+    }
+    if (cur.offset(0.5, 0, 0.5).distanceTo(me) > 0.8 && !(await this.walk(ctl, cur.offset(0.5, 0, 0.5), 0.45, false, 300))) return log('cant_reach_start', start, dir);
+    let dug = 0, open = 0, stop = 'length';
+    for (let k = 0; k < TUNNEL_LEN && this.explored < EXPLORE_DIG_BUDGET; k++) {
+      const next = cur.offset(dir[0], 0, dir[1]);
+      if (!this.solid(next.offset(0, -1, 0))) { stop = 'drop'; break; }
+      let opened = 0;
+      for (const cell of [next.offset(0, 1, 0), next]) {
+        const r = await this.digCell(ctl, cell);
+        if (r === 'blocked') { stop = 'not_natural'; break; }
+        if (r === 'dug') opened++;
+      }
+      if (stop !== 'length') break;
+      dug += opened; this.explored += opened;
+      if (this.nearFluid(next) || this.nearFluid(next.offset(0, 1, 0))) { stop = 'fluid'; break; }
+      open = opened ? 0 : open + 1;
+      if (open >= 2 && dug > 0) { stop = 'open_air'; break; } // came out the other side
+      if (!(await this.walk(ctl, next.offset(0.5, 0, 0.5), 0.45, false, 100))) { stop = 'cant_step'; break; }
+      cur = next;
+      if (this.visible(ores, 1)[0]) { stop = 'found'; break; }
+    }
+    this.onWork?.({ kind: 'explore', from: [start.x, start.y, start.z], dir, dug, found: stop === 'found', stop });
+    return dug > 0 || stop === 'found';
+  }
+
+  /** Dig out one tunnel cell (falling gravel refills it, so dig until it stays open). */
+  private async digCell(ctl: SkillCtl, p: Vec3): Promise<'dug' | 'open' | 'blocked'> {
+    let dug = false;
+    for (let i = 0; i < 6; i++) {
+      const b = this.bot.blockAt(p);
+      if (!b) return 'blocked';
+      if (b.boundingBox === 'empty' && !FLUID.test(b.name)) return dug ? 'dug' : 'open';
+      if (!TUNNEL.test(b.name)) return 'blocked';
+      await this.equipFor(b, null);
+      await this.aim(ctl, p.offset(0.5, 0.5, 0.5));
+      const t0 = Date.now();
+      await this.bot.dig(b, 'ignore');
+      this.check(ctl);
+      this.onWork?.({ kind: 'mined', block: b.name, pos: [p.x, p.y, p.z], tool: this.bot.heldItem?.name ?? null, ms: Date.now() - t0 });
+      dug = true;
+      await this.bot.waitForTicks(4); // let gravel fall
+    }
+    return 'blocked';
+  }
+
+  private passable(p: Vec3): boolean { const b = this.bot.blockAt(p); return Boolean(b) && b!.boundingBox === 'empty' && !FLUID.test(b!.name); }
+  private solid(p: Vec3): boolean { const b = this.bot.blockAt(p); return Boolean(b) && b!.boundingBox === 'block'; }
+  /** an opened cell shows its neighbours: any lava or water among them stops the tunnel */
+  private nearFluid(p: Vec3): boolean { return FACES.some(([dx, dy, dz]) => FLUID.test(this.bot.blockAt(p.offset(dx, dy, dz))?.name ?? '')); }
 
   // ---- helpers --------------------------------------------------------------------------------
 
@@ -336,7 +537,7 @@ export function inventory(bot: Bot): Record<string, number> {
 }
 
 function describeStep(s: Step): string {
-  return s.kind === 'mine' ? `mine ${s.count} ${s.item}` : s.kind === 'craft' ? `craft ${s.item} x${s.times}` : 'place table';
+  return s.kind === 'mine' ? `mine ${s.count} ${s.item}` : s.kind === 'craft' ? `craft ${s.item} x${s.times}` : s.kind === 'smelt' ? `smelt ${s.times} ${s.input}` : `place ${s.block}`;
 }
 
 /**
