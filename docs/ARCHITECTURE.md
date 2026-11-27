@@ -83,6 +83,14 @@ Evidence and sources: `docs/research/multi-agent.md`. Decision: DECISIONS 2026-1
 8. Reservations (zones, containers, workstations) exist even for one agent (it stops two of its own tasks fighting over a furnace), so a second agent needs no new concept.
 Not to build early: a distributed framework, networked coordinator, per-agent model loops, or agent-to-agent language protocols. The first multi-agent code is the smallest coordinator that makes two agents measurably faster than one (A7).
 
+## Full control (target shape, 2026-11-27; ROADMAP A11)
+The model has a player's whole control surface and its own will (founder direction, TASTE 2026-11-27), without sitting in the tick loop:
+- **Primitives:** one typed action per vanilla input or interaction (move/look/jump/sneak/sprint, attack/use tap or hold, hotbar, offhand, drop, inventory clicks, containers and workstations, entity interactions, sleep, fish, chat). Each is validated and executed through the existing owners (locomotion owns keys and camera). Skills (`goto`, `get`, combat, ...) are shortcuts composed from them, not the only way to act.
+- **Programs:** the model sends small typed programs (sequence, repeat-until a predicate, if, wait-for an event, tick and time limits) that a deterministic interpreter runs at 20 Hz as one arbiter task. This is how it does tick-timed play (bridging, timing a jump, holding a key until a condition) at model latency. Programs are data: no JavaScript or other code is generated or run.
+- **Mind loop:** replaces "plan only when a chat line arrives". Woken by events (chat, damage, new entity in sight, goal done or failed, time of day, inventory change, idle) or its own timer; sees a compact summary of perceived state, its goals, recent events and relevant skills and lessons; decides act, talk or nothing. Requests from players are events, not the only trigger. Reflexes stay below it and preempt.
+- **Learning:** programs that met their completion check go to a per-agent skill library (with the check, stats and the situations they worked in) and are retrieved into later contexts; failures are summarized as lessons; every decision is logged as experience for later evaluation and, if the founder decides, fine-tuning. Model-agnostic by construction.
+- **Perception:** structured state (only what was seen) for every decision; a rendered first-person view on request for judgements. Nothing beyond line of sight.
+
 ## Reuse, build, research
 | Capability | Reuse (verify licence and version first) | Original engineering | Research when its slice starts (time-boxed) |
 |---|---|---|---|

@@ -174,8 +174,8 @@ terminal setup is acceptable.
   - [ ] Gives requested items to a player ("give me 10 cobble") and deposits/withdraws from a named chest. (auto) [P0]
   - [ ] Builds a simple enclosed shelter before night when asked or when needed, from a blueprint through the general construction executor (the one later used for B10); the blueprint splits into sections and progress is read from the world, so an interrupted build resumes from what is actually placed. (auto) [P1]
   - [ ] Underwater work with breath planning: carries and places a door to make an air pocket, drinks water breathing / wears a turtle helmet when a task needs long dives (uses the `breath` policy API). (auto) [P2]
-  - [ ] Travel digs and places blocks when that is what a player would do (out of a pit, through a thin natural wall, short pillar or bridge), never on player-built or protected blocks. (auto) [P0]
-  - [ ] Never breaks blocks it did not place or was not asked to, near a player's builds (protected-region test). (auto) [P0] Progress: in all 18 gathering runs above it broke only blocks of the requested kinds (and its own crafting table, picked up to carry); no protected-region test yet.
+  - [ ] Travel digs and places blocks when that is what a player would do (out of a pit, through a thin natural wall, short pillar or bridge), not through player-built blocks unless it decided to (a logged choice), never in server-protected regions. (auto) [P0]
+  - [ ] Never breaks player-built blocks as a side effect of a task (pathing, gathering); breaking them is only ever its own deliberate, logged choice (founder 2026-11-27 "ANYTHING IT WANTS") (protected-region test). (auto) [P0] Progress: in all 18 gathering runs above it broke only blocks of the requested kinds (and its own crafting table, picked up to carry); no protected-region test yet.
   - [ ] Founder: work looks purposeful and efficient, like a competent player. (founder) [P1]
 - **Verification:** skill scenarios in the general harness across seeds.
 - **Quality bar (subjective):** no thrashing between targets, no wasteful digging, tidy inventory.
@@ -201,8 +201,9 @@ terminal setup is acceptable.
 
 ### A8 — Independent initiative
 - **Status:** Not started
-- **Objective:** With no request, it keeps itself fed and equipped and does something useful aligned with its commitments, without narrating its life.
+- **Objective:** With no request, it pursues goals it chose itself (not the player's; founder 2026-11-27 "ITS OWN"), keeps itself fed and equipped, and drops them when someone asks for something, without narrating its life.
 - **Acceptance criteria:**
+  - [ ] Its own goals: chooses long-term goals of its own (logged with reasons, said briefly if asked), works toward them across play sessions, and returns to them after a request is done. (auto)
   - [ ] 30-minute unattended run: ends with more resources/better gear than it started, alive, with every goal choice logged with a reason. (auto)
   - [ ] Interrupts its own goal when a teammate asks for help and returns to it later. (auto)
   - [ ] Unprompted chat <= 1 message per 5 minutes unless something notable happens. (auto)
@@ -237,7 +238,27 @@ terminal setup is acceptable.
   - [ ] Founder 2-hour session (Gate A exit) passes. (founder)
 - **Verification:** soak script; founder session notes in TASTE.
 - **Quality bar (subjective):** n/a beyond gate exit.
-- **Dependencies:** A1-A9.
+- **Dependencies:** A1-A9, A11.
+- **Evidence:** none.
+- **Known limitations:** —
+
+### A11 — Full control and learning
+- **Status:** Not started
+- **Objective:** Whichever model runs it has complete control of the game, the way a player does: every vanilla input is an action it can take, it decides on its own when to act (not only when spoken to), fast play runs as validated programs at tick rate, and it gets better over time by keeping what worked (founder direction 2026-11-27, TASTE).
+- **Acceptance criteria:**
+  - [ ] Complete action set: typed primitives for every vanilla Java 1.21.11 player input and interaction (move, strafe, jump, sneak, sprint, look, attack and use, tap or hold; hotbar, offhand, drop; inventory clicks; containers, crafting, furnace, anvil, enchanting, brewing; entities: trade, ride, breed, shear, leash; sleep, fish, chat), each validated; a coverage table lists every input with its status, and each one is exercised in-world at least once. (auto) [P0]
+  - [ ] Its own mind loop: the model is woken by game events (chat, damage, a new entity in sight, a goal done or failed, time of day, inventory change, idle) and its own timer, sees only legitimately perceived state, and chooses to act, talk or do nothing; wake -> first action p50 <= 1.5 s; reflexes never wait on it. (auto) [P0]
+  - [ ] Behaviour programs: the model emits typed, bounded programs (sequence, repeat-until a predicate, if, wait-for an event, time and tick limits) over the primitives and skills, run at 20 Hz by the one action owner; the injection set is extended to programs and all attempts are refused or bounded. (auto) [P0]
+  - [ ] No skill needed: >= 8/10 held-out requests that no skill covers (e.g. "put the wheat in that chest", "make a door and put it here", "sleep in that bed", "ride that boat across") are completed from primitives and programs. (auto) [P0]
+  - [ ] Skill learning: a program that met its completion check is saved to the agent's skill library with that check and reused later; on a repeat of a learned task it is measurably faster or cheaper (time or model tokens) than the first time, and a learned skill that starts failing is demoted. (auto) [P1]
+  - [ ] Experience: every mind-loop decision is logged as (observation, decision, outcome) to a dataset kept outside the prompt, and failures become lessons that change a later decision in a scenario. (auto) [P1]
+  - [ ] Sight: the model can ask for a rendered first-person view of what the agent sees and uses it in a judgement (e.g. "does this look right") without breaking the no-x-ray rule. (auto) [P1]
+  - [ ] Cost: the mind loop's spend per play-hour on the approved models is measured and fits the founder budget. (auto) [P1]
+  - [ ] Founder: it feels like it is in control of itself and doing what it wants, not waiting for commands. (founder) [P1]
+- **Verification:** coverage table plus in-world exercise per input; mind-loop and program scenarios; held-out no-skill request set; repeat-task benchmark for learning; cost from model-call logs.
+- **Quality bar (subjective):** it plays the game, not a menu of commands.
+- **Dependencies:** A4, A5. Feeds A6 (give, chests, travel digging/placing are built on its primitives), A8 (its own goals) and A9 (persisted skills and lessons).
+- **Mission budget:** 4 missions for slice S4 from its start, then reassess (rules 9-10). Planned: 1 action set, program interpreter and mind loop (with A6 give and chests on top); 2 coverage to the full table and the no-skill set; 3 skill library, experience log and lessons; 4 sight, cost and the founder playtest.
 - **Evidence:** none.
 - **Known limitations:** —
 
@@ -592,7 +613,7 @@ Milestones define done; slices define order. Each slice is a complete, observabl
 - **S1 — "Survive the night with me"** (A4; budget spent 2026-11-27, founder playtest pending). The agent follows the player through a real night: eats when hungry, fights or flees zombies, skeletons, spiders and creepers, avoids hazards, dies and recovers sensibly, then resumes following. Closes: A0 general harness; A4 task interface, leases, reflex interrupt/resume, stop; A3 eating, mob encounters, hazard deaths, reflex latency, no friendly fire; A2 looks at threats. Before S1 ends, ask the founder to approve a model provider and budget so S2 isn't blocked.
 - **S2 — "Talk to me"** (A5; budget spent 2026-11-27, founder playtest C pending). Natural-language requests and roles through a provider-agnostic model gateway mapped to validated skills, with an offline fallback; it plans multi-step tasks from chat. Closes A5; A2 facing whoever talks.
 - **S3 — "Let's get iron"** (Active: A6, from 2026-11-27). From an empty inventory, gathers, crafts and mines to an iron pickaxe with the player, digging and placing while travelling; shares items. Closes A6 core skills and A7 "let's mine".
-- **S4 — "Protect me / do your own thing"** (Active: A7, then A8, A9). Bodyguard trips, independent initiative (Dragon Run stages 1-2) and remembered bases, plus the first team task: a second AI player joins and two agents split a gathering request faster than one (A7). Then A10 stability and the Gate A session.
+- **S4 — "Its own player"** (A11, then A8, A9; founder direction 2026-11-27, starts after S3 mission 2). The model gets the whole control surface (every vanilla input as a typed action, programs at tick rate, an event-driven mind loop), its own goals, and learning (skill library, lessons, experience log); A6 give, chests and travel digging/placing are built on the new primitives; then bodyguard trips, Dragon Run stages 1-2 unattended, remembered bases and the first two-agent team task (A7). Then A10 stability and the Gate A session.
 After Gate A (capability before packaging; B1-B8 product work interleaves as dependencies allow; C1 research runs during Alpha):
 - **S5 — "Get me 12 diamonds"** (B9): knowledge-driven acquisition planner, world memory, delivery.
 - **S6 — "Build us a house"** (B10): brief -> blueprint -> build -> refine, starting with small houses.
@@ -684,6 +705,7 @@ Fabric/Baritone client adapter; Rust planner (DECISIONS has triggers); live view
 CI on GitHub Actions; Windows build (decision due in B2). (Live view moved into D7 as the swarm visualization; a minimal debug view may be added earlier when a slice needs it.)
 
 ## Criteria changes
+- 2026-11-27: Full control, its own will and continuous learning (founder direction, TASTE 2026-11-27). Raised: new A11 "Full control and learning" in Gate A (action coverage, mind loop, programs and no-skill requests P0; skill learning, experience, sight, cost and the founder criterion P1); A8 gains an own-goals criterion and its objective now says its own goals; A10 depends on A11; slice S4 redefined as "Its own player", starting after S3 mission 2. Changed with founder approval ("ANYTHING IT WANTS"): the two A6 protected-block P0s now forbid breaking player-built blocks as a side effect, not as its own deliberate, logged choice; server-protected regions stay off limits. Nothing else lowered.
 - 2026-11-27: S3 starts; A6 becomes Active with a 4-mission budget, its criteria tagged (iron run, mining without x-ray, give/chests, travel digging, protected blocks P0; shelter and the founder criterion P1; underwater work P2). A6 "mines a requested amount without cheating" ticked. The chat intent sets' four gathering lines ("get me 10 oak logs", "mine some diamonds", "mine some iron for me", "craft me a pickaxe") were "none" when no gathering tool existed and now expect `get`; the held-out score is unchanged (105/110). Nothing lowered.
 - 2026-11-27: A4 play-style criterion ticked (5cf0690-481c4c0). A3 encounter evidence re-run under the new Human default (20/20); the lava-lane creeper case now explodes under Human (no death, no lava) and is backlog R9 (P2). Nothing lowered.
 - 2026-11-26: A1 residue deferred (founder approved, TASTE "A1 residue reclassified, start S1"): "Every movement scenario passes 5/5" and the underground-arena criterion move verbatim to backlog R8 as P1 (rare follow-gap overshoots in 1-wide lanes; never stuck or hurt). A1 becomes Verified (only founder criteria open). A4 becomes Active for slice S1. Still required by Gate A.
