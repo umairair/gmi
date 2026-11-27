@@ -95,18 +95,18 @@ terminal setup is acceptable.
 - **Known limitations:** following through 1-wide tunnels and stairs runs at 2-4 b/s in path mode against a sprinting leader, so the gap reaches 9-10 blocks in about 1 rep in 25 per lane before it catches up; `natural` dive routes into the cave pool recover but take 16-22 s (8-11 s otherwise); `natural_long` planning p95 366 ms; prismarine-physics needed collision and swimming patches; scripted tester, not a human, in follow tests; no digging or block placement while travelling (by design: belongs to A6). Deferred to the backlog 2026-11-26: R1 head-vs-travel on `natural`, R2 planning p95, R3 human reference runs, R4 swim-pose hitbox, R5 bubble columns, R6 `natural` bimodal routes, R7 sprint-swim speed.
 
 ### A2 — Attention, gaze and idle presence
-- **Status:** Not started
+- **Status:** In progress
 - **Objective:** The agent physically attends like a player: looks at whoever talks to it, at nearby threats and interesting events, idles naturally near teammates without jitter or staring.
 - **Acceptance criteria:**
-  - [ ] Turns to face a chatting nearby player within 0.5 s (server-visible yaw). (auto)
-  - [ ] Looks toward a hostile mob entering 12 blocks within 0.5 s. (auto)
-  - [ ] Idle near a player for 60 s: no per-tick jitter (yaw change p95 <= 1 deg/tick when nothing changes), gaze shifts tied to logged causes. (auto)
-  - [ ] Never looks at entities it could not perceive (occluded/out of range per legitimate perception). (auto)
-  - [ ] Founder: idle and attention read as present, not creepy or robotic. (founder)
+  - [ ] Turns to face a chatting nearby player within 0.5 s (server-visible yaw). (auto) [P1]
+  - [x] Looks toward a hostile mob entering 12 blocks within 0.5 s. (auto) Evidence 7ee806a, `bench/scenarios/2026-11-27T03-05-34-766Z-t2.json`: in all 20 fight runs the agent's yaw (sent every tick) is within 20 degrees of a mob that appears 10 blocks directly behind it 9 ticks (0.45 s) after it appears (alert camera profile, `CAMERA_ALERT` in `adapter/src/locomotion/sim.ts`; it was 12 ticks with the normal camera). Mobs appear by summon, not walking in from range; occluded mobs are not looked at on sight (`ThreatSensor` line of sight).
+  - [ ] Idle near a player for 60 s: no per-tick jitter (yaw change p95 <= 1 deg/tick when nothing changes), gaze shifts tied to logged causes. (auto) [P1]
+  - [ ] Never looks at entities it could not perceive (occluded/out of range per legitimate perception). (auto) [P1]
+  - [ ] Founder: idle and attention read as present, not creepy or robotic. (founder) [P1]
 - **Verification:** new attention scenarios in the general harness (A0).
 - **Quality bar (subjective):** attention should explain itself; random looks are a failure.
 - **Dependencies:** A0 general harness, A1 camera.
-- **Evidence:** partial groundwork only: camera spring and `attend()` in `adapter/src/locomotion/controller.ts`; faces player on arrival.
+- **Evidence:** camera spring and `attend()` in `adapter/src/locomotion/controller.ts`; faces player on arrival; alert camera and threat gaze (S1 T2, criterion above).
 - **Known limitations:** —
 
 ### A3 — Survival reflexes
@@ -114,11 +114,11 @@ terminal setup is acceptable.
 - **Objective:** Stays alive under normal survival rules without waiting for a language model: eats, avoids hazards, fights or flees mobs, handles night, respawns and recovers.
 - **Acceptance criteria:**
   - [x] Eats from inventory when food <= 14 and not in combat; never starves with food available. (auto) Evidence 3815072, `bench/scenarios/2026-11-27T02-30-59-892Z-t1.json`: `eat_follow` 5/5 (3 meals each, waits for the leader's pause, sword back in hand, food 20 at the end) and `eat_goto` 5/5 (food <= 6 mid-route: stops, eats to 20, arrives), 0 hp; not-in-combat and no-food cases in `adapter/src/tasks/arbiter.test.ts`.
-  - [ ] Zombie/skeleton/spider/creeper encounters: survives >= 90% of 20 scripted encounters with starting iron sword and armour; backs off from creepers. (auto) [P0]
+  - [x] Zombie/skeleton/spider/creeper encounters: survives >= 90% of 20 scripted encounters with starting iron sword and armour; backs off from creepers. (auto) [P0] Evidence 7ee806a, `bench/scenarios/2026-11-27T03-05-34-766Z-t2.json`: 20/20 (`fight_zombie`, `fight_skeleton` with bow, `fight_spider`, `fight_creeper` 5/5 each; one mob 10 blocks behind the agent at night, mob killed, agent alive, hp loss <= 2.5), 0 creeper explosions; after every non-lethal creeper hit the agent moved 6-7.6 blocks away within 2 s (measured from the run's traces). Single mobs on open ground; groups, caves and baby zombies are untested.
   - [ ] No deaths from lava, falls or drowning across all navigation and survival scenarios. (auto) [P0]
   - [ ] On death: respawns, tells the team briefly, resumes or abandons its task sensibly. (auto) [P1]
   - [ ] Reflex reaction (damage -> response) p95 <= 150 ms, independent of model availability. (auto) [P1]
-  - [ ] Never attacks a teammate, including friendly-fire during melee. (auto) [P0]
+  - [x] Never attacks a teammate, including friendly-fire during melee. (auto) [P0] Evidence 7ee806a, `bench/scenarios/2026-11-27T03-05-34-766Z-t2.json` `friendly_fire` 5/5: a zombie pinned one block from the tester (inside the sweep zone the whole fight), zombie killed, 0 hits on the tester, 0 attacks aimed at players, 11/11 strikes under the sweep guard. Control with the guard disabled (local run `ffcontrol`, not committed): 0/3, 3 sweep hits on the tester per run, so the scenario detects friendly fire. Players are never targets (`CombatSkill` refuses them; `adapter/src/tasks/combat.test.ts`).
   - [ ] Founder: combat and danger handling feel competent, not suicidal or cowardly. (founder) [P1]
 - **Verification:** survival scenarios in the general harness; reaction-time metric from traces.
 - **Quality bar (subjective):** self-preservation reads as experience, not panic.
@@ -132,8 +132,8 @@ terminal setup is acceptable.
 - **Acceptance criteria:**
   - [x] Locomotion is the single writer of movement keys and camera. (auto)
   - [ ] Typed task/skill interface with priorities, control leases and cancellation tokens covering movement, combat, eating, mining, building. (auto) [P0]
-  - [x] Reflex interrupts a task and the task resumes from where it was in >= 95% of 20 runs. (auto) Evidence 3815072, `bench/scenarios/2026-11-27T02-30-59-892Z-t1.json`: 20/20 interruption episodes resumed within 2 ticks of the meal ending (15 in 5 `eat_follow` runs: follow suspended by the eating reflex, then caught up; 5 in 5 `eat_goto` runs: a goto suspended mid-route, then arrived at the same goal). Counted as 20 interruption trials over 10 runs; re-run with combat interrupts in T2.
-  - [x] `stop` releases all controls within 1 tick in every state; disconnect leaves neutral controls. (auto) Evidence 3815072, `bench/scenarios/2026-11-27T02-36-33-928Z-t1stop.json`: `stop_now` 3/3 (travelling, following, mid-meal: no key pressed in the stop tick or the 10 after, no item in use, no task left), `disconnect` 3/3 (neutral controls and no tasks after `end`). States that exist today; `stop_now` gains combat in T2 (re-verify then).
+  - [x] Reflex interrupts a task and the task resumes from where it was in >= 95% of 20 runs. (auto) Combat interrupts (46bd8e8): `bench/scenarios/2026-11-27T03-11-46-836Z-t2follow.json` `fight_follow` 3/3, 9/9 fights (zombie, skeleton, spider in turn) suspended the follow and it resumed within 2 ticks, caught up within 41 ticks. Evidence 3815072, `bench/scenarios/2026-11-27T02-30-59-892Z-t1.json`: 20/20 interruption episodes resumed within 2 ticks of the meal ending (15 in 5 `eat_follow` runs: follow suspended by the eating reflex, then caught up; 5 in 5 `eat_goto` runs: a goto suspended mid-route, then arrived at the same goal). Counted as 20 interruption trials over 10 runs; re-run with combat interrupts in T2.
+  - [x] `stop` releases all controls within 1 tick in every state; disconnect leaves neutral controls. (auto) Evidence 3815072, `bench/scenarios/2026-11-27T02-36-33-928Z-t1stop.json`: `stop_now` 3/3 (travelling, following, mid-meal: no key pressed in the stop tick or the 10 after, no item in use, no task left), `disconnect` 3/3 (neutral controls and no tasks after `end`). Re-verified with a fighting state: `bench/scenarios/2026-11-27T03-08-35-535Z-t2stop.json` `stop_now` 3/3 (travelling, following, eating, fighting).
   - [x] Stale or superseded commands are rejected (generation counter), tested. (auto) Evidence: `adapter/src/tasks/arbiter.test.ts` (supersede via slot, stale generation rejected, late callbacks from cancelled/suspended skills ignored), `npm run check` at 3815072.
   - [ ] Tasks are goals with completion predicates (desired inventory/world state), decomposable into subgoals, with state that can be persisted and resumed; a skill that ran is not a completed goal. (auto) [P0]
   - [x] Multi-agent ready: tasks, leases, goals and events carry an agent id; a goal's desired state is separate from its assignee; two agents in one process run independent tasks with their own controllers without interference (test). Rules: ARCHITECTURE "Multi-agent coordination". (auto) Evidence 3815072: task records carry `agentId` and a nullable `assignee` separate from the goal; ids are per agent; unit test "two agents in one process"; in-world `bench/scenarios/2026-11-27T02-36-33-928Z-t1stop.json` `disconnect` 3/3: two agents (own Locomotion + TaskRuntime) follow the tester at once, one disconnects, the other's follow keeps running. Leases are per-agent channel grants; cross-agent leases (claims) arrive with A7.
