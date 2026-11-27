@@ -750,7 +750,18 @@ export class Locomotion extends EventEmitter {
     for (let i = Math.max(0, this.cursor - 8); i < Math.min(path.length, this.cursor + 12); i++) {
       if (path[i]!.x === fx && path[i]!.z === fz) { if (a < 0) a = i; b = i; } else if (a >= 0) break;
     }
-    if (a < 0) return false;
+    if (a < 0) {
+      // a replan mid-descent can start the path at the exit beside the ladder: finish sliding
+      // down first (walking at the exit from up here pushes into the wall and climbs back up)
+      const next = path[Math.max(0, this.cursor + 1)] ?? path[0];
+      if (!this.onClimbable() || !next || e.position.y < next.y + 0.35) return false;
+      const body = this.liveBody();
+      Object.assign(body.control, { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false });
+      this.applyBody(body);
+      this.applyPitch(-0.6);
+      this.decision = null;
+      return true;
+    }
     const col = path[a]!;
     let up: boolean;
     if (a !== b) up = path[b]!.y > col.y;
