@@ -16,7 +16,7 @@ import type { SkillSummary } from '../learn/library.ts';
 /** images: base64 PNGs shown after the text (sight); only ever on the request in flight, never kept in history */
 export interface ModelMessage { role: 'user' | 'assistant'; content: string; images?: string[] }
 /** think: false asks the provider to answer without a thinking pass (faster; the mind loop's choice) */
-export interface ModelRequest { system: string; messages: ModelMessage[]; tools: readonly ModelTool[]; maxTokens: number; signal: AbortSignal; think?: boolean; /** what the call is for, in the model_call log (cost by purpose) */ purpose?: 'chat' | 'replan' | 'mind' | 'look' | 'inspect' }
+export interface ModelRequest { system: string; messages: ModelMessage[]; tools: readonly ModelTool[]; maxTokens: number; signal: AbortSignal; think?: boolean; /** what the call is for, in the model_call log (cost by purpose) */ purpose?: 'chat' | 'replan' | 'adapt' | 'mind' | 'look' | 'inspect' }
 /** usage.inputTokens counts every input token; cachedInputTokens of them were cache reads (billed at a tenth) */
 export interface ModelResponse { text: string; calls: ToolCall[]; usage: { inputTokens: number; cachedInputTokens?: number; outputTokens: number } }
 export interface ModelProvider {
@@ -219,6 +219,20 @@ export interface Failure { program: unknown; reason: string; failed_step?: unkno
 
 const REPLAN_NOTE = 'This is your one retry: the game state above is fresh, after the failure. Fix what failed (a missing selection, a wrong position or target, a step left out) and act again with only what is still left to do; if it cannot be done, no steps and a short say saying why.';
 
+/** Something changed under a player's request that is still running (ROADMAP A11 "Adapts mid-plan"): what, and what is running. */
+export interface Change { what: string; running: unknown; step?: number }
+export type AdaptDecision = 'keep' | 'change' | 'drop';
+export interface AdaptPlan extends ChatPlan { decision: AdaptDecision; why: string }
+
+const ADAPT_NOTE = 'Your steps for this line are still running. Decide like a good player whether they still make sense now, and call act with decision and why (a few words, from what you see): keep (they still work and are worth finishing: no steps, they carry on; say null unless the player should know something), change (steps that replace what is left of them, so the request still gets done another way or safely: deal with the problem first, then only what is still left to do; done steps are not redone), or drop (it cannot or should not be done now: no steps, a short say why). Fighting a mob that attacks you and eating when hungry happen on their own reflexes; you do not need steps for those.';
+
+/** `act` plus the mid-plan decision and its reason; same name, so steps validate exactly like chat's */
+export const ADAPT_TOOL: ModelTool = {
+  ...PLAN_TOOL,
+  description: PLAN_TOOL.description.replace('Your whole answer to a chat line.', 'Your decision about a request already running.') + '\n- decision: keep, change or drop.\n- why: why, a few words.',
+  parameters: { ...PLAN_TOOL.parameters, required: [...PLAN_TOOL.parameters.required, 'decision', 'why'], properties: { ...PLAN_TOOL.parameters.properties, decision: { type: 'string', enum: ['keep', 'change', 'drop'] }, why: { type: 'string' } } },
+};
+
 export class ChatGateway {
   private provider: ModelProvider | null;
   private budget: number;
@@ -327,6 +341,30 @@ export class ChatGateway {
     return { ...v, reply, source: 'model', notices: [], ms: this.now() - t0 };
   }
 
+  /**
+   * A player's request is still running and the world changed under it (a hostile came, night fell,
+   * it got hurt, a tool broke): the model sees the line, what is running, what changed and a fresh
+   * view, and decides to keep, change or drop it, with why. One call per change; null when there is
+   * no model now. A keep or drop carries no steps (any it sent are dropped).
+   */
+  async adapt(line: string, change: Change, ctx: ChatContext): Promise<AdaptPlan | null> {
+    if (this.status !== 'ok') return null;
+    const t0 = this.now();
+    const ctl = new AbortController();
+    const req = this.buildRequest(String(line).slice(0, 256), ctx, ctl.signal, undefined, change);
+    const res = await this.see(req, await this.callModel(req, ctl, null), ctx);
+    if (!res) return null;
+    const args = res.calls.find((c) => c?.name === ADAPT_TOOL.name)?.args as { decision?: unknown; why?: unknown } | undefined;
+    const v = validateCalls(expandPlanCalls(res.calls), ctx);
+    if (v.rejected.length) this.log('chat_rejected', { adapt: true, rejected: v.rejected.map((r) => ({ name: String(r.call?.name).slice(0, 40), error: r.error, args: JSON.stringify(r.call?.args ?? null).slice(0, 1500) })) });
+    // steps without a decision are a change; a decision of change without valid steps keeps what runs
+    const asked = args?.decision === 'keep' || args?.decision === 'drop' || args?.decision === 'change' ? args.decision : v.actions.length ? 'change' : 'keep';
+    const decision: AdaptDecision = asked === 'change' && !v.actions.length ? 'keep' : asked;
+    const said = planSay(res.calls);
+    const reply = sanitizeReply(said === undefined ? this.fromText(res.text) : said ?? '', ctx.self, this.secrets);
+    return { ...v, actions: decision === 'change' ? v.actions : [], reply, source: 'model', notices: [], ms: this.now() - t0, decision, why: String(args?.why ?? '').replace(/\s+/g, ' ').trim().slice(0, 160) };
+  }
+
   /** the line to say from an answer's plain text (a written-out tool call keeps only its say) */
   private fromText(text: string): string {
     const r = textReply(text);
@@ -339,7 +377,7 @@ export class ChatGateway {
     if (this.history.length > 12) this.history.splice(0, this.history.length - 12);
   }
 
-  private buildRequest(line: string, ctx: ChatContext, signal: AbortSignal, failure?: Failure): ModelRequest {
+  private buildRequest(line: string, ctx: ChatContext, signal: AbortSignal, failure?: Failure, change?: Change): ModelRequest {
     const state = {
       you: { name: ctx.self, pos: ctx.pos.map(Math.floor), ...(ctx.facing ? { facing: ctx.facing } : {}), health: Math.round(ctx.health), food: ctx.food, ...ctx.body, role: ctx.role, mode: ctx.mode ?? 'human', task: ctx.task, ...(ctx.goal ? { own_goal: ctx.goal } : {}), inventory: ctx.inventory },
       ...(ctx.time ? { time: ctx.time } : {}), ...ctx.around, ...(ctx.noticed?.length ? { noticed: ctx.noticed } : {}), players_online: ctx.players, speaker: ctx.speaker, ...(ctx.seen ? { in_sight: ctx.seen } : {}),
@@ -347,11 +385,12 @@ export class ChatGateway {
       ...(ctx.lessons?.length ? { lessons: ctx.lessons } : {}),
       ...(ctx.done?.length ? { done_recently: ctx.done } : {}),
     };
-    const retry = failure ? `\n[your program for this line failed] ${JSON.stringify(failure)}\n${REPLAN_NOTE}` : '';
+    const retry = failure ? `\n[your program for this line failed] ${JSON.stringify(failure)}\n${REPLAN_NOTE}`
+      : change ? `\n[while your steps for this line run, ${change.what}] running: ${JSON.stringify(change.running).slice(0, 3000)}${change.step !== undefined ? ` (on step ${change.step + 1})` : ''}\n${ADAPT_NOTE}` : '';
     const messages: ModelMessage[] = [...this.history, { role: 'user', content: `[game state] ${JSON.stringify(state)}${retry}\n${ctx.speaker}: ${line}` }];
     // providers need alternating turns starting with the user
     while (messages.length && messages[0]!.role !== 'user') messages.shift();
-    return { system: SYSTEM(ctx.self, !!ctx.view, !!ctx.inspect), messages, tools: toolsFor(PLAN_TOOL, ctx), maxTokens: this.maxTokens, signal, purpose: failure ? 'replan' : 'chat' };
+    return { system: SYSTEM(ctx.self, !!ctx.view, !!ctx.inspect), messages, tools: toolsFor(change ? ADAPT_TOOL : PLAN_TOOL, ctx), maxTokens: this.maxTokens, signal, purpose: failure ? 'replan' : change ? 'adapt' : 'chat' };
   }
 
   /**

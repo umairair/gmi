@@ -6,7 +6,8 @@
  *
  * Wake-ups: joining, a player (urgent) or a mob coming into view, being hurt, a task finishing or
  * failing, dusk and dawn, dying, inventory changes (coalesced), nothing to do for 20 s, its timer,
- * and the few things it notices that matter at once (an explosion, a creeper's hiss, a player dying).
+ * the tool in its hand breaking under its own task, and the few things it notices that matter at once
+ * (an explosion, a creeper's hiss, a player dying).
  * Everything else it notices (sounds, blocks changing in sight, others hurt) is context: `noticed`.
  * Chat lines are context only: the chat path answers them and marks the mind engaged.
  */
@@ -21,6 +22,7 @@ import { describeGoal } from '../tasks/goals.ts';
 import { acquirerFor, inventory } from '../tasks/gather.ts';
 import { facingOf, perceive } from '../act/perceive.ts';
 import { selfState, surroundings, type Senses } from '../act/senses.ts';
+import { isNight, watchChanges } from '../tasks/disrupt.ts';
 import { ago, Goals } from './goals.ts';
 import { MindLoop, type MindEvent, type MindLoopOptions, type Outcome } from './loop.ts';
 
@@ -69,8 +71,6 @@ export interface Mind {
 const SEEN_KINDS: ReadonlySet<string> = new Set(['player', 'hostile', 'animal', 'passive', 'mob', 'ambient', 'living']);
 const QUIET_MS = 45_000, RETRY_MS = 60_000, IDLE_MS = 20_000, HURT_GAP_MS = 10_000, SEEN_AGAIN_MS = 60_000, INVENTORY_SETTLE_MS = 2_000;
 
-/** night by the sky (sunset to sunrise), from the world time the server sends everyone */
-export const isNight = (bot: Bot) => { const t = bot.time?.timeOfDay ?? 6000; return t >= 12_542 && t < 23_460; };
 
 export function startMind(d: MindDeps): Mind {
   const { bot, log } = d;
@@ -153,6 +153,8 @@ export function startMind(d: MindDeps): Mind {
     }, INVENTORY_SETTLE_MS);
   };
   bot.inventory.on('updateSlot', onSlot);
+  // the others (a hostile, night, hurt) wake it above; a tool breaking under its own work does too
+  const unwatch = watchChanges(bot, () => Boolean(bot.tasks.arbiter.find((t) => t.slot === d.ownSlot)), (kind, what) => { if (kind === 'tool') wake({ kind: 'notice', text: what, urgent: true }); });
 
   // a goal from an earlier session is picked up again, not forgotten
   if (goals.current) goals.resumed();
@@ -243,6 +245,7 @@ export function startMind(d: MindDeps): Mind {
       bot.tasks.arbiter.removeListener('task', onTask);
       bot.tasks.removeListener('respawned', onRespawned);
       bot.inventory.removeListener('updateSlot', onSlot);
+      unwatch();
     },
   };
 }

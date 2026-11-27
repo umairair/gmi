@@ -12,6 +12,7 @@ import mineflayer, { type Bot } from 'mineflayer';
 import { Vec3 } from 'vec3';
 import { addressedToOther } from './chat/fallback.ts';
 import { ChatGateway, sanitizeReply, type ChatContext, type ChatPlan, type Failure, type ModelProvider } from './chat/gateway.ts';
+import { watchChanges, type ChangeKind } from './tasks/disrupt.ts';
 import type { Action, Role } from './chat/tools.ts';
 import { Locomotion } from './locomotion/controller.ts';
 import { BaselineLocomotion } from './locomotion/baseline.ts';
@@ -182,6 +183,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
       log('respawned', { cause: e.cause, pos: e.pos, resumed: e.resumed.map((t) => t.id), abandoned: e.abandoned.map((a) => `${a.task.id}:${a.reason}`) });
       say(respawnLine(e));
     });
+    const unwatch = watchChanges(bot, () => Boolean(runningRequest()), adapt);
+    bot.once('end', unwatch);
     log('spawn', { pos: bot.entity.position.toArray().map(Math.round), locomotion: kind });
     if (opts.mind && gateway.status !== 'offline') {
       bot.mind = startMind({
@@ -213,8 +216,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
   };
   bot.once('spawn', () => say(`hi, I'm ${bot.username}, an AI player`));
 
-  /** each player's last line that went to the model, so a failed program can be replanned once */
-  const requests = new Map<string, { line: string; id: number; replanned: boolean }>();
+  /** each player's last line that went to the model, so a failed program can be replanned once and a running one adapted */
+  const requests = new Map<string, Request>();
   const lastGreet = new Map<string, number>();
   /** each player's last line (the situation a failed request's lesson is about) */
   const lastLine = new Map<string, string>();
@@ -452,8 +455,40 @@ export function createAgent(opts: AgentOptions): AgentBot {
     return true;
   }
 
+  /** a player's request that is still running or paused (a reflex took over for a moment) */
+  function runningRequest(): TaskRecord | undefined {
+    return bot.tasks?.arbiter.find((t) => !t.parentId && t.source === 'player' && Boolean(t.requester) && (t.state === 'running' || t.state === 'suspended' || t.state === 'pending'));
+  }
+
+  /**
+   * The world changed under a player's request that is still running (tasks/disrupt.ts): the model
+   * decides whether to keep, change or drop it, and why, logged as `adapt` (ROADMAP A11 "Adapts
+   * mid-plan"). Once per kind of change per request, at most three, one at a time.
+   */
+  function adapt(kind: ChangeKind, what: string): void {
+    const t = runningRequest(), username = t?.requester;
+    const req = username ? requests.get(username) : undefined;
+    if (!t || !username || !req || latest.get(username) !== req.id || req.adapting || gateway.status !== 'ok') return;
+    req.adapted ??= new Set();
+    if (req.adapted.has(kind) || req.adapted.size >= 3) return;
+    req.adapted.add(kind);
+    req.adapting = true;
+    log('adapt_asked', { from: username, kind, what, task: t.id });
+    chatBusy++;
+    gateway.adapt(req.line, { what, running: t.goal, ...(t.goal.kind === 'sequence' ? { step: t.step ?? 0 } : {}) }, chatContext(username, true, req.line)).finally(() => { chatBusy--; req.adapting = false; }).then((plan) => {
+      const live = bot.tasks.arbiter.find((x) => x.id === t.id);
+      if (!plan || latest.get(username) !== req.id || !live) { log('adapt', { from: username, kind, what, decision: plan?.decision ?? null, why: plan?.why ?? null, ms: plan?.ms, late: true }); return; }
+      log('adapt', { from: username, kind, what, decision: plan.decision, why: plan.why, ms: plan.ms, actions: plan.actions, reply: plan.reply });
+      if (plan.decision === 'drop') bot.tasks.arbiter.cancel(t.id, 'dropped');
+      const lines = plan.decision === 'change' ? execute(username, plan, false, req.line) : [];
+      if (plan.reply) say(plan.reply);
+      const facts = lines.filter((l) => FACT_LINE.test(l));
+      if (facts.length) say(facts.join(', '));
+    }).catch((err) => log('error', { where: 'adapt', message: (err as Error).message }));
+  }
+
   /** the one replan of a request: what the model answers instead runs, else `otherwise` is said */
-  function retry(username: string, req: { line: string; id: number; replanned: boolean }, failure: Failure, otherwise: string): void {
+  function retry(username: string, req: Request, failure: Failure, otherwise: string): void {
     req.replanned = true;
     const reason = failure.reason;
     log('replan', { from: username, reason, step: failure.failed_step });
@@ -494,7 +529,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     lastExchange.set(username, Date.now());
     lastPartner = username;
     bot.mind?.engaged();
-    if (plan.source === 'model' && plan.actions.some((a) => a.tool === 'run' || a.tool === 'store' || a.tool === 'take')) requests.set(username, { line: message, id, replanned: false });
+    if (plan.source === 'model' && plan.actions.length) requests.set(username, { line: message, id, replanned: false });
     for (const n of plan.notices) say(n);
     // a step the validator refused (malformed JSON, a missing field) with nothing else to do gets the same one retry, with the validator's reason
     const refused = plan.source === 'model' && !plan.actions.length ? plan.rejected[0] : undefined;
@@ -545,6 +580,9 @@ export function createAgent(opts: AgentOptions): AgentBot {
   bot.on('end', (reason) => log('end', { reason }));
   return bot;
 }
+
+/** a player's line that went to the model: its one replan, and the changes it was adapted to while running */
+interface Request { line: string; id: number; replanned: boolean; adapted?: Set<ChangeKind>; adapting?: boolean }
 
 /** an item name as a player would type it ("log" -> "logs", "wooden_pickaxe" -> "wooden pickaxe") */
 export function itemWords(item: string): string {

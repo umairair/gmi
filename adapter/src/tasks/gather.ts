@@ -577,18 +577,25 @@ function describeStep(s: Step): string {
  */
 export function lineOfSight(bot: Bot, eye: Vec3, p: Vec3): boolean {
   if (rayClear(bot, eye, p, p.offset(0.5, 0.5, 0.5))) return true;
-  // a ray to the centre can graze a neighbour; a player sees the block if any open face shows
+  // a ray to the centre can graze a neighbour; a player sees the block if any open face shows, even
+  // a sliver of it (the tops of a row of blocks seen along the row: each hides the next one's centre)
   for (const [dx, dy, dz] of FACES) {
     const n = bot.blockAt(p.offset(dx, dy, dz));
     if (n && n.boundingBox === 'block' && !n.transparent) continue;
-    const face = p.offset(0.5 + dx * 0.45, 0.5 + dy * 0.45, 0.5 + dz * 0.45);
+    const face = p.offset(0.5 + dx * 0.49, 0.5 + dy * 0.49, 0.5 + dz * 0.49);
     if ((face.x - eye.x) * dx + (face.y - eye.y) * dy + (face.z - eye.z) * dz >= 0) continue; // faces away from us
-    if (rayClear(bot, eye, p, face)) return true;
+    for (const [u, v] of FACE_POINTS) {
+      // u and v run along the face's two other axes
+      const at = dx ? face.offset(0, u, v) : dy ? face.offset(u, 0, v) : face.offset(u, v, 0);
+      if (rayClear(bot, eye, p, at)) return true;
+    }
   }
   return false;
 }
 
 const FACES: Array<[number, number, number]> = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+/** where on a face a ray is tried: its centre, then near its four corners */
+const FACE_POINTS: Array<[number, number]> = [[0, 0], [0.4, 0.4], [0.4, -0.4], [-0.4, 0.4], [-0.4, -0.4]];
 
 function rayClear(bot: Bot, eye: Vec3, p: Vec3, target: Vec3): boolean {
   const d = target.minus(eye);

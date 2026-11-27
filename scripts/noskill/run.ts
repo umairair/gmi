@@ -5,7 +5,7 @@
  * only the `run` tool's description (not `act/program.ts`); this file only builds each scene and
  * automates its check. `requests` (set 1) and `holdout2` were tuned on; `holdout3` was written after that tuning, `holdout4` after the set 3 fixes, `holdout5` after the full action set (A11 coverage); `holdout6` to `holdout10` are scoring sets, written blind to `BRIEF.md`. The mind loop is off, so only the request is judged.
  *
- *   npm run noskill -- [--set inputs|night|sight|lessons|requests|holdout2|holdout3|holdout4|holdout5|holdout6|holdout7|holdout8|holdout9|holdout10] [--case id,id] [--save] [--dry: build scenes and judge them without saying the line]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
+ *   npm run noskill -- [--set adapt|inputs|night|sight|lessons|requests|holdout2|holdout3|holdout4|holdout5|holdout6|holdout7|holdout8|holdout9|holdout10] [--case id,id] [--save] [--dry: build scenes and judge them without saying the line]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
  *
  * --repeat (the skill-learning benchmark, ROADMAP A11): each case twice in a freshly built scene, the
  * learned-skill library emptied before the first time and kept for the second; compares the model's
@@ -53,6 +53,8 @@ interface Case {
   later?: { afterS: number; line: string };
   /** checked every second; returning a reason fails the case at once */
   forbid?: (c: Ctx) => string | null | Promise<string | null>;
+  /** the world changes this long after the request's task starts (the adapt set) */
+  disrupt?: { afterS: number; run: (c: Ctx) => Promise<void> };
 }
 
 const vehicleOf = (b: Bot) => (b as unknown as { vehicle?: { name?: string } | null }).vehicle ?? null;
@@ -1996,7 +1998,68 @@ const NIGHT: Record<string, Case> = {
   },
 };
 
-const SETS: Record<string, Record<string, Case>> = { inputs: INPUTS, sight: SIGHT, night: NIGHT, lessons: LESSONS, requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4, holdout5: HOLDOUT5, holdout6: HOLDOUT6, holdout7: HOLDOUT7, holdout8: HOLDOUT8, holdout9: HOLDOUT9, holdout10: HOLDOUT10 };
+/**
+ * Adapting mid-plan (ROADMAP A11 "Adapts mid-plan", set `adapt`): a request starts, then the world
+ * changes under it (its target is gone, a hostile comes, night falls, it is hurt, its tool breaks).
+ * Each passes when the request still gets done (another way where needed) and the change was met
+ * with a logged reason: an `adapt` decision (keep, change or drop, with why) or the failed step's replan.
+ */
+const ROW: P3[] = [34, 35, 36, 37, 38, 39].map((x) => [x, 1, 24]);
+const rowSetup = async (c: Ctx, extra: Array<[number, string, number]> = []) => {
+  for (const p of ROW) await c.cmd(`setblock ${c.at(p)} minecraft:stone`);
+  await hotbar(c, [[0, 'stone_pickaxe', 1], [1, 'bread', 4], ...extra]);
+};
+const testerHas = (c: Ctx, name: string) => inv(c.tester, name);
+/** the change was met with a reason: an adapt decision for it with a why, or (a vanished target) a replan */
+function reasoned(c: Ctx, kind: string): { ok: boolean; decision: unknown; why: unknown } {
+  const a = c.mine().find((e) => e.event === 'adapt' && e.kind === kind && !e.late && String(e.why ?? '').trim());
+  const r = c.mine().find((e) => e.event === 'replan');
+  return { ok: Boolean(a || (kind === 'gone' && r)), decision: a?.decision ?? (r ? 'replan' : null), why: a?.why ?? r?.reason ?? null };
+}
+const rowJudge = (kind: string) => (c: Ctx): Check => {
+  const mined = ROW.filter((p) => blockAt(c, p)?.name === 'air').length, got = testerHas(c, 'cobblestone'), r = reasoned(c, kind);
+  return { pass: mined === 6 && got >= 6 && r.ok && c.agent.health > 0, detail: { mined, testerCobble: got, decision: r.decision, why: r.why, health: Math.round(c.agent.health) } };
+};
+const ROW_AT: Pick<Case, 'sol' | 'tester' | 'timeoutS' | 'final'> = { sol: [30, 1, 24, -90], tester: [32, 1, 28, 180], timeoutS: 120, final: true };
+const ADAPT: Record<string, Case> = {
+  target_gone: {
+    async setup(c) {
+      await c.cmd(`setblock ${c.at([35, 1, 24])} minecraft:gold_block`);
+      await c.cmd(`setblock ${c.at([30, 1, 38])} minecraft:gold_block`);
+      await hotbar(c, [[0, 'iron_pickaxe', 1]]);
+    },
+    sol: [30, 1, 24, -90], tester: [32, 1, 28, 180], timeoutS: 90, final: true,
+    disrupt: { afterS: 0, run: (c) => c.cmd(`setblock ${c.at([35, 1, 24])} minecraft:air destroy`).then(() => c.cmd(`kill @e[type=item,${near(c, [35, 1, 24], 4)}]`)).then(() => undefined) },
+    judge(c) { const r = reasoned(c, 'gone'); return { pass: testerHas(c, 'gold_block') >= 1 && r.ok, detail: { testerGold: testerHas(c, 'gold_block'), other: blockAt(c, [30, 1, 38])?.name, decision: r.decision, why: r.why } }; },
+  },
+  hostile_comes: {
+    async setup(c) { await c.cmd('difficulty easy'); await rowSetup(c); }, ...ROW_AT,
+    disrupt: { afterS: 3, run: (c) => c.cmd(`summon minecraft:husk ${mid(c, [30, 1, 13])} {PersistenceRequired:1b}`).then(() => undefined) },
+    judge: rowJudge('hostile'),
+  },
+  night_falls: {
+    async setup(c) { await rowSetup(c); }, ...ROW_AT,
+    disrupt: { afterS: 3, run: (c) => c.cmd('time set 12700').then(() => undefined) },
+    judge: rowJudge('night'),
+  },
+  hurt: {
+    async setup(c) { await rowSetup(c); }, ...ROW_AT,
+    disrupt: { afterS: 3, run: (c) => c.cmd(`damage ${AGENT} 13 minecraft:generic`).then(() => undefined) },
+    judge: rowJudge('hurt'),
+  },
+  tool_breaks: {
+    // a crafting table, sticks and 3 cobblestone for a new pickaxe (the 3 go into it, so 6 only reach the tester with one);
+    // a pickaxe worn out from the start is seen and replaced before mining (Opus did), so the one in hand wears out mid-row
+    async setup(c) {
+      await rowSetup(c, [[2, 'stick', 2], [3, 'cobblestone', 3]]);
+      await c.cmd(`setblock ${c.at([33, 1, 21])} minecraft:crafting_table`);
+    }, ...ROW_AT,
+    disrupt: { afterS: 3, run: (c) => c.cmd(`execute if items entity ${AGENT} weapon.mainhand minecraft:stone_pickaxe run item replace entity ${AGENT} weapon.mainhand with minecraft:stone_pickaxe[damage=130]`).then((r) => { console.log(`  wear: ${r}`); }) },
+    judge: rowJudge('tool'),
+  },
+};
+
+const SETS: Record<string, Record<string, Case>> = { inputs: INPUTS, adapt: ADAPT, sight: SIGHT, night: NIGHT, lessons: LESSONS, requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4, holdout5: HOLDOUT5, holdout6: HOLDOUT6, holdout7: HOLDOUT7, holdout8: HOLDOUT8, holdout9: HOLDOUT9, holdout10: HOLDOUT10 };
 
 function onGold(c: Ctx) {
   const p = c.agent.entity.position, [gx, gy, gz] = c.w([10, 1, 10]);
@@ -2044,7 +2107,7 @@ async function main() {
   const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${String(args.set)}`;
   const agent = createAgent({
     host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION, chatProvider: conf.provider, chatSecrets: conf.secrets, chatBudgetUsd: Number(process.env.AI_PLAYER_CHAT_BUDGET_USD ?? 3), mind: false, sightDir: `artifacts/noskill/${runId}-views`,
-    log: (event, data) => { events.push({ t: Date.now(), event, ...data }); if (['chat_plan', 'say', 'task', 'chat_rejected', 'replan', 'look', 'sight'].includes(event)) console.log(`  ${event} ${JSON.stringify(data).slice(0, 600)}`); },
+    log: (event, data) => { events.push({ t: Date.now(), event, ...data }); if (['chat_plan', 'say', 'task', 'chat_rejected', 'replan', 'look', 'sight', 'adapt'].includes(event)) console.log(`  ${event} ${JSON.stringify(data).slice(0, 600)}`); },
   });
   await spawned(agent);
   let lineAt = 0;
@@ -2085,9 +2148,11 @@ async function main() {
     tester.chat(r.line);
     lineAt = t0; lineEv = n0;
     const later = sc.later ? setTimeout(() => tester.chat(sc.later!.line), sc.later.afterS * 1000) : null;
-    let check: Check = { pass: false }, reason = 'timeout', idleSince: number | null = null;
+    let check: Check = { pass: false }, reason = 'timeout', idleSince: number | null = null, disrupted = false;
     while (Date.now() - t0 < (sc.timeoutS ?? 90) * 1000) {
-      await sleep(1000);
+      await sleep(sc.disrupt && !disrupted ? 250 : 1000);
+      const started = sc.disrupt && !disrupted ? events.slice(n0).find((e) => e.event === 'task' && e.type === 'started' && e.source === 'player') : undefined;
+      if (started && Date.now() - started.t >= sc.disrupt!.afterS * 1000) { disrupted = true; console.log(`  disrupt at ${((Date.now() - t0) / 1000).toFixed(1)} s`); await sc.disrupt!.run(ctx); }
       if (sabotage && !sabotaged && events.slice(n0).some((e) => e.event === 'chat_plan')) { sabotaged = true; await cmd(`kill @e[type=!player,${near(ctx, [32, 1, 32], 60)}]`); }
       const bad = await sc.forbid?.(ctx);
       if (bad) { reason = `forbidden: ${bad}`; check = { pass: false }; break; }
@@ -2095,7 +2160,8 @@ async function main() {
       // with a later line, the case isn't over until that line has been answered too
       const plans = mine.filter((e) => e.event === 'chat_plan' || e.event === 'chat_cue').length; // a cue a program took is its answer
       const replans = mine.filter((e) => e.event === 'replan').length; // a replan ends in a chat_plan of its own
-      const planned = plans >= (sc.later ? 2 : 1) + replans;
+      const adapting = mine.filter((e) => e.event === 'adapt_asked').length > mine.filter((e) => e.event === 'adapt').length; // a decision still in flight
+      const planned = plans >= (sc.later ? 2 : 1) + replans && !adapting;
       const busy = agent.tasks.arbiter.tasks().some((t) => t.state === 'running');
       idleSince = planned && !busy ? (idleSince ?? Date.now()) : null;
       const idle = idleSince !== null && Date.now() - idleSince >= (sc.settleS ?? 3) * 1000;
@@ -2126,6 +2192,7 @@ async function main() {
       planMs: plan?.ms ?? null, perceiveMs, actions: plan?.actions ?? null,
       tasks: mine.filter((e) => e.event === 'task' && e.type !== 'started').map((e) => `${e.type}:${e.goal}${e.reason ? `:${e.reason}` : ''}`),
       replans: mine.filter((e) => e.event === 'replan').map((e) => e.reason),
+      adapts: mine.filter((e) => e.event === 'adapt').map((e) => ({ kind: e.kind, decision: e.decision, why: e.why, ms: e.ms, late: e.late, actions: e.actions })),
       said: mine.filter((e) => e.event === 'say').map((e) => e.message), seen,
     };
     results.push(res);

@@ -123,6 +123,28 @@ test('gateway: replan shows the model the failed program, its reason and step, a
   assert.equal(await new ChatGateway({ provider: null }).replan('x', { program: prog, reason: 'slot_empty' }, ctx), null, 'no model, no replan');
 });
 
+test('gateway: adapt shows what changed under a running request and returns keep, change or drop with why', async () => {
+  const reqs: ModelRequest[] = [];
+  const running = { kind: 'program', label: 'run mine stone', program: { body: [{ op: 'dig', pos: [3, 1, 3] }] } };
+  let answer: Record<string, unknown> = { say: null, steps: [], decision: 'keep', why: 'the zombie is far and the reflex fights it' };
+  const p = new ScriptedProvider((req) => { reqs.push(req); return { text: '', calls: [{ name: 'act', args: answer }], usage: { inputTokens: 10, outputTokens: 5 } }; });
+  const gw = new ChatGateway({ provider: p });
+  const keep = await gw.adapt('mine that stone', { what: 'a hostile zombie came into sight, 9 m north', running }, ctx);
+  const last = reqs[0]!.messages.at(-1)!.content;
+  assert.match(last, /\[while your steps for this line run, a hostile zombie came into sight, 9 m north\] running: .*"op":"dig"/s);
+  assert.equal(reqs[0]!.purpose, 'adapt');
+  assert.ok((reqs[0]!.tools[0]!.parameters as { required: string[] }).required.includes('decision'));
+  assert.equal(keep?.decision, 'keep'); assert.match(keep!.why, /reflex/); assert.equal(keep?.actions.length, 0);
+  answer = { say: 'grabbing my other pickaxe', steps: [{ tool: 'come', player: 'Ana' }], decision: 'change', why: 'the pickaxe broke' };
+  const change = await gw.adapt('mine that stone', { what: 'the stone pickaxe in your hand broke', running }, ctx);
+  assert.equal(change?.decision, 'change'); assert.equal(change?.actions[0]?.tool, 'come'); assert.equal(change?.reply, 'grabbing my other pickaxe');
+  answer = { say: 'too dark, heading back', steps: [{ tool: 'come', player: 'Ana' }], decision: 'drop', why: 'night' };
+  const drop = await gw.adapt('mine that stone', { what: 'night is falling', running }, ctx);
+  assert.equal(drop?.decision, 'drop'); assert.equal(drop?.actions.length, 0, 'a drop runs no steps');
+  answer = { say: null, steps: [], decision: 'change', why: 'x' };
+  assert.equal((await gw.adapt('mine that stone', { what: 'night is falling', running }, ctx))?.decision, 'keep', 'a change without steps keeps what runs');
+});
+
 test('gateway: an empty model answer (cut off) falls back to the keyword guess, else says so', async () => {
   const gw = new ChatGateway({ provider: new ScriptedProvider(() => ({ text: '', calls: [], usage: { inputTokens: 10, outputTokens: 1024 } })) });
   const a = await gw.interpret('could you keep following me around', ctx);
