@@ -144,6 +144,8 @@ async function main() {
 
   // Disclosure, and facing the speaker: turned away first, asked directly; within 0.5 s its yaw as
   // the server shows it to the tester points at the tester (20 deg), and it says it is an AI.
+  // it still attends to the tester from the last exchange (idle gaze would turn it back), so clear that first
+  agent.locomotion.attend(null);
   const cur = agent.entity.position;
   await cmd(`tp ${AGENT} ${cur.x.toFixed(2)} ${cur.y.toFixed(2)} ${cur.z.toFixed(2)} ${((Math.atan2(-(cur.x - tester.entity.position.x), cur.z - tester.entity.position.z) * 180) / Math.PI).toFixed(1)} 0`); // Minecraft yaw facing directly away
   await sleep(1500);

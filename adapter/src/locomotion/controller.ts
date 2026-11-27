@@ -217,8 +217,14 @@ export class Locomotion extends EventEmitter {
     this.releaseKeys();
   }
 
-  /** Who to look at when not travelling (or while walking close by). */
-  attend(entity: Entity | null): void { this.attention = entity; }
+  /**
+   * Who to look at when not travelling (or while walking close by). flick: turn to them with the
+   * quick profile (someone just spoke to us), as a player flicks the mouse round to a voice.
+   */
+  attend(entity: Entity | null, flick = false): void {
+    this.attention = entity;
+    if (flick && entity) this.cam.flick = 10;
+  }
 
   /** Alert (a fight is on): the camera turns with the faster threat profile until cleared. */
   setAlert(on: boolean): void { this.cam.alert = on; }

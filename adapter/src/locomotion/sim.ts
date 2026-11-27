@@ -38,7 +38,8 @@ export const CAMERA = { omega: 0.42, maxRate: 38 * DEG, maxAcc: 10 * DEG };
 /** A player who has spotted a threat flicks faster: a 180-degree turn is within 20 degrees in 8 ticks (normal: 11). */
 export const CAMERA_ALERT = { omega: 0.6, maxRate: 45 * DEG, maxAcc: 16 * DEG };
 function turn(cam: Spring, target: number): void {
-  const k = cam.alert ? CAMERA_ALERT : CAMERA;
+  const k = cam.alert || cam.flick ? CAMERA_ALERT : CAMERA;
+  if (cam.flick) cam.flick--;
   springStep(cam, target, k.omega, k.maxRate, k.maxAcc);
 }
 

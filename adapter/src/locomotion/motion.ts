@@ -55,7 +55,8 @@ const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
  * turn starts, which gives the bell-shaped speed profile of a hand-driven mouse movement.
  */
 /** `alert`: the camera uses the faster threat profile (sim.ts CAMERA_ALERT). */
-export interface Spring { angle: number; vel: number; alert?: boolean }
+/** alert: threat profile until cleared; flick: ticks left of it for one quick social turn (someone spoke to us) */
+export interface Spring { angle: number; vel: number; alert?: boolean; flick?: number }
 
 export function springStep(s: Spring, target: number, omega: number, maxRate: number, maxAcc = Infinity): void {
   const err = wrap(target - s.angle);

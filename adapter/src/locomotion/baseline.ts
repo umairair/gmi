@@ -41,6 +41,6 @@ export class BaselineLocomotion extends EventEmitter {
     this.bot.pathfinder.setGoal(new goals.GoalFollow(entity, opts.distance ?? 3), true);
   }
   stop() { this.state = 'idle'; this.bot.pathfinder.setGoal(null); this.bot.clearControlStates(); }
-  attend(_e: Entity | null) {}
+  attend(_e: Entity | null, _flick?: boolean) {}
   destroy() { this.stop(); }
 }

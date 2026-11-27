@@ -230,7 +230,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     const speaking = bot.players[username]?.entity;
     const forUs = !addressedToOther(message, { self: bot.username, speaker: username, players: others })
       && (inConversation || others.length <= 1 || message.toLowerCase().includes(bot.username.split('_')[0]!.toLowerCase()));
-    if (speaking && forUs && speaking.position.distanceTo(bot.entity.position) <= 16) bot.locomotion.attend(speaking);
+    if (speaking && forUs && speaking.position.distanceTo(bot.entity.position) <= 16) bot.locomotion.attend(speaking, true);
     const running = bot.tasks.arbiter.tasks().find((x) => x.state === 'running' && !x.parentId);
     const plan = await gateway.interpret(message, {
       self: bot.username, speaker: username,
