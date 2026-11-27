@@ -205,6 +205,26 @@ async function main() {
     ms: Date.now() - t0, detail: { cameInOutage: cameInOutage !== null, followingInOutage, downNotices, recovered: recovered !== null, stoppedAfter: stoppedAfter !== null, said: said.slice(n).map((x) => x.m) },
   });
 
+  // Role by natural language persists until changed: bodyguard through other requests (come,
+  // stop: tasks end, the role doesn't), following closer; back to companion on request.
+  await sleep(1000);
+  const role = () => ({ role: agent.role, guarding: agent.tasks.guarding });
+  const roleLog: Array<{ line: string; role: string; guarding: string | null }> = [];
+  t0 = Date.now();
+  for (const line of ['be my bodyguard', 'come here', 'stop', 'follow me']) {
+    tester.chat(line);
+    await sleep(1500);
+    roleLog.push({ line, ...role() });
+  }
+  const followDist = agent.tasks.arbiter.tasks().map((t) => t.goal).find((g) => g.kind === 'follow');
+  tester.chat('ok back to normal mode');
+  await sleep(1500);
+  roleLog.push({ line: 'ok back to normal mode', ...role() });
+  const kept = roleLog.slice(0, 4).every((r) => r.role === 'bodyguard' && r.guarding === TESTER);
+  const reverted = roleLog[4]!.role === 'companion' && roleLog[4]!.guarding === null;
+  const closer = followDist?.kind === 'follow' && followDist.distance === 2;
+  checks.push({ name: 'role_persists', pass: kept && reverted && closer, ms: Date.now() - t0, detail: { kept, reverted, bodyguardFollowDistance: followDist?.kind === 'follow' ? followDist.distance : null, roleLog } });
+
   agent.quit();
   tester.quit();
   await rcon.end();

@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*] [--reps 3] [--save-summary]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion] [--reps 3] [--save-summary]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -466,7 +466,66 @@ const NIGHT_FOLLOW: Scenario = {
   },
 };
 
+/**
+ * Bodyguard vs companion (A5 roles): the tester (survival, resistance IV + regeneration, so hits
+ * register but don't hurt) stands 10 blocks from the agent; a zombie appears 8 blocks beyond the
+ * tester and goes for it. A bodyguard guards the tester and should meet the zombie before it lands
+ * hits; a companion only fights what comes within its own engage range. Same setup for both, so
+ * the numbers compare. Pass: zombie dead, agent alive, no friendly hits, and as bodyguard at most
+ * one zombie hit on the tester.
+ */
+function guardScenario(role: 'bodyguard' | 'companion'): Scenario {
+  let zombie = -1;
+  return {
+    name: `guard_${role}`, arena: 'field', timeoutS: 60, allowDamage: true,
+    async setup(c, a) {
+      await clearMobs(c, a);
+      await c.cmd('time set 18000');
+      await place(c, c.tester, v(a, [32, 1, 30]), v(a, [32, 1, 40]));
+      await c.cmd(`effect give ${c.tester.username} minecraft:resistance 120 3 true`);
+      await c.cmd(`effect give ${c.tester.username} minecraft:regeneration 120 2 true`);
+      await place(c, c.agent, v(a, [32, 1, 20]), v(a, [32, 1, 10])); // facing away from both
+      await setInventory(c, [['iron_sword', 1]], 'iron_sword');
+      await armour(c, 'iron');
+      c.rt.guard(role === 'bodyguard' ? c.tester.username : null);
+    },
+    async run(c, a) {
+      zombie = await summon(c, 'zombie', v(a, [32, 1, 38]));
+      const spawnTick = c.tick();
+      let dead = false, minDist = Infinity;
+      const zombieHits: number[] = [];
+      const onDead = (e: { id: number }) => { if (e.id === zombie) dead = true; };
+      const onHurt = (e: { id: number }, src?: { id: number }) => { if (e === c.tester.entity && src?.id !== c.agent.entity?.id) zombieHits.push(c.tick()); };
+      c.agent.on('entityDead', onDead);
+      c.tester.on('entityHurt', onHurt);
+      const onTick = () => {
+        const z = c.agent.entities[zombie];
+        if (z && !dead) minDist = Math.min(minDist, z.position.distanceTo(c.tester.entity.position));
+      };
+      return {
+        onTick,
+        done: () => (dead && !c.rt.arbiter.find((t) => t.slot === COMBAT_SLOT)) || c.deaths.length > 0,
+        evaluate: () => {
+          const engaged = c.events.find((x) => x.ev.task.slot === COMBAT_SLOT && x.ev.type === 'started');
+          const ok = dead && c.deaths.length === 0 && c.friendlyHits.length === 0;
+          return {
+            pass: ok && (role === 'companion' || zombieHits.length <= 1),
+            reason: c.deaths.length ? 'agent_died' : c.friendlyHits.length ? 'hit_teammate' : !dead ? 'not_killed' : role === 'bodyguard' && zombieHits.length > 1 ? 'ward_hit' : 'killed',
+            extra: {
+              engageTicks: engaged ? engaged.tick - spawnTick : null, zombieHitsOnTester: zombieHits.length,
+              zombieMinDistToTester: +minDist.toFixed(2), friendlyHits: c.friendlyHits.length, attacks: c.attacks.length, hp: c.agent.health,
+            },
+          };
+        },
+        cleanup: () => { c.agent.removeListener('entityDead', onDead); c.tester.removeListener('entityHurt', onHurt); c.rt.guard(null); },
+      };
+    },
+  };
+}
+
 const SCENARIOS: Scenario[] = [
+  guardScenario('bodyguard'),
+  guardScenario('companion'),
   NIGHT_FOLLOW,
   DEATH_SCENARIO,
   AMBUSH_SCENARIO,

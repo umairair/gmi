@@ -293,7 +293,8 @@ export function arenaHash(a: Arena): string {
   return createHash('sha1').update(JSON.stringify([a.origin, a.ops, 'biome:plains'])).digest('hex').slice(0, 12);
 }
 
-const STAMP = '.local/arenas.json';
+/** which arenas are built in which world: a second server (MC_SERVER_DIR, docs/DEVELOPMENT.md) keeps its own */
+const STAMP = process.env.MC_SERVER_DIR ? `${process.env.MC_SERVER_DIR}/arenas.json` : '.local/arenas.json';
 export function builtStamps(): Record<string, string> {
   return existsSync(STAMP) ? JSON.parse(readFileSync(STAMP, 'utf8')) : {};
 }

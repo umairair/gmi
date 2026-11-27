@@ -180,6 +180,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
           const r = a.args.role;
           if (r === 'rival') { lines.push("I can't play as a rival yet"); break; }
           bot.role = r;
+          tasks.guard(r === 'bodyguard' ? username : null);
           if (r === 'independent') { steps = []; tasks.nextGeneration(); tasks.stop(); lines.push("ok, I'll do my own thing"); break; }
           lines.push(r === 'bodyguard' ? "ok, I've got your back" : "ok, I'll stick with you");
           if (bot.players[username]?.entity) addStep({ kind: 'follow', player: username, distance: followDistance() }, '');

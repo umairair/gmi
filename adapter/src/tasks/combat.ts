@@ -37,26 +37,31 @@ export const SLOT = 'reflex:combat';
 /** a creeper this close preempts any other target (it starts to swell at 3 blocks) */
 export const CREEPER_FIRST = 6;
 
-export interface Threat { id: number; name: string; dist: number; dy: number; visible: boolean }
+/** wardDist: distance from the mob to the player we guard (bodyguard role), when we can see them */
+export interface Threat { id: number; name: string; dist: number; dy: number; visible: boolean; wardDist?: number }
 
 export function engageRange(name: string): number { return RANGED.has(name) ? ENGAGE_RANGED : ENGAGE; }
 
 /**
  * What to fight now. Keeps the current target while it is still a reasonable choice (within 3
  * blocks of the best score), so two mobs at similar range don't make it turn back and forth.
+ * Guarding someone (bodyguard), a mob counts as close when it is close to them or to us, and one
+ * that hurt them is preferred like one that hurt us (`wardHurtBy`).
  */
-export function chooseTarget(threats: Threat[], currentId: number | null, hurtBy: number | null, ignore: ReadonlySet<number> = new Set()): Threat | null {
+export function chooseTarget(threats: Threat[], currentId: number | null, hurtBy: number | null, ignore: ReadonlySet<number> = new Set(), wardHurtBy: number | null = null): Threat | null {
   const ok = (t: Threat) => !ignore.has(t.id) && Math.abs(t.dy) <= 6;
-  const cands = threats.filter((t) => ok(t) && t.dist <= engageRange(t.name) && (t.visible || t.dist < 4 || t.id === hurtBy));
+  const near = (t: Threat) => Math.min(t.dist, t.wardDist ?? Infinity);
+  const hurt = (t: Threat) => t.id === hurtBy || t.id === wardHurtBy;
+  const cands = threats.filter((t) => ok(t) && near(t) <= engageRange(t.name) && (t.visible || t.dist < 4 || hurt(t)));
   const cur = threats.find((t) => t.id === currentId && ok(t) && t.dist <= DISENGAGE);
   if (cur && !cands.includes(cur)) cands.push(cur);
   if (!cands.length) return null;
   // a creeper closing in comes first, whatever we were fighting: it is the mob that can kill us.
   // Hysteresis: once on a creeper, stay on it until it is 2 blocks further out (hit-and-run backs off to 7.5)
-  if (cur?.name === 'creeper' && cur.dist < CREEPER_FIRST + 2) return cur;
-  const creeper = cands.filter((t) => t.name === 'creeper' && t.dist < CREEPER_FIRST).sort((x, y) => x.dist - y.dist)[0];
+  if (cur?.name === 'creeper' && near(cur) < CREEPER_FIRST + 2) return cur;
+  const creeper = cands.filter((t) => t.name === 'creeper' && near(t) < CREEPER_FIRST).sort((x, y) => near(x) - near(y))[0];
   if (creeper) return creeper;
-  const score = (t: Threat) => t.dist - (t.id === hurtBy ? 4 : 0) - (t.name === 'creeper' && t.dist < 5 ? 3 : 0);
+  const score = (t: Threat) => near(t) - (hurt(t) ? 4 : 0) - (t.name === 'creeper' && near(t) < 5 ? 3 : 0);
   let best = cands[0]!;
   for (const t of cands) if (score(t) < score(best)) best = t;
   if (cur && score(cur) <= score(best) + 3) return cur;
@@ -68,6 +73,8 @@ export interface ThreatInputs {
   health: number;
   /** entity id of whoever hurt us in the last 3 s, if we saw it */
   hurtBy: number | null;
+  /** entity id of whoever hurt the player we guard in the last 3 s, if we saw it */
+  wardHurtBy?: number | null;
   hurtRecently: boolean;
 }
 
@@ -95,7 +102,7 @@ export class ThreatReflex {
     for (const [id, until] of this.ignore) if (until <= this.tickNo) this.ignore.delete(id);
     const active = this.arbiter.find((t) => t.slot === SLOT);
     const ag = active?.goal as Extract<GoalSpec, { entityId: number }> | undefined;
-    const target = chooseTarget(i.threats, ag?.entityId ?? null, i.hurtBy, new Set(this.ignore.keys()));
+    const target = chooseTarget(i.threats, ag?.entityId ?? null, i.hurtBy, new Set(this.ignore.keys()), i.wardHurtBy ?? null);
     if (!target) {
       if (active && ag?.kind === 'defeat') this.arbiter.cancel(active.id, 'disengage');
       return;
@@ -138,7 +145,8 @@ export class ThreatSensor {
   private los = new Map<number, { tick: number; ok: boolean }>();
   private tickNo = 0;
   constructor(private bot: Bot, private isDead: (id: number) => boolean) {}
-  scan(): Threat[] {
+  /** ward: the player we guard, if we can see them; each threat then carries its distance to them */
+  scan(ward: Entity | null = null): Threat[] {
     this.tickNo++;
     const me = this.bot.entity?.position;
     if (!me) return [];
@@ -149,7 +157,7 @@ export class ThreatSensor {
       if (dist > 24) continue;
       let l = this.los.get(e.id);
       if (!l || this.tickNo - l.tick >= 5) { l = { tick: this.tickNo, ok: lineOfSight(this.bot, e) }; this.los.set(e.id, l); }
-      out.push({ id: e.id, name: e.name, dist, dy: e.position.y - me.y, visible: l.ok });
+      out.push({ id: e.id, name: e.name, dist, dy: e.position.y - me.y, visible: l.ok, ...(ward ? { wardDist: e.position.distanceTo(ward.position) } : {}) });
     }
     if (this.tickNo % 100 === 0) for (const id of this.los.keys()) if (!this.bot.entities[id]) this.los.delete(id);
     return out;

@@ -62,6 +62,9 @@ export class TaskRuntime extends EventEmitter {
   private alert = false;
   private lastHurt = -1_000;
   private hurtBy: { id: number; tick: number } | null = null;
+  private wardHurtBy: { id: number; tick: number } | null = null;
+  /** the player we guard (bodyguard role): mobs near them are ours to fight too */
+  private ward: string | null = null;
   private lastHealth: number;
   private onTick = () => this.tick();
   private onHealth = () => {
@@ -69,7 +72,11 @@ export class TaskRuntime extends EventEmitter {
     this.lastHealth = this.bot.health;
   };
   private onEnd = () => this.stop('disconnect');
-  private onHurt = (e: Entity, source?: Entity) => { if (e === this.bot.entity && source) this.hurtBy = { id: source.id, tick: this.tickNo }; };
+  private onHurt = (e: Entity, source?: Entity) => {
+    if (!source) return;
+    if (e === this.bot.entity) this.hurtBy = { id: source.id, tick: this.tickNo };
+    else if (this.ward && e === this.wardEntity()) this.wardHurtBy = { id: source.id, tick: this.tickNo };
+  };
   private onDead = (e: Entity) => { this.dead.add(e.id); };
   private onGone = (e: Entity) => { this.dead.delete(e.id); };
   private onRespawn = () => { this.dead.clear(); };
@@ -116,6 +123,13 @@ export class TaskRuntime extends EventEmitter {
     this.bot.clearControlStates();
     if (this.bot.usingHeldItem) try { this.bot.deactivateItem(); } catch { /* not connected */ }
   }
+
+  /** Guard a player (bodyguard role) or nobody (null). Kept through death; it is a role, not a task. */
+  guard(player: string | null): void { this.ward = player; this.wardHurtBy = null; }
+  get guarding(): string | null { return this.ward; }
+
+  /** the guarded player's entity, only if the server is sending it to us (legitimately perceived) */
+  private wardEntity(): Entity | null { return this.ward ? this.bot.players[this.ward]?.entity ?? null : null; }
 
   destroy(): void {
     this.stop('destroy');
@@ -166,7 +180,9 @@ export class TaskRuntime extends EventEmitter {
     }
     const hurtRecently = this.tickNo - this.lastHurt < COMBAT_TICKS;
     const hurtBy = this.hurtBy && this.tickNo - this.hurtBy.tick < COMBAT_TICKS ? this.hurtBy.id : null;
-    this.threat.tick({ threats: this.sensor.scan(), health: this.bot.health ?? 20, hurtBy, hurtRecently });
+    const wardHurtBy = this.wardHurtBy && this.tickNo - this.wardHurtBy.tick < COMBAT_TICKS ? this.wardHurtBy.id : null;
+    const ward = this.wardEntity();
+    this.threat.tick({ threats: this.sensor.scan(ward && ward.position.distanceTo(this.bot.entity.position) <= 24 ? ward : null), health: this.bot.health ?? 20, hurtBy, hurtRecently, wardHurtBy });
     this.eat.tick({ food: this.bot.food, hasFood: bestFood(this.bot) !== null, inCombat: this.inCombat, moving: this.loco.state === 'moving' });
     this.arbiter.tick();
     // in a fight the camera flicks to threats faster (the baseline mover has no camera of its own)

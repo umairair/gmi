@@ -26,6 +26,16 @@ test('target choice: nearest visible, keeps the current one unless another is cl
   assert.equal(chooseTarget([z(1, 3, { dy: 9 })], null, null), null, 'far above or below');
 });
 
+test('target choice when guarding a player: mobs near them count, and so does what hurts them', () => {
+  assert.equal(chooseTarget([z(1, 16)], null, null), null, 'companion: too far from us');
+  assert.equal(chooseTarget([z(1, 16, { wardDist: 5 })], null, null)?.id, 1, 'bodyguard: close to the ward');
+  assert.equal(chooseTarget([z(1, 6, { wardDist: 15 }), z(2, 9, { wardDist: 2 })], null, null)?.id, 2, 'the one about to reach the ward first');
+  assert.equal(chooseTarget([z(1, 16, { wardDist: 6, visible: false })], null, null), null, 'occluded from us: not perceived');
+  assert.equal(chooseTarget([z(1, 16, { wardDist: 6, visible: false })], null, null, new Set(), 1)?.id, 1, 'it hurt the ward');
+  assert.equal(chooseTarget([z(1, 5, { wardDist: 6 }), z(2, 7, { wardDist: 5 })], null, null, new Set(), 2)?.id, 2, 'preferred like one that hurt us');
+  assert.equal(chooseTarget([z(1, 3, { wardDist: 9 }), z(2, 10, { name: 'creeper', wardDist: 4 })], 1, null)?.id, 2, 'a creeper closing on the ward comes first');
+});
+
 function rig() {
   const w: WorldView = { agentId: 'a', pos: [0, 0, 0], food: 20, health: 20, inventory: {}, playerPos: () => null, entityPos: (id) => (alive.has(id) ? [3, 0, 0] : null) };
   const alive = new Set<number>([1, 2]);
