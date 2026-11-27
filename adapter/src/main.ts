@@ -11,6 +11,7 @@ const bot = createAgent({
   chatBudgetUsd: Number(process.env.AI_PLAYER_CHAT_BUDGET_USD ?? 0.5),
   // its own mind loop (acts unasked between requests); AI_PLAYER_MIND=off for a commands-only bot
   mind: process.env.AI_PLAYER_MIND !== 'off',
+  mindThinks: process.env.AI_PLAYER_MIND_THINK === 'on',
   host: process.env.MC_HOST ?? '127.0.0.1',
   port: Number(process.env.MC_PORT ?? 25565),
   username: process.env.BOT_NAME ?? 'Sol_AI',

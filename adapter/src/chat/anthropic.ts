@@ -59,15 +59,19 @@ export class AnthropicProvider implements ModelProvider {
     const res = await this.client.messages.create({
       model: this.model,
       max_tokens: req.maxTokens,
-      system: req.system,
+      // tools then system are the same on every call: one cache breakpoint after them (Haiku 5.5 caches >= 512 tokens)
+      system: [{ type: 'text', text: req.system, cache_control: { type: 'ephemeral' } }],
       messages: req.messages.map((m) => ({ role: m.role, content: m.content })),
       // not strict: strict (constrained) decoding cost ~500 ms a call on Haiku 5.5 (median 1355 vs 846 ms,
       // 2026-11-27) and buys nothing here, since every step goes through the validator anyway
       tools: req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters as Anthropic.Tool.InputSchema })),
       tool_choice: { type: 'auto' },
       output_config: { effort: this.effort },
+      // Haiku 5.5 thinks adaptively by default; disabled is allowed at effort high or below
+      ...(req.think === false ? { thinking: { type: 'disabled' as const } } : {}),
     }, { signal: req.signal });
-    const usage = { inputTokens: res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0), outputTokens: res.usage.output_tokens };
+    const cached = res.usage.cache_read_input_tokens ?? 0;
+    const usage = { inputTokens: res.usage.input_tokens + cached + (res.usage.cache_creation_input_tokens ?? 0), cachedInputTokens: cached, outputTokens: res.usage.output_tokens };
     // a refusal or a cut-off answer carries nothing we should act on
     if (res.stop_reason === 'refusal' || res.stop_reason === 'max_tokens') return { text: '', calls: [], usage };
     const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join(' ').trim();

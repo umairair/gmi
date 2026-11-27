@@ -71,7 +71,7 @@ export class MindLoop {
   constructor(private opts: MindLoopOptions) {
     this.t = opts.timers ?? REAL;
     this.o = {
-      debounceMs: opts.debounceMs ?? 200, minGapMs: opts.minGapMs ?? 1500, timerMs: opts.timerMs ?? 45_000,
+      debounceMs: opts.debounceMs ?? 50, minGapMs: opts.minGapMs ?? 1000, timerMs: opts.timerMs ?? 45_000,
       maxTimerMs: opts.maxTimerMs ?? 600_000, quietAfter: opts.quietAfter ?? 3, recentMax: opts.recentMax ?? 12,
     };
     this.log = opts.log ?? (() => {});

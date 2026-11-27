@@ -24,6 +24,8 @@ export interface MindDeps {
   /** the agent's executor, `own` = true: the agent's own task */
   execute: (plan: { actions: Action[]; rejected: Array<{ call: ToolCall; error: string }> }, own: true) => string[];
   say: (text: string) => void;
+  /** when the agent last said anything in chat (ms) */
+  lastSaid: () => number;
   describeTask: (t: Pick<TaskRecord, 'goal' | 'step'>) => string;
   ownSlot: string;
   /** chat path state: a model call in flight, a counter bumped per line, who we last talked with */
@@ -44,14 +46,14 @@ export interface Mind {
 }
 
 const SEEN_KINDS: ReadonlySet<string> = new Set(['player', 'hostile', 'animal', 'passive', 'mob', 'ambient', 'living']);
-const IDLE_MS = 20_000, HURT_GAP_MS = 10_000, SEEN_AGAIN_MS = 60_000, INVENTORY_SETTLE_MS = 2_000;
+const QUIET_MS = 45_000, IDLE_MS = 20_000, HURT_GAP_MS = 10_000, SEEN_AGAIN_MS = 60_000, INVENTORY_SETTLE_MS = 2_000;
 
 /** night by the sky (sunset to sunrise), from the world time the server sends everyone */
 const isNight = (bot: Bot) => { const t = bot.time?.timeOfDay ?? 6000; return t >= 12_542 && t < 23_460; };
 
 export function startMind(d: MindDeps): Mind {
   const { bot, log } = d;
-  let goal: string | null = null;
+  let goal: string | null = null, lastOwn = '';
   const loop = new MindLoop({ ...d.options, log, decide: (woke, recent) => decide(woke, recent) });
   const wake = (e: Omit<MindEvent, 'at'>) => { log('mind_wake', { kind: e.kind, text: e.text, urgent: Boolean(e.urgent) }); loop.wake(e); };
 
@@ -114,7 +116,12 @@ export function startMind(d: MindDeps): Mind {
         if (dn) diff.push(`${dn > 0 ? '+' : ''}${dn} ${k}`);
       }
       invBefore = now;
-      if (diff.length) wake({ kind: 'inventory', text: `inventory ${diff.slice(0, 6).join(', ')}${diff.length > 6 ? ', ...' : ''}` });
+      if (!diff.length) return;
+      // what its own work gathers is expected: context, not a reason to think again
+      const working = bot.tasks.arbiter.tasks().some((t) => !t.parentId && t.source !== 'reflex');
+      const text = `inventory ${diff.slice(0, 6).join(', ')}${diff.length > 6 ? ', ...' : ''}`;
+      if (working) loop.wake({ kind: 'inventory', text, silent: true });
+      else wake({ kind: 'inventory', text });
     }, INVENTORY_SETTLE_MS);
   };
   bot.inventory.on('updateSlot', onSlot);
@@ -153,12 +160,19 @@ export function startMind(d: MindDeps): Mind {
     const actions = forPlayer ? [] : plan.actions;
     if (forPlayer && plan.actions.length) log('mind_deferred', { actions: plan.actions.map((a) => a.tool) });
     const ownBefore = bot.tasks.arbiter.find((t) => t.slot === d.ownSlot)?.id;
-    const lines = actions.length ? d.execute({ actions, rejected: plan.rejected }, true) : [];
+    // asking again for the own task that is already running would restart it: keep it going instead
+    const same = ownBefore !== undefined && JSON.stringify(actions) === lastOwn;
+    if (same) log('mind_same_task', { actions: actions.map((a) => a.tool) });
+    const lines = actions.length && !same ? d.execute({ actions, rejected: plan.rejected }, true) : [];
+    if (actions.length && !same) lastOwn = JSON.stringify(actions);
     const ownAfter = bot.tasks.arbiter.find((t) => t.slot === d.ownSlot)?.id;
     for (const l of lines) if (/^I (can't|don't)/.test(l)) loop.wake({ kind: 'note', text: `couldn't do that: ${l}`, silent: true });
-    const reply = others.length ? plan.reply : null;
+    // unprompted lines are rare: none within QUIET_MS of its last line, except greeting someone who just showed up
+    const greeting = woke.some((e) => e.kind === 'sees' && e.urgent);
+    const reply = others.length && plan.reply && (greeting || Date.now() - d.lastSaid() >= QUIET_MS) ? plan.reply : null;
+    if (plan.reply && !reply) log('mind_quiet', { reply: plan.reply });
     if (reply) d.say(reply);
-    const acted = ownAfter !== ownBefore || actions.some((a) => a.tool === 'stop');
+    const acted = ownAfter !== ownBefore || (!same && actions.some((a) => a.tool === 'stop'));
     const outcome: Outcome = acted ? 'acted' : reply ? 'said' : 'nothing';
     const trigger = woke.find((e) => e.urgent) ?? woke[0]!;
     log('mind_decision', { woke: woke.map((e) => e.kind), wakeMs: Date.now() - trigger.at, modelMs: plan.ms, outcome, actions, rejected: plan.rejected.length, reply, goal, lines });

@@ -42,6 +42,8 @@ export interface AgentOptions {
   log?: (event: string, data?: Record<string, unknown>) => void;
   /** run the mind loop (needs a model provider): it acts on its own between requests; options for tests */
   mind?: boolean | Partial<Omit<MindLoopOptions, 'decide'>>;
+  /** give mind decisions a thinking pass (slower: p50 ~1.6 s a call vs ~1.1 s on Haiku 5.5, bench/mind) */
+  mindThinks?: boolean;
 }
 
 export type Mover = Locomotion | BaselineLocomotion;
@@ -110,7 +112,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     bot.locomotion.on('arrived', () => log('arrived', { pos: bot.entity.position.toArray().map(Math.round) }));
     bot.tasks = new TaskRuntime(bot, bot.locomotion, bot.username, (text) => say(text));
     bot.tasks.arbiter.on('task', (e: TaskEvent) => {
-      log('task', { type: e.type, id: e.task.id, goal: describeGoal(e.task.goal), reason: e.task.reason, by: e.by });
+      log('task', { type: e.type, id: e.task.id, source: e.task.source, goal: describeGoal(e.task.goal), reason: e.task.reason, by: e.by });
       // a failed step fails its sequence with the same reason: say it once, for the sequence
       if (e.type === 'failed' && e.task.source === 'player' && !e.task.parentId) {
         const reason = e.task.reason ?? 'unknown';
@@ -129,7 +131,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     log('spawn', { pos: bot.entity.position.toArray().map(Math.round), locomotion: kind });
     if (opts.mind && gateway.status !== 'offline') {
       bot.mind = startMind({
-        bot, gateway, say, log, describeTask, ownSlot: OWN_SLOT,
+        bot, gateway, say, log, describeTask, ownSlot: OWN_SLOT, lastSaid: () => lastSayAt,
         execute: (plan, own) => execute('', plan, own),
         chat: { busy: () => chatBusy > 0, seq: () => seq, partner: () => lastPartner },
         options: typeof opts.mind === 'object' ? opts.mind : undefined,
@@ -140,14 +142,16 @@ export function createAgent(opts: AgentOptions): AgentBot {
   bot.mind = null;
   bot.on('end', () => { bot.mind?.stop(); bot.mind = null; });
 
-  const gateway = new ChatGateway({ provider: opts.chatProvider ?? null, budgetUsd: opts.chatBudgetUsd, secrets: opts.chatSecrets, log });
+  const gateway = new ChatGateway({ provider: opts.chatProvider ?? null, budgetUsd: opts.chatBudgetUsd, secrets: opts.chatSecrets, mindThinks: opts.mindThinks, log });
   bot.chatGateway = gateway;
   bot.role = 'companion';
+  let lastSayAt = 0;
   /** every line the agent sends goes through the sanitizer: never a slash command, one short line */
   const say = (msg: string) => {
     const line = sanitizeReply(msg, bot.username, opts.chatSecrets);
     if (!line) return;
     bot.chat(line);
+    lastSayAt = Date.now();
     gateway.noteSaid(line);
     log('say', { message: line });
   };

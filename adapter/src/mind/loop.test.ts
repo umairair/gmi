@@ -30,7 +30,7 @@ function fakeTimers() {
 function setup(answer: (woke: readonly MindEvent[]) => Outcome = () => 'acted', o: Partial<ConstructorParameters<typeof MindLoop>[0]> = {}) {
   const { t, advance } = fakeTimers();
   const calls: Array<{ at: number; kinds: string[] }> = [];
-  const loop = new MindLoop({ timers: t, timerMs: 10_000, maxTimerMs: 80_000, decide: async (woke) => { calls.push({ at: t.now(), kinds: woke.map((e) => e.kind) }); return answer(woke); }, ...o });
+  const loop = new MindLoop({ timers: t, debounceMs: 200, minGapMs: 1500, timerMs: 10_000, maxTimerMs: 80_000, decide: async (woke) => { calls.push({ at: t.now(), kinds: woke.map((e) => e.kind) }); return answer(woke); }, ...o });
   return { loop, calls, advance };
 }
 
