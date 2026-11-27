@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -535,13 +535,13 @@ function guardScenario(role: 'bodyguard' | 'companion'): Scenario {
  * the plan needed (no stray digging), and nothing it mined was out of its sight when it chose it
  * (the skill only targets blocks in line of sight; the buried ore stays untouched).
  */
-function gatherScenario(name: string, item: string, n: number, timeoutS: number, opts: { hunger?: boolean } = {}): Scenario {
-  const allowed = item === 'cobblestone' || item === 'stone_pickaxe' ? /_log$|^stone$/ : /_log$/;
+function gatherScenario(name: string, item: string, n: number, timeoutS: number, opts: { hunger?: boolean; give?: Array<[string, number]>; expectFail?: string } = {}): Scenario {
+  const allowed = item === 'raw_iron' ? /^iron_ore$/ : item === 'cobblestone' || item === 'stone_pickaxe' ? /_log$|^stone$/ : /_log$/;
   return {
     name, arena: 'grove', timeoutS, rebuild: true,
     async setup(c, a) {
       await place(c, c.agent, v(a, a.start), v(a, [12, 1, 16]));
-      await setInventory(c, opts.hunger ? [['bread', 4]] : []);
+      await setInventory(c, [...(opts.hunger ? [['bread', 4] as [string, number]] : []), ...(opts.give ?? [])]);
     },
     async run(c, a) {
       const task = c.rt.arbiter.submit({ kind: 'have', item, count: n }, { slot: 'directive' })!;
@@ -571,7 +571,8 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
           const resumed = c.events.some((e) => e.ev.task.id === task.id && e.ev.type === 'resumed');
           const have = countOf(inv, item);
           return {
-            pass: end?.ev.type === 'done' && have >= n && stray.length === 0 && buriedTouched === 0 && (!opts.hunger || (meals >= 1 && resumed)),
+            pass: (opts.expectFail ? end?.ev.type === 'failed' && end.ev.task.reason === opts.expectFail : end?.ev.type === 'done' && have >= n)
+              && stray.length === 0 && buriedTouched === 0 && (!opts.hunger || (meals >= 1 && resumed)),
             reason: end ? `${end.ev.type}:${end.ev.task.reason ?? ''}` : 'not_ended',
             extra: {
               have, doneTick: end?.tick ?? null, mined: mined.length, stray, buriedTouched,
@@ -590,6 +591,11 @@ const SCENARIOS: Scenario[] = [
   gatherScenario('craft_pickaxe', 'wooden_pickaxe', 1, 120),
   gatherScenario('gather_hungry', 'log', 6, 120, { hunger: true }),
   gatherScenario('stone_pickaxe', 'stone_pickaxe', 1, 180),
+  // iron ore: two blocks show on the mound's west face (the side it comes from), one on the far
+  // edge of its top (out of sight from the west), twelve are buried inside
+  gatherScenario('mine_iron', 'raw_iron', 2, 120, { give: [['stone_pickaxe', 1]] }),
+  // asked for more than it can see: takes the visible two, then says it sees no more (no x-ray)
+  gatherScenario('mine_iron_hidden', 'raw_iron', 5, 120, { give: [['stone_pickaxe', 1]], expectFail: 'no_source' }),
   guardScenario('bodyguard'),
   guardScenario('companion'),
   NIGHT_FOLLOW,
