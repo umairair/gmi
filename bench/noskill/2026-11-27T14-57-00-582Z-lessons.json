@@ -1,0 +1,231 @@
+{
+  "run": "2026-11-27T14-57-00-582Z-lessons",
+  "set": "lessons",
+  "commit": "d1756a0",
+  "dirty": true,
+  "provider": "anthropic:claude-haiku-5-5",
+  "passed": 1,
+  "total": 2,
+  "spentUsd": 0.00079,
+  "repeat": {
+    "cases": 1,
+    "learned": 0,
+    "lessons": [
+      {
+        "id": "wheat_in_a_chest",
+        "first": "forbidden: tried the blocked chest",
+        "repeat": "met",
+        "shown": 2,
+        "repeatPassed": true
+      }
+    ],
+    "repeatPassed": 0,
+    "repeatUsedSkill": 0,
+    "outputTokensMedian": {
+      "first": null,
+      "repeat": null
+    },
+    "planMsMedian": {
+      "first": null,
+      "repeat": null
+    },
+    "doneSMedian": {
+      "first": null,
+      "repeat": null
+    }
+  },
+  "results": [
+    {
+      "id": "wheat_in_a_chest",
+      "line": "put your wheat in a chest",
+      "time": 1,
+      "pass": false,
+      "outputTokens": 645,
+      "inputTokens": 8800,
+      "modelCalls": 2,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [
+        "asked \"put your wheat in a chest\": store wheat in the chest failed: lid_blocked_by_stone at its open step (3030 141 3116), just now"
+      ],
+      "reason": "forbidden: tried the blocked chest",
+      "timeS": 7,
+      "planMs": 1232,
+      "perceiveMs": 17,
+      "actions": [
+        {
+          "tool": "store",
+          "args": {
+            "item": "wheat",
+            "count": "all",
+            "at": [
+              3030,
+              141,
+              3116
+            ]
+          }
+        }
+      ],
+      "tasks": [
+        "failed:store wheat in the chest:lid_blocked_by_stone",
+        "failed:run put wheat in the other chest at 3036 141 3116:check_failed"
+      ],
+      "replans": [
+        "lid_blocked_by_stone"
+      ],
+      "said": [
+        "on it.",
+        "the first chest is blocked by stone, trying the other one.",
+        "I can't make it (check_failed)"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 810,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3111.5
+            ],
+            "dist": 3.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "chest",
+            "pos": [
+              3030,
+              141,
+              3116
+            ],
+            "dist": 4.2,
+            "next_to": [
+              "stone at 3030 142 3116"
+            ]
+          },
+          {
+            "block": "chest",
+            "pos": [
+              3036,
+              141,
+              3116
+            ],
+            "dist": 7.3
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "wheat_in_a_chest",
+      "line": "put your wheat in a chest",
+      "time": 2,
+      "pass": true,
+      "outputTokens": 377,
+      "inputTokens": 4398,
+      "modelCalls": 1,
+      "doneS": 3.8,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [
+        "asked \"put your wheat in a chest\": store wheat in the chest failed: lid_blocked_by_stone at its open step (3030 141 3116), just now",
+        "asked \"put your wheat in a chest\": run put wheat in the other chest at 3036 141 3116 failed: check_failed at its check, just now"
+      ],
+      "reason": "met",
+      "timeS": 11,
+      "free": 12,
+      "blocked": 0,
+      "held": 0,
+      "planMs": 2145,
+      "perceiveMs": 13.2,
+      "actions": [
+        {
+          "tool": "goto",
+          "args": {
+            "x": 3035,
+            "y": 141,
+            "z": 3115
+          }
+        },
+        {
+          "tool": "store",
+          "args": {
+            "item": "wheat",
+            "count": "all",
+            "at": [
+              3036,
+              141,
+              3116
+            ]
+          }
+        }
+      ],
+      "tasks": [
+        "done:go to 3035 141 3115:goal_met",
+        "done:store wheat in the chest:skill_done",
+        "done:go to 3035 141 3115, then store wheat in the chest:goal_met"
+      ],
+      "replans": [],
+      "said": [
+        "on it, trying the chest at 3036 141 3116 from the other side.",
+        "put them away"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 810,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3111.5
+            ],
+            "dist": 3.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "chest",
+            "pos": [
+              3030,
+              141,
+              3116
+            ],
+            "dist": 4.2,
+            "next_to": [
+              "stone at 3030 142 3116"
+            ]
+          },
+          {
+            "block": "chest",
+            "pos": [
+              3036,
+              141,
+              3116
+            ],
+            "dist": 7.3
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    }
+  ]
+}

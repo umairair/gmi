@@ -9,7 +9,7 @@
  *   npm run mind:probe [-- --save]      (needs AI_PLAYER_ANTHROPIC_API_KEY; a few cents at most)
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mineflayer, { type Bot } from 'mineflayer';
 import { Rcon } from 'rcon-client';
@@ -29,6 +29,20 @@ async function waitFor(pred: () => boolean, ms: number): Promise<number | null> 
 }
 const spawned = (b: Bot) => new Promise<void>((res, rej) => { b.once('spawn', () => res()); b.once('kicked', (r) => rej(new Error(`kicked: ${String(r)}`))); b.once('error', rej); });
 
+/** ROADMAP A11 "Experience": every mind decision is a line in the agent's experience log, and the own tasks they started have their outcome joined */
+function experienceCheck(dir: string, mindDecisions: number) {
+  const file = `${dir}/experience.jsonl`;
+  const recs = existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as { type: string; source?: string; id?: number; task?: string; decision?: number; result?: string; observation?: unknown }) : [];
+  const mind = recs.filter((r) => r.type === 'decision' && r.source === 'mind');
+  const started = mind.filter((r) => r.task), outcomes = recs.filter((r) => r.type === 'outcome');
+  const lessons = existsSync(`${dir}/lessons.json`) ? (JSON.parse(readFileSync(`${dir}/lessons.json`, 'utf8')) as { lessons: unknown[] }).lessons : [];
+  return {
+    file, mindDecisionsLogged: mind.length, mindDecisions, withObservation: mind.filter((r) => r.observation && typeof r.observation === 'object').length,
+    tasksStarted: started.length, outcomesJoined: started.filter((r) => outcomes.some((o) => o.decision === r.id)).length, chatDecisionsLogged: recs.filter((r) => r.type === 'decision' && r.source === 'chat').length,
+    lessons,
+  };
+}
+
 async function main() {
   const conf = chatProviderFromEnv();
   if (!conf) throw new Error('needs AI_PLAYER_ANTHROPIC_API_KEY (env or .env.local)');
@@ -44,11 +58,14 @@ async function main() {
   const events: Ev[] = [];
   const t0 = Date.now();
   const at = () => Date.now() - t0;
+  const stateDir = `artifacts/mind/agent-${new Date(t0).toISOString().replace(/[:.]/g, '-')}`;
   const stage = (name: string) => { events.push({ t: Date.now(), event: 'stage', name }); console.log(`[${(at() / 1000).toFixed(1)} s] ${name}`); };
   const agent = createAgent({
     host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION,
     chatProvider: conf.provider, chatSecrets: conf.secrets, chatBudgetUsd: 0.25,
     mind: { timerMs: 30_000 },
+    // what it learns goes to a fresh directory per run: the experience log is checked below
+    stateDir,
     log: (event, data) => {
       events.push({ t: Date.now(), event, ...data });
       if (event.startsWith('mind_') || event === 'say' || event === 'task') console.log(`[${(at() / 1000).toFixed(1)} s] ${event} ${JSON.stringify(data)}`);
@@ -125,6 +142,7 @@ async function main() {
     decidedOn: [...new Set(decisions.flatMap((d) => d.woke))],
     decisionLog: decisions.map((d) => ({ atS: +((d.t - t0) / 1000).toFixed(1), woke: d.woke, wakeMs: d.wakeMs, outcome: d.outcome, actions: d.actions, reply: d.reply, goal: d.goal })),
     ownTasksStarted: ownTasks,
+    experience: experienceCheck(stateDir, decisions.length),
   };
   const file = `artifacts/mind/probe-${result.run.replace(/[:.]/g, '-')}.json`;
   mkdirSync('artifacts/mind', { recursive: true });

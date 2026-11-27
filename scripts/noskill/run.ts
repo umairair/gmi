@@ -1283,6 +1283,8 @@ async function main() {
     }
     // learning happens when the program ends with its check met: let it finish (the judge can pass on the way)
     if (args.repeat) for (let i = 0; i < 20 && agent.tasks.arbiter.tasks().some((t) => t.state === 'running'); i++) await sleep(500);
+    // a replan still in flight when the case ended (a forbidden first try) must not act in the next pass's scene
+    if (args.repeat) { await sleep(4000); agent.tasks.stop('reset', false); }
     const mine = events.slice(n0);
     const plan = mine.find((e) => e.event === 'chat_plan');
     const calls = mine.filter((e) => e.event === 'model_call') as unknown as Array<{ inputTokens: number; outputTokens: number; ms: number }>;
