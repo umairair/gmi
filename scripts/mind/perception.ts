@@ -97,9 +97,6 @@ async function main() {
   const [cx, cy, cz] = world(a, 32, 1, 32);
   const at = (dx: number, dy: number, dz: number) => `${cx + dx} ${cy + dy} ${cz + dz}`;
   await cmd(`clear ${AGENT}`);
-  // what an earlier run dropped (its death at the end) would crowd the nearest-entities list
-  await cmd(`kill @e[type=minecraft:item,x=${cx},y=${cy},z=${cz},distance=..60]`);
-  await cmd(`kill @e[type=minecraft:experience_orb,x=${cx},y=${cy},z=${cz},distance=..60]`);
   await cmd(`effect clear ${AGENT}`);
   await cmd(`xp set ${AGENT} 0 levels`);
   // keep the field loaded while blocks are placed around the agent (a setblock right after a teleport can land in an unloaded chunk)
@@ -107,6 +104,9 @@ async function main() {
   await cmd(`tp ${AGENT} ${cx + 0.5} ${cy} ${cz + 0.5} 0 0`);
   await waitFor(() => !!agent.blockAt(new Vec3(cx + 6, cy, cz - 9)) && agent.entity.position.distanceTo(new Vec3(cx + 0.5, cy, cz + 0.5)) < 1, 10_000);
   await sleep(1500);
+  // what an earlier run dropped (its death at the end) would crowd the nearest-entities list
+  await cmd(`kill @e[type=minecraft:item,x=${cx},y=${cy},z=${cz},distance=..60]`);
+  await cmd(`kill @e[type=minecraft:experience_orb,x=${cx},y=${cy},z=${cz},distance=..60]`);
 
   stage('its own body: an enchanted sword held, a helmet, a pickaxe about to break, speed, 5 levels; rain, dusk soon');
   const sword = await cmd(`item replace entity ${AGENT} weapon.mainhand with minecraft:diamond_sword[enchantments={sharpness:3}]`);
