@@ -42,6 +42,8 @@ export interface ChatContext extends ToolContext {
   mode?: StyleName;
   /** whether this player and the agent exchanged lines recently (so un-named lines are meant for us) */
   inConversation: boolean;
+  /** entities and notable blocks in sight (act/perceive.ts): what programs can refer to */
+  seen?: { entities: unknown[]; blocks: unknown[] };
 }
 
 export type PlanSource = 'fast' | 'model' | 'fallback' | 'disclosure' | 'ignored';
@@ -103,6 +105,7 @@ const SYSTEM = (self: string) => [
   'Questions about your position, health or hunger, inventory or current task are answered with a report step, not from the game state yourself; the report speaks for itself, so say is null then.',
   'Remarks, reactions and small talk that ask you for nothing get no steps; at most a short say.',
   'Players are named by their exact usernames from the context; "me" is the speaker.',
+  'For anything a player could do that no other tool covers (put something in a particular place, open a door, sleep in a bed, ride a boat, hold a key), write a run program; take block positions and entity ids from in_sight, and your own position from you.pos.',
 ].join('\n');
 
 export class ChatGateway {
@@ -186,7 +189,7 @@ export class ChatGateway {
   private buildRequest(line: string, ctx: ChatContext, signal: AbortSignal): ModelRequest {
     const state = {
       you: { name: ctx.self, pos: ctx.pos.map(Math.floor), health: Math.round(ctx.health), food: ctx.food, role: ctx.role, mode: ctx.mode ?? 'human', task: ctx.task, inventory: ctx.inventory },
-      players_online: ctx.players, speaker: ctx.speaker,
+      players_online: ctx.players, speaker: ctx.speaker, ...(ctx.seen ? { in_sight: ctx.seen } : {}),
     };
     const messages: ModelMessage[] = [...this.history, { role: 'user', content: `[game state] ${JSON.stringify(state)}\n${ctx.speaker}: ${line}` }];
     // providers need alternating turns starting with the user

@@ -17,16 +17,9 @@ import type { Block } from 'prismarine-block';
 import { Vec3 } from 'vec3';
 import { Acquirer, countOf, FAMILIES, type AcquireWorld, type Registry, type Step } from './acquire.ts';
 import type { Channel, Skill, SkillCtl } from './arbiter.ts';
-import { pitchTo, wrap, yawTo } from '../locomotion/motion.ts';
+import { aimAt, syncInventory, walkTo, type WorkMover } from '../act/body.ts';
 
-/** what the gather skill needs from locomotion */
-export interface WorkMover {
-  goTo(target: Vec3, opts?: { range?: number; xz?: boolean }): void;
-  stop(): void;
-  lookAt?(point: Vec3 | null): void;
-  on(ev: string, fn: (...a: never[]) => void): unknown;
-  removeListener(ev: string, fn: (...a: never[]) => void): unknown;
-}
+export type { WorkMover };
 
 export type WorkLog =
   | { kind: 'mined'; block: string; pos: [number, number, number]; tool: string | null; ms: number }
@@ -510,48 +503,19 @@ export class GatherSkill implements Skill {
 
   // ---- helpers --------------------------------------------------------------------------------
 
-  private async syncInventory(): Promise<void> {
-    const b = this.bot as unknown as { _syncWindow?: (w: unknown) => Promise<void> };
-    const sync = async () => { if (b._syncWindow) await Promise.race([b._syncWindow(this.bot.inventory), this.bot.waitForTicks(20)]); };
-    await sync();
-    if ([1, 2, 3, 4].some((i) => this.bot.inventory.slots[i])) {
-      this.bot.closeWindow(this.bot.inventory);
-      await this.bot.waitForTicks(2);
-      await sync();
-    }
-  }
+  private syncInventory(): Promise<void> { return syncInventory(this.bot); }
 
   /** Walk until locomotion arrives (true), fails (false) or `maxTicks` pass. */
   private async walk(ctl: SkillCtl, to: Vec3, range: number, xz: boolean, maxTicks = 600): Promise<boolean> {
-    this.loco.lookAt?.(null);
-    const result = await new Promise<boolean>((resolve) => {
-      let ticks = 0;
-      const finish = (r: boolean) => { this.loco.removeListener('arrived', onArrived); this.loco.removeListener('failed', onFailed); this.bot.removeListener('physicsTick', onTick); resolve(r); };
-      const onArrived = () => finish(true);
-      const onFailed = () => finish(false);
-      const onTick = () => { if (ctl.token.cancelled || ++ticks > maxTicks) finish(false); };
-      this.loco.on('arrived', onArrived);
-      this.loco.on('failed', onFailed);
-      this.bot.on('physicsTick', onTick);
-      this.loco.goTo(to, { range, xz });
-    });
+    const ok = await walkTo(this.bot, this.loco, to, { range, xz, maxTicks, cancelled: () => ctl.token.cancelled });
     this.check(ctl);
-    this.loco.stop();
-    return result;
+    return ok;
   }
 
   /** Turn the camera (through locomotion's spring) onto a point; up to ~1 s. */
   private async aim(ctl: SkillCtl, p: Vec3): Promise<void> {
-    if (!this.loco.lookAt) return;
-    this.loco.lookAt(p);
-    for (let i = 0; i < 20; i++) {
-      const e = this.bot.entity, eye = this.eye();
-      const dy = Math.abs(wrap(yawTo(eye.x, eye.z, p.x, p.z) - e.yaw));
-      const dp = Math.abs(pitchTo(p.x - eye.x, p.y - eye.y, p.z - eye.z) - e.pitch);
-      if (dy < 0.06 && dp < 0.08) return;
-      await this.bot.waitForTicks(1);
-      this.check(ctl);
-    }
+    await aimAt(this.bot, this.loco, p, () => ctl.token.cancelled);
+    this.check(ctl);
   }
 
   /** Hold the fastest tool we carry for this block (a required harvest tool if it needs one). */

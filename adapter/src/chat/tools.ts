@@ -9,6 +9,7 @@
 import mcData from 'minecraft-data';
 import { STYLES, type StyleName } from '../playstyle.ts';
 import { Acquirer, type Registry } from '../tasks/acquire.ts';
+import { validateProgram, type Count, type Program } from '../act/program.ts';
 
 export const ROLES = ['companion', 'bodyguard', 'independent', 'rival'] as const;
 export type Role = (typeof ROLES)[number];
@@ -24,7 +25,11 @@ export type Action =
   | { tool: 'report'; args: { what: ReportKind } }
   | { tool: 'set_role'; args: { role: Role } }
   | { tool: 'set_mode'; args: { mode: StyleName } }
-  | { tool: 'get'; args: { item: string; count: number } };
+  | { tool: 'get'; args: { item: string; count: number } }
+  | { tool: 'give'; args: { player: string; item: string; count: Count } }
+  | { tool: 'store'; args: { item: string; count: Count } }
+  | { tool: 'take'; args: { item: string; count: Count } }
+  | { tool: 'run'; args: { program: Program; label: string | null } };
 export type ToolName = Action['tool'];
 
 /** A raw call from the fallback parser or a model: untrusted until `validateCall` accepts it. */
@@ -72,6 +77,20 @@ export const TOOL_DEFS: readonly ToolDef[] = [
   {
     name: 'get', description: "Gather, mine or craft items (chop wood, mine stone, make tools). item: a Minecraft item id (oak_log, cobblestone, wooden_pickaxe, stone_pickaxe, crafting_table, stick), or log / planks for any kind; 'wood' is log; a pickaxe with no material named is wooden_pickaxe. count: how many, or null if they didn't say.",
     parameters: obj({ item: { type: 'string' }, count: { type: ['integer', 'null'] } }, ['item', 'count']),
+  },
+  { name: 'give', description: "Hand items to a player (walk up and throw them over). count: how many, or null for all you have.", parameters: obj({ player, item: { type: 'string' }, count: { type: ['integer', 'null'] } }, ['player', 'item', 'count']) },
+  { name: 'store', description: 'Put items into the nearest chest or barrel you can see. count: how many, or null for all.', parameters: obj({ item: { type: 'string' }, count: { type: ['integer', 'null'] } }, ['item', 'count']) },
+  { name: 'take', description: 'Take items out of the nearest chest or barrel you can see. count: how many, or null for all.', parameters: obj({ item: { type: 'string' }, count: { type: ['integer', 'null'] } }, ['item', 'count']) },
+  {
+    name: 'run',
+    description: [
+      'Do something no other tool covers, as a small program of player actions (label: a few words saying what it does).',
+      'program = {body:[step...], maxTicks?}. Steps {op,...}: wait{ticks} look{at} turn{yaw,pitch} keys{keys:[forward|back|left|right|jump|sneak|sprint],ticks} goto{pos,range} approach{target,distance} hotbar{slot} equip{item,to:hand|off-hand|head|torso|legs|feet} attack{target} use{ticks,offhand} use_on{pos} interact{target} mount{target} dismount mine{pos} place{item,pos} drop{item,count} open{pos} close deposit{item,count} withdraw{item,count} craft{item,count} sleep{pos} wake say{text} get{item,count};',
+      'control: seq{do:[...]} repeat{do,times|until} if{cond,then,else} wait_until{cond,ticks} wait_for{event:{event:chat|hurt|sees,...},ticks} fail{reason}.',
+      'target = {pos:[x,y,z]} | {entity:id} | {player:name}; positions and entity ids come from what you see in the game state; 20 ticks = 1 s; count may be "all".',
+      'cond = {test:has,item,count} | {test:near,target,within} | {test:block,pos,is} | health_below{value} | food_below{value} | holding{item} | night | in_water | on_ground | sees{type,within} | container_open | not{of} | all{of:[...]} | any{of:[...]}.',
+    ].join(' '),
+    parameters: obj({ program: { type: 'object' }, label: { type: ['string', 'null'] } }, ['program', 'label']),
   },
   { name: 'set_mode', description: 'Change your play style, i.e. how skilled and fast your hands are (not your role): human (the default: plays like a normal person), expert (plays like a very strong player: tryhard, pro, sweaty), unrestrained (full machine precision and speed, no holding back).', parameters: obj({ mode: { type: 'string', enum: STYLES } }, ['mode']) },
 ];
@@ -176,6 +195,24 @@ export function validateCall(call: ToolCall, ctx: ToolContext): Validation {
       return (ROLES as readonly unknown[]).includes(args.role) ? { ok: true, action: { tool: 'set_role', args: { role: args.role as Role } } } : fail('unknown role');
     case 'set_mode':
       return (STYLES as readonly unknown[]).includes(args.mode) ? { ok: true, action: { tool: 'set_mode', args: { mode: args.mode as StyleName } } } : fail('unknown mode');
+    case 'give':
+    case 'store':
+    case 'take': {
+      if (typeof args.item !== 'string' || args.item.length > 40) return fail('not an item');
+      const item = (ctx.item ?? canonicalItem)(args.item);
+      if (!item) return fail('unknown item');
+      const n: Count | undefined = args.count === null || args.count === undefined ? 'all' : coord(args.count, 1, MAX_GET * 9);
+      if (n === undefined) return fail('bad count');
+      if (def.name !== 'give') return { ok: true, action: { tool: def.name, args: { item, count: n } } };
+      const p = resolvePlayer(args.player, ctx);
+      return typeof p === 'string' ? { ok: true, action: { tool: 'give', args: { player: p, item, count: n } } } : p;
+    }
+    case 'run': {
+      const v = validateProgram(args.program, { item: ctx.item ?? canonicalItem, players: [ctx.speaker, ...ctx.players] });
+      if (!v.ok) return fail(`program: ${v.error}`);
+      const label = typeof args.label === 'string' ? args.label.replace(/[^\w ,.'-]/g, '').slice(0, 60) || null : null;
+      return { ok: true, action: { tool: 'run', args: { program: v.value, label } } };
+    }
     case 'get': {
       if (typeof args.item !== 'string' || args.item.length > 40) return fail('not an item');
       const item = (ctx.item ?? canonicalItem)(args.item);

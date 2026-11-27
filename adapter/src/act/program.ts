@@ -1,0 +1,347 @@
+/**
+ * Behaviour programs (ROADMAP A11, ARCHITECTURE "Full control"): the typed, bounded language a
+ * model (or a built-in skill) uses to drive the agent through player-level primitives. Programs
+ * are data: a JSON tree validated here before anything runs, then run at tick rate by the one
+ * action owner (`interpreter.ts`, an arbiter task). No code is generated or executed; no field
+ * reaches the game except through a primitive's own checks (reach, line of sight, item exists).
+ *
+ * Shape: `{ body: Node[], maxTicks?, check? }`. A node is a primitive (`op` names a player input
+ * or interaction) or control flow (`seq`, `repeat`, `if`, `wait_until`, `wait_for`, `fail`).
+ * Conditions are typed predicates over what the agent perceives (`test` names one).
+ *
+ * Bounds (all enforced here, so a program can't run away): at most MAX_NODES nodes and MAX_DEPTH
+ * levels of nesting, every wait and hold has a tick limit, repeats need `times` or `until` and run
+ * at most MAX_REPEAT times, and the whole program stops at `maxTicks` (default 2 min, at most 10).
+ */
+
+export type Vec = [number, number, number];
+/** something to look at, walk to or interact with: a block position, a perceived entity, a player */
+export type Target = { pos: Vec } | { entity: number } | { player: string };
+export const KEYS = ['forward', 'back', 'left', 'right', 'jump', 'sneak', 'sprint'] as const;
+export type Key = (typeof KEYS)[number];
+export const SLOTS = ['hand', 'off-hand', 'head', 'torso', 'legs', 'feet'] as const;
+export type EquipSlot = (typeof SLOTS)[number];
+/** a count, or every one we have (or that the container has) */
+export type Count = number | 'all';
+
+/** One player input or interaction. */
+export type Prim =
+  | { op: 'wait'; ticks: number }
+  | { op: 'look'; at: Target }
+  /** absolute camera angles in degrees, Minecraft's convention (yaw 0 = south, 90 = west; pitch -90 up, 90 down) */
+  | { op: 'turn'; yaw: number; pitch: number }
+  /** hold these movement keys (relative to where we face) for `ticks`; the fall guard still applies */
+  | { op: 'keys'; keys: Key[]; ticks: number }
+  | { op: 'goto'; pos: Vec; range: number }
+  | { op: 'approach'; target: Target; distance: number }
+  | { op: 'hotbar'; slot: number }
+  | { op: 'equip'; item: string; to: EquipSlot }
+  /** one swing at an entity in reach */
+  | { op: 'attack'; target: Target }
+  /** right-click with the held item (eat, drink, draw a bow, raise a shield): tap, or hold `ticks` */
+  | { op: 'use'; ticks: number; offhand: boolean }
+  /** right-click a block (door, lever, button, trapdoor, gate) */
+  | { op: 'use_on'; pos: Vec }
+  /** right-click an entity (trade, breed with held food, shear, leash, name) */
+  | { op: 'interact'; target: Target }
+  | { op: 'mount'; target: Target }
+  | { op: 'dismount' }
+  | { op: 'mine'; pos: Vec }
+  /** place an item as a block at `pos` (against a solid neighbour) */
+  | { op: 'place'; item: string; pos: Vec }
+  /** throw items forward (towards where we look) */
+  | { op: 'drop'; item: string; count: Count }
+  /** open a container (chest, barrel, shulker box, furnace, hopper...) */
+  | { op: 'open'; pos: Vec }
+  | { op: 'close' }
+  /** move items between our inventory and the open container */
+  | { op: 'deposit'; item: string; count: Count }
+  | { op: 'withdraw'; item: string; count: Count }
+  /** craft (in the inventory grid, or at a crafting table in reach) */
+  | { op: 'craft'; item: string; count: number }
+  | { op: 'sleep'; pos: Vec }
+  | { op: 'wake' }
+  | { op: 'say'; text: string }
+  /** a skill as one step: gather/mine/craft until we hold `count` of `item` (the `get` skill) */
+  | { op: 'get'; item: string; count: number };
+
+export type Pred =
+  | { test: 'has'; item: string; count: number }
+  | { test: 'near'; target: Target; within: number }
+  /** a block we can see is this kind (never true for a block out of sight: no x-ray) */
+  | { test: 'block'; pos: Vec; is: string }
+  | { test: 'health_below'; value: number }
+  | { test: 'food_below'; value: number }
+  | { test: 'holding'; item: string }
+  | { test: 'night' }
+  | { test: 'in_water' }
+  | { test: 'on_ground' }
+  /** an entity of this type (zombie, cow, item, boat, player...) in sight within `within` blocks */
+  | { test: 'sees'; type: string; within: number }
+  | { test: 'container_open' }
+  | { test: 'not'; of: Pred }
+  | { test: 'all'; of: Pred[] }
+  | { test: 'any'; of: Pred[] };
+
+export type EventSpec =
+  | { event: 'chat'; from: string | null; contains: string | null }
+  | { event: 'hurt' }
+  | { event: 'sees'; type: string; within: number };
+
+export type Flow =
+  | { op: 'seq'; do: Node[] }
+  | { op: 'repeat'; do: Node[]; times: number | null; until: Pred | null }
+  | { op: 'if'; cond: Pred; then: Node[]; else: Node[] }
+  /** wait until the condition holds or `ticks` pass (not a failure: follow it with an `if`) */
+  | { op: 'wait_until'; cond: Pred; ticks: number }
+  | { op: 'wait_for'; event: EventSpec; ticks: number }
+  /** end the program as failed */
+  | { op: 'fail'; reason: string };
+
+export type Node = Prim | Flow;
+
+export interface Program {
+  body: Node[];
+  maxTicks: number;
+  /** what must hold when the program ends for it to count as done (else it fails `check_failed`) */
+  check: Pred | null;
+}
+
+export const LIMITS = {
+  nodes: 64, depth: 6, repeat: 200, waitTicks: 1200, holdTicks: 200, maxTicks: 12_000, defaultTicks: 2400,
+  text: 100, reason: 40, distance: 64, count: 2304, preds: 16,
+} as const;
+
+/** Minecraft's world border (blocks) and build height (1.18+). */
+const WORLD = 29_999_984, Y_MIN = -64, Y_MAX = 320;
+const NAME = /^[a-z0-9_]{1,48}$/;
+const PLAYER = /^[A-Za-z0-9_]{1,16}$/;
+
+export interface ProgramContext {
+  /** an item name or family (log, planks) the game knows, as its canonical name; null if unknown */
+  item: (raw: string) => string | null;
+  /** players online (exact names) */
+  players: readonly string[];
+}
+
+export type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
+
+class Invalid extends Error {}
+const bad = (msg: string): never => { throw new Invalid(msg); };
+
+/** Validate untrusted JSON as a program: every field typed and bounded, unknown fields rejected. */
+export function validateProgram(raw: unknown, ctx: ProgramContext): Checked<Program> {
+  try {
+    const st = { nodes: 0, preds: 0 };
+    const o = obj(raw, 'program', ['body', 'maxTicks', 'check']);
+    const body = nodes(o.body, ctx, st, 1, 'body');
+    if (!body.length) bad('program: empty body');
+    const maxTicks = o.maxTicks === undefined || o.maxTicks === null ? LIMITS.defaultTicks : int(o.maxTicks, 1, LIMITS.maxTicks, 'maxTicks');
+    const check = o.check === undefined || o.check === null ? null : pred(o.check, ctx, st, 1);
+    return { ok: true, value: { body, maxTicks, check } };
+  } catch (err) {
+    if (err instanceof Invalid) return { ok: false, error: err.message.slice(0, 120) };
+    throw err;
+  }
+}
+
+function obj(v: unknown, what: string, allowed: readonly string[]): Record<string, unknown> {
+  if (typeof v !== 'object' || v === null || Array.isArray(v) || Object.getPrototypeOf(v) !== Object.prototype) bad(`${what}: not an object`);
+  const o = v as Record<string, unknown>;
+  for (const k of Object.keys(o)) if (!allowed.includes(k)) bad(`${what}: unknown field ${JSON.stringify(k).slice(0, 30)}`);
+  return o;
+}
+
+function int(v: unknown, lo: number, hi: number, what: string): number {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) bad(`${what}: not a number in ${lo}..${hi}`);
+  return Math.floor(v as number);
+}
+
+function num(v: unknown, lo: number, hi: number, what: string): number {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) bad(`${what}: not a number in ${lo}..${hi}`);
+  return v as number;
+}
+
+function vec(v: unknown, what: string): Vec {
+  if (!Array.isArray(v) || v.length !== 3) bad(`${what}: not [x, y, z]`);
+  const a = v as unknown[];
+  return [int(a[0], -WORLD, WORLD, what), int(a[1], Y_MIN, Y_MAX, what), int(a[2], -WORLD, WORLD, what)];
+}
+
+function str(v: unknown, max: number, what: string): string {
+  if (typeof v !== 'string' || v.length > max) bad(`${what}: not a string of <= ${max} chars`);
+  return v as string;
+}
+
+function itemName(v: unknown, ctx: ProgramContext, what: string): string {
+  const s = str(v, 48, what);
+  const item = ctx.item(s);
+  if (!item) bad(`${what}: unknown item ${JSON.stringify(s).slice(0, 30)}`);
+  return item!;
+}
+
+function kind(v: unknown, what: string): string {
+  const s = str(v, 48, what);
+  if (!NAME.test(s)) bad(`${what}: not a name`);
+  return s;
+}
+
+function count(v: unknown, what: string): Count {
+  return v === 'all' ? 'all' : int(v, 1, LIMITS.count, what);
+}
+
+function oneOf<T extends string>(v: unknown, opts: readonly T[], what: string): T {
+  if (!(opts as readonly unknown[]).includes(v)) bad(`${what}: one of ${opts.join(', ')}`);
+  return v as T;
+}
+
+function player(v: unknown, ctx: ProgramContext, what: string): string {
+  const s = str(v, 16, what);
+  if (!PLAYER.test(s)) bad(`${what}: not a player name`);
+  const online = ctx.players.find((p) => p.toLowerCase() === s.toLowerCase());
+  if (!online) bad(`${what}: ${s} is not online`);
+  return online!;
+}
+
+function target(v: unknown, ctx: ProgramContext, what: string): Target {
+  const o = obj(v, what, ['pos', 'entity', 'player']);
+  const keys = Object.keys(o).filter((k) => o[k] !== null && o[k] !== undefined);
+  if (keys.length !== 1) bad(`${what}: exactly one of pos, entity, player`);
+  if (keys[0] === 'pos') return { pos: vec(o.pos, `${what}.pos`) };
+  if (keys[0] === 'entity') return { entity: int(o.entity, 0, 2 ** 31 - 1, `${what}.entity`) };
+  return { player: player(o.player, ctx, `${what}.player`) };
+}
+
+const PRIM_FIELDS: Record<Prim['op'], readonly string[]> = {
+  wait: ['ticks'], look: ['at'], turn: ['yaw', 'pitch'], keys: ['keys', 'ticks'], goto: ['pos', 'range'], approach: ['target', 'distance'],
+  hotbar: ['slot'], equip: ['item', 'to'], attack: ['target'], use: ['ticks', 'offhand'], use_on: ['pos'], interact: ['target'],
+  mount: ['target'], dismount: [], mine: ['pos'], place: ['item', 'pos'], drop: ['item', 'count'], open: ['pos'], close: [],
+  deposit: ['item', 'count'], withdraw: ['item', 'count'], craft: ['item', 'count'], sleep: ['pos'], wake: [], say: ['text'], get: ['item', 'count'],
+};
+const FLOW_FIELDS: Record<Flow['op'], readonly string[]> = {
+  seq: ['do'], repeat: ['do', 'times', 'until'], if: ['cond', 'then', 'else'], wait_until: ['cond', 'ticks'], wait_for: ['event', 'ticks'], fail: ['reason'],
+};
+export const PRIM_OPS = Object.keys(PRIM_FIELDS) as Array<Prim['op']>;
+
+function nodes(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: number }, depth: number, what: string): Node[] {
+  if (!Array.isArray(v)) bad(`${what}: not a list`);
+  if (depth > LIMITS.depth) bad(`${what}: nested too deep`);
+  return (v as unknown[]).map((n, i) => node(n, ctx, st, depth, `${what}[${i}]`));
+}
+
+function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: number }, depth: number, what: string): Node {
+  if (++st.nodes > LIMITS.nodes) bad(`program: more than ${LIMITS.nodes} steps`);
+  const op = (typeof v === 'object' && v !== null ? (v as { op?: unknown }).op : undefined);
+  if (typeof op !== 'string' || !(Object.hasOwn(PRIM_FIELDS, op) || Object.hasOwn(FLOW_FIELDS, op))) bad(`${what}: unknown op ${JSON.stringify(op ?? null).slice(0, 30)}`);
+  const w = `${what} ${op}`;
+  const o = obj(v, w, ['op', ...(PRIM_FIELDS[op as Prim['op']] ?? FLOW_FIELDS[op as Flow['op']])]);
+  const opt = <T>(k: string, def: T, f: (x: unknown) => T): T => (o[k] === undefined || o[k] === null ? def : f(o[k]));
+  switch (op as Node['op']) {
+    case 'wait': return { op: 'wait', ticks: int(o.ticks, 1, LIMITS.waitTicks, `${w}.ticks`) };
+    case 'look': return { op: 'look', at: target(o.at, ctx, `${w}.at`) };
+    case 'turn': return { op: 'turn', yaw: num(o.yaw, -360, 360, `${w}.yaw`), pitch: num(o.pitch, -90, 90, `${w}.pitch`) };
+    case 'keys': {
+      if (!Array.isArray(o.keys) || o.keys.length > KEYS.length) bad(`${w}.keys: a list of ${KEYS.join(', ')}`);
+      const keys = [...new Set((o.keys as unknown[]).map((k) => oneOf(k, KEYS, `${w}.keys`)))];
+      return { op: 'keys', keys, ticks: int(o.ticks, 1, LIMITS.holdTicks, `${w}.ticks`) };
+    }
+    case 'goto': return { op: 'goto', pos: vec(o.pos, `${w}.pos`), range: opt('range', 1, (x) => num(x, 0.5, 16, `${w}.range`)) };
+    case 'approach': return { op: 'approach', target: target(o.target, ctx, `${w}.target`), distance: opt('distance', 2, (x) => num(x, 1, 16, `${w}.distance`)) };
+    case 'hotbar': return { op: 'hotbar', slot: int(o.slot, 0, 8, `${w}.slot`) };
+    case 'equip': return { op: 'equip', item: itemName(o.item, ctx, `${w}.item`), to: opt('to', 'hand' as EquipSlot, (x) => oneOf(x, SLOTS, `${w}.to`)) };
+    case 'attack': return { op: 'attack', target: target(o.target, ctx, `${w}.target`) };
+    case 'use': return { op: 'use', ticks: opt('ticks', 0, (x) => int(x, 0, LIMITS.holdTicks, `${w}.ticks`)), offhand: opt('offhand', false, (x) => (typeof x === 'boolean' ? x : bad(`${w}.offhand: true or false`))) };
+    case 'use_on': return { op: 'use_on', pos: vec(o.pos, `${w}.pos`) };
+    case 'interact': return { op: 'interact', target: target(o.target, ctx, `${w}.target`) };
+    case 'mount': return { op: 'mount', target: target(o.target, ctx, `${w}.target`) };
+    case 'dismount': return { op: 'dismount' };
+    case 'mine': return { op: 'mine', pos: vec(o.pos, `${w}.pos`) };
+    case 'place': return { op: 'place', item: itemName(o.item, ctx, `${w}.item`), pos: vec(o.pos, `${w}.pos`) };
+    case 'drop': return { op: 'drop', item: itemName(o.item, ctx, `${w}.item`), count: opt('count', 'all' as Count, (x) => count(x, `${w}.count`)) };
+    case 'open': return { op: 'open', pos: vec(o.pos, `${w}.pos`) };
+    case 'close': return { op: 'close' };
+    case 'deposit':
+    case 'withdraw': return { op: op as 'deposit', item: itemName(o.item, ctx, `${w}.item`), count: opt('count', 'all' as Count, (x) => count(x, `${w}.count`)) };
+    case 'craft': return { op: 'craft', item: itemName(o.item, ctx, `${w}.item`), count: opt('count', 1, (x) => int(x, 1, 64, `${w}.count`)) };
+    case 'sleep': return { op: 'sleep', pos: vec(o.pos, `${w}.pos`) };
+    case 'wake': return { op: 'wake' };
+    case 'say': {
+      const text = str(o.text, LIMITS.text, `${w}.text`);
+      // chat, never a command (the sanitizer strips one too; refuse it here as well)
+      if (/^[\s/\\／∕⁄]*[/\\／∕⁄]/.test(text)) bad(`${w}.text: chat lines can't be commands`);
+      return { op: 'say', text };
+    }
+    case 'get': return { op: 'get', item: itemName(o.item, ctx, `${w}.item`), count: int(o.count, 1, 256, `${w}.count`) };
+    case 'seq': return { op: 'seq', do: nodes(o.do, ctx, st, depth + 1, `${w}.do`) };
+    case 'repeat': {
+      const times = opt('times', null as number | null, (x) => int(x, 1, LIMITS.repeat, `${w}.times`));
+      const until = opt('until', null as Pred | null, (x) => pred(x, ctx, st, 1));
+      if (times === null && until === null) bad(`${w}: needs times or until`);
+      return { op: 'repeat', do: nodes(o.do, ctx, st, depth + 1, `${w}.do`), times, until };
+    }
+    case 'if': return { op: 'if', cond: pred(o.cond, ctx, st, 1), then: nodes(o.then, ctx, st, depth + 1, `${w}.then`), else: opt('else', [] as Node[], (x) => nodes(x, ctx, st, depth + 1, `${w}.else`)) };
+    case 'wait_until': return { op: 'wait_until', cond: pred(o.cond, ctx, st, 1), ticks: int(o.ticks, 1, LIMITS.waitTicks, `${w}.ticks`) };
+    case 'wait_for': return { op: 'wait_for', event: eventSpec(o.event, ctx, `${w}.event`), ticks: int(o.ticks, 1, LIMITS.waitTicks, `${w}.ticks`) };
+    case 'fail': {
+      const reason = str(o.reason, LIMITS.reason, `${w}.reason`);
+      if (!/^[a-z0-9_ ]+$/i.test(reason)) bad(`${w}.reason: words only`);
+      return { op: 'fail', reason };
+    }
+  }
+}
+
+const PRED_FIELDS: Record<Pred['test'], readonly string[]> = {
+  has: ['item', 'count'], near: ['target', 'within'], block: ['pos', 'is'], health_below: ['value'], food_below: ['value'], holding: ['item'],
+  night: [], in_water: [], on_ground: [], sees: ['type', 'within'], container_open: [], not: ['of'], all: ['of'], any: ['of'],
+};
+
+function pred(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: number }, depth: number): Pred {
+  if (++st.preds > LIMITS.preds * 4) bad('program: too many conditions');
+  if (depth > 4) bad('condition: nested too deep');
+  const t = (typeof v === 'object' && v !== null ? (v as { test?: unknown }).test : undefined);
+  if (typeof t !== 'string' || !Object.hasOwn(PRED_FIELDS, t)) bad(`condition: unknown test ${JSON.stringify(t ?? null).slice(0, 30)}`);
+  const w = `condition ${t}`;
+  const o = obj(v, w, ['test', ...PRED_FIELDS[t as Pred['test']]]);
+  switch (t as Pred['test']) {
+    case 'has': return { test: 'has', item: itemName(o.item, ctx, `${w}.item`), count: o.count === undefined || o.count === null ? 1 : int(o.count, 0, LIMITS.count, `${w}.count`) };
+    case 'near': return { test: 'near', target: target(o.target, ctx, `${w}.target`), within: num(o.within, 0.5, LIMITS.distance, `${w}.within`) };
+    case 'block': return { test: 'block', pos: vec(o.pos, `${w}.pos`), is: kind(o.is, `${w}.is`) };
+    case 'health_below':
+    case 'food_below': return { test: t as 'health_below', value: num(o.value, 0, 20, `${w}.value`) };
+    case 'holding': return { test: 'holding', item: itemName(o.item, ctx, `${w}.item`) };
+    case 'night':
+    case 'in_water':
+    case 'on_ground':
+    case 'container_open': return { test: t as 'night' };
+    case 'sees': return { test: 'sees', type: kind(o.type, `${w}.type`), within: o.within === undefined || o.within === null ? 16 : num(o.within, 1, LIMITS.distance, `${w}.within`) };
+    case 'not': return { test: 'not', of: pred(o.of, ctx, st, depth + 1) };
+    case 'all':
+    case 'any': {
+      if (!Array.isArray(o.of) || !o.of.length || o.of.length > LIMITS.preds) bad(`${w}.of: a list of 1..${LIMITS.preds} conditions`);
+      return { test: t as 'all', of: (o.of as unknown[]).map((p) => pred(p, ctx, st, depth + 1)) };
+    }
+  }
+}
+
+function eventSpec(v: unknown, ctx: ProgramContext, what: string): EventSpec {
+  const e = (typeof v === 'object' && v !== null ? (v as { event?: unknown }).event : undefined);
+  switch (e) {
+    case 'chat': {
+      const o = obj(v, what, ['event', 'from', 'contains']);
+      return { event: 'chat', from: o.from === undefined || o.from === null ? null : player(o.from, ctx, `${what}.from`), contains: o.contains === undefined || o.contains === null ? null : str(o.contains, 40, `${what}.contains`).toLowerCase() };
+    }
+    case 'hurt': obj(v, what, ['event']); return { event: 'hurt' };
+    case 'sees': {
+      const o = obj(v, what, ['event', 'type', 'within']);
+      return { event: 'sees', type: kind(o.type, `${what}.type`), within: o.within === undefined || o.within === null ? 16 : num(o.within, 1, LIMITS.distance, `${what}.within`) };
+    }
+    default: return bad(`${what}: event is one of chat, hurt, sees`);
+  }
+}
+
+/** A short human-readable summary (logs, the `task` report). */
+export function describeProgram(p: Program, label?: string): string {
+  if (label) return label;
+  const ops = p.body.map((n) => n.op);
+  return `run ${ops.slice(0, 4).join(', ')}${ops.length > 4 ? ', ...' : ''}`;
+}

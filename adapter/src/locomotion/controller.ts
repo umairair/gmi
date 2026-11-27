@@ -104,6 +104,8 @@ export class Locomotion extends EventEmitter {
   private attention: Entity | null = null;
   /** a point to look at while standing (a block being mined or a table being used); beats `attention` */
   private lookPoint: Vec3 | null = null;
+  /** raw keys held by `drive` (no intent while set) */
+  private manual: Body['control'] | null = null;
   private failCount = 0;
   private bestGoalDist = Infinity; // closest we've got to the goal across partial plans
   private partialStalls = 0;
@@ -212,6 +214,7 @@ export class Locomotion extends EventEmitter {
   }
 
   stop(): void {
+    this.manual = null;
     this.intent = null;
     this.plan = null;
     this.decision = null;
@@ -227,6 +230,18 @@ export class Locomotion extends EventEmitter {
   attend(entity: Entity | null, flick = false): void {
     this.attention = entity;
     if (flick && entity) this.cam.flick = 10;
+  }
+
+  /**
+   * Hold these movement keys every tick (a program's raw input, A11), relative to where the camera
+   * faces, until `drive(null)` or a new intent. The fall guard still applies: a key set that would
+   * take us into lava, against a hazard or off a drop of more than 3 blocks is released (emits
+   * 'guard' with chosen 'manual_release'); breath still outranks it.
+   */
+  drive(keys: Partial<Body['control']> | null): void {
+    if (keys) { this.intent = null; this.plan = null; this.decision = null; this.planner.cancel(); this.state = 'holding'; }
+    else if (this.manual) { this.releaseKeys(); this.state = 'idle'; }
+    this.manual = keys ? { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false, ...keys } : null;
   }
 
   /** Look at a point while not travelling (the block we are mining, the table we use); null to release. */
@@ -250,7 +265,20 @@ export class Locomotion extends EventEmitter {
 
   // ---- intent and planning ----------------------------------------------------------------
 
+  private manualTick(keys: Body['control']): void {
+    this.idleLook();
+    const yaw = this.bot.entity.yaw;
+    if (Object.values(keys).some(Boolean) && this.danger(keys, 3, yaw, null)) {
+      this.releaseKeys();
+      this.guardTicks++;
+      this.emit('guard', { chosen: 'manual_release' });
+      return;
+    }
+    for (const k of ['forward', 'back', 'left', 'right', 'jump', 'sprint', 'sneak'] as const) this.bot.setControlState(k, keys[k]);
+  }
+
   private setIntent(intent: Intent): void {
+    this.manual = null;
     this.intent = intent;
     this.plan = null;
     this.decision = null;
@@ -541,6 +569,7 @@ export class Locomotion extends EventEmitter {
     // breath is a reflex: it outranks whatever we were asked to do, and works with no task at all
     if (this.breathTick()) return;
     const it = this.intent;
+    if (!it && this.manual) { this.manualTick(this.manual); return; }
     if (!it) { this.idleLook(); return; }
 
     if (it.entity) {
@@ -867,26 +896,33 @@ export class Locomotion extends EventEmitter {
    * damaging fall or lava, override with the first safe alternative (let go, then back-pedal).
    * Planned drops are at most 3 blocks, so any predicted damage is a mistake.
    */
+  /**
+   * Would holding `controls` for `hold` ticks (then following `dec`'s drive, or releasing the keys
+   * when there is none) put us in lava, against a hazard or into a fall of more than 3 blocks?
+   */
+  private danger(controls: Body['control'], hold: number, yaw: number, dec: Decision | null): boolean {
+    const b = this.sim.body();
+    const cam: Spring = { ...this.cam };
+    let peak = b.onGround ? b.pos.y : Math.max(b.pos.y, this.airPeakY);
+    for (let t = 0; t < 16; t++) {
+      if (t < hold) { Object.assign(b.control, controls); b.yaw = yaw; }
+      else if (dec) applyDrive(b, cam, dec.drive, this.sim.world, this.bot.food);
+      else applyCoast(b, cam, null);
+      if (t >= hold && dec?.fallback) Object.assign(b.control, { forward: false, sprint: false, jump: false });
+      this.sim.step(b);
+      if (b.isInLava) return true;
+      // contact is only urgent soon; later contact is the next decision's job
+      if (t < 6 && this.touchesHazard(this.sim.world, b.pos, 0.42)) return true;
+      if (b.isInWater) peak = b.pos.y; // water cancels the fall
+      else if (!b.onGround) peak = Math.max(peak, b.pos.y);
+      else { if (peak - b.pos.y > 3.0) return true; peak = b.pos.y; }
+    }
+    // still falling at the horizon: judge where the fall ends (a dive into deep water is fine)
+    return peak - b.pos.y > 3.0 && b.vel.y < -0.3 && !this.fallEndsSafely(b.pos, peak);
+  }
+
   private fallGuard(body: Body, dec: Decision): void {
-    const danger = (controls: Body['control'], hold: number, yaw = body.yaw): boolean => {
-      const b = this.sim.body();
-      const cam: Spring = { ...this.cam };
-      let peak = b.onGround ? b.pos.y : Math.max(b.pos.y, this.airPeakY);
-      for (let t = 0; t < 16; t++) {
-        if (t < hold) { Object.assign(b.control, controls); b.yaw = yaw; }
-        else applyDrive(b, cam, dec.drive, this.sim.world, this.bot.food);
-        if (t >= hold && dec.fallback) Object.assign(b.control, { forward: false, sprint: false, jump: false });
-        this.sim.step(b);
-        if (b.isInLava) return true;
-        // contact is only urgent soon; later contact is the next decision's job
-        if (t < 6 && this.touchesHazard(this.sim.world, b.pos, 0.42)) return true;
-        if (b.isInWater) peak = b.pos.y; // water cancels the fall
-        else if (!b.onGround) peak = Math.max(peak, b.pos.y);
-        else { if (peak - b.pos.y > 3.0) return true; peak = b.pos.y; }
-      }
-      // still falling at the horizon: judge where the fall ends (a dive into deep water is fine)
-      return peak - b.pos.y > 3.0 && b.vel.y < -0.3 && !this.fallEndsSafely(b.pos, peak);
-    };
+    const danger = (controls: Body['control'], hold: number, yaw = body.yaw): boolean => this.danger(controls, hold, yaw, dec);
     if (!danger(body.control, 3)) return;
     const none = { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false };
     // first choice: walk to the centre of the path node we're on (the planned, safe spot)

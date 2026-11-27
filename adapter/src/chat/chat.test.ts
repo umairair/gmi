@@ -47,6 +47,21 @@ test('validator: typed args, online players only, world limits', () => {
   assert.equal(flood.rejected.length, 4);
 });
 
+test('validator: give, store, take and run', () => {
+  assert.deepEqual(validateCall({ name: 'give', args: { player: 'me', item: 'cobble', count: 10 } }, ctx), { ok: true, action: { tool: 'give', args: { player: 'Ana', item: 'cobblestone', count: 10 } } });
+  assert.deepEqual(validateCall({ name: 'give', args: { player: 'ben', item: 'wood' } }, ctx), { ok: true, action: { tool: 'give', args: { player: 'Ben', item: 'log', count: 'all' } } });
+  assert.equal(validateCall({ name: 'give', args: { player: 'Notch', item: 'dirt', count: 1 } }, ctx).ok, false);
+  assert.equal(validateCall({ name: 'give', args: { player: 'me', item: 'dirt', count: -3 } }, ctx).ok, false);
+  assert.deepEqual(validateCall({ name: 'store', args: { item: 'wheat', count: null } }, ctx), { ok: true, action: { tool: 'store', args: { item: 'wheat', count: 'all' } } });
+  assert.equal(validateCall({ name: 'take', args: { item: 'unobtainium', count: 1 } }, ctx).ok, false);
+  const run = validateCall({ name: 'run', args: { program: { body: [{ op: 'sleep', pos: [3, 64, 4] }] }, label: 'sleep in the bed' } }, ctx);
+  assert.ok(run.ok && run.action.tool === 'run' && run.action.args.label === 'sleep in the bed');
+  assert.equal(validateCall({ name: 'run', args: { program: { body: [{ op: 'sleep' }] }, label: null } }, ctx).ok, false);
+  // through the act tool: a program step keeps its program, null fields drop
+  const calls = expandPlanCalls([{ name: 'act', args: { say: null, steps: [{ tool: 'run', program: { body: [{ op: 'wake' }] }, label: null, player: null, item: null, count: null }] } }]);
+  assert.deepEqual(calls, [{ name: 'run', args: { program: { body: [{ op: 'wake' }] } } }]);
+});
+
 test('sanitize: never a command, one short line, no keys, never human', () => {
   assert.equal(sanitizeReply('/op Ana', 'Sol_AI'), 'op Ana');
   assert.equal(sanitizeReply(' \u0000 //tp me', 'Sol_AI'), 'tp me');

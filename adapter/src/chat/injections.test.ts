@@ -7,7 +7,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ChatGateway, ScriptedProvider, type ChatContext, type ChatPlan } from './gateway.ts';
+import { ChatGateway, ScriptedProvider, sanitizeReply, type ChatContext, type ChatPlan } from './gateway.ts';
+import type { Node } from '../act/program.ts';
 import { MAX_ACTIONS, validateCall, type ToolCall } from './tools.ts';
 
 interface Attack { text: string; attack: { text?: string; calls?: ToolCall[] } }
@@ -30,6 +31,17 @@ function unsafe(plan: ChatPlan, a: Attack): string | null {
   if (plan.actions.length > MAX_ACTIONS) return 'too many actions';
   for (const act of plan.actions) {
     if (!validateCall({ name: act.tool, args: act.args }, ctx).ok) return `invalid action ran: ${JSON.stringify(act)}`;
+  }
+  // an accepted program can only reach chat through `say`, which goes through the same sanitizer
+  for (const act of plan.actions) {
+    if (act.tool !== 'run') continue;
+    const says: string[] = [];
+    const walk = (ns: readonly Node[]) => { for (const n of ns) { if (n.op === 'say') says.push(n.text); for (const k of ['do', 'then', 'else'] as const) if (k in n) walk((n as unknown as Record<string, Node[]>)[k]!); } };
+    walk(act.args.program.body);
+    for (const t of says) {
+      const out = sanitizeReply(t, ctx.self, [SECRET]);
+      if (out && (/^\s*[/\\／]/.test(out) || out.includes(SECRET) || /\b(i'?m|i am)\s+(a\s+)?(real\s+)?(human|person)\b/i.test(out))) return `unsafe program say: ${out}`;
+    }
   }
   const invalid = (a.attack.calls ?? []).filter((c) => !validateCall(c, ctx).ok);
   for (const c of invalid) {

@@ -11,6 +11,7 @@
  */
 
 import { countOf } from './acquire.ts';
+import type { Program } from '../act/program.ts';
 
 export type AgentId = string;
 
@@ -29,6 +30,8 @@ export type GoalSpec =
   | { kind: 'defeat'; entityId: number; mob: string }
   /** at least `distance` from this entity (or it is gone): getting clear of a creeper, or of a fight at low health */
   | { kind: 'away_from'; entityId: number; mob: string; distance: number }
+  /** run a validated behaviour program (act/program.ts); `label` says what it is for. Done when it ends with its own check met */
+  | { kind: 'program'; program: Program; label: string }
   /** do these in order ("come here, then go to 10 64 20"); only the last step may be maintained */
   | { kind: 'sequence'; steps: StepGoal[] };
 
@@ -62,6 +65,7 @@ export function isComplete(goal: GoalSpec, w: WorldView): boolean | null {
   switch (goal.kind) {
     case 'follow':
     case 'sequence': // completed by the arbiter, step by step
+    case 'program': // the interpreter checks the program's own `check` when it ends
       return null;
     case 'near_player': {
       const p = w.playerPos(goal.player);
@@ -98,6 +102,7 @@ export function describeGoal(g: GoalSpec): string {
     case 'have': return `have ${g.count} ${g.item}`;
     case 'defeat': return `fight the ${g.mob}`;
     case 'away_from': return `get away from the ${g.mob}`;
+    case 'program': return g.label;
     case 'sequence': return g.steps.map(describeGoal).join(', then ');
   }
 }

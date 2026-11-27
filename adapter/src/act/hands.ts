@@ -1,0 +1,414 @@
+/**
+ * The live-bot side of programs: each primitive as a player would do it, each condition from what
+ * the agent perceives. Every primitive checks legitimacy at run time, when the world is known:
+ * blocks must be within reach (4.5 blocks from the eyes, vanilla's block interaction range) and in
+ * sight, entities within reach (3 blocks) and perceived, no block is read out of sight (no x-ray),
+ * nothing is placed inside our own body, chat goes through the sanitizer at a limited rate.
+ * Movement keys and the camera go through locomotion (`drive`, `lookAt`, `goTo`), which keeps its
+ * fall guard and the breath reflex underneath.
+ *
+ * Deliberate limit (reversible): `attack` refuses players for now; PvP comes with the rival role
+ * (A8/B11). Everything else a survival player may do, it may do.
+ */
+import type { Bot } from 'mineflayer';
+import type { Block } from 'prismarine-block';
+import type { Entity } from 'prismarine-entity';
+import { Vec3 } from 'vec3';
+import { countOf, FAMILIES } from '../tasks/acquire.ts';
+import { GatherSkill, inventory, lineOfSight } from '../tasks/gather.ts';
+import type { SkillCtl } from '../tasks/arbiter.ts';
+import { DEG } from '../locomotion/motion.ts';
+import { aimAt, eyeOf, syncInventory, walkTo, type WorkMover } from './body.ts';
+import { ProgramFailure, type ProgramEnv } from './interpreter.ts';
+import type { EventSpec, Pred, Prim, Target } from './program.ts';
+import type { WorkLog } from '../tasks/gather.ts';
+
+export const BLOCK_REACH = 4.5;
+export const ENTITY_REACH = 3;
+const SEE_RANGE = 48;
+const SAY_GAP_TICKS = 20;
+const MAX_SAYS = 5;
+
+/** locomotion as programs use it: the gather mover plus raw keys and following an entity */
+export interface ProgramMover extends WorkMover {
+  approach(entity: Entity, opts?: { distance?: number }): void;
+  drive?(keys: Partial<Record<'forward' | 'back' | 'left' | 'right' | 'jump' | 'sneak' | 'sprint', boolean>> | null): void;
+}
+
+type Window = Awaited<ReturnType<Bot['openContainer']>>;
+
+/** the entity we ride (mineflayer tracks it on the bot, untyped) */
+const vehicleOf = (bot: Bot): Entity | null => (bot as unknown as { vehicle?: Entity | null }).vehicle ?? null;
+
+const fail = (reason: string): never => { throw new ProgramFailure(reason); };
+
+/** does an item name belong to a requested item or family (`log`, `planks`)? */
+export function matches(name: string, item: string): boolean {
+  return name === item || Boolean(FAMILIES[item]?.(name));
+}
+
+export class BotHands implements ProgramEnv {
+  private window: Window | null = null;
+  private ticks = 0;
+  private says = 0;
+  private lastSay = -SAY_GAP_TICKS;
+  private using = false;
+  private gather: GatherSkill | null = null;
+  private onTick = () => { this.ticks++; };
+
+  constructor(
+    private bot: Bot,
+    private loco: ProgramMover,
+    private o: { say: (text: string) => void; isDead?: (id: number) => boolean; onWork?: (w: WorkLog) => void },
+  ) {
+    bot.on('physicsTick', this.onTick);
+  }
+
+  destroy(): void { this.release(); this.bot.removeListener('physicsTick', this.onTick); }
+
+  now(): number { return this.ticks; }
+  nextTick(): Promise<void> { return this.bot.waitForTicks(1); }
+
+  release(): void {
+    this.loco.drive?.(null);
+    this.loco.lookAt?.(null);
+    this.loco.stop();
+    if (this.using) { try { this.bot.deactivateItem(); } catch { /* not using */ } this.using = false; }
+    if (this.bot.targetDigBlock) try { this.bot.stopDigging(); } catch { /* not digging */ }
+    if (this.gather) { this.gather.cancel(); this.gather = null; }
+    if (this.window) { try { this.window.close(); } catch { /* gone */ } this.window = null; }
+    this.says = 0;
+  }
+
+  // ---- conditions --------------------------------------------------------------------------
+
+  test(p: Pred): boolean {
+    const bot = this.bot;
+    switch (p.test) {
+      case 'has': return countOf(inventory(bot), p.item) >= p.count;
+      case 'near': { const q = this.where(p.target); return q !== null && q.distanceTo(bot.entity.position) <= p.within; }
+      case 'block': {
+        const pos = new Vec3(...p.pos);
+        if (!lineOfSight(bot, eyeOf(bot), pos)) return false; // out of sight: unknown, so not true
+        return bot.blockAt(pos)?.name === p.is;
+      }
+      case 'health_below': return (bot.health ?? 20) < p.value;
+      case 'food_below': return (bot.food ?? 20) < p.value;
+      case 'holding': { const h = bot.heldItem; return Boolean(h && matches(h.name, p.item)); }
+      case 'night': { const t = bot.time?.timeOfDay ?? 0; return t >= 13_000 && t < 23_000; }
+      case 'in_water': return Boolean((bot.entity as unknown as { isInWater?: boolean }).isInWater);
+      case 'on_ground': return bot.entity.onGround;
+      case 'sees': return this.seen(p.type, p.within) !== null;
+      case 'container_open': return this.window !== null;
+      case 'not': return !this.test(p.of);
+      case 'all': return p.of.every((q) => this.test(q));
+      case 'any': return p.of.some((q) => this.test(q));
+    }
+  }
+
+  onEvent(e: EventSpec, fn: () => void): () => void {
+    const bot = this.bot;
+    switch (e.event) {
+      case 'chat': {
+        const h = (user: string, msg: string) => {
+          if (user === bot.username) return;
+          if (e.from && user.toLowerCase() !== e.from.toLowerCase()) return;
+          if (e.contains && !msg.toLowerCase().includes(e.contains)) return;
+          fn();
+        };
+        bot.on('chat', h);
+        return () => bot.removeListener('chat', h);
+      }
+      case 'hurt': {
+        const h = (ent: Entity) => { if (ent === bot.entity) fn(); };
+        bot.on('entityHurt', h);
+        return () => bot.removeListener('entityHurt', h);
+      }
+      case 'sees': {
+        const h = () => { if (this.seen(e.type, e.within)) fn(); };
+        bot.on('physicsTick', h);
+        return () => bot.removeListener('physicsTick', h);
+      }
+    }
+  }
+
+  // ---- primitives --------------------------------------------------------------------------
+
+  async prim(p: Prim, stopped: () => boolean): Promise<void> {
+    const bot = this.bot, loco = this.loco;
+    const wait = async (n: number) => { for (let i = 0; i < n && !stopped(); i++) await bot.waitForTicks(1); };
+    switch (p.op) {
+      case 'wait': return wait(p.ticks);
+      case 'look': {
+        const at = () => this.aimPoint(p.at) ?? fail('target_not_seen');
+        await aimAt(bot, loco, at, stopped, 30);
+        return;
+      }
+      case 'turn': {
+        const yaw = Math.PI - p.yaw * DEG, pitch = -p.pitch * DEG; // Minecraft degrees -> mineflayer radians
+        const dir = new Vec3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+        await aimAt(bot, loco, eyeOf(bot).plus(dir.scaled(8)), stopped, 30);
+        return;
+      }
+      case 'keys': {
+        if (!loco.drive) fail('unsupported');
+        if (vehicleOf(bot)) {
+          // in a boat or on a mount the same keys steer the vehicle
+          const f = (p.keys.includes('forward') ? 1 : 0) - (p.keys.includes('back') ? 1 : 0);
+          const l = (p.keys.includes('left') ? 1 : 0) - (p.keys.includes('right') ? 1 : 0);
+          for (let i = 0; i < p.ticks && !stopped(); i++) { bot.moveVehicle(l, f); await bot.waitForTicks(1); }
+          bot.moveVehicle(0, 0);
+          return;
+        }
+        loco.drive!(Object.fromEntries(p.keys.map((k) => [k, true])));
+        try { await wait(p.ticks); } finally { loco.drive!(null); }
+        return;
+      }
+      case 'goto': {
+        const ok = await walkTo(bot, loco, new Vec3(p.pos[0] + 0.5, p.pos[1], p.pos[2] + 0.5), { range: p.range, maxTicks: 2400, cancelled: stopped });
+        if (!ok && !stopped()) fail('cant_get_there');
+        return;
+      }
+      case 'approach': {
+        if ('pos' in p.target) {
+          const ok = await walkTo(bot, loco, new Vec3(p.target.pos[0] + 0.5, p.target.pos[1], p.target.pos[2] + 0.5), { range: p.distance, maxTicks: 2400, cancelled: stopped });
+          if (!ok && !stopped()) fail('cant_get_there');
+          return;
+        }
+        const ent = this.entity(p.target) ?? fail('target_not_seen');
+        if (ent.position.distanceTo(bot.entity.position) <= p.distance) return;
+        const ok = await walkTo(bot, loco, ent.position, { range: p.distance, maxTicks: 2400, cancelled: stopped, start: () => loco.approach(ent, { distance: p.distance }) });
+        if (!ok && !stopped()) fail('cant_get_there');
+        return;
+      }
+      case 'hotbar': bot.setQuickBarSlot(p.slot); return;
+      case 'equip': {
+        const it = this.item(p.item) ?? fail(`no_${p.item}`);
+        await bot.equip(it, p.to);
+        return;
+      }
+      case 'attack': {
+        const ent = this.entity(p.target) ?? fail('target_not_seen');
+        if (ent.type === 'player') fail('wont_attack_players');
+        await this.faceEntity(ent, stopped);
+        if (this.entityDist(ent) > ENTITY_REACH) fail('out_of_reach');
+        bot.attack(ent);
+        return;
+      }
+      case 'use': {
+        bot.activateItem(p.offhand);
+        if (p.ticks > 0) { this.using = true; await wait(p.ticks); if (this.using) { bot.deactivateItem(); this.using = false; } }
+        return;
+      }
+      case 'use_on': {
+        const b = await this.reachBlock(p.pos, stopped);
+        await bot.activateBlock(b);
+        return;
+      }
+      case 'interact': {
+        const ent = this.entity(p.target) ?? fail('target_not_seen');
+        await this.faceEntity(ent, stopped);
+        if (this.entityDist(ent) > ENTITY_REACH) fail('out_of_reach');
+        await bot.activateEntity(ent);
+        return;
+      }
+      case 'mount': {
+        const ent = this.entity(p.target) ?? fail('target_not_seen');
+        await this.faceEntity(ent, stopped);
+        if (this.entityDist(ent) > ENTITY_REACH) fail('out_of_reach');
+        bot.mount(ent);
+        for (let i = 0; i < 20 && !vehicleOf(bot) && !stopped(); i++) await bot.waitForTicks(1);
+        if (!vehicleOf(bot) && !stopped()) fail('cant_mount');
+        return;
+      }
+      case 'dismount': if (vehicleOf(bot)) bot.dismount(); return;
+      case 'mine': {
+        const b = await this.reachBlock(p.pos, stopped);
+        if (b.boundingBox === 'empty' && /^(air|cave_air|void_air|water|lava)$/.test(b.name)) fail('nothing_there');
+        if ((b as unknown as { diggable?: boolean }).diggable === false) fail('unbreakable');
+        const t0 = Date.now();
+        await bot.dig(b, 'ignore');
+        this.o.onWork?.({ kind: 'mined', block: b.name, pos: p.pos, tool: bot.heldItem?.name ?? null, ms: Date.now() - t0 });
+        return;
+      }
+      case 'place': return this.place(p.item, new Vec3(...p.pos), stopped);
+      case 'drop': {
+        const items = bot.inventory.items().filter((i) => matches(i.name, p.item));
+        if (!items.length) fail(`no_${p.item}`);
+        let left = p.count === 'all' ? Infinity : p.count;
+        for (const it of items) {
+          if (left <= 0 || stopped()) break;
+          const n = Math.min(left, it.count);
+          await bot.toss(it.type, null, n);
+          left -= n;
+        }
+        return;
+      }
+      case 'open': {
+        if (this.window) { try { this.window.close(); } catch { /* gone */ } this.window = null; }
+        const b = await this.reachBlock(p.pos, stopped);
+        this.window = await bot.openContainer(b);
+        return;
+      }
+      case 'close': if (this.window) { this.window.close(); this.window = null; } return;
+      case 'deposit':
+      case 'withdraw': {
+        const w = this.window ?? fail('no_container_open');
+        const from = p.op === 'deposit' ? bot.inventory.items() : w.containerItems();
+        const byType = new Map<number, number>();
+        for (const it of from) if (matches(it.name, p.item)) byType.set(it.type, (byType.get(it.type) ?? 0) + it.count);
+        if (!byType.size) fail(p.op === 'deposit' ? `no_${p.item}` : `none_in_container`);
+        let left = p.count === 'all' ? Infinity : p.count;
+        for (const [type, have] of byType) {
+          if (left <= 0 || stopped()) break;
+          const n = Math.min(left, have);
+          try { await (p.op === 'deposit' ? w.deposit(type, null, n) : w.withdraw(type, null, n)); } catch (err) { fail(/full/i.test((err as Error).message) ? (p.op === 'deposit' ? 'container_full' : 'inventory_full') : `${p.op}_failed`); }
+          left -= n;
+        }
+        return;
+      }
+      case 'craft': {
+        const id = bot.registry.itemsByName[p.item]?.id ?? fail('not_craftable');
+        let recipe = bot.recipesFor(id, null, 1, null)[0];
+        let table: Block | null = null;
+        if (!recipe) {
+          table = bot.findBlock({ matching: (b) => b.name === 'crafting_table', maxDistance: BLOCK_REACH + 1 });
+          if (table && (table.position.offset(0.5, 0.5, 0.5).distanceTo(eyeOf(bot)) > BLOCK_REACH || !lineOfSight(bot, eyeOf(bot), table.position))) table = null;
+          recipe = table ? bot.recipesFor(id, null, 1, table)[0] : undefined;
+          if (!recipe) fail(table || !bot.recipesAll(id, null, true).length ? 'missing_ingredients' : 'needs_table');
+        }
+        const per = (recipe!.result as { count?: number }).count ?? 1;
+        await bot.craft(recipe!, Math.ceil(p.count / per), table ?? undefined);
+        if (!table) await syncInventory(bot);
+        this.o.onWork?.({ kind: 'crafted', item: p.item, times: Math.ceil(p.count / per) });
+        return;
+      }
+      case 'sleep': {
+        const b = await this.reachBlock(p.pos, stopped);
+        if (!bot.isABed(b)) fail('not_a_bed');
+        try { await bot.sleep(b); } catch (err) { fail(/day|not night|can only sleep/i.test((err as Error).message) ? 'not_night' : /monster/i.test((err as Error).message) ? 'monsters_nearby' : 'cant_sleep'); }
+        return;
+      }
+      case 'wake': if (bot.isSleeping) await bot.wake(); return;
+      case 'say': {
+        if (this.says >= MAX_SAYS) fail('too_much_chat');
+        const gap = this.lastSay + SAY_GAP_TICKS - this.ticks;
+        if (gap > 0) await wait(gap);
+        this.says++;
+        this.lastSay = this.ticks;
+        this.o.say(p.text);
+        return;
+      }
+      case 'get': {
+        const target = countOf(inventory(bot), p.item) + p.count;
+        const g = new GatherSkill(bot, loco, p.item, target, this.o.onWork);
+        this.gather = g;
+        const reason = await new Promise<string | null>((resolve) => {
+          const token = { get cancelled() { return stopped(); } };
+          const ctl: SkillCtl = { token, done: () => resolve(null), fail: (r) => resolve(r) };
+          const poll = () => { if (stopped()) { bot.removeListener('physicsTick', poll); resolve('stopped'); } };
+          bot.on('physicsTick', poll);
+          g.start(ctl);
+        });
+        if (this.gather === g) { g.cancel(); this.gather = null; }
+        if (reason && !stopped()) fail(reason);
+        return;
+      }
+    }
+  }
+
+  // ---- helpers -----------------------------------------------------------------------------
+
+  /** a perceived entity (not dead, within sight range), or null */
+  private entity(t: Target): Entity | null {
+    const bot = this.bot;
+    const e = 'entity' in t ? bot.entities[t.entity] : 'player' in t ? bot.players[t.player]?.entity : undefined;
+    if (!e || e === bot.entity || this.o.isDead?.(e.id)) return null;
+    return e.position.distanceTo(bot.entity.position) <= SEE_RANGE ? e : null;
+  }
+
+  private where(t: Target): Vec3 | null {
+    if ('pos' in t) return new Vec3(t.pos[0] + 0.5, t.pos[1], t.pos[2] + 0.5);
+    return this.entity(t)?.position ?? null;
+  }
+
+  private aimPoint(t: Target): Vec3 | null {
+    if ('pos' in t) return new Vec3(t.pos[0] + 0.5, t.pos[1] + 0.5, t.pos[2] + 0.5);
+    const e = this.entity(t);
+    return e ? e.position.offset(0, ((e as unknown as { height?: number }).height ?? 1.8) * 0.85, 0) : null;
+  }
+
+  /** eye-to-hitbox distance, roughly (vanilla measures to the nearest point of the box) */
+  private entityDist(e: Entity): number {
+    const eye = eyeOf(this.bot);
+    const h = (e as unknown as { height?: number }).height ?? 1.8, w = ((e as unknown as { width?: number }).width ?? 0.6) / 2;
+    const cx = Math.max(e.position.x - w, Math.min(eye.x, e.position.x + w));
+    const cy = Math.max(e.position.y, Math.min(eye.y, e.position.y + h));
+    const cz = Math.max(e.position.z - w, Math.min(eye.z, e.position.z + w));
+    return eye.distanceTo(new Vec3(cx, cy, cz));
+  }
+
+  private async faceEntity(e: Entity, stopped: () => boolean): Promise<void> {
+    await aimAt(this.bot, this.loco, () => e.position.offset(0, ((e as unknown as { height?: number }).height ?? 1.8) * 0.85, 0), stopped, 12);
+  }
+
+  /** the block at `pos` if it is in reach and in sight; aims at it */
+  private async reachBlock(pos: [number, number, number], stopped: () => boolean): Promise<Block> {
+    const v = new Vec3(...pos);
+    const b = this.bot.blockAt(v) ?? fail('not_loaded');
+    if (v.offset(0.5, 0.5, 0.5).distanceTo(eyeOf(this.bot)) > BLOCK_REACH) fail('out_of_reach');
+    if (!lineOfSight(this.bot, eyeOf(this.bot), v)) fail('not_in_sight');
+    await aimAt(this.bot, this.loco, v.offset(0.5, 0.5, 0.5), stopped);
+    return b;
+  }
+
+  private item(name: string) {
+    return this.bot.inventory.items().find((i) => matches(i.name, name)) ?? null;
+  }
+
+  /** the nearest entity of a type in sight within `within`, or null */
+  private seen(type: string, within: number): Entity | null {
+    const bot = this.bot, eye = eyeOf(bot);
+    let best: Entity | null = null, bestD = within;
+    for (const e of Object.values(bot.entities)) {
+      if (e === bot.entity || this.o.isDead?.(e.id)) continue;
+      const name = e.type === 'player' ? 'player' : e.name ?? '';
+      if (name !== type) continue;
+      const d = e.position.distanceTo(bot.entity.position);
+      if (d > bestD) continue;
+      const mid = e.position.offset(0, ((e as unknown as { height?: number }).height ?? 1) / 2, 0).floored();
+      if (!lineOfSight(bot, eye, mid)) continue;
+      best = e; bestD = d;
+    }
+    return best;
+  }
+
+  private async place(itemName: string, pos: Vec3, stopped: () => boolean): Promise<void> {
+    const bot = this.bot;
+    const it = this.item(itemName) ?? fail(`no_${itemName}`);
+    const here = bot.blockAt(pos) ?? fail('not_loaded');
+    if (!/^(air|cave_air|water|lava|short_grass|tall_grass|fern|snow|vine|dead_bush)$/.test(here.name)) fail('occupied');
+    const eye = eyeOf(bot);
+    if (pos.offset(0.5, 0.5, 0.5).distanceTo(eye) > BLOCK_REACH) fail('out_of_reach');
+    // not inside our own body (feet and head cells)
+    const me = bot.entity.position;
+    if (Math.abs(pos.x + 0.5 - me.x) < 0.8 && Math.abs(pos.z + 0.5 - me.z) < 0.8 && pos.y + 1 > me.y && pos.y < me.y + 1.8) fail('would_place_in_self');
+    // a solid neighbour whose face towards `pos` we can see
+    const faces: Array<[number, number, number]> = [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+    let ref: Block | null = null, face: Vec3 | null = null;
+    for (const [dx, dy, dz] of faces) {
+      const n = bot.blockAt(pos.offset(dx, dy, dz));
+      if (!n || n.boundingBox !== 'block') continue;
+      const f = new Vec3(-dx, -dy, -dz);
+      const facePt = n.position.offset(0.5 + f.x * 0.5, 0.5 + f.y * 0.5, 0.5 + f.z * 0.5);
+      if ((facePt.x - eye.x) * f.x + (facePt.y - eye.y) * f.y + (facePt.z - eye.z) * f.z >= 0) continue; // faces away from us
+      ref = n; face = f; break;
+    }
+    if (!ref || !face) fail('nothing_to_place_against');
+    if (!lineOfSight(bot, eye, pos)) fail('not_in_sight');
+    if (bot.heldItem?.type !== it.type) await bot.equip(it, 'hand');
+    await aimAt(bot, this.loco, ref!.position.offset(0.5 + face!.x * 0.5, 0.5 + face!.y * 0.5, 0.5 + face!.z * 0.5), stopped);
+    await (bot as unknown as { _placeBlockWithOptions(b: Block, f: Vec3, o: object): Promise<void> })._placeBlockWithOptions(ref!, face!, { forceLook: 'ignore', swingArm: 'right' });
+    this.o.onWork?.({ kind: 'placed', block: it.name, pos: [pos.x, pos.y, pos.z] });
+  }
+}

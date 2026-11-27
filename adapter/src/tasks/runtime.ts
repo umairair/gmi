@@ -10,6 +10,8 @@ import { SLOT as COMBAT_SLOT, ThreatReflex, ThreatSensor, type AttackLog } from 
 import { EatReflex } from './reflexes.ts';
 import { bestFood, makeSkillFactory, worldView, type Mover } from './skills.ts';
 import { currentStep, type WorldView } from './goals.ts';
+import { BotHands, type ProgramMover } from '../act/hands.ts';
+import type { WorkLog } from './gather.ts';
 import { playStyle, type PlayStyle, type StyleName } from '../playstyle.ts';
 
 const COMBAT_TICKS = 60; // hurt in the last 3 s = in a fight
@@ -89,10 +91,16 @@ export class TaskRuntime extends EventEmitter {
   private onDeath = () => this.handleDeath();
   private onSpawn = () => { if (this.death && this.death.settleAt === null) this.death.settleAt = this.tickNo + RESPAWN_SETTLE_TICKS; };
 
-  constructor(private bot: Bot, private loco: Mover, readonly agentId: string = bot.username) {
+  /** programs' hands: primitives and conditions over this agent's bot */
+  readonly hands: BotHands;
+
+  /** `say`: how a program's `say` reaches chat (the agent's sanitized chat line); default: not at all */
+  constructor(private bot: Bot, private loco: Mover, readonly agentId: string = bot.username, say: (text: string) => void = () => {}) {
     super();
     const isDead = (id: number) => this.dead.has(id);
-    this.arbiter = new Arbiter(agentId, () => worldView(bot, agentId, isDead), makeSkillFactory(bot, loco, { isDead, onAttack: (a: AttackLog) => this.emit('attack', a), style: () => this.style, onWork: (w) => this.emit('work', w) }));
+    const onWork = (w: WorkLog) => this.emit('work', w);
+    this.hands = new BotHands(bot, loco as unknown as ProgramMover, { say, isDead, onWork });
+    this.arbiter = new Arbiter(agentId, () => worldView(bot, agentId, isDead), makeSkillFactory(bot, loco, { isDead, onAttack: (a: AttackLog) => this.emit('attack', a), style: () => this.style, onWork, hands: this.hands }));
     this.eat = new EatReflex(this.arbiter);
     this.threat = new ThreatReflex(this.arbiter);
     this.sensor = new ThreatSensor(bot, isDead);
@@ -144,6 +152,7 @@ export class TaskRuntime extends EventEmitter {
 
   destroy(): void {
     this.stop('destroy');
+    this.hands.destroy();
     this.bot.removeListener('physicsTick', this.onTick);
     this.bot.removeListener('health', this.onHealth);
     this.bot.removeListener('end', this.onEnd);

@@ -22,6 +22,9 @@ import { bestFood } from './tasks/skills.ts';
 import { countOf, FAMILIES } from './tasks/acquire.ts';
 import { acquirerFor, inventory } from './tasks/gather.ts';
 import type { StyleName } from './playstyle.ts';
+import { chestProgram, giveProgram } from './act/builtins.ts';
+import { describeProgram } from './act/program.ts';
+import { CONTAINER, perceive, visibleBlocks } from './act/perceive.ts';
 
 export interface AgentOptions {
   host: string;
@@ -54,6 +57,9 @@ const FAIL_LINES: Record<string, string> = {
   too_long: "this is taking too long, I'll stop",
   no_skill: "I don't know how to do that yet",
 };
+
+/** what a finished program errand says, by the first word of its label */
+const DONE_LINES: Record<string, string> = { give: 'here you go', store: 'put them away', take: 'got them' };
 
 const CAUSES: Record<string, string> = { lava: 'burned in lava', drowning: 'drowned' };
 
@@ -95,7 +101,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
   bot.once('spawn', () => {
     bot.locomotion = kind === 'baseline' ? new BaselineLocomotion(bot) : new Locomotion(bot);
     bot.locomotion.on('arrived', () => log('arrived', { pos: bot.entity.position.toArray().map(Math.round) }));
-    bot.tasks = new TaskRuntime(bot, bot.locomotion);
+    bot.tasks = new TaskRuntime(bot, bot.locomotion, bot.username, (text) => say(text));
     bot.tasks.arbiter.on('task', (e: TaskEvent) => {
       log('task', { type: e.type, id: e.task.id, goal: describeGoal(e.task.goal), reason: e.task.reason, by: e.by });
       // a failed step fails its sequence with the same reason: say it once, for the sequence
@@ -106,6 +112,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
       // errands end with a word (following and walking show themselves)
       const last = e.task.goal.kind === 'sequence' ? e.task.goal.steps.at(-1) : e.task.goal;
       if (e.type === 'done' && e.task.source === 'player' && !e.task.parentId && last?.kind === 'have') say(`got it, ${countOf(inventory(bot), last.item)} ${itemWords(last.item)}`);
+      if (e.type === 'done' && e.task.source === 'player' && !e.task.parentId && last?.kind === 'program') say(DONE_LINES[last.label.split(' ')[0]!] ?? 'done');
     });
     bot.tasks.on('died', (e) => log('died', e));
     bot.tasks.on('respawned', (e: RespawnEvent) => {
@@ -202,6 +209,31 @@ export function createAgent(opts: AgentOptions): AgentBot {
           addStep({ kind: 'have', item, count: countOf(inventory(bot), item) + count }, `getting ${count === 1 && /_/.test(item) ? `a ${itemWords(item)}` : `${count} ${itemWords(item)}`}`);
           break;
         }
+        case 'give': {
+          const { player, item, count } = a.args;
+          if (!bot.players[player]?.entity) { lines.push(player === username ? `I can't see you from here, ${username}` : `I can't see ${player} from here`); break; }
+          // judged now only when nothing before it in this line could get the items
+          if (!steps.length && countOf(inventory(bot), item) === 0) { lines.push(`I don't have any ${itemWords(item)}`); break; }
+          const what = count === 'all' ? itemWords(item) : `${count} ${itemWords(item)}`;
+          addStep({ kind: 'program', program: giveProgram(player, item, count), label: `give ${what} to ${player}` }, player === username ? 'coming over with them' : `taking them to ${player}`);
+          break;
+        }
+        case 'store':
+        case 'take': {
+          const chest = visibleBlocks(bot, CONTAINER, 16, 1)[0];
+          if (!chest) { lines.push("I can't see a chest around here"); break; }
+          const { item, count } = a.args;
+          if (a.tool === 'store' && !steps.length && countOf(inventory(bot), item) === 0) { lines.push(`I don't have any ${itemWords(item)}`); break; }
+          const pos: [number, number, number] = [chest.position.x, chest.position.y, chest.position.z];
+          const what = count === 'all' ? itemWords(item) : `${count} ${itemWords(item)}`;
+          addStep({ kind: 'program', program: chestProgram(a.tool === 'store' ? 'deposit' : 'withdraw', pos, item, count), label: `${a.tool} ${what} ${a.tool === 'store' ? 'in' : 'from'} the ${chest.name.replace(/_/g, ' ')}` }, a.tool === 'store' ? 'putting them in the chest' : 'getting them from the chest');
+          break;
+        }
+        case 'run': {
+          const label = a.args.label ?? describeProgram(a.args.program);
+          addStep({ kind: 'program', program: a.args.program, label: `run ${label}` }, 'on it');
+          break;
+        }
         case 'set_mode':
           // a parameter change, not a task: whatever is running carries on in the new style
           tasks.setPlayStyle(a.args.mode);
@@ -257,7 +289,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
       self: bot.username, speaker: username,
       players: others, item: (raw) => acquirerFor(bot).canonical(raw),
       pos: bot.entity.position.toArray() as [number, number, number], health: bot.health, food: bot.food,
-      inventory: inv, task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle,
+      inventory: inv, task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot),
       inConversation,
     });
     log('chat_plan', { from: username, source: plan.source, ms: plan.ms, actions: plan.actions, rejected: plan.rejected.length });

@@ -11,6 +11,8 @@ import type { WorldView } from './goals.ts';
 import { CombatSkill, type AttackLog, type CombatMover } from './combat.ts';
 import type { PlayStyle } from '../playstyle.ts';
 import { GatherSkill, inventory, type WorkLog, type WorkMover } from './gather.ts';
+import { ProgramSkill } from '../act/interpreter.ts';
+import type { BotHands } from '../act/hands.ts';
 
 export type Mover = Locomotion | BaselineLocomotion;
 
@@ -103,6 +105,8 @@ export interface SkillDeps {
   style?: () => PlayStyle;
   /** blocks mined, items crafted, blocks placed (logs and scenario checks) */
   onWork?: (w: WorkLog) => void;
+  /** the agent's program environment (one per agent); without it, program goals fail no_skill */
+  hands?: BotHands;
 }
 
 export function makeSkillFactory(bot: Bot, loco: Mover, deps: SkillDeps = { isDead: () => false }): SkillFactory {
@@ -129,6 +133,8 @@ export function makeSkillFactory(bot: Bot, loco: Mover, deps: SkillDeps = { isDe
         return new EatSkill(bot, loco, g.atLeast);
       case 'have':
         return new GatherSkill(bot, loco as unknown as WorkMover, g.item, g.count, deps.onWork);
+      case 'program':
+        return deps.hands ? new ProgramSkill(g.program, deps.hands) : null;
       case 'sequence':
         return null; // the arbiter runs its steps as child tasks; it never asks for a skill
       case 'defeat':

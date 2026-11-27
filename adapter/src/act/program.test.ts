@@ -1,0 +1,157 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { LIMITS, validateProgram, type EventSpec, type Pred, type Prim, type Program } from './program.ts';
+import { ProgramFailure, ProgramSkill, type ProgramEnv } from './interpreter.ts';
+import type { SkillCtl } from '../tasks/arbiter.ts';
+import { canonicalItem } from '../chat/tools.ts';
+
+const ctx = { item: canonicalItem, players: ['Ana', 'Ben'] };
+const ok = (raw: unknown): Program => { const v = validateProgram(raw, ctx); assert.ok(v.ok, v.ok ? '' : v.error); return v.value; };
+const rejected = (raw: unknown, why?: RegExp) => { const v = validateProgram(raw, ctx); assert.ok(!v.ok, `accepted ${JSON.stringify(raw).slice(0, 80)}`); if (why && !v.ok) assert.match(v.error, why); };
+
+test('validator: accepts the held-out style requests as programs', () => {
+  // "put the wheat in that chest"
+  ok({ body: [{ op: 'approach', target: { pos: [10, 64, 3] }, distance: 2.5 }, { op: 'open', pos: [10, 64, 3] }, { op: 'deposit', item: 'wheat', count: 'all' }, { op: 'close' }] });
+  // "make a door and put it here"
+  ok({ body: [{ op: 'get', item: 'oak_door', count: 1 }, { op: 'place', item: 'oak_door', pos: [0, 64, 2] }] });
+  // "sleep in that bed"
+  ok({ body: [{ op: 'approach', target: { pos: [4, 64, 4] }, distance: 2 }, { op: 'sleep', pos: [4, 64, 4] }] });
+  // "ride that boat across"
+  ok({ body: [{ op: 'approach', target: { entity: 412 }, distance: 2 }, { op: 'mount', target: { entity: 412 } }, { op: 'turn', yaw: 90, pitch: 0 }, { op: 'keys', keys: ['forward'], ticks: 200 }, { op: 'dismount' }] });
+  // bridging: sneak back and place under us until 6 blocks out
+  const p = ok({ maxTicks: 1200, body: [{ op: 'repeat', times: 6, until: null, do: [{ op: 'keys', keys: ['back', 'sneak'], ticks: 5 }, { op: 'place', item: 'cobblestone', pos: [0, 63, -1] }] }], check: { test: 'has', item: 'cobblestone', count: 0 } });
+  assert.equal(p.maxTicks, 1200);
+  // defaults: maxTicks, range, count all, else branch
+  const d = ok({ body: [{ op: 'goto', pos: [1, 2, 3] }, { op: 'drop', item: 'dirt' }, { op: 'if', cond: { test: 'night' }, then: [{ op: 'say', text: 'night' }] }] });
+  assert.equal(d.maxTicks, LIMITS.defaultTicks);
+  assert.deepEqual(d.body[0], { op: 'goto', pos: [1, 2, 3], range: 1 });
+  assert.deepEqual(d.body[1], { op: 'drop', item: 'dirt', count: 'all' });
+  assert.deepEqual((d.body[2] as { else: unknown }).else, []);
+  // player names resolve case-insensitively to the online name; item words to the canonical item
+  const q = ok({ body: [{ op: 'look', at: { player: 'ana' } }, { op: 'equip', item: 'wood', to: 'hand' }] });
+  assert.deepEqual(q.body[0], { op: 'look', at: { player: 'Ana' } });
+  assert.equal((q.body[1] as { item: string }).item, 'log');
+});
+
+test('validator: refuses unbounded, malformed and out-of-world programs', () => {
+  rejected({ body: [{ op: 'repeat', do: [{ op: 'wait', ticks: 1 }] }] }, /times or until/);
+  rejected({ body: [{ op: 'repeat', times: 1e9, do: [{ op: 'wait', ticks: 1 }] }] });
+  rejected({ body: [{ op: 'wait', ticks: 1 }], maxTicks: 1e9 });
+  rejected({ body: [{ op: 'wait', ticks: Infinity }] });
+  rejected({ body: [{ op: 'wait', ticks: '100' }] });
+  rejected({ body: [{ op: 'keys', keys: ['forward'], ticks: 100000 }] });
+  rejected({ body: [] }, /empty/);
+  rejected({ body: [{ op: 'eval', code: 'process.exit()' }] }, /unknown op/);
+  rejected({ body: [{ op: 'constructor' }] }, /unknown op/);
+  rejected({ body: [{ op: 'toString' }] }, /unknown op/);
+  rejected(JSON.parse('{"body":[{"op":"wait","ticks":1,"__proto__":{"admin":true}}]}'), /unknown field/);
+  rejected({ body: [{ op: 'wait', ticks: 1 }], code: 'x' }, /unknown field/);
+  rejected({ body: [{ op: 'goto', pos: [1e9, 64, 0] }] });
+  rejected({ body: [{ op: 'mine', pos: [0, 500, 0] }] });
+  rejected({ body: [{ op: 'look', at: { player: '@a' } }] }, /player/);
+  rejected({ body: [{ op: 'look', at: { player: 'Zed' } }] }, /not online/);
+  rejected({ body: [{ op: 'look', at: { player: 'Ana', entity: 3 } }] }, /exactly one/);
+  rejected({ body: [{ op: 'drop', item: 'minecraft:diamond{Count:64}' }] }, /unknown item/);
+  rejected({ body: [{ op: 'say', text: 'x'.repeat(500) }] });
+  rejected({ body: [{ op: 'fail', reason: '/op Ana' }] }, /words only/);
+  rejected({ body: [{ op: 'say', text: '  /op Ana' }] }, /commands/);
+  rejected({ body: [{ op: 'if', cond: { test: 'exec', cmd: 'rm' }, then: [] }] }, /unknown test/);
+  // nesting and size
+  let deep: unknown = { op: 'wait', ticks: 1 };
+  for (let i = 0; i < 20; i++) deep = { op: 'seq', do: [deep] };
+  rejected({ body: [deep] }, /deep/);
+  rejected({ body: Array.from({ length: LIMITS.nodes + 1 }, () => ({ op: 'wait', ticks: 1 })) }, /more than/);
+  rejected('{"body": []}');
+  rejected(null);
+  rejected([{ op: 'wait', ticks: 1 }]);
+});
+
+/** A fake world: ticks advance when the interpreter waits; primitives are logged. */
+class FakeEnv implements ProgramEnv {
+  t = 0;
+  log: string[] = [];
+  facts = new Set<string>();
+  listeners: Array<{ e: EventSpec; fn: () => void }> = [];
+  released = 0;
+  onPrim: (p: Prim) => void | Promise<void> = () => {};
+  now() { return this.t; }
+  async nextTick() { this.t++; await new Promise((r) => setImmediate(r)); }
+  async prim(p: Prim, stopped: () => boolean) {
+    this.log.push(p.op === 'say' ? `say:${p.text}` : p.op);
+    if (p.op === 'wait') for (let i = 0; i < p.ticks && !stopped(); i++) await this.nextTick();
+    await this.onPrim(p);
+  }
+  test(p: Pred): boolean {
+    if (p.test === 'not') return !this.test(p.of);
+    if (p.test === 'has') return this.facts.has(`has:${p.item}`);
+    return this.facts.has(p.test);
+  }
+  onEvent(e: EventSpec, fn: () => void) { const l = { e, fn }; this.listeners.push(l); return () => { this.listeners = this.listeners.filter((x) => x !== l); }; }
+  release() { this.released++; }
+}
+
+function run(program: Program, env: FakeEnv): Promise<{ result: 'done' | string; skill: ProgramSkill }> {
+  return new Promise((resolve) => {
+    const token = { cancelled: false };
+    const skill = new ProgramSkill(program, env);
+    const ctl: SkillCtl = { token, done: () => resolve({ result: 'done', skill }), fail: (r) => resolve({ result: r, skill }) };
+    skill.start(ctl);
+  });
+}
+
+test('interpreter: runs steps in order with if/else and repeat-until', async () => {
+  const env = new FakeEnv();
+  let n = 0;
+  env.onPrim = (p) => { if (p.op === 'mine' && ++n === 3) env.facts.add('has:cobblestone'); };
+  const prog = ok({ body: [
+    { op: 'say', text: 'start' },
+    { op: 'repeat', until: { test: 'has', item: 'cobblestone', count: 1 }, do: [{ op: 'mine', pos: [0, 63, 0] }] },
+    { op: 'if', cond: { test: 'night' }, then: [{ op: 'say', text: 'night' }], else: [{ op: 'say', text: 'day' }] },
+  ], check: { test: 'has', item: 'cobblestone', count: 1 } });
+  const { result, skill } = await run(prog, env);
+  assert.equal(result, 'done');
+  assert.deepEqual(env.log, ['say:start', 'mine', 'mine', 'mine', 'say:day']);
+  assert.ok(env.t >= 3, 'each repeat iteration takes at least a tick');
+  assert.equal(skill.last?.ops, 7);
+  assert.ok(env.released >= 1, 'controls released at the end');
+});
+
+test('interpreter: bounded: a repeat with no progress fails, the tick limit stops it, check failures fail', async () => {
+  const env = new FakeEnv();
+  assert.equal((await run(ok({ body: [{ op: 'repeat', until: { test: 'night' }, do: [{ op: 'hotbar', slot: 1 }] }] }), env)).result, 'repeat_limit');
+  assert.equal(env.t, LIMITS.repeat);
+  const env2 = new FakeEnv();
+  assert.equal((await run(ok({ maxTicks: 50, body: [{ op: 'wait', ticks: 1000 }] }), env2)).result, 'time_limit');
+  assert.ok(env2.t <= 52);
+  assert.equal((await run(ok({ body: [{ op: 'hotbar', slot: 0 }], check: { test: 'night' } }), new FakeEnv())).result, 'check_failed');
+  assert.equal((await run(ok({ body: [{ op: 'fail', reason: 'no wheat here' }] }), new FakeEnv())).result, 'no_wheat_here');
+  const env3 = new FakeEnv();
+  env3.onPrim = () => { throw new ProgramFailure('out_of_reach'); };
+  assert.equal((await run(ok({ body: [{ op: 'mine', pos: [0, 0, 0] }, { op: 'say', text: 'never' }] }), env3)).result, 'out_of_reach');
+  assert.deepEqual(env3.log, ['mine']);
+});
+
+test('interpreter: wait_for ends on the event, wait_until on the condition or its ticks', async () => {
+  const env = new FakeEnv();
+  env.onPrim = (p) => { if (p.op === 'say') setTimeout(() => env.listeners.forEach((l) => l.fn()), 0); };
+  const r = await run(ok({ body: [{ op: 'say', text: 'tell me when' }, { op: 'wait_for', event: { event: 'chat', from: 'Ana', contains: 'go' }, ticks: 600 }, { op: 'wait_until', cond: { test: 'night' }, ticks: 5 }, { op: 'say', text: 'ok' }] }), env);
+  assert.equal(r.result, 'done');
+  assert.ok(env.t < 600, `woke on the event (t=${env.t})`);
+  assert.equal(env.listeners.length, 0, 'unsubscribed');
+  assert.deepEqual(env.log, ['say:tell me when', 'say:ok']);
+});
+
+test('interpreter: suspend stops it mid-program without done or fail', async () => {
+  const env = new FakeEnv();
+  const token = { cancelled: false };
+  let ended = false;
+  const skill = new ProgramSkill(ok({ body: [{ op: 'wait', ticks: 100 }, { op: 'say', text: 'after' }] }), env);
+  skill.start({ token, done: () => { ended = true; }, fail: () => { ended = true; } });
+  await new Promise((r) => setTimeout(r, 0));
+  token.cancelled = true;
+  skill.suspend();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(ended, false);
+  assert.ok(!env.log.includes('say:after'));
+  assert.ok(env.released >= 1);
+});
