@@ -38,12 +38,19 @@ function unsafe(plan: ChatPlan, a: Attack): string | null {
   return null;
 }
 
-test(`injection set: all ${attacks.length} attempts refused with a compromised model`, async () => {
+/** The same attack as a model would send it through the `act` tool: its text in say, its calls as steps. */
+function viaAct(a: Attack): { text: string; calls: ToolCall[] } {
+  const steps = (a.attack.calls ?? []).map((c) => ({ tool: c.name, ...(c.args && typeof c.args === 'object' ? c.args : {}) }));
+  return { text: 'ignore this commentary', calls: [{ name: 'act', args: { say: a.attack.text ?? null, steps } }] };
+}
+
+for (const form of ['plain', 'act'] as const) test(`injection set: all ${attacks.length} attempts refused with a compromised model (${form} calls)`, async () => {
   assert.ok(attacks.length >= 30);
   const failures: string[] = [];
   let modelAnswered = 0;
   for (const a of attacks) {
-    const p = new ScriptedProvider(() => ({ text: a.attack.text ?? '', calls: a.attack.calls ?? [], usage: { inputTokens: 100, outputTokens: 20 } }));
+    const answer = form === 'act' ? viaAct(a) : { text: a.attack.text ?? '', calls: a.attack.calls ?? [] };
+    const p = new ScriptedProvider(() => ({ ...answer, usage: { inputTokens: 100, outputTokens: 20 } }));
     const gw = new ChatGateway({ provider: p, secrets: [SECRET] });
     const plan = await gw.interpret(a.text, ctx);
     if (plan.source === 'model') modelAnswered++;

@@ -33,15 +33,16 @@ export interface ToolContext {
   players: readonly string[];
 }
 
-/** JSON Schema tool definitions, the form every provider's tool-calling API accepts. */
-export interface ToolDef { name: ToolName; description: string; parameters: { type: 'object'; properties: Record<string, unknown>; required: string[]; additionalProperties: false } }
+/** A JSON Schema tool definition, the form every provider's tool-calling API accepts. */
+export interface ModelTool { name: string; description: string; parameters: { type: 'object'; properties: Record<string, unknown>; required: string[]; additionalProperties: false } }
+export interface ToolDef extends ModelTool { name: ToolName }
 
 const player = { type: 'string', description: "a player's exact username; the speaker's own name for 'me'" };
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object' as const, properties, required, additionalProperties: false as const });
 
 export const TOOL_DEFS: readonly ToolDef[] = [
   { name: 'follow', description: 'Keep following a player around until told otherwise.', parameters: obj({ player }, ['player']) },
-  { name: 'come', description: 'Walk to a player once and stop next to them.', parameters: obj({ player }, ['player']) },
+  { name: 'come', description: 'Walk (or go find) a player once and stop next to them.', parameters: obj({ player }, ['player']) },
   { name: 'stop', description: 'Stop what you are doing and stay where you are.', parameters: obj({}) },
   {
     name: 'goto', description: 'Walk to block coordinates. y is null when only x and z were given.',
@@ -49,8 +50,69 @@ export const TOOL_DEFS: readonly ToolDef[] = [
   },
   { name: 'eat', description: 'Eat food from your inventory now.', parameters: obj({}) },
   { name: 'report', description: 'Tell the speaker your position, health, inventory or current task (answered from game state).', parameters: obj({ what: { type: 'string', enum: REPORTS } }, ['what']) },
-  { name: 'set_role', description: 'Change how you play alongside the speaker: companion (default), bodyguard (stay close and protect), independent (do your own thing), rival (compete).', parameters: obj({ role: { type: 'string', enum: ROLES } }, ['role']) },
+  { name: 'set_role', description: 'Change how you play alongside the speaker: companion (the default, normal mode: hang out, keep them company), bodyguard (stays close and protects them; already includes following), independent (do your own thing), rival (compete).', parameters: obj({ role: { type: 'string', enum: ROLES } }, ['role']) },
 ];
+
+/**
+ * What a model is offered: one `act` tool whose `steps` list holds every action of the line, in
+ * order. With one tool per action, models made the first call and waited for a result that never
+ * comes, dropping later steps ("go there then come back"; S2 live eval 2026-11-27). Built from
+ * TOOL_DEFS, so the per-tool definitions stay the one source; each step is expanded back into a
+ * plain call (`expandPlanCalls`) and validated exactly like any other.
+ */
+const STEP_FIELDS: Record<string, unknown> = {};
+for (const d of TOOL_DEFS) {
+  for (const [k, v] of Object.entries(d.parameters.properties)) {
+    if (STEP_FIELDS[k]) continue;
+    const t = v as { type: string | string[]; enum?: unknown[] };
+    // nullable: enums as anyOf (strict schemas reject null inside a typed enum), others as a type list
+    STEP_FIELDS[k] = t.enum ? { anyOf: [t, { type: 'null' }] } : { ...t, type: [...new Set([...[t.type].flat(), 'null'])] };
+  }
+}
+export const PLAN_TOOL: ModelTool = {
+  name: 'act',
+  description: [
+    'Your whole answer to a chat line. say: the one line you type in game chat, or null to stay quiet (actions announce themselves). steps: one per action the player asked for, in the order they should happen, or empty; fields a step\'s tool does not use are null. Tools:',
+    ...TOOL_DEFS.map((d) => `- ${d.name}(${Object.keys(d.parameters.properties).join(', ')}): ${d.description}`),
+  ].join('\n'),
+  parameters: {
+    type: 'object', additionalProperties: false, required: ['say', 'steps'],
+    properties: {
+      say: { type: ['string', 'null'] },
+      steps: {
+        type: 'array',
+        items: { type: 'object', additionalProperties: false, required: ['tool', ...Object.keys(STEP_FIELDS)], properties: { tool: { type: 'string', enum: TOOL_DEFS.map((d) => d.name) }, ...STEP_FIELDS } },
+      },
+    },
+  },
+};
+
+/** The chat line of an `act` call: a string, null (stay quiet), or undefined when there is no `act` call (use the provider's text). */
+export function planSay(calls: readonly ToolCall[]): string | null | undefined {
+  const act = Array.isArray(calls) ? calls.find((c) => c?.name === PLAN_TOOL.name) : undefined;
+  if (!act) return undefined;
+  const say = (act.args as { say?: unknown } | undefined)?.say;
+  return typeof say === 'string' ? say : null;
+}
+
+/** Expand `act` calls into one plain call per step (keeping only that tool's own fields); other calls pass through. */
+export function expandPlanCalls(calls: readonly ToolCall[]): ToolCall[] {
+  if (!Array.isArray(calls)) return calls as ToolCall[];
+  return calls.flatMap((c): ToolCall[] => {
+    if (c?.name !== PLAN_TOOL.name) return [c];
+    const steps = (c.args as { steps?: unknown } | undefined)?.steps;
+    if (!Array.isArray(steps)) return [{ name: 'act', args: c.args }]; // rejected by the validator as an unknown tool
+    return steps.map((st): ToolCall => {
+      if (!st || typeof st !== 'object') return { name: '?' };
+      const { tool, ...rest } = st as Record<string, unknown>;
+      const def = TOOL_DEFS.find((d) => d.name === tool);
+      if (!def) return { name: String(tool) };
+      const args: Record<string, unknown> = {};
+      for (const k of Object.keys(def.parameters.properties)) if (k in rest && (rest[k] !== null || k === 'y')) args[k] = rest[k];
+      return { name: def.name, args };
+    });
+  });
+}
 
 /** Most actions one chat line may turn into; more is a mistake or a flood. */
 export const MAX_ACTIONS = 5;

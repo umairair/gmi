@@ -8,6 +8,8 @@
  *   npm run chat:eval                 # deterministic fallback (no model)
  *   npm run chat:eval -- --save       # also write bench/chat/<run>-<label>.json
  *   npm run chat:eval -- --set dev    # the dev set instead
+ *   npm run chat:eval -- --set holdout2   # second held-out set (110 lines, written 2026-11-27 by an agent
+ *                                          # that saw only tools.ts, after the prompt was tuned on the first)
  *   npm run chat:eval -- --label x    # label for the saved file
  *   npm run chat:eval -- --provider anthropic   # the configured model (AI_PLAYER_ANTHROPIC_API_KEY,
  *                                                 # AI_PLAYER_CHAT_MODEL/_EFFORT); records latency too
@@ -30,7 +32,7 @@ if (providerName === 'anthropic') {
   provider = c.provider; secrets = c.secrets;
 } else if (providerName !== 'fallback') { console.error(`unknown provider ${providerName} (fallback | anthropic)`); process.exit(2); }
 
-const setName = flag('--set') === 'dev' ? 'intents.dev.jsonl' : 'intents.jsonl';
+const setName = { dev: 'intents.dev.jsonl', holdout2: 'intents.holdout2.jsonl' }[flag('--set') ?? ''] ?? 'intents.jsonl';
 const rows: Row[] = readFileSync(new URL(`./${setName}`, import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 const ctx: ChatContext = {
   self: 'Sol_AI', speaker: 'Ana', players: ['Ana', 'Ben'], pos: [10, 64, 10], health: 20, food: 20,

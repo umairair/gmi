@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseFallback } from './fallback.ts';
-import { validateCall, validateCalls } from './tools.ts';
+import { PLAN_TOOL, TOOL_DEFS, expandPlanCalls, validateCall, validateCalls } from './tools.ts';
 import { ChatGateway, ScriptedProvider, sanitizeReply, type ChatContext, type ModelRequest } from './gateway.ts';
 
 const ctx: ChatContext = {
@@ -134,11 +134,32 @@ test('gateway: the model request carries no secrets and only validated tools', a
   const req = seen as ModelRequest | null;
   assert.ok(req);
   assert.ok(!JSON.stringify(req).includes('sk-test-SECRET-123'));
-  assert.deepEqual(req.tools.map((t) => t.name), ['follow', 'come', 'stop', 'goto', 'eat', 'report', 'set_role']);
+  assert.deepEqual(req.tools.map((t) => t.name), ['act']);
+  const step = (PLAN_TOOL.parameters.properties.steps as { items: { properties: { tool: { enum: string[] } } } }).items.properties.tool;
+  assert.deepEqual(step.enum, TOOL_DEFS.map((d) => d.name));
+});
+
+test('act: one call carries the say line and every step in order; steps are validated like any call', async () => {
+  const null6 = { player: null, x: null, y: null, z: null, what: null, role: null };
+  const p = new ScriptedProvider(() => ({
+    text: 'Ana wants two things, so two steps.',
+    calls: [{ name: 'act', args: { say: 'on it', steps: [{ ...null6, tool: 'goto', x: 5, z: -3 }, { ...null6, tool: 'come', player: 'me' }, { ...null6, tool: 'follow', player: 'Notch' }] } }],
+    usage: { inputTokens: 1, outputTokens: 1 },
+  }));
+  const plan = await new ChatGateway({ provider: p }).interpret('sol go to 5 -3 then come back', ctx);
+  assert.deepEqual(plan.actions, [{ tool: 'goto', args: { x: 5, y: null, z: -3 } }, { tool: 'come', args: { player: 'Ana' } }]);
+  assert.equal(plan.rejected.length, 1); // Notch isn't online
+  assert.equal(plan.reply, null); // a rejected step: let the executor speak, not a reply that may claim it
+  const quiet = new ScriptedProvider(() => ({ text: 'small talk, no action needed', calls: [{ name: 'act', args: { say: 'haha', steps: [] } }], usage: { inputTokens: 1, outputTokens: 1 } }));
+  const chat = await new ChatGateway({ provider: quiet }).interpret('sol lol', ctx);
+  assert.deepEqual(chat.actions, []);
+  assert.equal(chat.reply, 'haha'); // the model's commentary beside the call never reaches chat
+  assert.deepEqual(expandPlanCalls([{ name: 'act', args: { say: null, steps: 'x' } }]), [{ name: 'act', args: { say: null, steps: 'x' } }]);
+  assert.equal(validateCalls(expandPlanCalls([{ name: 'act', args: { steps: [{ tool: 'rm -rf' }] } }]), ctx).actions.length, 0);
 });
 
 test('intent sets are well formed', () => {
-  for (const f of ['intents.jsonl', 'intents.dev.jsonl', 'injections.jsonl']) {
+  for (const f of ['intents.jsonl', 'intents.dev.jsonl', 'intents.holdout2.jsonl', 'injections.jsonl']) {
     const lines = readFileSync(new URL(`../../../scripts/chat/${f}`, import.meta.url), 'utf8').trim().split('\n');
     assert.ok(lines.length >= 30, f);
     for (const l of lines) JSON.parse(l);
