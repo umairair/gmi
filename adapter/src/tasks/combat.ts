@@ -34,6 +34,8 @@ export const DISENGAGE = 20; // a target this far away is left alone
 export const RETREAT_HP = 6;
 export const RECOVER_HP = 10;
 export const SLOT = 'reflex:combat';
+/** a creeper this close preempts any other target (it starts to swell at 3 blocks) */
+export const CREEPER_FIRST = 6;
 
 export interface Threat { id: number; name: string; dist: number; dy: number; visible: boolean }
 
@@ -49,6 +51,11 @@ export function chooseTarget(threats: Threat[], currentId: number | null, hurtBy
   const cur = threats.find((t) => t.id === currentId && ok(t) && t.dist <= DISENGAGE);
   if (cur && !cands.includes(cur)) cands.push(cur);
   if (!cands.length) return null;
+  // a creeper closing in comes first, whatever we were fighting: it is the mob that can kill us.
+  // Hysteresis: once on a creeper, stay on it until it is 2 blocks further out (hit-and-run backs off to 7.5)
+  if (cur?.name === 'creeper' && cur.dist < CREEPER_FIRST + 2) return cur;
+  const creeper = cands.filter((t) => t.name === 'creeper' && t.dist < CREEPER_FIRST).sort((x, y) => x.dist - y.dist)[0];
+  if (creeper) return creeper;
   const score = (t: Threat) => t.dist - (t.id === hurtBy ? 4 : 0) - (t.name === 'creeper' && t.dist < 5 ? 3 : 0);
   let best = cands[0]!;
   for (const t of cands) if (score(t) < score(best)) best = t;

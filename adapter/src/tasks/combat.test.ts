@@ -12,6 +12,11 @@ test('target choice: nearest visible, keeps the current one unless another is cl
   assert.equal(chooseTarget([z(1, 6), z(2, 4)], 1, null)?.id, 1, 'hysteresis: 2 blocks closer is not enough to switch');
   assert.equal(chooseTarget([z(1, 9), z(2, 4)], 1, null)?.id, 2);
   assert.equal(chooseTarget([z(1, 14)], null, null), null, 'beyond engage range');
+  const cr = (id: number, dist: number): Threat => ({ id, name: 'creeper', dist, dy: 0, visible: true });
+  assert.equal(chooseTarget([z(1, 2), cr(2, 5.5)], 1, 1)?.id, 2, 'a creeper closing in preempts the zombie we are fighting');
+  assert.equal(chooseTarget([z(1, 2), cr(2, 7.5)], 2, 1)?.id, 2, 'backing off from a creeper we hit: stay on it (no flip-flop with the zombie hitting us)');
+  assert.equal(chooseTarget([z(1, 2), cr(2, 5.5)], 2, 1)?.id, 2, 'and the next tick too');
+  assert.equal(chooseTarget([z(1, 2), cr(2, 9)], 2, null)?.id, 1, 'creeper well clear: the zombie comes next');
   assert.equal(chooseTarget([z(1, 14)], 1, null)?.id, 1, 'a current target is kept out to the disengage range');
   assert.equal(chooseTarget([z(1, 8, { visible: false })], null, null), null, 'occluded and not close');
   assert.equal(chooseTarget([z(1, 8, { visible: false })], null, 1)?.id, 1, 'it hurt us');

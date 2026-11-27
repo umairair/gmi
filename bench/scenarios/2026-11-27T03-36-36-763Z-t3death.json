@@ -1,0 +1,365 @@
+{
+  "run": "2026-11-27T03-36-36-763Z-t3death",
+  "commit": "a3aea4c",
+  "dirty": false,
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "death_respawn",
+      "rep": 0,
+      "pass": true,
+      "reason": "checked",
+      "deaths": 5,
+      "cases": [
+        {
+          "case": "follow_seen",
+          "cause": "zombie",
+          "line": "ugh, died to a zombie (my stuff's at 3008 141 3090). Coming back to you",
+          "resumed": true,
+          "catchUpTicks": 126,
+          "ok": true
+        },
+        {
+          "case": "errand",
+          "cause": null,
+          "line": "ugh, I died (my stuff's at 3022 142 3102). Heading back to 3058 3138",
+          "resumed": true,
+          "arriveTicks": 163,
+          "ok": true
+        },
+        {
+          "case": "errand_twice",
+          "line": "ugh, I died (my stuff's at 3013 142 3107). That's twice, I'm giving that one up",
+          "firstResumed": true,
+          "abandoned": [
+            "died_again"
+          ],
+          "ok": true
+        },
+        {
+          "case": "follow_unseen",
+          "line": "ugh, I died (my stuff's at 3008 141 3090). I respawned somewhere I can't see you, send me coords?",
+          "abandoned": [
+            "cant_see_player"
+          ],
+          "ok": true
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 27.9,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "death_respawn",
+      "rep": 1,
+      "pass": true,
+      "reason": "checked",
+      "deaths": 5,
+      "cases": [
+        {
+          "case": "follow_seen",
+          "cause": "zombie",
+          "line": "ugh, died to a zombie (my stuff's at 3008 141 3090). Coming back to you",
+          "resumed": true,
+          "catchUpTicks": 126,
+          "ok": true
+        },
+        {
+          "case": "errand",
+          "cause": null,
+          "line": "ugh, I died (my stuff's at 3022 142 3102). Heading back to 3058 3138",
+          "resumed": true,
+          "arriveTicks": 163,
+          "ok": true
+        },
+        {
+          "case": "errand_twice",
+          "line": "ugh, I died (my stuff's at 3013 142 3107). That's twice, I'm giving that one up",
+          "firstResumed": true,
+          "abandoned": [
+            "died_again"
+          ],
+          "ok": true
+        },
+        {
+          "case": "follow_unseen",
+          "line": "ugh, I died (my stuff's at 3008 141 3090). I respawned somewhere I can't see you, send me coords?",
+          "abandoned": [
+            "cant_see_player"
+          ],
+          "ok": true
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 27.9,
+      "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "death_respawn",
+      "rep": 2,
+      "pass": true,
+      "reason": "checked",
+      "deaths": 5,
+      "cases": [
+        {
+          "case": "follow_seen",
+          "cause": "zombie",
+          "line": "ugh, died to a zombie (my stuff's at 3008 141 3090). Coming back to you",
+          "resumed": true,
+          "catchUpTicks": 126,
+          "ok": true
+        },
+        {
+          "case": "errand",
+          "cause": null,
+          "line": "ugh, I died (my stuff's at 3022 142 3102). Heading back to 3058 3138",
+          "resumed": true,
+          "arriveTicks": 163,
+          "ok": true
+        },
+        {
+          "case": "errand_twice",
+          "line": "ugh, I died (my stuff's at 3012 142 3107). That's twice, I'm giving that one up",
+          "firstResumed": true,
+          "abandoned": [
+            "died_again"
+          ],
+          "ok": true
+        },
+        {
+          "case": "follow_unseen",
+          "line": "ugh, I died (my stuff's at 3008 141 3090). I respawned somewhere I can't see you, send me coords?",
+          "abandoned": [
+            "cant_see_player"
+          ],
+          "ok": true
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 27.9,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "death_respawn",
+      "rep": 3,
+      "pass": true,
+      "reason": "checked",
+      "deaths": 5,
+      "cases": [
+        {
+          "case": "follow_seen",
+          "cause": "zombie",
+          "line": "ugh, died to a zombie (my stuff's at 3008 141 3090). Coming back to you",
+          "resumed": true,
+          "catchUpTicks": 126,
+          "ok": true
+        },
+        {
+          "case": "errand",
+          "cause": null,
+          "line": "ugh, I died (my stuff's at 3022 141 3102). Heading back to 3058 3138",
+          "resumed": true,
+          "arriveTicks": 163,
+          "ok": true
+        },
+        {
+          "case": "errand_twice",
+          "line": "ugh, I died (my stuff's at 3012 142 3107). That's twice, I'm giving that one up",
+          "firstResumed": true,
+          "abandoned": [
+            "died_again"
+          ],
+          "ok": true
+        },
+        {
+          "case": "follow_unseen",
+          "line": "ugh, I died (my stuff's at 3008 141 3090). I respawned somewhere I can't see you, send me coords?",
+          "abandoned": [
+            "cant_see_player"
+          ],
+          "ok": true
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 27.85,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "death_respawn",
+      "rep": 4,
+      "pass": true,
+      "reason": "checked",
+      "deaths": 5,
+      "cases": [
+        {
+          "case": "follow_seen",
+          "cause": "zombie",
+          "line": "ugh, died to a zombie (my stuff's at 3008 141 3090). Coming back to you",
+          "resumed": true,
+          "catchUpTicks": 126,
+          "ok": true
+        },
+        {
+          "case": "errand",
+          "cause": null,
+          "line": "ugh, I died (my stuff's at 3022 141 3103). Heading back to 3058 3138",
+          "resumed": true,
+          "arriveTicks": 163,
+          "ok": true
+        },
+        {
+          "case": "errand_twice",
+          "line": "ugh, I died (my stuff's at 3012 142 3107). That's twice, I'm giving that one up",
+          "firstResumed": true,
+          "abandoned": [
+            "died_again"
+          ],
+          "ok": true
+        },
+        {
+          "case": "follow_unseen",
+          "line": "ugh, I died (my stuff's at 3008 141 3090). I respawned somewhere I can't see you, send me coords?",
+          "abandoned": [
+            "cant_see_player"
+          ],
+          "ok": true
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 27.85,
+      "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "ambush",
+      "rep": 0,
+      "pass": true,
+      "reason": "done",
+      "ambushes": [
+        {
+          "decideMs": 48.7,
+          "turnMs": 105.9,
+          "turnTicks": 2,
+          "engagedBeforeHit": false
+        },
+        {
+          "decideMs": 53.5,
+          "turnMs": 106.3,
+          "turnTicks": 2,
+          "engagedBeforeHit": false
+        }
+      ],
+      "killed": 2,
+      "goal": "done",
+      "hp": 20,
+      "hpLoss": 0.4,
+      "timeS": 24.25,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "ambush",
+      "rep": 1,
+      "pass": true,
+      "reason": "done",
+      "ambushes": [
+        {
+          "decideMs": 47,
+          "turnMs": 102.3,
+          "turnTicks": 2,
+          "engagedBeforeHit": false
+        },
+        {
+          "decideMs": 53.7,
+          "turnMs": 105.9,
+          "turnTicks": 2,
+          "engagedBeforeHit": false
+        }
+      ],
+      "killed": 2,
+      "goal": "done",
+      "hp": 20,
+      "hpLoss": 0.4,
+      "timeS": 24.25,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "ambush",
+      "rep": 2,
+      "pass": true,
+      "reason": "done",
+      "ambushes": [
+        {
+          "decideMs": 48.5,
+          "turnMs": 104.3,
+          "turnTicks": 2,
+          "engagedBeforeHit": false
+        },
+        {
+          "decideMs": 52.7,
+          "turnMs": 105.5,
+          "turnTicks": 2,
+          "engagedBeforeHit": false
+        }
+      ],
+      "killed": 2,
+      "goal": "done",
+      "hp": 20,
+      "hpLoss": 0.4,
+      "timeS": 24.45,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "ambush",
+      "rep": 3,
+      "pass": true,
+      "reason": "done",
+      "ambushes": [
+        {
+          "decideMs": 49.3,
+          "turnMs": 106,
+          "turnTicks": 2,
+          "engagedBeforeHit": false
+        },
+        {
+          "decideMs": 55.5,
+          "turnMs": 106,
+          "turnTicks": 2,
+          "engagedBeforeHit": false
+        }
+      ],
+      "killed": 2,
+      "goal": "done",
+      "hp": 20,
+      "hpLoss": 0.4,
+      "timeS": 24.45,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "ambush",
+      "rep": 4,
+      "pass": true,
+      "reason": "done",
+      "ambushes": [
+        {
+          "decideMs": 48.6,
+          "turnMs": 105.5,
+          "turnTicks": 2,
+          "engagedBeforeHit": false
+        },
+        {
+          "decideMs": 53.4,
+          "turnMs": 105.5,
+          "turnTicks": 2,
+          "engagedBeforeHit": false
+        }
+      ],
+      "killed": 2,
+      "goal": "done",
+      "hp": 20,
+      "hpLoss": 0.4,
+      "timeS": 24.4,
+      "tickIntervalP95Ms": 51.2
+    }
+  ]
+}

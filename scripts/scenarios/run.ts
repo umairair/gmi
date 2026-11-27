@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush] [--reps 3] [--save-summary]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*] [--reps 3] [--save-summary]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ import { TaskRuntime, type RespawnEvent } from '../../adapter/src/tasks/runtime.
 import { respawnLine } from '../../adapter/src/agent.ts';
 import type { TaskEvent } from '../../adapter/src/tasks/arbiter.ts';
 import { SLOT as COMBAT_SLOT, type AttackLog } from '../../adapter/src/tasks/combat.ts';
-import { ARENAS, ensureArenas, world, type Arena } from '../movement/arenas.ts';
+import { ARENAS, buildArena, ensureArenas, world, type Arena } from '../movement/arenas.ts';
 import { assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11';
@@ -119,20 +119,23 @@ async function summon(c: Ctx, mob: string, at: Vec3, nbt = '{PersistenceRequired
  * the agent doesn't, and no creeper explodes. `lookTicks`: from the mob appearing to the agent's
  * yaw (sent to the server every tick) within 20 degrees of it (A2).
  */
-function fightScenario(mob: string, nbt?: string): Scenario {
+interface FightPlace { name: string; arena: string; agent: [number, number, number]; facing: [number, number, number]; mob: [number, number, number] }
+const FIELD_FIGHT = { arena: 'field', agent: [26, 1, 22], facing: [20, 1, 14], mob: [32, 1, 30] } as const;
+
+function fightScenario(mob: string, nbt?: string, at: FightPlace = { name: `fight_${mob}`, ...FIELD_FIGHT, agent: [...FIELD_FIGHT.agent], facing: [...FIELD_FIGHT.facing], mob: [...FIELD_FIGHT.mob] }): Scenario {
   let mobId = -1;
   return {
-    name: `fight_${mob}`, arena: 'field', timeoutS: 60, allowDamage: true,
+    name: at.name, arena: at.arena, timeoutS: 60, allowDamage: true,
     async setup(c, a) {
       await clearMobs(c, a);
       await c.cmd('time set 18000');
       await c.cmd(`gamemode creative ${c.tester.username}`);
-      await place(c, c.agent, v(a, [26, 1, 22]), v(a, [20, 1, 14])); // facing away: the mob turns up behind it
+      await place(c, c.agent, v(a, at.agent), v(a, at.facing)); // facing away: the mob turns up behind it
       await setInventory(c, [['iron_sword', 1], ['bread', 8]], 'iron_sword');
       await armour(c, 'iron');
     },
     async run(c, a) {
-      mobId = await summon(c, mob, v(a, [32, 1, 30]), nbt);
+      mobId = await summon(c, mob, v(a, at.mob), nbt);
       const spawnTick = c.tick();
       let lookTick: number | null = null, deadTick: number | null = null, finished = false;
       const onDead = (e: { id: number }) => { if (e.id === mobId && deadTick === null) deadTick = c.tick(); };
@@ -146,13 +149,16 @@ function fightScenario(mob: string, nbt?: string): Scenario {
       return {
         onTick,
         done: () => finished,
-        evaluate: () => {
+        evaluate: (samples) => {
           const killed = deadTick !== null;
           const engaged = c.events.find((x) => x.ev.task.slot === COMBAT_SLOT && x.ev.type === 'started');
+          // hazards: never in lava, never below the floor (the cliff), whatever the mob does
+          const lava = samples.filter((x) => x.inLava).length, minY = Math.min(...samples.map((x) => x.y)) - a.origin.y;
           return {
-            pass: killed && c.deaths.length === 0 && c.explosions.length === 0 && c.friendlyHits.length === 0,
-            reason: c.deaths.length ? 'agent_died' : c.explosions.length ? 'exploded' : killed ? 'killed' : 'not_killed',
+            pass: killed && c.deaths.length === 0 && c.explosions.length === 0 && c.friendlyHits.length === 0 && lava === 0 && minY > 0.5,
+            reason: c.deaths.length ? 'agent_died' : c.explosions.length ? 'exploded' : lava ? 'lava' : minY <= 0.5 ? 'fell' : killed ? 'killed' : 'not_killed',
             extra: {
+              lavaTicks: lava, minY: +minY.toFixed(2),
               killS: killed ? +((deadTick! - spawnTick) / 20).toFixed(2) : null, attacks: c.attacks.length, hp: c.agent.health,
               lookTicks: lookTick === null ? null : lookTick - spawnTick, engageTicks: engaged ? engaged.tick - spawnTick : null,
               explosions: c.explosions.length, food: c.agent.food,
@@ -190,15 +196,18 @@ function driveRoute(tester: Bot, legs: Leg[]) {
 
 // ---- scenarios ------------------------------------------------------------------------------------
 
-/** An interruption episode: a reflex task suspended `victim`; did the victim resume afterwards? */
+/**
+ * An interruption episode: a reflex task suspended `victim`; did the victim resume afterwards?
+ * `reflexEndedAt` is when the last task that held it off ended (one fight can chain into the next).
+ */
 function episodes(c: Ctx, victimId: string) {
   const out: Array<{ suspendedAt: number; by: string; reflexEndedAt: number | null; resumedAt: number | null }> = [];
   for (const { tick, ev } of c.events) {
     if (ev.type === 'suspended' && ev.task.id === victimId) out.push({ suspendedAt: tick, by: ev.by ?? '?', reflexEndedAt: null, resumedAt: null });
     const cur = out.at(-1);
-    if (!cur) continue;
-    if (ev.task.id === cur.by && ['done', 'failed', 'cancelled'].includes(ev.type) && cur.reflexEndedAt === null) cur.reflexEndedAt = tick;
-    if (ev.type === 'resumed' && ev.task.id === victimId && cur.resumedAt === null) cur.resumedAt = tick;
+    if (!cur || cur.resumedAt !== null) continue;
+    if (ev.task.id !== victimId && ['done', 'failed', 'cancelled'].includes(ev.type)) cur.reflexEndedAt = tick;
+    if (ev.type === 'resumed' && ev.task.id === victimId) cur.resumedAt = tick;
   }
   return out;
 }
@@ -370,13 +379,107 @@ const AMBUSH_SCENARIO: Scenario = {
   },
 };
 
+const BOW = '{PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow",count:1}}}';
+const NIGHT_FOLLOW: Scenario = {
+  // The S1 slice end to end: following the tester (creative, so mobs go for the agent) round the
+  // field at night. Three mobs at once (zombie, skeleton, spider from different sides), then hunger,
+  // then a creeper and a zombie together. Pass: alive, every mob dead, no explosion, no hit on the
+  // tester, ate, sword back in hand, still following and close at the end.
+  name: 'night_follow', arena: 'field', timeoutS: 150, allowDamage: true,
+  async setup(c, a) {
+    await clearMobs(c, a);
+    await c.cmd('time set 18000');
+    await c.cmd(`gamemode creative ${c.tester.username}`);
+    await place(c, c.agent, v(a, [6, 1, 4]), v(a, [4, 1, 10]));
+    await place(c, c.tester, v(a, [4, 1, 10]), v(a, [40, 1, 10]));
+    await setInventory(c, [['iron_sword', 1], ['bread', 8]], 'iron_sword');
+    await armour(c, 'iron');
+  },
+  async run(c, a) {
+    const P = (x: number, z: number) => v(a, [x, 1, z]);
+    const route = driveRoute(c.tester, [
+      { to: P(40, 10), mode: 'walk' }, { to: P(40, 10), mode: 'pause', ticks: 60 },
+      { to: P(50, 45), mode: 'walk' }, { to: P(50, 45), mode: 'pause', ticks: 80 },
+      { to: P(12, 50), mode: 'sprint' }, { to: P(12, 50), mode: 'pause', ticks: 60 },
+      { to: P(12, 12), mode: 'walk' }, { to: P(12, 12), mode: 'pause', ticks: 100 },
+    ]);
+    const follow = c.rt.arbiter.submit({ kind: 'follow', player: c.tester.username, distance: 3 }, { slot: 'directive' })!;
+    // waves: offsets (from the agent, towards the field's middle and sides), spawned together
+    const waves: Array<Array<[string, string | undefined, number]>> = [
+      [['zombie', undefined, 0], ['skeleton', BOW, 70], ['spider', undefined, -70]],
+      [['creeper', undefined, 30], ['zombie', undefined, -30]],
+    ];
+    const ids: number[] = [], dead = new Set<number>();
+    let wave = 0, spawning = false, lastFightEnd = 0, drained = false, draining = false;
+    const dists: number[] = [];
+    const onDead = (e: { id: number }) => { if (ids.includes(e.id)) dead.add(e.id); };
+    c.agent.on('entityDead', onDead);
+    const fighting = () => Boolean(c.rt.arbiter.find((t) => t.slot === COMBAT_SLOT));
+    const eating = () => Boolean(c.rt.arbiter.find((t) => t.slot === 'reflex:eat'));
+    const onTick = () => {
+      route.tick();
+      dists.push(c.agent.entity.position.distanceTo(c.tester.entity.position));
+      if (fighting() || ids.some((id) => !dead.has(id) && c.agent.entities[id])) { lastFightEnd = c.tick(); return; }
+      if (spawning || draining || c.tick() - lastFightEnd < 80 || c.tick() < 40) return;
+      if (wave === 1 && !drained) {
+        drained = true; draining = true;
+        void drainFood(c, 12).catch((e) => console.log(`drain: ${(e as Error).message}`)).finally(() => { draining = false; lastFightEnd = c.tick(); });
+        return;
+      }
+      if (wave >= waves.length || eating()) return;
+      const me = c.agent.entity.position, mid = P(32, 32);
+      const base = Math.atan2(mid.z - me.z, mid.x - me.x);
+      const w = waves[wave++]!;
+      spawning = true;
+      void (async () => {
+        for (const [mob, nbt, deg] of w) {
+          const ang = base + (deg * Math.PI) / 180;
+          const x = Math.min(60, Math.max(3, me.x - a.origin.x + Math.cos(ang) * 8)), z = Math.min(60, Math.max(3, me.z - a.origin.z + Math.sin(ang) * 8));
+          ids.push(await summon(c, mob, v(a, [Math.floor(x), 1, Math.floor(z)]), nbt));
+        }
+      })().catch((e) => console.log(`summon: ${(e as Error).message}`)).finally(() => { spawning = false; });
+    };
+    const total = waves.flat().length;
+    return {
+      onTick,
+      done: () => (route.done && wave >= waves.length && !spawning && dead.size === ids.length && !fighting() && !eating() && !draining) || c.deaths.length > 0,
+      evaluate: () => {
+        const eps = episodes(c, follow.id);
+        const resumedOk = eps.filter((e) => e.resumedAt !== null && e.resumedAt - (e.reflexEndedAt ?? Infinity) <= 2).length;
+        const meals = c.events.filter((e) => e.ev.task.slot === 'reflex:eat' && e.ev.type === 'done').length;
+        const followAlive = Boolean(c.rt.arbiter.find((t) => t.id === follow.id));
+        const end = dists.at(-1) ?? 99;
+        const hand = c.agent.heldItem?.name ?? null;
+        // behaviours fighting over the target (a new combat task every tick or two) is a failure
+        const starts = c.events.filter((x) => x.ev.type === 'started' && x.ev.task.slot === COMBAT_SLOT).map((x) => x.tick);
+        const minSwitchTicks = starts.length > 1 ? Math.min(...starts.slice(1).map((t, i) => t - starts[i]!)) : null;
+        const flipFlop = minSwitchTicks !== null && minSwitchTicks < 3;
+        const pass = !flipFlop && c.deaths.length === 0 && ids.length === total && dead.size === total && c.explosions.length === 0 && c.friendlyHits.length === 0 && meals >= 1 && hand === 'iron_sword' && followAlive && end < 5 && resumedOk === eps.length;
+        return {
+          pass,
+          reason: c.deaths.length ? 'agent_died' : c.explosions.length ? 'exploded' : flipFlop ? 'target_flip_flop' : dead.size < total ? 'not_killed' : !followAlive ? 'follow_ended' : resumedOk < eps.length ? 'not_resumed' : meals < 1 ? 'no_meal' : pass ? 'night_survived' : 'not_close',
+          extra: { mobs: ids.length, killed: dead.size, targetSwitches: starts.length, minSwitchTicks, episodes: eps.length, resumedOk, meals, hand, hp: c.agent.health, food: c.agent.food, endDist: +end.toFixed(2), friendlyHits: c.friendlyHits.length, explosions: c.explosions.length, attacks: c.attacks.length },
+        };
+      },
+      cleanup: () => { c.agent.removeListener('entityDead', onDead); c.tester.clearControlStates(); },
+    };
+  },
+};
+
 const SCENARIOS: Scenario[] = [
+  NIGHT_FOLLOW,
   DEATH_SCENARIO,
   AMBUSH_SCENARIO,
   fightScenario('zombie'),
   fightScenario('skeleton', '{PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow",count:1}}}'),
   fightScenario('spider'),
   fightScenario('creeper'),
+  // fights beside hazards: in the 3-wide lane between two lava pools, and on the edge of an 8-block cliff
+  fightScenario('zombie', undefined, { name: 'hazard_lava_zombie', arena: 'hazards', agent: [14, 1, 5], facing: [4, 1, 5], mob: [26, 1, 5] }),
+  fightScenario('creeper', undefined, { name: 'hazard_lava_creeper', arena: 'hazards', agent: [14, 1, 5], facing: [4, 1, 5], mob: [24, 1, 5] }),
+  fightScenario('zombie', undefined, { name: 'hazard_cliff_zombie', arena: 'hazards', agent: [52, 1, 6], facing: [52, 1, 1], mob: [52, 1, 10] }),
+  fightScenario('creeper', undefined, { name: 'hazard_cliff_creeper', arena: 'hazards', agent: [52, 1, 6], facing: [52, 1, 1], mob: [58, 1, 9] }),
+  fightScenario('skeleton', '{PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow",count:1}}}', { name: 'hazard_cliff_skeleton', arena: 'hazards', agent: [52, 1, 6], facing: [52, 1, 1], mob: [64, 1, 8] }),
   {
     // A zombie pinned (NoAI) one block in front of the tester (survival, protected by effects) and
     // the agent four blocks to the side: the tester stands inside the sword's sweep zone for the
@@ -713,6 +816,7 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
   r.cleanup?.();
   c.rt.stop('end_of_run', false);
   await clearMobs(c, a);
+  if (c.explosions.length) await buildArena(c.cmd, a); // a creeper blew a hole in the floor
   await c.cmd('time set 6000');
   const hpLoss = +(hp0 - Math.min(...recording.samples.map((s) => s.hp))).toFixed(1);
   const result = {
