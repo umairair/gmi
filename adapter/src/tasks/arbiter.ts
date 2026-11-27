@@ -52,6 +52,8 @@ export interface TaskRecord {
   attempts: number;
   createdTick: number;
   reason?: string;
+  /** what failed, in a few words for a replan (a program's failing step); failures only */
+  detail?: string;
   /** who asked (player name), for replies */
   requester?: string;
 }
@@ -62,7 +64,8 @@ export interface SkillCtl {
   readonly token: CancelToken;
   /** the skill believes it is finished; the arbiter checks the goal predicate */
   done(): void;
-  fail(reason: string): void;
+  /** detail: what exactly failed (kept on the task record, for a replan) */
+  fail(reason: string, detail?: string): void;
 }
 
 /** A bounded executor for one task. `start` is also how a suspended task resumes. */
@@ -266,7 +269,7 @@ export class Arbiter extends EventEmitter {
     const ctl: SkillCtl = {
       token,
       done: () => { if (!token.cancelled && l.rec.state === 'running') this.onSkillDone(l); },
-      fail: (reason) => { if (!token.cancelled && l.rec.state === 'running') this.finish(l, 'failed', reason); },
+      fail: (reason, detail) => { if (!token.cancelled && l.rec.state === 'running') this.finish(l, 'failed', reason, detail); },
     };
     try { l.skill!.start(ctl); } catch (err) { this.finish(l, 'failed', `error: ${(err as Error).message}`); }
   }
@@ -289,7 +292,7 @@ export class Arbiter extends EventEmitter {
     for (const c of CHANNELS) if (this.grants[c] === l.rec.id) this.grants[c] = null;
   }
 
-  private finish(l: Live, state: 'done' | 'failed' | 'cancelled', reason: string): void {
+  private finish(l: Live, state: 'done' | 'failed' | 'cancelled', reason: string, detail?: string): void {
     if (!this.live.has(l.rec.id)) return;
     this.live.delete(l.rec.id);
     const wasRunning = l.rec.state === 'running';
@@ -300,13 +303,14 @@ export class Arbiter extends EventEmitter {
     for (const c of CHANNELS) if (this.grants[c] === l.rec.id) this.grants[c] = null;
     l.rec.state = state;
     l.rec.reason = reason;
+    if (detail) l.rec.detail = detail;
     this.emitTask(state, l.rec);
     if (l.rec.goal.kind === 'sequence') {
       for (const c of [...this.live.values()]) if (c.rec.parentId === l.rec.id) this.finish(c, 'cancelled', reason);
     } else if (l.rec.parentId) {
       const parent = this.live.get(l.rec.parentId);
       if (!parent || parent.rec.goal.kind !== 'sequence') return;
-      if (state !== 'done') { this.finish(parent, state, reason); return; }
+      if (state !== 'done') { this.finish(parent, state, reason, detail); return; }
       parent.rec.step = (parent.rec.step ?? 0) + 1;
       if (parent.rec.step >= parent.rec.goal.steps.length) this.finish(parent, 'done', 'goal_met');
     }

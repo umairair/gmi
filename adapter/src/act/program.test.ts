@@ -140,6 +140,11 @@ test('interpreter: bounded: a repeat with no progress fails, the tick limit stop
   env3.onPrim = () => { throw new ProgramFailure('out_of_reach'); };
   assert.equal((await run(ok({ body: [{ op: 'mine', pos: [0, 0, 0] }, { op: 'say', text: 'never' }] }), env3)).result, 'out_of_reach');
   assert.deepEqual(env3.log, ['mine']);
+  // the failing step goes with the reason (a replan sees what failed)
+  let detail: string | undefined;
+  env3.onPrim = (p) => { if (p.op === 'mine') throw new ProgramFailure('out_of_reach'); };
+  await new Promise<void>((resolve) => new ProgramSkill(ok({ body: [{ op: 'hotbar', slot: 0 }, { op: 'mine', pos: [1, 2, 3] }] }), env3).start({ token: { cancelled: false }, done: resolve, fail: (_r, d) => { detail = d; resolve(); } }));
+  assert.deepEqual(JSON.parse(detail ?? 'null'), { op: 'mine', pos: [1, 2, 3] });
 });
 
 test('interpreter: wait_for ends on the event, wait_until on the condition or its ticks', async () => {

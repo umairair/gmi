@@ -150,6 +150,11 @@ export interface MindPlan {
   ms: number;
 }
 
+/** What a failed program left for a replan: what it was, why it stopped, and at which step. */
+export interface Failure { program: unknown; reason: string; failed_step?: unknown; steps_done_before_it?: number }
+
+const REPLAN_NOTE = 'This is your one retry: the game state above is fresh, after the failure. Fix what failed (a missing selection, a wrong position or target, a step left out) and act again with only what is still left to do; if it cannot be done, no steps and a short say saying why.';
+
 export class ChatGateway {
   private provider: ModelProvider | null;
   private budget: number;
@@ -229,17 +234,37 @@ export class ChatGateway {
     return plan({ ...validateCalls(fallback, ctx), reply: null, source: 'fallback', notices });
   }
 
+  /**
+   * A second try at a request whose program failed: the model sees the line again with the program
+   * it ran, why it failed (reason and the failing step) and a fresh view, and answers once more.
+   * One call, only on failure, never from the keyword fallback; null when there is no model now.
+   */
+  async replan(line: string, failure: Failure, ctx: ChatContext): Promise<ChatPlan | null> {
+    if (this.status !== 'ok') return null;
+    const t0 = this.now();
+    const ctl = new AbortController();
+    const req = this.buildRequest(String(line).slice(0, 256), ctx, ctl.signal, failure);
+    const res = await this.callModel(req, ctl, null);
+    if (!res) return null;
+    const v = validateCalls(expandPlanCalls(res.calls), ctx);
+    if (v.rejected.length) this.log('chat_rejected', { replan: true, rejected: v.rejected.map((r) => ({ name: String(r.call?.name).slice(0, 40), error: r.error, args: JSON.stringify(r.call?.args ?? null).slice(0, 1500) })) });
+    const said = planSay(res.calls);
+    const reply = v.rejected.length ? null : sanitizeReply(said === undefined ? res.text : said ?? '', ctx.self, this.secrets);
+    return { ...v, reply, source: 'model', notices: [], ms: this.now() - t0 };
+  }
+
   private push(m: ModelMessage): void {
     this.history.push(m);
     if (this.history.length > 12) this.history.splice(0, this.history.length - 12);
   }
 
-  private buildRequest(line: string, ctx: ChatContext, signal: AbortSignal): ModelRequest {
+  private buildRequest(line: string, ctx: ChatContext, signal: AbortSignal, failure?: Failure): ModelRequest {
     const state = {
       you: { name: ctx.self, pos: ctx.pos.map(Math.floor), ...(ctx.facing ? { facing: ctx.facing } : {}), health: Math.round(ctx.health), food: ctx.food, role: ctx.role, mode: ctx.mode ?? 'human', task: ctx.task, inventory: ctx.inventory },
       players_online: ctx.players, speaker: ctx.speaker, ...(ctx.seen ? { in_sight: ctx.seen } : {}),
     };
-    const messages: ModelMessage[] = [...this.history, { role: 'user', content: `[game state] ${JSON.stringify(state)}\n${ctx.speaker}: ${line}` }];
+    const retry = failure ? `\n[your program for this line failed] ${JSON.stringify(failure)}\n${REPLAN_NOTE}` : '';
+    const messages: ModelMessage[] = [...this.history, { role: 'user', content: `[game state] ${JSON.stringify(state)}${retry}\n${ctx.speaker}: ${line}` }];
     // providers need alternating turns starting with the user
     while (messages.length && messages[0]!.role !== 'user') messages.shift();
     return { system: SYSTEM(ctx.self), messages, tools: [PLAN_TOOL], maxTokens: this.maxTokens, signal };

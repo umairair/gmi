@@ -13,7 +13,10 @@
 import type { Channel, Skill, SkillCtl } from '../tasks/arbiter.ts';
 import { LIMITS, type EventSpec, type Node, type Pred, type Prim, type Program } from './program.ts';
 
-export class ProgramFailure extends Error {}
+export class ProgramFailure extends Error {
+  /** the step that failed (set by the interpreter) */
+  step?: Node | { check: Pred };
+}
 class Stopped extends Error {}
 
 /** What the interpreter needs from the world. */
@@ -84,9 +87,9 @@ export class ProgramSkill implements Skill {
           try { for (let i = 0; i < n.ticks && !fired; i++) await tick(); } finally { off(); }
           return;
         }
-        case 'fail': throw new ProgramFailure(n.reason.replace(/\s+/g, '_'));
+        case 'fail': throw Object.assign(new ProgramFailure(n.reason.replace(/\s+/g, '_')), { step: n });
         default:
-          await this.env.prim(n, stopped);
+          try { await this.env.prim(n, stopped); } catch (err) { if (err instanceof ProgramFailure) err.step ??= n; throw err; }
           guard();
       }
     };
@@ -95,7 +98,7 @@ export class ProgramSkill implements Skill {
       try {
         await exec(this.program.body);
         guard();
-        if (this.program.check && !this.env.test(this.program.check)) throw new ProgramFailure('check_failed');
+        if (this.program.check && !this.env.test(this.program.check)) throw Object.assign(new ProgramFailure('check_failed'), { step: { check: this.program.check } });
         this.finish(run, stats, t0);
         this.onEnd?.({ ok: true, ...stats });
         ctl.done();
@@ -104,7 +107,7 @@ export class ProgramSkill implements Skill {
         const reason = err instanceof ProgramFailure ? err.message : `error: ${(err as Error).message}`.slice(0, 80);
         this.finish(run, stats, t0);
         this.onEnd?.({ ok: false, reason, ...stats });
-        ctl.fail(reason);
+        ctl.fail(reason, err instanceof ProgramFailure && err.step ? JSON.stringify(err.step).slice(0, 600) : undefined);
       }
     })();
   }

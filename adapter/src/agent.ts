@@ -11,7 +11,7 @@
 import mineflayer, { type Bot } from 'mineflayer';
 import { Vec3 } from 'vec3';
 import { addressedToOther } from './chat/fallback.ts';
-import { ChatGateway, sanitizeReply, type ChatPlan, type ModelProvider } from './chat/gateway.ts';
+import { ChatGateway, sanitizeReply, type ChatContext, type ChatPlan, type ModelProvider } from './chat/gateway.ts';
 import type { Action, Role } from './chat/tools.ts';
 import { Locomotion } from './locomotion/controller.ts';
 import { BaselineLocomotion } from './locomotion/baseline.ts';
@@ -72,6 +72,16 @@ const DONE_LINES: Record<string, string> = { give: 'here you go', store: 'put th
 
 const CAUSES: Record<string, string> = { lava: 'burned in lava', drowning: 'drowned' };
 
+/** a failure detail as data when it is JSON (a program step), else as the text it is */
+function parseDetail(d: string): unknown {
+  try { return JSON.parse(d); } catch { return d; }
+}
+
+/** What a failed player task says (when it isn't replanned). */
+export function failLine(reason: string): string {
+  return FAIL_LINES[reason] ?? (reason.startsWith('no_tool_for_') ? "I can't get the tool I'd need for that" : reason.startsWith('gather:') ? "I couldn't finish getting that" : `I can't make it (${reason})`);
+}
+
 /** One short line after a respawn: what killed us, where our things are, and what happens now. */
 export function respawnLine(e: RespawnEvent): string {
   const how = e.cause ? CAUSES[e.cause] ?? `died to a ${e.cause.replace(/_/g, ' ')}` : 'I died';
@@ -116,8 +126,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
       log('task', { type: e.type, id: e.task.id, source: e.task.source, goal: describeGoal(e.task.goal), reason: e.task.reason, by: e.by });
       // a failed step fails its sequence with the same reason: say it once, for the sequence
       if (e.type === 'failed' && e.task.source === 'player' && !e.task.parentId) {
-        const reason = e.task.reason ?? 'unknown';
-        say(FAIL_LINES[reason] ?? (reason.startsWith('no_tool_for_') ? "I can't get the tool I'd need for that" : reason.startsWith('gather:') ? "I couldn't finish getting that" : `I can't make it (${reason})`));
+        if (!replan(e.task)) say(failLine(e.task.reason ?? 'unknown'));
       }
       // errands end with a word (following and walking show themselves)
       const last = e.task.goal.kind === 'sequence' ? e.task.goal.steps.at(-1) : e.task.goal;
@@ -158,6 +167,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
   };
   bot.once('spawn', () => say(`hi, I'm ${bot.username}, an AI player`));
 
+  /** each player's last line that went to the model, so a failed program can be replanned once */
+  const requests = new Map<string, { line: string; id: number; replanned: boolean }>();
   const lastGreet = new Map<string, number>();
   const lastExchange = new Map<string, number>();
   const latest = new Map<string, number>();
@@ -299,12 +310,48 @@ export function createAgent(opts: AgentOptions): AgentBot {
     }
   }
 
+  /** what the agent knows when it answers `username` (only legitimately perceived state) */
+  function chatContext(username: string, inConversation: boolean): ChatContext {
+    const running = bot.tasks.arbiter.tasks().find((x) => x.state === 'running' && !x.parentId);
+    return {
+      self: bot.username, speaker: username,
+      players: Object.keys(bot.players).filter((n) => n !== bot.username), item: (raw) => acquirerFor(bot).canonical(raw),
+      pos: bot.entity.position.toArray() as [number, number, number], facing: facingOf(bot.entity.yaw), health: bot.health, food: bot.food,
+      inventory: inventory(bot), task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot),
+      inConversation,
+    };
+  }
+
+  /**
+   * A player's `run` program failed (not stopped): ask the model once more with why, the program and
+   * a fresh view, and do what it answers instead (one extra call, only on failure). false: not
+   * eligible (not a model-written program, died, already retried), so the plain failure line is said.
+   */
+  function replan(t: TaskRecord): boolean {
+    const g = t.goal.kind === 'sequence' ? t.goal.steps[t.step ?? 0] : t.goal;
+    const req = t.requester ? requests.get(t.requester) : undefined;
+    if (g?.kind !== 'program' || !g.label.startsWith('run ') || t.reason === 'died' || !req || req.replanned || gateway.status !== 'ok') return false;
+    req.replanned = true;
+    const username = t.requester!, reason = t.reason ?? 'unknown';
+    const failure = { program: g.program, reason, ...(t.detail ? { failed_step: parseDetail(t.detail) } : {}), ...(t.goal.kind === 'sequence' && t.step ? { steps_done_before_it: t.step } : {}) };
+    log('replan', { from: username, reason, step: t.detail });
+    chatBusy++;
+    gateway.replan(req.line, failure, chatContext(username, true)).finally(() => { chatBusy--; }).then((plan) => {
+      if (latest.get(username) !== req.id) { log('chat_stale', { from: username, replan: true }); return; }
+      log('chat_plan', { from: username, source: 'replan', ms: plan?.ms, actions: plan?.actions, rejected: plan?.rejected.length });
+      const lines = plan?.actions.length ? execute(username, plan) : [];
+      if (plan?.reply) say(plan.reply);
+      else if (lines.length) say(lines.join(', '));
+      else say(failLine(reason));
+    }).catch((err) => { log('error', { where: 'replan', message: (err as Error).message }); say(failLine(reason)); });
+    return true;
+  }
+
   async function onChat(username: string, message: string) {
     if (!bot.tasks || !bot.entity) return;
     const id = ++seq;
     latest.set(username, id);
     const now = Date.now();
-    const inv = inventory(bot);
     const others = Object.keys(bot.players).filter((n) => n !== bot.username);
     const inConversation = now - (lastExchange.get(username) ?? 0) < 60_000;
     // turn to whoever is talking to us when the line arrives, not after the model answers (a player
@@ -313,15 +360,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
     const forUs = !addressedToOther(message, { self: bot.username, speaker: username, players: others })
       && (inConversation || others.length <= 1 || message.toLowerCase().includes(bot.username.split('_')[0]!.toLowerCase()));
     if (speaking && forUs && speaking.position.distanceTo(bot.entity.position) <= 16) bot.locomotion.attend(speaking, true);
-    const running = bot.tasks.arbiter.tasks().find((x) => x.state === 'running' && !x.parentId);
     chatBusy++;
-    const plan = await gateway.interpret(message, {
-      self: bot.username, speaker: username,
-      players: others, item: (raw) => acquirerFor(bot).canonical(raw),
-      pos: bot.entity.position.toArray() as [number, number, number], facing: facingOf(bot.entity.yaw), health: bot.health, food: bot.food,
-      inventory: inv, task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot),
-      inConversation,
-    }).finally(() => { chatBusy--; });
+    const plan = await gateway.interpret(message, chatContext(username, inConversation)).finally(() => { chatBusy--; });
     log('chat_plan', { from: username, source: plan.source, ms: plan.ms, actions: plan.actions, rejected: plan.rejected.length });
     if (plan.source === 'ignored') return;
     // a newer line from this player while the model was thinking wins
@@ -329,6 +369,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     lastExchange.set(username, Date.now());
     lastPartner = username;
     bot.mind?.engaged();
+    if (plan.source === 'model' && plan.actions.some((a) => a.tool === 'run')) requests.set(username, { line: message, id, replanned: false });
     for (const n of plan.notices) say(n);
     const lines = execute(username, plan);
     if (plan.reply) {

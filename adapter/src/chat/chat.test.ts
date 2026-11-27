@@ -100,6 +100,23 @@ test('gateway: plain commands take the fast path; other lines go to the model', 
   assert.ok(gw.spentUsd > 0);
 });
 
+test('gateway: replan shows the model the failed program, its reason and step, and validates the answer', async () => {
+  const reqs: ModelRequest[] = [];
+  const prog = { body: [{ op: 'open', pos: [2, 1, -3] }, { op: 'click', slot: 'output' }] };
+  const fixed = { body: [{ op: 'open', pos: [2, 1, -3] }, { op: 'button', id: 0 }, { op: 'click', slot: 1 }] };
+  const p = new ScriptedProvider((req) => { reqs.push(req); return { text: '', calls: [{ name: 'act', args: { say: null, steps: [{ tool: 'run', program: fixed }] } }], usage: { inputTokens: 10, outputTokens: 5 } }; });
+  const gw = new ChatGateway({ provider: p });
+  const plan = await gw.replan('make slabs on the stonecutter', { program: prog, reason: 'slot_empty', failed_step: { op: 'click', slot: 'output' } }, ctx);
+  assert.equal(p.calls, 1);
+  const last = reqs[0]!.messages.at(-1)!.content;
+  assert.match(last, /\[your program for this line failed\].*slot_empty.*"op":"click"/s);
+  assert.match(last, /one retry/);
+  assert.match(last, /Ana: make slabs on the stonecutter$/);
+  assert.equal(plan?.actions[0]?.tool, 'run');
+  assert.equal(plan?.rejected.length, 0);
+  assert.equal(await new ChatGateway({ provider: null }).replan('x', { program: prog, reason: 'slot_empty' }, ctx), null, 'no model, no replan');
+});
+
 test('gateway: lines for another player, and chit-chat between humans, are ignored without a model call', async () => {
   const p = new ScriptedProvider(() => ({ text: 'hi', calls: [], usage: { inputTokens: 1, outputTokens: 1 } }));
   const gw = new ChatGateway({ provider: p });
