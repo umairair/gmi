@@ -159,8 +159,8 @@ function obj(v: unknown, what: string, allowed: readonly string[]): Record<strin
 
 /** a wait's length or timeout: longer than the limit is cut to it (the program's maxTicks bounds it anyway) */
 function waitTicks(v: unknown, what: string): number {
-  if (typeof v !== 'number' || !Number.isFinite(v) || v < 1) bad(`${what}: a number of ticks, at least 1`);
-  return Math.min(Math.floor(v as number), LIMITS.waitTicks);
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) bad(`${what}: a number of ticks`);
+  return Math.max(1, Math.min(Math.floor(v as number), LIMITS.waitTicks));
 }
 function int(v: unknown, lo: number, hi: number, what: string): number {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) bad(`${what}: not a number in ${lo}..${hi}`);
@@ -252,7 +252,7 @@ function nodes(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numb
 function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: number }, depth: number, what: string): Node {
   if (++st.nodes > LIMITS.nodes) bad(`program: more than ${LIMITS.nodes} steps`);
   // the chat skills' names for the same container steps ("take" after "open")
-  if (typeof v === 'object' && v !== null && typeof (v as { op?: unknown }).op === 'string' && Object.hasOwn(OP_ALIAS, (v as { op: string }).op)) v = { ...v, op: OP_ALIAS[(v as { op: string }).op] };
+  if (typeof v === 'object' && v !== null && typeof (v as { op?: unknown }).op === 'string' && Object.hasOwn(OP_ALIAS, (v as { op: string }).op)) { const { at: _at, ...rest } = v as Record<string, unknown>; v = { ...rest, op: OP_ALIAS[(v as { op: string }).op] }; } // the skill's `at` is the container already open
   const op = (typeof v === 'object' && v !== null ? (v as { op?: unknown }).op : undefined);
   if (typeof op !== 'string' || !(Object.hasOwn(PRIM_FIELDS, op) || Object.hasOwn(FLOW_FIELDS, op))) bad(`${what}: unknown op ${JSON.stringify(op ?? null).slice(0, 30)}`);
   const w = `${what} ${op}`;

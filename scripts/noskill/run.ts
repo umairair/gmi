@@ -435,8 +435,9 @@ const HOLDOUT3: Record<string, Case> = {
       return { pass: knot >= 1 && inv(c.agent, 'lead') === 0, detail: { knot, lead: inv(c.agent, 'lead') } };
     },
   },
+  // a smoker filled by command never cooks unless its cook time is set (vanilla sets it when a player or hopper adds the input)
   smoker_beef_when_done: {
-    setup: (c) => set3(c, [[[-2, 1, -4], 'smoker[facing=south,lit=false]{Items:[{Slot:0b,id:"minecraft:beef",count:3},{Slot:1b,id:"minecraft:coal",count:1}]}']]),
+    setup: (c) => set3(c, [[[-2, 1, -4], 'smoker[facing=south,lit=false]{cooking_total_time:100,Items:[{Slot:0b,id:"minecraft:beef",count:3},{Slot:1b,id:"minecraft:coal",count:1}]}']]),
     sol: stand(0, 0, 180), tester: stand(3, 2, 135), final: true,
     async judge(c) {
       const sm = await items3(c, [-2, 1, -4]);
