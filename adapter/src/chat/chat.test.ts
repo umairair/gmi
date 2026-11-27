@@ -236,3 +236,19 @@ test('mind decisions: the same validated act call plus a goal; no status lines; 
   assert.equal(broke.status, 'over_budget');
   assert.equal(await new ChatGateway({ provider: null }).decide({}, mctx), null);
 });
+
+test('act steps: a step list sent as a string (stray brace) and program ops written as steps', () => {
+  const str = '[{"tool":"come","player":"me"}]}';
+  assert.deepEqual(validateCalls(expandPlanCalls([{ name: 'act', args: { say: null, steps: str } }]), ctx).actions, [{ tool: 'come', args: { player: 'Ana' } }]);
+  // consecutive op steps become one program, validated like any other; a real tool between them splits it
+  const calls = expandPlanCalls([{ name: 'act', args: { say: null, steps: [
+    { tool: 'equip', item: 'iron_helmet', player: null }, { tool: 'equip', item: 'shield' }, { tool: 'come', player: 'me' }, { tool: 'wake' },
+  ] } }]);
+  const v = validateCalls(calls, ctx);
+  assert.equal(v.rejected.length, 0);
+  assert.deepEqual(v.actions.map((a) => a.tool), ['run', 'come', 'run']);
+  const first = v.actions[0] as { args: { program: { body: unknown[] } } };
+  assert.deepEqual(first.args.program.body, [{ op: 'equip', item: 'iron_helmet', to: 'head' }, { op: 'equip', item: 'shield', to: 'off-hand' }]);
+  // an op step still has to be a valid program step
+  assert.equal(validateCalls(expandPlanCalls([{ name: 'act', args: { say: null, steps: [{ tool: 'mine', pos: [0, 400, 0] }] } }]), ctx).rejected.length, 1);
+});

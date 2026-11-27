@@ -11,25 +11,38 @@ import { eyeOf } from './body.ts';
 
 export const NOTABLE = /^(chest|trapped_chest|barrel|ender_chest|\w*shulker_box|crafting_table|furnace|blast_furnace|smoker|\w+_bed|\w+_door|\w+_trapdoor|\w+_fence_gate|anvil|chipped_anvil|damaged_anvil|enchanting_table|brewing_stand|lever|\w+_button|cauldron|composter|grindstone|stonecutter|smithing_table|loom|cartography_table|fletching_table|lectern|bell|jukebox|hopper|dispenser|dropper)$/;
 export const CONTAINER = /^(chest|trapped_chest|barrel|\w*shulker_box)$/;
+/** the ground and plants a scene is made of; anything else in sight (a gold block, wool, a lamp, a fence) is worth naming */
+export const TERRAIN = /^(air|cave_air|void_air|barrier|grass_block|dirt|coarse_dirt|podzol|mycelium|rooted_dirt|mud|dirt_path|farmland|stone|deepslate|granite|diorite|andesite|tuff|calcite|dripstone_block|sand|red_sand|sandstone|red_sandstone|gravel|clay|water|lava|bubble_column|bedrock|snow|snow_block|ice|packed_ice|short_grass|tall_grass|fern|large_fern|\w+_leaves|vine|seagrass|tall_seagrass|kelp|kelp_plant|dead_bush|netherrack|moss_block|moss_carpet|glow_lichen|hanging_roots|sugar_cane|\w+_tulip|dandelion|poppy|azure_bluet|oxeye_daisy|cornflower|allium|blue_orchid|lily_of_the_valley|sunflower|lilac|rose_bush|peony|pointed_dripstone)$/;
+const PER_KIND = 2;
+const COMPASS = ['south', 'southwest', 'west', 'northwest', 'north', 'northeast', 'east', 'southeast'] as const;
+/** which way an entity faces, as a player would read it (mineflayer yaw: 0 = north, counter-clockwise) */
+export function facingOf(yaw: number): (typeof COMPASS)[number] {
+  const mcDeg = ((-yaw * 180) / Math.PI + 180) % 360; // Minecraft yaw: 0 south, 90 west
+  return COMPASS[Math.round(((mcDeg + 360) % 360) / 45) % 8]!;
+}
 
-export interface SeenEntity { id: number; type: string; pos: [number, number, number]; dist: number; name?: string }
+export interface SeenEntity { id: number; type: string; pos: [number, number, number]; dist: number; name?: string; facing?: string }
 export interface SeenBlock { block: string; pos: [number, number, number]; dist: number }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
-/** Visible blocks matching `names` within `range`, nearest first. */
-export function visibleBlocks(bot: Bot, names: RegExp, range = 16, max = 10): Block[] {
+/** Visible blocks matching `names` within `range`, nearest first; `perKind` caps each block name (a fence is two entries, not twenty). */
+export function visibleBlocks(bot: Bot, names: RegExp | ((name: string) => boolean), range = 16, max = 10, perKind = Infinity): Block[] {
   const eye = eyeOf(bot);
-  const found = bot.findBlocks({ matching: (b) => names.test(b.name), maxDistance: range, count: max * 4 });
-  const out: Block[] = [];
+  const match = typeof names === 'function' ? names : (n: string) => names.test(n);
+  const found = bot.findBlocks({ matching: (b) => match(b.name), maxDistance: range, count: max * 20 })
+    .sort((a, b) => a.distanceTo(eye) - b.distanceTo(eye));
+  const out: Block[] = [], kinds = new Map<string, number>();
   for (const p of found) {
-    if (!lineOfSight(bot, eye, p)) continue;
     const b = bot.blockAt(p);
-    if (b) out.push(b);
+    if (!b || (kinds.get(b.name) ?? 0) >= perKind || !lineOfSight(bot, eye, p)) continue;
+    kinds.set(b.name, (kinds.get(b.name) ?? 0) + 1);
+    out.push(b);
     if (out.length >= max) break;
   }
-  return out.sort((a, b) => a.position.distanceTo(eye) - b.position.distanceTo(eye));
+  return out;
 }
+const standsOut = (name: string) => !TERRAIN.test(name) && !NOTABLE.test(name);
 
 /** Entities and notable blocks in sight. */
 export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?: number; max?: number; blocks?: boolean; kinds?: ReadonlySet<string> } = {}): { entities: SeenEntity[]; blocks: SeenBlock[] } {
@@ -44,9 +57,11 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
     if (!lineOfSight(bot, eye, mid)) continue;
     const type = e.type === 'player' ? 'player' : e.name ?? 'unknown';
     const item = e.name === 'item' ? (e.getDroppedItem?.()?.name ?? undefined) : undefined;
-    entities.push({ id: e.id, type, pos: [r1(e.position.x), r1(e.position.y), r1(e.position.z)], dist: r1(d), ...(e.type === 'player' ? { name: e.username } : item ? { name: item } : {}) });
+    entities.push({ id: e.id, type, pos: [r1(e.position.x), r1(e.position.y), r1(e.position.z)], dist: r1(d), ...(e.type === 'player' ? { name: e.username, facing: facingOf(e.yaw) } : item ? { name: item } : {}) });
   }
   entities.sort((a, b) => a.dist - b.dist);
-  const blocks = o.blocks === false ? [] : visibleBlocks(bot, NOTABLE, 16, max).map((b): SeenBlock => ({ block: b.name, pos: [b.position.x, b.position.y, b.position.z], dist: r1(b.position.offset(0.5, 0.5, 0.5).distanceTo(eye)) }));
+  // what a player would interact with first, then anything else that stands out from the ground
+  const seen = o.blocks === false ? [] : [...visibleBlocks(bot, NOTABLE, 16, max, 4), ...visibleBlocks(bot, standsOut, 16, max, PER_KIND)].slice(0, max + 4);
+  const blocks = seen.map((b): SeenBlock => ({ block: b.name, pos: [b.position.x, b.position.y, b.position.z], dist: r1(b.position.offset(0.5, 0.5, 0.5).distanceTo(eye)) }));
   return { entities: entities.slice(0, max), blocks };
 }

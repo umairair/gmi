@@ -23,6 +23,7 @@
     "record-human": "tsx scripts/movement/record-human.ts",
     "chat:eval": "tsx scripts/chat/eval.ts",
     "mind:probe": "tsx scripts/mind/probe.ts",
+    "noskill": "tsx scripts/noskill/run.ts",
     "typecheck": "tsc --noEmit",
     "test:ts": "tsx --test 'adapter/src/**/*.test.ts' 'scripts/**/*.test.ts'",
     "test:rust": "bash scripts/cargo.sh test --manifest-path core/Cargo.toml",

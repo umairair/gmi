@@ -217,7 +217,7 @@ export class ChatGateway {
         // with an act call, its say field is the line; free text beside it is the model's own commentary
         const said = planSay(res.calls);
         const reply = v.rejected.length ? null : sanitizeReply(said === undefined ? res.text : said ?? '', ctx.self, this.secrets);
-        if (v.rejected.length) this.log('chat_rejected', { rejected: v.rejected.map((r) => ({ name: String(r.call?.name).slice(0, 40), error: r.error })) });
+        if (v.rejected.length) this.log('chat_rejected', { rejected: v.rejected.map((r) => ({ name: String(r.call?.name).slice(0, 40), error: r.error, args: JSON.stringify(r.call?.args ?? null).slice(0, 1500) })) });
         return plan({ ...v, reply, source: 'model', notices });
       }
     }

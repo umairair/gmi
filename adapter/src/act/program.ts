@@ -108,7 +108,7 @@ export interface Program {
 }
 
 export const LIMITS = {
-  nodes: 64, depth: 6, repeat: 200, waitTicks: 1200, holdTicks: 200, maxTicks: 12_000, defaultTicks: 2400,
+  nodes: 64, depth: 6, repeat: 200, waitTicks: 12_000, holdTicks: 200, maxTicks: 12_000, defaultTicks: 2400,
   text: 100, reason: 40, distance: 64, count: 2304, preds: 16,
 } as const;
 
@@ -136,7 +136,8 @@ export function validateProgram(raw: unknown, ctx: ProgramContext): Checked<Prog
     const o = obj(raw, 'program', ['body', 'maxTicks', 'check']);
     const body = nodes(o.body, ctx, st, 1, 'body');
     if (!body.length) bad('program: empty body');
-    const maxTicks = o.maxTicks === undefined || o.maxTicks === null ? LIMITS.defaultTicks : int(o.maxTicks, 1, LIMITS.maxTicks, 'maxTicks');
+    // longer than the limit is cut to it: still bounded, and "wait for night" asked for a day is not refused
+    const maxTicks = o.maxTicks === undefined || o.maxTicks === null ? LIMITS.defaultTicks : Math.min(int(o.maxTicks, 1, Number.MAX_SAFE_INTEGER, 'maxTicks'), LIMITS.maxTicks);
     const check = o.check === undefined || o.check === null ? null : pred(o.check, ctx, st, 1);
     return { ok: true, value: { body, maxTicks, check } };
   } catch (err) {
@@ -152,6 +153,11 @@ function obj(v: unknown, what: string, allowed: readonly string[]): Record<strin
   return o;
 }
 
+/** a wait's length or timeout: longer than the limit is cut to it (the program's maxTicks bounds it anyway) */
+function waitTicks(v: unknown, what: string): number {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 1) bad(`${what}: a number of ticks, at least 1`);
+  return Math.min(Math.floor(v as number), LIMITS.waitTicks);
+}
 function int(v: unknown, lo: number, hi: number, what: string): number {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) bad(`${what}: not a number in ${lo}..${hi}`);
   return Math.floor(v as number);
@@ -221,6 +227,14 @@ const PRIM_FIELDS: Record<Prim['op'], readonly string[]> = {
 const FLOW_FIELDS: Record<Flow['op'], readonly string[]> = {
   seq: ['do'], repeat: ['do', 'times', 'until'], if: ['cond', 'then', 'else'], wait_until: ['cond', 'ticks'], wait_for: ['event', 'ticks'], fail: ['reason'],
 };
+/** where an item goes when no slot is named: armour on its slot, a shield in the off-hand, the rest in hand */
+export function wornOn(item: string): EquipSlot {
+  if (/(_helmet|^turtle_helmet|_head|^carved_pumpkin)$/.test(item)) return 'head';
+  if (/(_chestplate|^elytra)$/.test(item)) return 'torso';
+  if (/_leggings$/.test(item)) return 'legs';
+  if (/_boots$/.test(item)) return 'feet';
+  return item === 'shield' ? 'off-hand' : 'hand';
+}
 export const PRIM_OPS = Object.keys(PRIM_FIELDS) as Array<Prim['op']>;
 
 function nodes(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: number }, depth: number, what: string): Node[] {
@@ -237,7 +251,7 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
   const o = obj(v, w, ['op', ...(PRIM_FIELDS[op as Prim['op']] ?? FLOW_FIELDS[op as Flow['op']])]);
   const opt = <T>(k: string, def: T, f: (x: unknown) => T): T => (o[k] === undefined || o[k] === null ? def : f(o[k]));
   switch (op as Node['op']) {
-    case 'wait': return { op: 'wait', ticks: int(o.ticks, 1, LIMITS.waitTicks, `${w}.ticks`) };
+    case 'wait': return { op: 'wait', ticks: waitTicks(o.ticks, `${w}.ticks`) };
     case 'look': return { op: 'look', at: target(o.at, ctx, `${w}.at`) };
     case 'turn': return { op: 'turn', yaw: num(o.yaw, -360, 360, `${w}.yaw`), pitch: num(o.pitch, -90, 90, `${w}.pitch`) };
     case 'keys': {
@@ -248,7 +262,7 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
     case 'goto': return { op: 'goto', pos: vec(o.pos, `${w}.pos`), range: opt('range', 1, (x) => num(x, 0.5, 16, `${w}.range`)) };
     case 'approach': return { op: 'approach', target: target(o.target, ctx, `${w}.target`), distance: opt('distance', 2, (x) => num(x, 1, 16, `${w}.distance`)) };
     case 'hotbar': return { op: 'hotbar', slot: int(o.slot, 0, 8, `${w}.slot`) };
-    case 'equip': return { op: 'equip', item: itemName(o.item, ctx, `${w}.item`), to: opt('to', 'hand' as EquipSlot, (x) => oneOf(x, SLOTS, `${w}.to`)) };
+    case 'equip': { const item = itemName(o.item, ctx, `${w}.item`); return { op: 'equip', item, to: opt('to', wornOn(item), (x) => oneOf(x, SLOTS, `${w}.to`)) }; }
     case 'attack': return { op: 'attack', target: target(o.target, ctx, `${w}.target`) };
     case 'use': return { op: 'use', ticks: opt('ticks', 0, (x) => int(x, 0, LIMITS.holdTicks, `${w}.ticks`)), offhand: opt('offhand', false, (x) => (typeof x === 'boolean' ? x : bad(`${w}.offhand: true or false`))) };
     case 'use_on': return { op: 'use_on', pos: vec(o.pos, `${w}.pos`) };
@@ -280,8 +294,8 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
       return { op: 'repeat', do: nodes(o.do, ctx, st, depth + 1, `${w}.do`), times, until };
     }
     case 'if': return { op: 'if', cond: pred(o.cond, ctx, st, 1), then: nodes(o.then, ctx, st, depth + 1, `${w}.then`), else: opt('else', [] as Node[], (x) => nodes(x, ctx, st, depth + 1, `${w}.else`)) };
-    case 'wait_until': return { op: 'wait_until', cond: pred(o.cond, ctx, st, 1), ticks: int(o.ticks, 1, LIMITS.waitTicks, `${w}.ticks`) };
-    case 'wait_for': return { op: 'wait_for', event: eventSpec(o.event, ctx, `${w}.event`), ticks: int(o.ticks, 1, LIMITS.waitTicks, `${w}.ticks`) };
+    case 'wait_until': return { op: 'wait_until', cond: pred(o.cond, ctx, st, 1), ticks: waitTicks(o.ticks, `${w}.ticks`) };
+    case 'wait_for': return { op: 'wait_for', event: eventSpec(o.event, ctx, `${w}.event`), ticks: waitTicks(o.ticks, `${w}.ticks`) };
     case 'fail': {
       const reason = str(o.reason, LIMITS.reason, `${w}.reason`);
       if (!/^[a-z0-9_ ]+$/i.test(reason)) bad(`${w}.reason: words only`);

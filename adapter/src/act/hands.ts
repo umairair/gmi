@@ -206,6 +206,8 @@ export class BotHands implements ProgramEnv {
         return;
       }
       case 'interact': {
+        // right-clicking a block (a lever, a door, a bed) is the same input as on an entity
+        if ('pos' in p.target) { await bot.activateBlock(await this.reachBlock(p.target.pos, stopped)); return; }
         const ent = this.entity(p.target) ?? fail('target_not_seen');
         await this.faceEntity(ent, stopped);
         if (this.entityDist(ent) > ENTITY_REACH) fail('out_of_reach');
@@ -403,20 +405,42 @@ export class BotHands implements ProgramEnv {
     if (Math.abs(pos.x + 0.5 - me.x) < 0.8 && Math.abs(pos.z + 0.5 - me.z) < 0.8 && pos.y + 1 > me.y && pos.y < me.y + 1.8) fail('would_place_in_self');
     // a solid neighbour whose face towards `pos` we can see
     const faces: Array<[number, number, number]> = [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
-    let ref: Block | null = null, face: Vec3 | null = null;
-    for (const [dx, dy, dz] of faces) {
-      const n = bot.blockAt(pos.offset(dx, dy, dz));
-      if (!n || n.boundingBox !== 'block') continue;
-      const f = new Vec3(-dx, -dy, -dz);
-      const facePt = n.position.offset(0.5 + f.x * 0.5, 0.5 + f.y * 0.5, 0.5 + f.z * 0.5);
-      if ((facePt.x - eye.x) * f.x + (facePt.y - eye.y) * f.y + (facePt.z - eye.z) * f.z >= 0) continue; // faces away from us
-      ref = n; face = f; break;
-    }
-    if (!ref || !face) fail('nothing_to_place_against');
-    if (!lineOfSight(bot, eye, pos)) fail('not_in_sight');
+    const support = (e: Vec3): { ref: Block; face: Vec3 } | null => {
+      for (const [dx, dy, dz] of faces) {
+        const n = bot.blockAt(pos.offset(dx, dy, dz));
+        if (!n || n.boundingBox !== 'block') continue;
+        const f = new Vec3(-dx, -dy, -dz);
+        const facePt = n.position.offset(0.5 + f.x * 0.5, 0.5 + f.y * 0.5, 0.5 + f.z * 0.5);
+        if ((facePt.x - e.x) * f.x + (facePt.y - e.y) * f.y + (facePt.z - e.z) * f.z >= 0) continue; // faces away from us
+        return { ref: n, face: f };
+      }
+      return null;
+    };
+    const facePoint = (s: { ref: Block; face: Vec3 }) => s.ref.position.offset(0.5 + s.face.x * 0.5, 0.5 + s.face.y * 0.5, 0.5 + s.face.z * 0.5);
+    const placeOn = (s: { ref: Block; face: Vec3 }) => (bot as unknown as { _placeBlockWithOptions(b: Block, f: Vec3, o: object): Promise<void> })._placeBlockWithOptions(s.ref, s.face, { forceLook: 'ignore', swingArm: 'right' });
+    let sup = support(eye);
+    // the only support is the top of a block just above eye level (stacking a pillar): jump and
+    // place at the top of the jump, as a player does
+    const below = bot.blockAt(pos.offset(0, -1, 0));
+    const jumpPlace = !sup && bot.entity.onGround && below?.boundingBox === 'block' && pos.y > eye.y && pos.y <= eye.y + 1.1;
+    if (!sup && !jumpPlace) fail(below?.boundingBox === 'block' && pos.y > eye.y + 1.1 ? 'too_high' : 'nothing_to_place_against');
+    if (!jumpPlace && !lineOfSight(bot, eye, pos)) fail('not_in_sight');
     if (bot.heldItem?.type !== it.type) await bot.equip(it, 'hand');
-    await aimAt(bot, this.loco, ref!.position.offset(0.5 + face!.x * 0.5, 0.5 + face!.y * 0.5, 0.5 + face!.z * 0.5), stopped);
-    await (bot as unknown as { _placeBlockWithOptions(b: Block, f: Vec3, o: object): Promise<void> })._placeBlockWithOptions(ref!, face!, { forceLook: 'ignore', swingArm: 'right' });
+    if (jumpPlace) {
+      const top = { ref: below!, face: new Vec3(0, 1, 0) };
+      await aimAt(bot, this.loco, facePoint(top), stopped);
+      const jump = (on: boolean) => (this.loco.drive ? this.loco.drive(on ? { jump: true } : null) : bot.setControlState('jump', on));
+      jump(true);
+      try {
+        for (let i = 0; i < 10 && eyeOf(bot).y <= pos.y + 0.1 && !stopped(); i++) await bot.waitForTicks(1);
+      } finally { jump(false); }
+      if (eyeOf(bot).y <= pos.y + 0.1) fail('nothing_to_place_against');
+      bot.lookAt(facePoint(top), true);
+      await placeOn(top);
+    } else {
+      await aimAt(bot, this.loco, facePoint(sup!), stopped);
+      await placeOn(sup!);
+    }
     this.o.onWork?.({ kind: 'placed', block: it.name, pos: [pos.x, pos.y, pos.z] });
   }
 }

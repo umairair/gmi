@@ -9,7 +9,7 @@
 import mcData from 'minecraft-data';
 import { STYLES, type StyleName } from '../playstyle.ts';
 import { Acquirer, type Registry } from '../tasks/acquire.ts';
-import { validateProgram, type Count, type Program } from '../act/program.ts';
+import { PRIM_OPS, validateProgram, type Count, type Program } from '../act/program.ts';
 
 export const ROLES = ['companion', 'bodyguard', 'independent', 'rival'] as const;
 export type Role = (typeof ROLES)[number];
@@ -137,22 +137,55 @@ export function planSay(calls: readonly ToolCall[]): string | null | undefined {
   return typeof say === 'string' ? say : null;
 }
 
+const OP_STEPS = 'steps';
+/** The first complete JSON value in a string, ignoring what follows (a model's stray closing brace); undefined if none. */
+export function firstJson(text: string): unknown {
+  const start = text.search(/[[{]/);
+  if (start < 0) return undefined;
+  let depth = 0, inStr = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inStr) { if (ch === '\\') i++; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"') inStr = true;
+    else if (ch === '[' || ch === '{') depth++;
+    else if ((ch === ']' || ch === '}') && --depth === 0) {
+      try { return JSON.parse(text.slice(start, i + 1)); } catch { return undefined; }
+    }
+  }
+  return undefined;
+}
 /** Expand `act` calls into one plain call per step (keeping only that tool's own fields); other calls pass through. */
 export function expandPlanCalls(calls: readonly ToolCall[]): ToolCall[] {
   if (!Array.isArray(calls)) return calls as ToolCall[];
   return calls.flatMap((c): ToolCall[] => {
     if (c?.name !== PLAN_TOOL.name) return [c];
-    const steps = (c.args as { steps?: unknown } | undefined)?.steps;
+    let steps = (c.args as { steps?: unknown } | undefined)?.steps;
+    // models sometimes send the list as a JSON string (Haiku 5.5, no-skill set 2026-11-27)
+    if (typeof steps === 'string') steps = firstJson(steps);
     if (!Array.isArray(steps)) return [{ name: 'act', args: c.args }]; // rejected by the validator as an unknown tool
-    return steps.map((st): ToolCall => {
-      if (!st || typeof st !== 'object') return { name: '?' };
+    const out: ToolCall[] = [];
+    for (const st of steps) {
+      if (!st || typeof st !== 'object') { out.push({ name: '?' }); continue; }
       const { tool, ...rest } = st as Record<string, unknown>;
       const def = TOOL_DEFS.find((d) => d.name === tool);
-      if (!def) return { name: String(tool) };
+      if (!def) {
+        // a program step written as a step of its own ("equip" five times): run it as a program,
+        // consecutive ones as one program; the program validator checks it like any other
+        if (typeof tool === 'string' && (PRIM_OPS as readonly string[]).includes(tool)) {
+          const node = { op: tool, ...Object.fromEntries(Object.entries(rest).filter(([, x]) => x !== null)) };
+          const prev = out.at(-1), body = (prev?.args as { program?: { body?: unknown[] }; label?: unknown } | undefined);
+          if (prev?.name === 'run' && body?.label === OP_STEPS) body.program!.body!.push(node);
+          else out.push({ name: 'run', args: { program: { body: [node] }, label: OP_STEPS } });
+          continue;
+        }
+        out.push({ name: String(tool) });
+        continue;
+      }
       const args: Record<string, unknown> = {};
       for (const k of Object.keys(def.parameters.properties)) if (k in rest && (rest[k] !== null || k === 'y')) args[k] = rest[k];
-      return { name: def.name, args };
-    });
+      out.push({ name: def.name, args });
+    }
+    return out;
   });
 }
 

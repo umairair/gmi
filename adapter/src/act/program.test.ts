@@ -36,7 +36,9 @@ test('validator: accepts the held-out style requests as programs', () => {
 test('validator: refuses unbounded, malformed and out-of-world programs', () => {
   rejected({ body: [{ op: 'repeat', do: [{ op: 'wait', ticks: 1 }] }] }, /times or until/);
   rejected({ body: [{ op: 'repeat', times: 1e9, do: [{ op: 'wait', ticks: 1 }] }] });
-  rejected({ body: [{ op: 'wait', ticks: 1 }], maxTicks: 1e9 });
+  assert.equal(ok({ body: [{ op: 'wait', ticks: 1e9 }], maxTicks: 1e9 }).maxTicks, LIMITS.maxTicks); // cut to the bound, not refused
+  assert.equal((ok({ body: [{ op: 'wait', ticks: 1e9 }] }).body[0] as { ticks: number }).ticks, LIMITS.waitTicks);
+  rejected({ body: [{ op: 'wait', ticks: 1 }], maxTicks: -5 });
   rejected({ body: [{ op: 'wait', ticks: Infinity }] });
   rejected({ body: [{ op: 'wait', ticks: '100' }] });
   rejected({ body: [{ op: 'keys', keys: ['forward'], ticks: 100000 }] });
