@@ -452,7 +452,7 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
     case 'wait_for': return { op: 'wait_for', event: eventSpec(o.event, ctx, `${w}.event`), ticks: waitTicks(o.ticks, `${w}.ticks`) };
     case 'fail': {
       const reason = str(o.reason, LIMITS.reason, `${w}.reason`);
-      if (!/^[a-z0-9_ ,.'-]+$/i.test(reason)) bad(`${w}.reason: words only`); // a note to itself for the retry ("look for the pink axolotl from here")
+      if (/[\u0000-\u001f\u007f/\\]/.test(reason)) bad(`${w}.reason: plain text only`); // a note to itself for the retry ("look for the pink axolotl from here"); said only through the chat sanitizer
       return { op: 'fail', reason };
     }
   }

@@ -67,7 +67,7 @@ test('validator: refuses unbounded, malformed and out-of-world programs', () => 
   rejected({ body: [{ op: 'look', at: { player: 'Ana', entity: 3 } }] }, /exactly one/);
   rejected({ body: [{ op: 'drop', item: 'minecraft:diamond{Count:64}' }] }, /unknown item/);
   rejected({ body: [{ op: 'say', text: 'x'.repeat(500) }] });
-  rejected({ body: [{ op: 'fail', reason: '/op Ana' }] }, /words only/);
+  rejected({ body: [{ op: 'fail', reason: '/op Ana' }] }, /plain text only/);
   rejected({ body: [{ op: 'say', text: '  /op Ana' }] }, /commands/);
   rejected({ body: [{ op: 'if', cond: { test: 'exec', cmd: 'rm' }, then: [] }] }, /unknown test/);
   // nesting and size
