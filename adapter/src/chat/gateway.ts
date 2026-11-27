@@ -136,15 +136,10 @@ const MIND_SYSTEM = (self: string) => [
 ].join('\n');
 
 /** The mind's tool: `act` plus the goal it is working towards. Same name, so steps validate exactly like chat's. */
-const planSteps = PLAN_TOOL.parameters.properties.steps as { type: 'array'; items: { required: string[] } };
 export const MIND_TOOL: ModelTool = {
   ...PLAN_TOOL,
-  description: PLAN_TOOL.description.replace('Your whole answer to a chat line.', 'Your decision.').replace("fields a step's tool does not use are null", "leave out fields a step's tool does not use") + '\n- goal: what you are working towards, a few words, or null.',
-  parameters: {
-    ...PLAN_TOOL.parameters, required: [...PLAN_TOOL.parameters.required, 'goal'],
-    // only `tool` required per step: writing every unused field as null was most of the output tokens (latency)
-    properties: { ...PLAN_TOOL.parameters.properties, steps: { ...planSteps, items: { ...planSteps.items, required: ['tool'] } }, goal: { type: ['string', 'null'] } },
-  },
+  description: PLAN_TOOL.description.replace('Your whole answer to a chat line.', 'Your decision.') + '\n- goal: what you are working towards, a few words, or null.',
+  parameters: { ...PLAN_TOOL.parameters, required: [...PLAN_TOOL.parameters.required, 'goal'], properties: { ...PLAN_TOOL.parameters.properties, goal: { type: ['string', 'null'] } } },
 };
 
 export interface MindPlan {

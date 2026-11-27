@@ -78,7 +78,7 @@ export const TOOL_DEFS: readonly ToolDef[] = [
   { name: 'come', description: 'Walk (or go find) a player once and stop next to them.', parameters: obj({ player }, ['player']) },
   { name: 'stop', description: 'Stop what you are doing and stay where you are.', parameters: obj({}) },
   {
-    name: 'goto', description: 'Walk to block coordinates. y is null when only x and z were given.',
+    name: 'goto', description: 'Walk to block coordinates. When only two numbers (x and z) were given, y is null: never fill it in yourself.',
     parameters: obj({ x: { type: 'integer' }, y: { type: ['integer', 'null'] }, z: { type: 'integer' } }, ['x', 'y', 'z']),
   },
   { name: 'eat', description: 'Eat food from your inventory now.', parameters: obj({}) },
@@ -116,7 +116,8 @@ export const TOOL_DEFS: readonly ToolDef[] = [
  * order. With one tool per action, models made the first call and waited for a result that never
  * comes, dropping later steps ("go there then come back"; S2 live eval 2026-11-27). Built from
  * TOOL_DEFS, so the per-tool definitions stay the one source; each step is expanded back into a
- * plain call (`expandPlanCalls`) and validated exactly like any other.
+ * plain call (`expandPlanCalls`) and validated exactly like any other. Only `tool` is required per
+ * step: writing every unused field as null was most of an answer's output tokens (latency, cost).
  */
 const STEP_FIELDS: Record<string, unknown> = {};
 for (const d of TOOL_DEFS) {
@@ -130,7 +131,7 @@ for (const d of TOOL_DEFS) {
 export const PLAN_TOOL: ModelTool = {
   name: 'act',
   description: [
-    'Your whole answer to a chat line. say: the one line you type in game chat, or null to stay quiet (actions announce themselves). steps: one per action the player asked for, in the order they should happen, or empty; fields a step\'s tool does not use are null. Tools:',
+    'Your whole answer to a chat line. say: the one line you type in game chat, or null to stay quiet (actions announce themselves). steps: one per action the player asked for, in the order they should happen, or empty; leave out fields a step\'s tool does not use. Tools:',
     ...TOOL_DEFS.map((d) => `- ${d.name}(${Object.keys(d.parameters.properties).join(', ')}): ${d.description}`),
   ].join('\n'),
   parameters: {
@@ -139,7 +140,7 @@ export const PLAN_TOOL: ModelTool = {
       say: { type: ['string', 'null'] },
       steps: {
         type: 'array',
-        items: { type: 'object', additionalProperties: false, required: ['tool', ...Object.keys(STEP_FIELDS)], properties: { tool: { type: 'string', enum: TOOL_DEFS.map((d) => d.name) }, ...STEP_FIELDS } },
+        items: { type: 'object', additionalProperties: false, required: ['tool'], properties: { tool: { type: 'string', enum: TOOL_DEFS.map((d) => d.name) }, ...STEP_FIELDS } },
       },
     },
   },

@@ -127,6 +127,14 @@ test('interpreter: runs steps in order with if/else and repeat-until', async () 
   assert.ok(env.released >= 1, 'controls released at the end');
 });
 
+test('interpreter: a check the server confirms a few ticks after the last step holds (milk in the bucket)', async () => {
+  const env = new FakeEnv();
+  env.onPrim = (p) => { if (p.op === 'interact') { const at = env.t + 3; const was = env.nextTick.bind(env); env.nextTick = async () => { await was(); if (env.t >= at) env.facts.add('has:milk_bucket'); }; } };
+  const prog = ok({ body: [{ op: 'interact', target: { entity: 7 }, item: 'bucket' }], check: { test: 'has', item: 'milk_bucket', count: 1 } });
+  assert.equal((await run(prog, env)).result, 'done');
+  assert.ok(env.t >= 3 && env.t <= 4, 'waits only until it holds');
+});
+
 test('interpreter: bounded: a repeat with no progress fails, the tick limit stops it, check failures fail', async () => {
   const env = new FakeEnv();
   assert.equal((await run(ok({ body: [{ op: 'repeat', until: { test: 'night' }, do: [{ op: 'hotbar', slot: 1 }] }] }), env)).result, 'repeat_limit');

@@ -38,6 +38,8 @@ export interface RunStats { ops: number; ticks: number }
 
 /** Steps executed per run, beyond the tick limit: guards against huge loops of cheap steps. */
 const MAX_OPS = 2000;
+/** Ticks a program's check may take to hold after its last step (server round trip). */
+export const CHECK_SETTLE_TICKS = 10;
 
 export class ProgramSkill implements Skill {
   readonly channels: readonly Channel[] = ['move', 'look', 'hands'];
@@ -98,6 +100,8 @@ export class ProgramSkill implements Skill {
       try {
         await exec(this.program.body);
         guard();
+        // the server confirms a result a few ticks after the step (milk in the bucket, a block placed): the check gets that long
+        for (let i = 0; i < CHECK_SETTLE_TICKS && this.program.check && !this.env.test(this.program.check); i++) await tick();
         if (this.program.check && !this.env.test(this.program.check)) throw Object.assign(new ProgramFailure('check_failed'), { step: { check: this.program.check } });
         this.finish(run, stats, t0);
         this.onEnd?.({ ok: true, ...stats });
