@@ -84,6 +84,19 @@ function parseClause(c: string, ctx: ToolContext, lastPlayer: string | null, pre
   if (/\b(inventory|what (do )?you (have|got)|what items|on you)\b/.test(c)) return { name: 'report', args: { what: 'inventory' } };
   if (/\b(what (are )?you (doing|up to)|wyd|busy)\b/.test(c)) return { name: 'report', args: { what: 'task' } };
 
+  const n = (w?: string) => (w && /\d/.test(w) ? Number(w) : w === 'a' || w === 'an' ? 1 : null);
+  const give = c.match(/\b(?:give|hand|pass|toss|throw)(?: (me|us|him|her|them|[a-z0-9_]{3,16}))?(?: (all|some|a|an|\d+))?(?: (?:of )?(?:your|the|my))? ([a-z_ ]+?)(?: to (me|us|[a-z0-9_]{3,16}))?(?: please| pls)?$/);
+  if (give) {
+    const item = (ctx.item ?? canonicalItem)(give[3]!);
+    const to = give[4] ?? give[1];
+    const player = !to || /^(me|us)$/.test(to) ? ctx.speaker : /^(him|her|them)$/.test(to) ? lastPlayer ?? ctx.speaker : to;
+    if (item) return { name: 'give', args: { player, item, count: give[2] === 'all' ? null : n(give[2]) } };
+  }
+  const chest = c.match(/\b(put|store|stash|deposit|take|grab|get|withdraw)(?: (all|some|a|an|\d+))?(?: (?:of )?(?:your|the|my))? ([a-z_ ]+?) (?:in|into|from|out of) (?:the|that|this|a) (?:chest|barrel)\b/);
+  if (chest) {
+    const item = (ctx.item ?? canonicalItem)(chest[3]!);
+    if (item) return { name: /^(put|store|stash|deposit)$/.test(chest[1]!) ? 'store' : 'take', args: { item, count: chest[2] === 'all' ? null : n(chest[2]) } };
+  }
   const get = c.match(/\b(?:get|gather|grab|collect|chop|cut|mine|dig|craft|make|bring)(?: (?:me|us))?(?: (some|a|an|\d+))?(?: more)? ([a-z_ ]+?)(?: (?:for|to) (?:me|us))?(?: please| pls)?$/);
   if (get && !/\bget (over|here)\b/.test(c)) {
     const item = (ctx.item ?? canonicalItem)(get[2]!);

@@ -18,6 +18,10 @@ test('fallback: commands, coordinates, typos, multi-step', () => {
   assert.deepEqual(acts(parseFallback('meet me at 100, -5', ctx)), [{ tool: 'goto', args: { x: 100, y: null, z: -5 } }]);
   assert.deepEqual(acts(parseFallback('sotp', ctx)), [{ tool: 'stop', args: {} }]);
   assert.deepEqual(acts(parseFallback('eat then follow ben', ctx)), [{ tool: 'eat', args: {} }, { tool: 'follow', args: { player: 'Ben' } }]);
+  assert.deepEqual(acts(parseFallback('give me 10 cobble', ctx)), [{ tool: 'give', args: { player: 'Ana', item: 'cobblestone', count: 10 } }]);
+  assert.deepEqual(acts(parseFallback('give ben your wood', ctx)), [{ tool: 'give', args: { player: 'Ben', item: 'log', count: 'all' } }]);
+  assert.deepEqual(acts(parseFallback('put the wheat in the chest', ctx)), [{ tool: 'store', args: { item: 'wheat', count: 'all' } }]);
+  assert.deepEqual(acts(parseFallback('take 3 iron ingots from that chest', ctx)), [{ tool: 'take', args: { item: 'iron_ingot', count: 3 } }]);
   for (const s of ['nice house', 'get some rest', 'go home', 'hey fellow', 'say hi', 'I want you to see this']) assert.deepEqual(parseFallback(s, ctx), [], s);
 });
 

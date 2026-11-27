@@ -235,6 +235,14 @@ export class BotHands implements ProgramEnv {
       case 'drop': {
         const items = bot.inventory.items().filter((i) => matches(i.name, p.item));
         if (!items.length) fail(`no_${p.item}`);
+        if (p.to) {
+          // a thrown stack flies ~2 blocks: stand off a little, then aim at their feet so it lands by them
+          const to = p.to;
+          const feet = () => { const w = this.where(to) ?? fail('target_not_seen'); return 'pos' in to ? w.offset(0, 0.2, 0) : w.offset(0, 0.3, 0); };
+          const d = feet().distanceTo(bot.entity.position);
+          if (d > 4.5) fail('too_far_to_throw');
+          await aimAt(bot, loco, feet, stopped, 30);
+        }
         let left = p.count === 'all' ? Infinity : p.count;
         for (const it of items) {
           if (left <= 0 || stopped()) break;

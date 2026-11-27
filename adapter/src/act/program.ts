@@ -49,8 +49,8 @@ export type Prim =
   | { op: 'mine'; pos: Vec }
   /** place an item as a block at `pos` (against a solid neighbour) */
   | { op: 'place'; item: string; pos: Vec }
-  /** throw items forward (towards where we look) */
-  | { op: 'drop'; item: string; count: Count }
+  /** throw items: towards `to`'s feet (handing them over), or wherever we look */
+  | { op: 'drop'; item: string; count: Count; to: Target | null }
   /** open a container (chest, barrel, shulker box, furnace, hopper...) */
   | { op: 'open'; pos: Vec }
   | { op: 'close' }
@@ -215,7 +215,7 @@ function target(v: unknown, ctx: ProgramContext, what: string): Target {
 const PRIM_FIELDS: Record<Prim['op'], readonly string[]> = {
   wait: ['ticks'], look: ['at'], turn: ['yaw', 'pitch'], keys: ['keys', 'ticks'], goto: ['pos', 'range'], approach: ['target', 'distance'],
   hotbar: ['slot'], equip: ['item', 'to'], attack: ['target'], use: ['ticks', 'offhand'], use_on: ['pos'], interact: ['target'],
-  mount: ['target'], dismount: [], mine: ['pos'], place: ['item', 'pos'], drop: ['item', 'count'], open: ['pos'], close: [],
+  mount: ['target'], dismount: [], mine: ['pos'], place: ['item', 'pos'], drop: ['item', 'count', 'to'], open: ['pos'], close: [],
   deposit: ['item', 'count'], withdraw: ['item', 'count'], craft: ['item', 'count'], sleep: ['pos'], wake: [], say: ['text'], get: ['item', 'count'],
 };
 const FLOW_FIELDS: Record<Flow['op'], readonly string[]> = {
@@ -257,7 +257,7 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
     case 'dismount': return { op: 'dismount' };
     case 'mine': return { op: 'mine', pos: vec(o.pos, `${w}.pos`) };
     case 'place': return { op: 'place', item: itemName(o.item, ctx, `${w}.item`), pos: vec(o.pos, `${w}.pos`) };
-    case 'drop': return { op: 'drop', item: itemName(o.item, ctx, `${w}.item`), count: opt('count', 'all' as Count, (x) => count(x, `${w}.count`)) };
+    case 'drop': return { op: 'drop', item: itemName(o.item, ctx, `${w}.item`), count: opt('count', 'all' as Count, (x) => count(x, `${w}.count`)), to: opt('to', null as Target | null, (x) => target(x, ctx, `${w}.to`)) };
     case 'open': return { op: 'open', pos: vec(o.pos, `${w}.pos`) };
     case 'close': return { op: 'close' };
     case 'deposit':

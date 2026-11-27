@@ -6,12 +6,12 @@ import type { Count, Program, Vec } from './program.ts';
 
 const program = (body: Program['body'], maxTicks = 1200): Program => ({ body, maxTicks, check: null });
 
-/** Walk up to the player, look at them and throw them the items. */
+/** Walk up to the player, look at them and throw the items at their feet. */
 export function giveProgram(player: string, item: string, count: Count): Program {
   return program([
-    { op: 'approach', target: { player }, distance: 2.2 },
+    { op: 'approach', target: { player }, distance: 2.5 },
     { op: 'look', at: { player } },
-    { op: 'drop', item, count },
+    { op: 'drop', item, count, to: { player } },
     { op: 'wait', ticks: 10 },
   ]);
 }

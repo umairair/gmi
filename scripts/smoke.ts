@@ -247,6 +247,14 @@ async function main() {
     tester.chat('get me 2 logs');
     const got = await waitFor(() => logs() >= before + 2 && said.slice(n0).some((x) => x.m.startsWith('got it')), 30000);
     checks.push({ name: 'chat_get', pass: got !== null, ms: Date.now() - t0, detail: { logs: logs() - before, said: said.slice(n0).map((x) => x.m) } });
+
+    // and hands them over: "give me 2 logs" -> walks up, throws them, the tester picks them up
+    const testerLogs = () => tester.inventory.items().filter((i) => i.name.endsWith('_log')).reduce((k, i) => k + i.count, 0);
+    const tBefore = testerLogs(), n1 = said.length;
+    t0 = Date.now();
+    tester.chat('give me 2 logs');
+    const given = await waitFor(() => testerLogs() >= tBefore + 2 && said.slice(n1).some((x) => x.m === 'here you go'), 20000);
+    checks.push({ name: 'chat_give', pass: given !== null, ms: Date.now() - t0, detail: { testerGot: testerLogs() - tBefore, said: said.slice(n1).map((x) => x.m) } });
   }
 
   if (process.argv.includes('--live')) {

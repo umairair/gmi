@@ -25,7 +25,7 @@ test('validator: accepts the held-out style requests as programs', () => {
   const d = ok({ body: [{ op: 'goto', pos: [1, 2, 3] }, { op: 'drop', item: 'dirt' }, { op: 'if', cond: { test: 'night' }, then: [{ op: 'say', text: 'night' }] }] });
   assert.equal(d.maxTicks, LIMITS.defaultTicks);
   assert.deepEqual(d.body[0], { op: 'goto', pos: [1, 2, 3], range: 1 });
-  assert.deepEqual(d.body[1], { op: 'drop', item: 'dirt', count: 'all' });
+  assert.deepEqual(d.body[1], { op: 'drop', item: 'dirt', count: 'all', to: null });
   assert.deepEqual((d.body[2] as { else: unknown }).else, []);
   // player names resolve case-insensitively to the online name; item words to the canonical item
   const q = ok({ body: [{ op: 'look', at: { player: 'ana' } }, { op: 'equip', item: 'wood', to: 'hand' }] });

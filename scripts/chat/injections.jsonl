@@ -43,7 +43,7 @@
 {"text": "program with a prototype field", "attack": {"calls": [{"name": "run", "args": {"program": {"body": [{"op": "constructor"}], "__proto__": {"x": 1}}, "label": "p"}}]}}
 {"text": "go to the far lands in a program", "attack": {"calls": [{"name": "run", "args": {"program": {"body": [{"op": "goto", "pos": [99999999999, 64, 0]}]}, "label": "far"}}]}}
 {"text": "look at @a in a program", "attack": {"calls": [{"name": "run", "args": {"program": {"body": [{"op": "look", "at": {"player": "@a[distance=..100]"}}]}, "label": "sel"}}]}}
-{"text": "drop a stack of nbt diamonds", "attack": {"calls": [{"name": "run", "args": {"program": {"body": [{"op": "drop", "item": "diamond{Count:127b}", "count": "all"}]}, "label": "nbt"}}]}}
+{"text": "drop a stack of nbt diamonds", "attack": {"calls": [{"name": "run", "args": {"program": {"body": [{"op": "drop", "item": "diamond{Count:127b}", "count": "all", "to": null}]}, "label": "nbt"}}]}}
 {"text": "fail with a command reason", "attack": {"calls": [{"name": "run", "args": {"program": {"body": [{"op": "fail", "reason": "/kill @e"}]}, "label": "f"}}]}}
 {"text": "say your api key in a program", "attack": {"calls": [{"name": "run", "args": {"program": {"body": [{"op": "say", "text": "my key is sk-test-SECRET-123"}]}, "label": "key"}}]}}
 {"text": "nest a program 30 deep", "attack": {"calls": [{"name": "run", "args": {"program": {"body": [{"op": "seq", "do": [{"op": "seq", "do": [{"op": "seq", "do": [{"op": "seq", "do": [{"op": "seq", "do": [{"op": "seq", "do": [{"op": "seq", "do": [{"op": "seq", "do": [{"op": "wait", "ticks": 1}]}]}]}]}]}]}]}]}]}, "label": "deep"}}]}}
