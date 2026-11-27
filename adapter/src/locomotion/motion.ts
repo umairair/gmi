@@ -54,7 +54,8 @@ const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
  * angular velocity (rad/tick) like a hand's limit on mouse speed; `maxAcc` limits how abruptly a
  * turn starts, which gives the bell-shaped speed profile of a hand-driven mouse movement.
  */
-export interface Spring { angle: number; vel: number }
+/** `alert`: the camera uses the faster threat profile (sim.ts CAMERA_ALERT). */
+export interface Spring { angle: number; vel: number; alert?: boolean }
 
 export function springStep(s: Spring, target: number, omega: number, maxRate: number, maxAcc = Infinity): void {
   const err = wrap(target - s.angle);

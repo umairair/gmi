@@ -21,6 +21,7 @@ export class TaskRuntime extends EventEmitter {
   private sensor: ThreatSensor;
   private dead = new Set<number>();
   private tickNo = 0;
+  private alert = false;
   private lastHurt = -1_000;
   private hurtBy: { id: number; tick: number } | null = null;
   private lastHealth: number;
@@ -88,5 +89,8 @@ export class TaskRuntime extends EventEmitter {
     this.threat.tick({ threats: this.sensor.scan(), health: this.bot.health ?? 20, hurtBy, hurtRecently });
     this.eat.tick({ food: this.bot.food, hasFood: bestFood(this.bot) !== null, inCombat: this.inCombat, moving: this.loco.state === 'moving' });
     this.arbiter.tick();
+    // in a fight the camera flicks to threats faster (the baseline mover has no camera of its own)
+    const alert = this.inCombat;
+    if (alert !== this.alert && 'setAlert' in this.loco) { this.alert = alert; this.loco.setAlert(alert); }
   }
 }

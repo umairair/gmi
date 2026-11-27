@@ -218,6 +218,9 @@ export class Locomotion extends EventEmitter {
   /** Who to look at when not travelling (or while walking close by). */
   attend(entity: Entity | null): void { this.attention = entity; }
 
+  /** Alert (a fight is on): the camera turns with the faster threat profile until cleared. */
+  setAlert(on: boolean): void { this.cam.alert = on; }
+
   destroy(): void {
     this.stop();
     this.enabled = false;

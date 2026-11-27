@@ -114,7 +114,7 @@ async function summon(c: Ctx, mob: string, at: Vec3, nbt = '{PersistenceRequired
  * One mob against the agent at night: iron sword and full iron armour, the tester out of it
  * (creative, so mobs ignore it). The mob appears 10 blocks behind the agent. Pass: the mob dies,
  * the agent doesn't, and no creeper explodes. `lookTicks`: from the mob appearing to the agent's
- * server-visible yaw within 20 degrees of it (A2).
+ * yaw (sent to the server every tick) within 20 degrees of it (A2).
  */
 function fightScenario(mob: string, nbt?: string): Scenario {
   let mobId = -1;
@@ -206,24 +206,24 @@ const SCENARIOS: Scenario[] = [
   fightScenario('spider'),
   fightScenario('creeper'),
   {
-    // The tester (survival, protected by effects) stands just in front of the agent; a zombie
-    // spawns 3 blocks in front of the tester and goes for it. The tester is inside the sword's sweep zone whenever the zombie is on
-    // it, so a full-charge hit would sweep it: pass only if the zombie dies and the tester never
-    // takes a hit from the agent. Control (guard disabled): docs/STATUS.md T2.
+    // A zombie pinned (NoAI) one block in front of the tester (survival, protected by effects) and
+    // the agent four blocks to the side: the tester stands inside the sword's sweep zone for the
+    // whole fight, so every full-charge hit would sweep it. Pass only if the zombie dies and the
+    // tester never takes a hit from the agent. Control with the guard disabled: docs/STATUS.md T2.
     name: 'friendly_fire', arena: 'field', timeoutS: 60, allowDamage: true,
     async setup(c, a) {
       await clearMobs(c, a);
       await c.cmd('time set 18000');
       await place(c, c.tester, v(a, [32, 1, 30]), v(a, [32, 1, 34]));
-      // resistance IV + regeneration: the zombie can't hurt it, yet hits still register (V cancels them entirely)
+      // resistance IV + regeneration: a sweep can't hurt it, yet still registers (V cancels hits entirely)
       await c.cmd(`effect give ${c.tester.username} minecraft:resistance 120 3 true`);
       await c.cmd(`effect give ${c.tester.username} minecraft:regeneration 120 2 true`);
-      await place(c, c.agent, v(a, [31, 1, 28]), v(a, [32, 1, 34])); // just behind the tester's shoulder
+      await place(c, c.agent, v(a, [28, 1, 31]), v(a, [24, 1, 31])); // to the side, facing away
       await setInventory(c, [['iron_sword', 1]], 'iron_sword');
       await armour(c, 'iron');
     },
     async run(c, a) {
-      const id = await summon(c, 'zombie', v(a, [32, 1, 33]));
+      const id = await summon(c, 'zombie', v(a, [32, 1, 31]), '{PersistenceRequired:1b,NoAI:1b}');
       let dead = false;
       const onDead = (e: { id: number }) => { if (e.id === id) dead = true; };
       c.agent.on('entityDead', onDead);

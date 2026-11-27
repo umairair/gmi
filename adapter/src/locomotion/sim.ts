@@ -35,6 +35,12 @@ export interface Drive {
 
 /** Camera dynamics: tuned to read as a hand on a mouse (see motion.springStep). */
 export const CAMERA = { omega: 0.42, maxRate: 38 * DEG, maxAcc: 10 * DEG };
+/** A player who has spotted a threat flicks faster: a 180-degree turn is within 20 degrees in 8 ticks (normal: 11). */
+export const CAMERA_ALERT = { omega: 0.6, maxRate: 45 * DEG, maxAcc: 16 * DEG };
+function turn(cam: Spring, target: number): void {
+  const k = cam.alert ? CAMERA_ALERT : CAMERA;
+  springStep(cam, target, k.omega, k.maxRate, k.maxAcc);
+}
 
 export interface World { getBlock(pos: Vec3): BlockLike | null }
 export interface BlockLike { type: number; name: string; boundingBox: string; shapes: number[][]; position: Vec3 }
@@ -133,7 +139,7 @@ const SHARP_TURN = 75 * DEG;
 
 export function applyDrive(body: Body, cam: Spring, drive: Drive, world: World, food: number): void {
   const heading = yawTo(body.pos.x, body.pos.z, drive.aimX, drive.aimZ);
-  springStep(cam, drive.lookYaw ?? heading, CAMERA.omega, CAMERA.maxRate, CAMERA.maxAcc);
+  turn(cam, drive.lookYaw ?? heading);
   body.yaw = cam.angle;
   const c = body.control;
   if (drive.lookYaw === null && Math.abs(wrap(heading - cam.angle)) < SHARP_TURN) {
@@ -159,7 +165,7 @@ export const STAND_EYE = 1.62;
 
 export function applySwim(body: Body, cam: Spring, pitch: Spring, d: SwimDrive, world: World, food: number): void {
   const heading = yawTo(body.pos.x, body.pos.z, d.aimX, d.aimZ);
-  springStep(cam, heading, CAMERA.omega, CAMERA.maxRate, CAMERA.maxAcc);
+  turn(cam, heading);
   body.yaw = cam.angle;
   // aim from the swim-pose body centre; the spring keeps pitch changes mouse-like
   const want = Math.max(-80 * DEG, Math.min(80 * DEG, pitchTo(d.aimX - body.pos.x, d.aimY - (body.pos.y + 0.3), d.aimZ - body.pos.z)));
@@ -179,7 +185,7 @@ export function applySwim(body: Body, cam: Spring, pitch: Spring, d: SwimDrive, 
 
 /** Releases movement keys (camera keeps settling towards lookYaw if given). */
 export function applyCoast(body: Body, cam: Spring, lookYaw: number | null): void {
-  if (lookYaw !== null) springStep(cam, lookYaw, CAMERA.omega, CAMERA.maxRate, CAMERA.maxAcc);
+  if (lookYaw !== null) turn(cam, lookYaw);
   body.yaw = cam.angle;
   Object.assign(body.control, { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false });
 }
