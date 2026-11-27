@@ -29,6 +29,11 @@ const { values: args } = parseArgs({ options: { minutes: { type: 'string', defau
 type Ev = { t: number; event: string; [k: string]: unknown };
 const spawned = (b: Bot) => new Promise<void>((res, rej) => { b.once('spawn', () => res()); b.once('kicked', (r) => rej(new Error(`kicked: ${String(r)}`))); b.once('error', rej); });
 
+/** what it said with no player line in the 15 s before: talk of its own, not an answer */
+function unprompted<E extends { t: number; event: string; message?: unknown }>(events: E[]): E[] {
+  return events.filter((e) => e.event === 'say' && !events.some((c) => c.event === 'chat' && c.t <= e.t && e.t - c.t < 15_000));
+}
+
 /** the player's part, by fraction of the session: arrives, chats, asks for one thing, thanks, leaves, comes back */
 const SCRIPT: Array<{ at: number; do: 'join' | 'leave' | 'say'; line?: string }> = [
   { at: 0.15, do: 'join' },
@@ -127,11 +132,13 @@ async function main() {
     looks: events.filter((e) => e.event === 'look').length, inspects: events.filter((e) => e.event === 'inspect').map((e) => e.q),
     // ROADMAP A11 "Inspect on demand": how big the mind's default observation is (JSON characters), from this session's experience log
     observationChars: observationSize(`${args.continue || `artifacts/mind/session-${runId}`}/experience.jsonl`, t0),
-    deaths: events.filter((e) => e.event === 'death' || (e.event === 'task' && e.reason === 'died')).length,
+    deaths: events.filter((e) => e.event === 'died').length,
     ownTasks: events.filter((e) => e.event === 'task' && e.type === 'started' && e.source === 'self').map((e) => e.goal),
     // its own goals (A8): every choice and end, with the reason it gave
     goals: events.filter((e) => e.event === 'goal').map((e) => ({ atS: Math.round((e.t - t0) / 1000), type: e.type, goal: e.goal, reason: e.reason })),
     said: events.filter((e) => e.event === 'say').map((e) => e.message),
+    // ROADMAP A8 "Unprompted chat": lines with no player line in the 15 s before (not an answer)
+    unprompted: unprompted(events).map((e) => ({ atS: Math.round((e.t - t0) / 1000), message: e.message })),
   };
   console.log(JSON.stringify(result, null, 2));
   mkdirSync('artifacts/mind', { recursive: true });
