@@ -232,11 +232,13 @@ test('validator: input frames combine keys, camera, attack and use, bounded', ()
   ok({ body: [{ op: 'input', frames: [{ ticks: 15, keys: ['left'], look: { entity: 7 }, use: true }, { ticks: 15, keys: ['right'], use: true }, { ticks: 1 }] }] });
   // sneak backwards placing the held block on the face looked at
   ok({ body: [{ op: 'input', frames: [{ ticks: 10, turn: { yaw: 0, pitch: 80 } }, { ticks: 60, keys: ['back', 'sneak'], use: true }] }] });
+  assert.equal((ok({ body: [{ op: 'input', frames: [{ op: 'attack', ticks: 1, attack: true }] }] }).body[0] as Extract<Prim, { op: 'input' }>).frames[0]!.attack, true); // a frame labelled like a step
   rejected({ body: [{ op: 'input', frames: [] }] }, /frames/);
   rejected({ body: [{ op: 'input', frames: [{ ticks: 1, look: { entity: 1 }, turn: { yaw: 0, pitch: 0 } }] }] }, /look or turn/);
   rejected({ body: [{ op: 'input', frames: [{ ticks: 1, keys: ['fly'] }] }] });
   rejected({ body: [{ op: 'input', frames: [{ ticks: 1, attack: 'yes' }] }] }, /true or false/);
   rejected({ body: [{ op: 'input', frames: [{ ticks: 1, chat: 'hi' }] }] }, /unknown field/);
+  assert.equal((ok({ body: [{ op: 'input', frames: [{ ticks: 300, keys: ['back'] }] }] }).body[0] as Extract<Prim, { op: 'input' }>).frames[0]!.ticks, LIMITS.holdTicks); // cut, not refused
   rejected({ body: [{ op: 'input', frames: Array.from({ length: 3 }, () => ({ ticks: 200 })) }] }, /ticks in all/);
   rejected({ body: [{ op: 'input', frames: Array.from({ length: LIMITS.frames + 1 }, () => ({ ticks: 1 })) }] }, /frames/);
 });

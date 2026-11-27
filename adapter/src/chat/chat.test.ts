@@ -220,6 +220,9 @@ test('act: one call carries the say line and every step in order; steps are vali
   assert.deepEqual(chat.actions, []);
   assert.equal(chat.reply, 'haha'); // the model's commentary beside the call never reaches chat
   assert.deepEqual(expandPlanCalls([{ name: 'act', args: { say: null, steps: 'x' } }]), [{ name: 'act', args: { say: null, steps: 'x' } }]);
+  // ...or with a bare word for a string value ("test":has, Haiku 5.5 on the inputs set); true/false stay as they are
+  assert.deepEqual(expandPlanCalls([{ name: 'act', args: { say: null, steps: '[{"tool":"run","program":{"body":[{"op":"use","offhand":false}],"check":{"test":has,"item":"arrow"}},"label":"x"}]' } }]),
+    [{ name: 'run', args: { program: { body: [{ op: 'use', offhand: false }], check: { test: 'has', item: 'arrow' } }, label: 'x' } }]);
   // a stringified step list with one closing brace too many (seen from Haiku 5.5) is repaired, then validated as usual
   const extra = '[{"tool":"run","program":{"body":[{"op":"wake"}],"check":{"test":"night"}},"label":"x"}}]';
   assert.deepEqual(expandPlanCalls([{ name: 'act', args: { say: null, steps: extra } }]).map((c) => c.name), ['run']);

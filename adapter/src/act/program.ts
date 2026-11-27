@@ -320,7 +320,8 @@ function nodes(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numb
 }
 
 function frame(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: number }, what: string): Frame {
-  const o = obj(v, what, ['ticks', 'keys', 'look', 'turn', 'attack', 'use', 'offhand', 'until']);
+  // a model sometimes labels a frame like a step ({op:'attack', ticks, attack:true}): the label is ignored
+  const o = obj(v, what, ['ticks', 'keys', 'look', 'turn', 'attack', 'use', 'offhand', 'until', 'op']);
   const flag = (k: string) => (o[k] === undefined || o[k] === null ? false : typeof o[k] === 'boolean' ? o[k] as boolean : bad(`${what}.${k}: true or false`));
   if (o.keys !== undefined && o.keys !== null && (!Array.isArray(o.keys) || o.keys.length > KEYS.length)) bad(`${what}.keys: a list of ${KEYS.join(', ')}`);
   const keys = [...new Set(((o.keys ?? []) as unknown[]).map((k) => oneOf(k, KEYS, `${what}.keys`)))];
@@ -328,7 +329,7 @@ function frame(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numb
   if (has('look') && has('turn')) bad(`${what}: look or turn, not both`);
   const t = has('turn') ? obj(o.turn, `${what}.turn`, ['yaw', 'pitch']) : null;
   return {
-    ticks: int(o.ticks, 1, LIMITS.holdTicks, `${what}.ticks`), keys,
+    ticks: Math.min(int(o.ticks, 1, Number.MAX_SAFE_INTEGER, `${what}.ticks`), LIMITS.holdTicks), keys, // longer is cut to the bound, as waits are
     look: has('look') ? target(o.look, ctx, `${what}.look`) : null,
     turn: t ? { yaw: num(t.yaw, -360, 360, `${what}.turn.yaw`), pitch: num(t.pitch, -90, 90, `${what}.turn.pitch`) } : null,
     attack: flag('attack'), use: flag('use'), offhand: flag('offhand'),

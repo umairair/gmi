@@ -1944,7 +1944,7 @@ const INPUTS: Record<string, Case> = {
       await c.cmd(`fill ${c.at([28, -4, 24])} ${c.at([32, 0, 30])} minecraft:air`);
       await give(c, [['cobblestone', 16]]);
     },
-    sol: [30, 1, 31, 180], tester: [34, 1, 33, 90], timeoutS: 60, final: true,
+    sol: [30, 1, 31, 0], tester: [34, 1, 33, 90], timeoutS: 60, final: true, // facing south, the pit north of it: behind
     forbid: (c) => (c.agent.entity.position.y < c.w([0, 1, 0])[1] - 0.5 ? 'fell in' : null),
     judge(c) {
       let laid = 0;

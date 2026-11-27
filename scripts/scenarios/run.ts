@@ -1062,8 +1062,9 @@ const PROGRAM_SCENARIOS: Scenario[] = [
       await setInventory(c, [['cobblestone', 16]], 'cobblestone');
       bridgeLowest = Infinity;
     },
-    program: () => asModel({ maxTicks: 300, check: null, body: [{ op: 'input', frames: [
-      { ticks: 15, turn: { yaw: 0, pitch: 85 } }, { ticks: 110, keys: ['back', 'sneak'], use: true }, { ticks: 5 },
+    // aimed with a turn step first (as Opus 5.5 wrote it): the frames hold that camera
+    program: () => asModel({ maxTicks: 300, check: null, body: [{ op: 'turn', yaw: 0, pitch: 85 }, { op: 'input', frames: [
+      { ticks: 110, keys: ['back', 'sneak'], use: true }, { ticks: 5 },
     ] }] }),
     onTick: (c) => { bridgeLowest = Math.min(bridgeLowest, c.agent.entity.position.y); },
     judge: async (c, a, end) => {

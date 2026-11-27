@@ -38,8 +38,12 @@ export async function walkTo(bot: Bot, loco: WorkMover, to: Vec3, o: { range: nu
   return result;
 }
 
-/** Turn the camera onto a point (through locomotion's spring); up to `maxTicks` (~1 s). The look point stays set. */
-export async function aimAt(bot: Bot, loco: WorkMover, p: Vec3 | (() => Vec3), cancelled: () => boolean, maxTicks = 20): Promise<void> {
+/**
+ * Turn the camera onto a point (through locomotion's spring); up to `maxTicks` (~1 s). The look point stays set.
+ * `tol` (radians): close enough to stop waiting; the default suits a block or entity in reach, a deliberate
+ * look or turn asks for less (a sneak-bridge's 85 degrees down is no good at 80).
+ */
+export async function aimAt(bot: Bot, loco: WorkMover, p: Vec3 | (() => Vec3), cancelled: () => boolean, maxTicks = 20, tol = { yaw: 0.06, pitch: 0.08 }): Promise<void> {
   if (!loco.lookAt) return;
   const at = typeof p === 'function' ? p : () => p;
   for (let i = 0; i < maxTicks && !cancelled(); i++) {
@@ -48,7 +52,7 @@ export async function aimAt(bot: Bot, loco: WorkMover, p: Vec3 | (() => Vec3), c
     const e = bot.entity, eye = eyeOf(bot);
     const dy = Math.abs(wrap(yawTo(eye.x, eye.z, q.x, q.z) - e.yaw));
     const dp = Math.abs(pitchTo(q.x - eye.x, q.y - eye.y, q.z - eye.z) - e.pitch);
-    if (dy < 0.06 && dp < 0.08) return;
+    if (dy < tol.yaw && dp < tol.pitch) return;
     await bot.waitForTicks(1);
   }
 }

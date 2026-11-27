@@ -88,6 +88,8 @@ const CLICK: Record<string, [number, number]> = { left: [0, 0], right: [1, 0], s
 const vehicleOf = (bot: Bot): Entity | null => (bot as unknown as { vehicle?: Entity | null }).vehicle ?? null;
 
 const fail = (reason: string): never => { throw new ProgramFailure(reason); };
+/** how close a deliberate look or turn step gets before the next step (radians: about 0.6 and 1.1 degrees; the pitch spring is slow, an 85-degree look down takes ~25 ticks to get there) */
+const FINE = { yaw: 0.01, pitch: 0.02 };
 /** mineflayer's face numbers (0 down, 1 up, 2 north, 3 south, 4 west, 5 east) as offsets */
 const FACES = [new Vec3(0, -1, 0), new Vec3(0, 1, 0), new Vec3(0, 0, -1), new Vec3(0, 0, 1), new Vec3(-1, 0, 0), new Vec3(1, 0, 0)];
 /** the unit vector the camera points along at Minecraft's angles in degrees (yaw 0 south, 90 west; pitch 90 down) */
@@ -292,10 +294,10 @@ export class BotHands implements ProgramEnv {
       case 'wait': return wait(p.ticks);
       case 'look': {
         const at = () => this.aimPoint(p.at) ?? fail('target_not_seen');
-        await this.aim(at, stopped, 30);
+        await this.aim(at, stopped, 30, FINE);
         return;
       }
-      case 'turn': await this.aim(eyeOf(bot).plus(facing(p.yaw, p.pitch).scaled(8)), stopped, 30); return;
+      case 'turn': await this.aim(eyeOf(bot).plus(facing(p.yaw, p.pitch).scaled(8)), stopped, 30, FINE); return;
       case 'input': return this.input(p.frames, stopped);
       case 'keys': {
         if (!loco.drive) fail('unsupported');
@@ -846,9 +848,9 @@ export class BotHands implements ProgramEnv {
    * physics tick, which the spring runs on, is off then) straight there, and the server is told,
    * as the vanilla client sends its rotation while it rides (a minecart goes the way we face).
    */
-  private async aim(p: Vec3 | (() => Vec3), stopped: () => boolean, maxTicks?: number): Promise<void> {
+  private async aim(p: Vec3 | (() => Vec3), stopped: () => boolean, maxTicks?: number, tol?: { yaw: number; pitch: number }): Promise<void> {
     const bot = this.bot;
-    if (!vehicleOf(bot)) return aimAt(bot, this.loco, p, stopped, maxTicks);
+    if (!vehicleOf(bot)) return aimAt(bot, this.loco, p, stopped, maxTicks, tol);
     const q = typeof p === 'function' ? p() : p, eye = eyeOf(bot);
     bot.entity.yaw = yawTo(eye.x, eye.z, q.x, q.z);
     bot.entity.pitch = pitchTo(q.x - eye.x, q.y - eye.y, q.z - eye.z);
