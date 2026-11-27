@@ -109,10 +109,10 @@ test('senses: a sound behind a wall is heard with a direction; its own sounds an
   let now = 0;
   const notable: string[] = [];
   const s = new Senses(bot, { now: () => now, onNotable: (n) => notable.push(n.what) });
-  bot.emit('soundEffectHeard', 'minecraft:entity.zombie.ambient', new Vec3(0.5, 64, -9.5));
-  bot.emit('soundEffectHeard', 'minecraft:block.stone.break', new Vec3(1.5, 63.5, 0.5)); // its own pick
+  s.sound('minecraft:entity.zombie.ambient', new Vec3(0.5, 64, -9.5));
+  s.sound('minecraft:block.stone.break', new Vec3(1.5, 63.5, 0.5)); // its own pick
   now = 1000;
-  bot.emit('soundEffectHeard', 'minecraft:entity.creeper.primed', new Vec3(3.5, 64, 2.5));
+  s.sound('minecraft:entity.creeper.primed', new Vec3(3.5, 64, 2.5));
   const heard = s.recent().map((n) => n.what);
   assert.deepEqual(heard, ['heard zombie ambient, 10 m north (out of sight)', 'heard creeper primed, 4 m southeast']);
   assert.deepEqual(notable, ['heard creeper primed, 4 m southeast']);
@@ -148,4 +148,19 @@ test('self state and surroundings: compact, only fields that say something', () 
   assert.deepEqual(selfState(bot), { air: '12/20', xp_level: 3 });
   assert.equal(timeOfDay({ time: { timeOfDay: 23_800 } } as unknown as Bot), 'day, dusk in 10.6 min');
   assert.equal(direction(new Vec3(0, 64, 0), new Vec3(0, 54, 0)), '10 m below');
+});
+
+test('senses: a mob it hits itself is not news; one hurt by something else is', () => {
+  const { bot } = world();
+  let now = 0;
+  (bot as any).attack = () => {};
+  (bot.entities as any)[2] = mob(2, 'zombie', new Vec3(2.5, 64, 0.5));
+  const s = new Senses(bot, { now: () => now });
+  (bot as any).attack(bot.entities[2]);
+  bot.emit('entityHurt', bot.entities[2]);
+  assert.equal(s.recent().length, 0);
+  now = 10_000;
+  bot.emit('entityHurt', bot.entities[2]);
+  assert.deepEqual(s.recent().map((n) => n.what), ['the zombie got hurt, 3 m east']);
+  s.stop();
 });

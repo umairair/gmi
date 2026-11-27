@@ -430,7 +430,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
       skill: skillFor, skills: known, lessons, ...(view ? { view } : {}), inspect: ask,
       pos: bot.entity.position.toArray() as [number, number, number], facing: facingOf(bot.entity.yaw), health: bot.health, food: bot.food,
       inventory: inventory(bot), task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot), time: timeOfDay(bot),
-      body: selfState(bot, bot.senses ?? undefined), around: (({ time: _t, ...rest }) => rest)(surroundings(bot)), ...(bot.senses ? { noticed: bot.senses.recent(6) } : {}),
+      body: selfState(bot, bot.senses ?? undefined), around: (({ time: _t, ...rest }) => rest)(surroundings(bot)), ...(bot.senses ? { noticed: bot.senses.recent() } : {}),
       inConversation, done: finished.map((f) => ({ ago_s: Math.round((Date.now() - f.at) / 1000), what: f.what, result: f.result })), goal: goals.describe(),
     };
   }

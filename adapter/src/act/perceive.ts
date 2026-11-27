@@ -35,16 +35,18 @@ const COLOURS = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', '
 const HORSE = ['white', 'creamy', 'chestnut', 'brown', 'black', 'gray', 'dark_brown'];
 /** the villager_profession registry in id order (built in, not synced) */
 const PROFESSIONS = ['none', 'armorer', 'butcher', 'cartographer', 'cleric', 'farmer', 'fisherman', 'fletcher', 'leatherworker', 'librarian', 'mason', 'nitwit', 'shepherd', 'toolsmith', 'weaponsmith'];
-/** data-driven variant registries (cat, wolf, frog, pig, cow, chicken...) as the server synced them, by bot */
-const VARIANTS = new WeakMap<Bot, Map<string, string[]>>();
-/** Keep the server's variant registries (call once, before login): what a cat or wolf looks like is an index into them. */
+/** the server's synced registries (cat and wolf variants, biomes, enchantments...) by bot: entry names in id order */
+const SYNCED = new WeakMap<Bot, Map<string, string[]>>();
+/** Keep the server's synced registries (call once, before login): what a cat looks like, a biome or an enchantment is an index into them. */
 export function watchVariants(bot: Bot): void {
   const m = new Map<string, string[]>();
-  VARIANTS.set(bot, m);
+  SYNCED.set(bot, m);
   (bot as unknown as { _client: { on(e: string, f: (p: { id: string; entries: Array<{ key: string }> }) => void): void } })._client.on('registry_data', (p) => {
-    if (/_variant$/.test(p.id)) m.set(p.id.replace('minecraft:', '').replace(/_variant$/, ''), p.entries.map((e) => e.key.replace('minecraft:', '')));
+    m.set(p.id.replace('minecraft:', ''), p.entries.map((e) => e.key.replace('minecraft:', '')));
   });
 }
+/** an entry of a synced registry by id ("worldgen/biome", "enchantment"), when the server sent it */
+export function syncedName(bot: Bot, registry: string, id: number): string | undefined { return SYNCED.get(bot)?.get(registry)?.[id]; }
 /** what tells this one apart from others of its kind at a glance: a villager's job, a sheep's or horse's colour, a cat's coat */
 export function looksOf(bot: Bot, e: Bot['entity']): string | undefined {
   const keys = (bot.registry.entitiesByName[e.name ?? ''] as unknown as { metadataKeys?: string[] } | undefined)?.metadataKeys ?? [];
@@ -59,7 +61,7 @@ export function looksOf(bot: Bot, e: Bot['entity']): string | undefined {
   const hv = md('type_variant');
   if (typeof hv === 'number' && e.name === 'horse') out.push(HORSE[hv & 0xff] ?? `variant ${hv}`);
   const v = md('variant');
-  if (typeof v === 'number') { const names = VARIANTS.get(bot)?.get(e.name ?? ''); if (names?.[v]) out.push(names[v]!); }
+  if (typeof v === 'number') { const name = syncedName(bot, `${e.name ?? ''}_variant`, v); if (name) out.push(name); }
   const collar = md('collar_color');
   if (typeof collar === 'number' && md('owneruuid')) out.push(`${COLOURS[collar]} collar`);
   return out.length ? out.join(', ') : undefined;

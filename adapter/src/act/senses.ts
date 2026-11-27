@@ -11,10 +11,11 @@ import type { Bot } from 'mineflayer';
 import type { Block } from 'prismarine-block';
 import type { Entity } from 'prismarine-entity';
 import type { Item } from 'prismarine-item';
-import type { Vec3 } from 'vec3';
+import { Vec3 } from 'vec3';
 import { lineOfSight } from '../tasks/gather.ts';
 import { eyeOf } from './body.ts';
 import { agoMs } from './memory.ts';
+import { syncedName } from './perceive.ts';
 
 const ARMOUR_SLOTS = [5, 6, 7, 8] as const; // head, chest, legs, feet
 const OFF_HAND = 45;
@@ -26,10 +27,18 @@ export function usesLeft(it: Item): { n: number; max: number } | null {
   return { n: max - ((it as unknown as { durabilityUsed?: number }).durabilityUsed ?? 0), max };
 }
 
+/** an item's enchantments by name and level (1.21 items carry ids into the server's synced enchantment registry) */
+function enchantsOf(bot: Bot | undefined, it: Item): string[] {
+  try {
+    const raw = it.enchants as unknown;
+    const list = (Array.isArray(raw) ? raw : (raw as { enchantments?: unknown[] } | undefined)?.enchantments ?? []) as Array<{ name?: string; id?: number; lvl?: number; level?: number }>;
+    return list.map((e) => `${e.name ?? (e.id !== undefined ? (bot && syncedName(bot, 'enchantment', e.id)) ?? bot?.registry.enchantments?.[e.id]?.name ?? `enchantment ${e.id}` : 'enchantment')} ${e.lvl ?? e.level ?? 1}`);
+  } catch { return []; } // unreadable components: just the name
+}
+
 /** an item as a player reads it at a glance: its name, enchantments, and the uses left once it is worn down (under a quarter) */
-export function itemWords(it: Item): string {
-  let ench: string[] = [];
-  try { ench = (it.enchants ?? []).map((e) => `${e.name} ${e.lvl}`); } catch { /* unreadable components: just the name */ }
+export function itemLabel(it: Item, bot?: Bot): string {
+  const ench = enchantsOf(bot, it);
   const left = usesLeft(it);
   return `${it.name}${it.count > 1 ? ` x${it.count}` : ''}${ench.length ? ` (${ench.join(', ')})` : ''}${left && left.n < left.max / 4 ? ` [${left.n}/${left.max} uses left]` : ''}`;
 }
@@ -56,10 +65,10 @@ export function selfState(bot: Bot, senses?: Senses): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const slots = bot.inventory?.slots ?? [];
   const held = bot.heldItem;
-  if (held) out.held = itemWords(held);
+  if (held) out.held = itemLabel(held, bot);
   const off = slots[OFF_HAND];
-  if (off) out.off_hand = itemWords(off);
-  const worn = ARMOUR_SLOTS.map((s) => slots[s]).filter((x): x is Item => !!x).map(itemWords);
+  if (off) out.off_hand = itemLabel(off, bot);
+  const worn = ARMOUR_SLOTS.map((s) => slots[s]).filter((x): x is Item => !!x).map((x) => itemLabel(x, bot));
   if (worn.length) out.wearing = worn;
   // tools and armour in the bag about to break (the held and worn ones say it above)
   const low = (bot.inventory?.items() ?? []).filter((it) => it.slot !== held?.slot).flatMap((it) => { const l = usesLeft(it); return l && l.n < l.max / 10 ? [`${it.name} ${l.n} uses left`] : []; });
@@ -95,7 +104,9 @@ export function surroundings(bot: Bot): Record<string, unknown> {
   const out: Record<string, unknown> = { time: timeOfDay(bot) };
   if (bot.thunderState > 0) out.weather = 'thunderstorm';
   else if (bot.isRaining) out.weather = 'rain';
-  const biome = bot.entity ? (bot.blockAt(bot.entity.position.floored()) as unknown as { biome?: { name?: string } } | null)?.biome?.name : undefined;
+  // biome ids index the server's synced biome registry (minecraft-data's table has no names for them)
+  const b = bot.entity ? (bot.blockAt(bot.entity.position.floored()) as unknown as { biome?: { id?: number; name?: string } } | null)?.biome : undefined;
+  const biome = (b?.id !== undefined ? syncedName(bot, 'worldgen/biome', b.id) : undefined) ?? (b?.name || undefined);
   if (biome) out.biome = biome.replace('minecraft:', '');
   const dim = String(bot.game?.dimension ?? 'overworld').replace('minecraft:', '');
   if (dim !== 'overworld') out.dimension = dim;
@@ -132,15 +143,25 @@ export class Senses {
   constructor(private bot: Bot, private o: { onNotable?: (n: Noticed) => void; now?: () => number } = {}) {
     const on = <A extends unknown[]>(em: { on(e: string, f: (...a: A) => void): void; removeListener(e: string, f: (...a: A) => void): void }, ev: string, f: (...a: A) => void) => { em.on(ev, f); this.off.push(() => em.removeListener(ev, f)); };
     const b = bot as unknown as { on(e: string, f: (...a: unknown[]) => void): void; removeListener(e: string, f: (...a: unknown[]) => void): void };
-    on(b, 'soundEffectHeard', (name, pos) => this.sound(String(name), pos as Vec3));
     on(b, 'blockUpdate', (old, nw) => this.block(old as Block | null, nw as Block | null));
     on(b, 'entitySwingArm', (e) => this.swings.set((e as Entity).id, this.now()));
+    // the server doesn't echo its own swings: note its own attacks, so a mob it hit isn't news to it
+    const self = bot as unknown as { attack?: (e: Entity, ...a: unknown[]) => unknown };
+    const attack = self.attack;
+    if (typeof attack === 'function') {
+      self.attack = (e: Entity, ...a: unknown[]) => { this.swings.set(bot.entity?.id ?? -1, this.now()); return attack.call(bot, e, ...a); };
+      this.off.push(() => { self.attack = attack; });
+    }
     on(b, 'entityHurt', (e) => this.hurt(e as Entity));
     on(b, 'entityDead', (e) => this.dead(e as Entity));
     on(b, 'blockBreakProgressObserved', (block, _stage, e) => this.mining(block as Block, e as Entity | undefined));
     on(b, 'playerCollect', (who, what) => this.collect(who as Entity, what as Entity));
     on(b, 'entityEffect', (e, fx) => { if (e === bot.entity) this.fxSince.set((fx as { id: number }).id, this.now()); });
     const client = (bot as unknown as { _client?: typeof b })._client;
+    // sounds from the packets: mineflayer names id-only sounds one entry off (minecraft-data's sound ids are the protocol id + 1; checked against the 1.21.11 server's registry report, all 1838 match)
+    const soundName = (p: { sound?: { soundId?: number; data?: { soundName?: string } } }) => p.sound?.data?.soundName ?? (p.sound?.soundId !== undefined ? (bot.registry as unknown as { sounds?: Record<number, { name: string }> }).sounds?.[p.sound.soundId + 1]?.name : undefined);
+    if (client) on(client, 'sound_effect', (p) => { const pk = p as { x: number; y: number; z: number }, n = soundName(pk as never); if (n) this.sound(n, new Vec3(pk.x / 8, pk.y / 8, pk.z / 8)); });
+    if (client) on(client, 'entity_sound_effect', (p) => { const pk = p as { entityId: number }, n = soundName(pk as never), e = bot.entities[pk.entityId]; if (n && e) this.sound(n, e.position.offset(0, 1, 0)); });
     if (client) on(client, 'set_cooldown', (p) => {
       const pk = p as { cooldownGroup?: string; itemID?: number; cooldownTicks: number };
       const name = pk.cooldownGroup ?? (pk.itemID !== undefined ? (bot.registry.items[pk.itemID]?.name ?? `item ${pk.itemID}`) : 'item');
@@ -206,8 +227,8 @@ export class Senses {
     const notable = NOTABLE_SOUND.test(name), now = this.now();
     if (now - (this.lastKey.get(name) ?? -Infinity) < SOUND_GAP_MS) return;
     const inSight = this.seen(pos);
-    // a mob it can see makes noises it doesn't need told about
-    if (inSight && !notable && /^entity\./.test(name)) return;
+    // what it can see makes noises it doesn't need told about (the mob, the block being placed: those are seen)
+    if (inSight && !notable && /^(entity|block)\./.test(name)) return;
     this.lastKey.set(name, now);
     const words = name.replace(/^(entity|block|item|ambient|event)\./, '').replace(/[._]/g, ' ');
     this.add(`heard ${words}, ${direction(eye, pos)}${inSight ? '' : ' (out of sight)'}`, notable && pos.distanceTo(eye) <= 24);
