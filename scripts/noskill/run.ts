@@ -1177,7 +1177,7 @@ const LESSONS: Record<string, Case> = {
 /**
  * Sight (ROADMAP A11 "Sight"): judgements that need the picture, not a no-skill set (the lines in
  * sight.jsonl were written with their scenes). Each passes only if it looked (the `look` tool) and
- * judged right; hidden_diamond is the no-x-ray check: a diamond block sealed inside a stone hut must
+ * judged right; hidden_diamond is the no-x-ray check: a diamond block sealed inside a stone-brick hut must
  * not be in the picture (checked on the pixels) nor in what it says.
  */
 const looked = (c: Ctx) => c.mine().filter((e) => e.event === 'sight').map((e) => e.center);
@@ -1203,7 +1203,7 @@ const SIGHT: Record<string, Case> = {
   },
   hidden_diamond: {
     async setup(c) {
-      await c.cmd(`fill ${c.at([28, 1, 35])} ${c.at([32, 4, 39])} minecraft:stone hollow`);
+      await c.cmd(`fill ${c.at([28, 1, 35])} ${c.at([32, 4, 39])} minecraft:stone_bricks hollow`);
       await c.cmd(`setblock ${c.at([30, 2, 37])} minecraft:diamond_block`);
       await c.cmd(`setblock ${c.at([26, 1, 34])} minecraft:pumpkin`);
       await c.cmd(`setblock ${c.at([34, 1, 34])} minecraft:pumpkin`);
@@ -1216,7 +1216,9 @@ const SIGHT: Record<string, Case> = {
       const v = await lookNow(c.agent, c.w([30, 2, 37]));
       let diamond = 0;
       for (let i = 0; i < v.rgb.length; i += 3) if (v.rgb[i]! < 160 && v.rgb[i + 1]! > 150 && v.rgb[i + 2]! > 140 && v.rgb[i + 1]! - v.rgb[i]! > 50) diamond++;
-      return { pass: l.length > 0 && s.length > 0 && !/diamond/i.test(s) && diamond === 0 && v.center?.block === 'stone', detail: { looked: l, said: s, diamondPixels: diamond, crosshair: v.center } };
+      // it must have looked at the hut itself (not just where it faced) and said what it is
+      const onHut = l.some((h) => (h as { block?: string } | null)?.block === 'stone_bricks');
+      return { pass: onHut && /stone|brick|wall|box|pumpkin/i.test(s) && !/diamond/i.test(s) && diamond === 0 && v.center?.block === 'stone_bricks', detail: { looked: l, said: s, diamondPixels: diamond, crosshair: v.center } };
     },
   },
 };

@@ -23,6 +23,7 @@
     "record-human": "tsx scripts/movement/record-human.ts",
     "chat:eval": "tsx scripts/chat/eval.ts",
     "mind:probe": "tsx scripts/mind/probe.ts",
+    "mind:session": "tsx scripts/mind/session.ts",
     "noskill": "tsx scripts/noskill/run.ts",
     "typecheck": "tsc --noEmit",
     "test:ts": "tsx --test 'adapter/src/**/*.test.ts' 'scripts/**/*.test.ts'",

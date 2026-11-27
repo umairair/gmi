@@ -322,3 +322,12 @@ test('sight: a look call renders the view and asks again with the picture; look 
   assert.ok(!plain[0]!.tools.some((t) => t.name === 'look'));
   assert.doesNotMatch(plain[0]!.system, /call look/);
 });
+
+test('a tool call written out as text never reaches chat: only its say is used', async () => {
+  const { textReply } = await import('./gateway.ts');
+  assert.deepEqual(textReply('act(say: "from here it\'s a flat \\"brick\\" wall", steps: [])'), { reply: 'from here it\'s a flat "brick" wall', writtenCall: true });
+  assert.deepEqual(textReply('{"say": null, "steps": [{"tool":"stop"}]}'), { reply: '', writtenCall: true });
+  assert.deepEqual(textReply('sure, on my way'), { reply: 'sure, on my way', writtenCall: false });
+  const gw = new ChatGateway({ provider: new ScriptedProvider(() => ({ text: 'act(say: "nice wall", steps: [])', calls: [], usage: { inputTokens: 1, outputTokens: 1 } })) });
+  assert.equal((await gw.interpret('how is my wall?', ctx)).reply, 'nice wall');
+});

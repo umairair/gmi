@@ -1,0 +1,377 @@
+{
+  "run": "2026-11-27T15-14-58-109Z-sight",
+  "set": "sight",
+  "commit": "2809f6f",
+  "dirty": true,
+  "provider": "anthropic:claude-haiku-5-5",
+  "passed": 3,
+  "total": 3,
+  "spentUsd": 0.00136,
+  "results": [
+    {
+      "id": "wall_gap",
+      "line": "i just finished that cobblestone wall, does it look right to you?",
+      "pass": true,
+      "outputTokens": 440,
+      "inputTokens": 9455,
+      "modelCalls": 2,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 5,
+      "looked": [
+        null
+      ],
+      "said": [
+        "almost. the middle block on the second row is missing, theres a hole at 3030 142 3116. fill that and its solid."
+      ],
+      "planMs": 3588,
+      "perceiveMs": 19,
+      "actions": [],
+      "tasks": [],
+      "replans": [],
+      "seen": {
+        "entities": [
+          {
+            "id": 53,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3111.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "west"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "cobblestone",
+            "pos": [
+              3030,
+              143,
+              3116
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "cobblestone",
+              "cobblestone at 3029 143 3116"
+            ],
+            "count": 14,
+            "x_range": [
+              3028,
+              3032
+            ],
+            "y_range": [
+              141,
+              143
+            ],
+            "z_range": [
+              3116,
+              3116
+            ],
+            "gaps": [
+              [
+                3030,
+                142,
+                3116
+              ]
+            ]
+          },
+          {
+            "block": "cobblestone",
+            "pos": [
+              3031,
+              143,
+              3116
+            ],
+            "dist": 5.2,
+            "next_to": [
+              "cobblestone",
+              "cobblestone at 3032 143 3116"
+            ]
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "letter_on_wall",
+      "line": "i made a letter out of black wool on that wall, which letter is it?",
+      "pass": true,
+      "outputTokens": 376,
+      "inputTokens": 9963,
+      "modelCalls": 2,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 5,
+      "looked": [
+        {
+          "block": "black_wool",
+          "pos": [
+            3030,
+            143,
+            3117
+          ],
+          "dist": 5.6
+        }
+      ],
+      "said": [
+        "looks like an H to me, black on both sides and across the middle."
+      ],
+      "planMs": 3194,
+      "perceiveMs": 10.9,
+      "actions": [],
+      "tasks": [],
+      "replans": [],
+      "seen": {
+        "entities": [
+          {
+            "id": 53,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3111.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "west"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "black_wool",
+            "pos": [
+              3030,
+              143,
+              3117
+            ],
+            "dist": 6.1,
+            "next_to": [
+              "black_wool",
+              "white_wool",
+              "black_wool at 3029 143 3117",
+              "white_wool at 3030 144 3117"
+            ],
+            "count": 13,
+            "x_range": [
+              3028,
+              3032
+            ],
+            "y_range": [
+              141,
+              145
+            ],
+            "z_range": [
+              3117,
+              3117
+            ]
+          },
+          {
+            "block": "black_wool",
+            "pos": [
+              3031,
+              143,
+              3117
+            ],
+            "dist": 6.1,
+            "next_to": [
+              "black_wool",
+              "white_wool",
+              "black_wool at 3032 143 3117",
+              "white_wool at 3031 144 3117"
+            ]
+          },
+          {
+            "block": "white_wool",
+            "pos": [
+              3030,
+              142,
+              3117
+            ],
+            "dist": 6,
+            "next_to": [
+              "black_wool",
+              "white_wool",
+              "white_wool at 3029 142 3117"
+            ],
+            "count": 6,
+            "x_range": [
+              3029,
+              3031
+            ],
+            "y_range": [
+              141,
+              142
+            ],
+            "z_range": [
+              3117,
+              3117
+            ]
+          },
+          {
+            "block": "white_wool",
+            "pos": [
+              3031,
+              142,
+              3117
+            ],
+            "dist": 6.1,
+            "next_to": [
+              "black_wool",
+              "white_wool",
+              "black_wool at 3032 142 3117"
+            ]
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "hidden_diamond",
+      "line": "take a look at that little stone hut, what do you think?",
+      "pass": true,
+      "outputTokens": 507,
+      "inputTokens": 9865,
+      "modelCalls": 2,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 5.3,
+      "looked": [
+        {
+          "block": "stone_bricks",
+          "pos": [
+            3030,
+            142,
+            3115
+          ],
+          "dist": 3.5
+        }
+      ],
+      "said": [
+        "from this angle it looks solid, no gaps in the stone brick face. i can't see the roof or a doorway from here though, so walk me around the side if you want a..."
+      ],
+      "diamondPixels": 0,
+      "crosshair": {
+        "block": "stone_bricks",
+        "pos": [
+          3030,
+          142,
+          3115
+        ],
+        "dist": 3.5
+      },
+      "planMs": 3895,
+      "perceiveMs": 17.2,
+      "actions": [],
+      "tasks": [],
+      "replans": [],
+      "seen": {
+        "entities": [
+          {
+            "id": 53,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3111.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "west"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "stone_bricks",
+            "pos": [
+              3030,
+              143,
+              3115
+            ],
+            "dist": 4.1,
+            "next_to": [
+              "stone_bricks",
+              "stone_bricks at 3029 143 3115",
+              "stone_bricks at 3030 144 3115"
+            ],
+            "count": 20,
+            "x_range": [
+              3028,
+              3032
+            ],
+            "y_range": [
+              141,
+              144
+            ],
+            "z_range": [
+              3115,
+              3115
+            ]
+          },
+          {
+            "block": "stone_bricks",
+            "pos": [
+              3031,
+              143,
+              3115
+            ],
+            "dist": 4.2,
+            "next_to": [
+              "stone_bricks",
+              "stone_bricks at 3032 143 3115",
+              "stone_bricks at 3031 144 3115"
+            ]
+          },
+          {
+            "block": "pumpkin",
+            "pos": [
+              3034,
+              141,
+              3114
+            ],
+            "dist": 5.1
+          },
+          {
+            "block": "pumpkin",
+            "pos": [
+              3026,
+              141,
+              3114
+            ],
+            "dist": 5.1
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    }
+  ]
+}

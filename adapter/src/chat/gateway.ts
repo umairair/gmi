@@ -16,7 +16,7 @@ import type { SkillSummary } from '../learn/library.ts';
 /** images: base64 PNGs shown after the text (sight); only ever on the request in flight, never kept in history */
 export interface ModelMessage { role: 'user' | 'assistant'; content: string; images?: string[] }
 /** think: false asks the provider to answer without a thinking pass (faster; the mind loop's choice) */
-export interface ModelRequest { system: string; messages: ModelMessage[]; tools: readonly ModelTool[]; maxTokens: number; signal: AbortSignal; think?: boolean }
+export interface ModelRequest { system: string; messages: ModelMessage[]; tools: readonly ModelTool[]; maxTokens: number; signal: AbortSignal; think?: boolean; /** what the call is for, in the model_call log (cost by purpose) */ purpose?: 'chat' | 'replan' | 'mind' | 'look' }
 /** usage.inputTokens counts every input token; cachedInputTokens of them were cache reads (billed at a tenth) */
 export interface ModelResponse { text: string; calls: ToolCall[]; usage: { inputTokens: number; cachedInputTokens?: number; outputTokens: number } }
 export interface ModelProvider {
@@ -92,6 +92,18 @@ const MAX_REPLY = 160;
 /** said when the model gave no answer to a line and the keyword fallback has none either */
 export const LOST_LINE = 'sorry, I lost my train of thought there, can you say that again?';
 
+/**
+ * The chat line when the answer has no act call: the provider's text, unless that text is a tool
+ * call written out ("act(say: \"...\", steps: ...)", seen once after a look): then only its say is
+ * used, and its steps are dropped (logged by the caller), never shown to players.
+ */
+export function textReply(text: string): { reply: string; writtenCall: boolean } {
+  const t = String(text ?? '');
+  if (!/^\W*(act|look)\s*\(|^\W*\{\s*"?(say|steps)"?\s*:/i.test(t)) return { reply: t, writtenCall: false };
+  const say = /\bsay"?\s*[:=]\s*"((?:[^"\\]|\\.)*)"/.exec(t)?.[1];
+  return { reply: say ? say.replace(/\\(.)/g, '$1') : '', writtenCall: true };
+}
+
 export function disclosureLine(self: string): string { return `yep, I'm an AI player (${self}), not a person`; }
 export function isDisclosureQuestion(text: string): boolean { return DISCLOSE_Q.test(text); }
 
@@ -132,10 +144,10 @@ const SIGHT_LINE = 'When answering or deciding needs your eyes (whether a build 
 /** Sight: one look per decision (`ToolContext.view`), then the model answers with act. */
 export const LOOK_TOOL: ModelTool = {
   name: 'look',
-  description: 'See a picture of exactly what your eyes see now (first person, only what is in sight). at: a block [x,y,z] to turn and look at, or null for where you face. Call it alone; you then answer with act.',
+  description: 'See a picture of exactly what your eyes see now (first person, only what is in sight). at: a block [x,y,z] to turn and look at (take it from in_sight), or null for where you face now (when someone just spoke to you, that is them). Call it alone; you then answer with act.',
   parameters: { type: 'object', properties: { at: { type: ['array', 'null'], items: { type: 'integer' } } }, required: ['at'], additionalProperties: false },
 };
-const LOOKED = (note: string) => `[you looked] ${note} The picture below is your first-person view now: flat colours per block (no textures), block edges drawn darker, the + in the middle is where you are looking. Now answer with act; you cannot look again for this.`;
+const LOOKED = (note: string) => `[you looked] ${note} The picture below is your first-person view now: flat colours per block (no textures), block edges drawn darker, the + in the middle is where you are looking. Now call the act tool with your answer; you cannot look again for this.`;
 
 /** The mind loop's system prompt: the same player and rules, deciding for itself instead of answering a line. */
 const MIND_SYSTEM = (self: string, sight = false) => [
@@ -252,7 +264,7 @@ export class ChatGateway {
         // a reply that went with a rejected call may claim to be doing it; let the executor speak instead
         // with an act call, its say field is the line; free text beside it is the model's own commentary
         const said = planSay(res.calls);
-        const reply = v.rejected.length ? null : sanitizeReply(said === undefined ? res.text : said ?? '', ctx.self, this.secrets);
+        const reply = v.rejected.length ? null : sanitizeReply(said === undefined ? this.fromText(res.text) : said ?? '', ctx.self, this.secrets);
         if (v.rejected.length) this.log('chat_rejected', { rejected: v.rejected.map((r) => ({ name: String(r.call?.name).slice(0, 40), error: r.error, args: JSON.stringify(r.call?.args ?? null).slice(0, 1500) })) });
         return plan({ ...v, reply, source: 'model', notices });
       }
@@ -276,8 +288,15 @@ export class ChatGateway {
     const v = validateCalls(expandPlanCalls(res.calls), ctx);
     if (v.rejected.length) this.log('chat_rejected', { replan: true, rejected: v.rejected.map((r) => ({ name: String(r.call?.name).slice(0, 40), error: r.error, args: JSON.stringify(r.call?.args ?? null).slice(0, 1500) })) });
     const said = planSay(res.calls);
-    const reply = v.rejected.length ? null : sanitizeReply(said === undefined ? res.text : said ?? '', ctx.self, this.secrets);
+    const reply = v.rejected.length ? null : sanitizeReply(said === undefined ? this.fromText(res.text) : said ?? '', ctx.self, this.secrets);
     return { ...v, reply, source: 'model', notices: [], ms: this.now() - t0 };
+  }
+
+  /** the line to say from an answer's plain text (a written-out tool call keeps only its say) */
+  private fromText(text: string): string {
+    const r = textReply(text);
+    if (r.writtenCall) this.log('model_text_call', { text: text.slice(0, 300) });
+    return r.reply;
   }
 
   private push(m: ModelMessage): void {
@@ -296,7 +315,7 @@ export class ChatGateway {
     const messages: ModelMessage[] = [...this.history, { role: 'user', content: `[game state] ${JSON.stringify(state)}${retry}\n${ctx.speaker}: ${line}` }];
     // providers need alternating turns starting with the user
     while (messages.length && messages[0]!.role !== 'user') messages.shift();
-    return { system: SYSTEM(ctx.self, !!ctx.view), messages, tools: ctx.view ? [PLAN_TOOL, LOOK_TOOL] : [PLAN_TOOL], maxTokens: this.maxTokens, signal };
+    return { system: SYSTEM(ctx.self, !!ctx.view), messages, tools: ctx.view ? [PLAN_TOOL, LOOK_TOOL] : [PLAN_TOOL], maxTokens: this.maxTokens, signal, purpose: failure ? 'replan' : 'chat' };
   }
 
   /**
@@ -310,7 +329,7 @@ export class ChatGateway {
     const ctl = new AbortController();
     const messages: ModelMessage[] = [...this.history, { role: 'user', content: `[mind] ${JSON.stringify(observation)}` }];
     while (messages.length && messages[0]!.role !== 'user') messages.shift();
-    const req: ModelRequest = { system: MIND_SYSTEM(ctx.self, !!ctx.view), messages, tools: ctx.view ? [MIND_TOOL, LOOK_TOOL] : [MIND_TOOL], maxTokens: this.maxTokens, signal: ctl.signal, think: this.mindThinks };
+    const req: ModelRequest = { system: MIND_SYSTEM(ctx.self, !!ctx.view), messages, tools: ctx.view ? [MIND_TOOL, LOOK_TOOL] : [MIND_TOOL], maxTokens: this.maxTokens, signal: ctl.signal, think: this.mindThinks, purpose: 'mind' };
     const res = await this.see(req, await this.callModel(req, ctl, null), ctx);
     if (!res) return null;
     const v = validateCalls(expandPlanCalls(res.calls), ctx);
@@ -339,7 +358,7 @@ export class ChatGateway {
     const last = req.messages.at(-1)!;
     const note = seen ? LOOKED(seen.note) : '[you looked] but could not see anything just now. Answer with act from what you know.';
     const ctl = new AbortController();
-    const again: ModelRequest = { ...req, signal: ctl.signal, messages: [...req.messages.slice(0, -1), { ...last, content: `${last.content}\n${note}`, ...(seen ? { images: [seen.png] } : {}) }] };
+    const again: ModelRequest = { ...req, purpose: 'look', signal: ctl.signal, messages: [...req.messages.slice(0, -1), { ...last, content: `${last.content}\n${note}`, ...(seen ? { images: [seen.png] } : {}) }] };
     return drop(await this.callModel(again, ctl, null));
   }
 
@@ -367,7 +386,7 @@ export class ChatGateway {
       ]);
       const cached = res.usage.cachedInputTokens ?? 0;
       this.spentUsd += ((res.usage.inputTokens - cached * 0.9) * p.price.inputPerMTok + res.usage.outputTokens * p.price.outputPerMTok) / 1e6;
-      this.log('model_call', { provider: p.name, ms: this.now() - t0, inputTokens: res.usage.inputTokens, cachedInputTokens: cached, outputTokens: res.usage.outputTokens, spentUsd: +this.spentUsd.toFixed(5), calls: res.calls.length });
+      this.log('model_call', { provider: p.name, purpose: req.purpose ?? 'chat', ms: this.now() - t0, inputTokens: res.usage.inputTokens, cachedInputTokens: cached, outputTokens: res.usage.outputTokens, spentUsd: +this.spentUsd.toFixed(5), calls: res.calls.length });
       // told only in chat, so a mind call that gets through first leaves the line for the next chat answer
       if (this.toldDown && notices) { notices.push("ok, I'm thinking straight again"); this.toldDown = false; }
       this.failures = 0;

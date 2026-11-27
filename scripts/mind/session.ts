@@ -1,0 +1,128 @@
+/**
+ * Play-session cost (ROADMAP A11 "Cost"), on the live model: the full agent (mind loop, chat,
+ * sight) left to play in the grove arena for `--minutes` of real time with the normal day cycle,
+ * mobs and a player who is around, says a few ordinary lines and asks for one thing, the way a
+ * founder session goes. Records every model call by purpose (mind, chat, replan, look) and turns the
+ * spend into USD per play-hour. Not event-dense like `mind:probe`: nothing is staged beyond the
+ * player's lines. Use the second server while anyone is on the main one (DEVELOPMENT.md).
+ *
+ *   npm run mind:session -- [--minutes 10] [--save]     (needs AI_PLAYER_ANTHROPIC_API_KEY; about a cent)
+ */
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
+import mineflayer, { type Bot } from 'mineflayer';
+import { Rcon } from 'rcon-client';
+import { createAgent } from '../../adapter/src/agent.ts';
+import { chatProviderFromEnv } from '../../adapter/src/chat/anthropic.ts';
+import { ARENAS, buildArena, world } from '../movement/arenas.ts';
+import { assertServerFree } from '../harness-guard.ts';
+
+const VERSION = '1.21.11', PORT = Number(process.env.MC_PORT ?? 25565);
+const AGENT = 'Sol_Play', TESTER = 'Tester';
+const { values: args } = parseArgs({ options: { minutes: { type: 'string', default: '10' }, save: { type: 'boolean', default: false } } });
+type Ev = { t: number; event: string; [k: string]: unknown };
+const spawned = (b: Bot) => new Promise<void>((res, rej) => { b.once('spawn', () => res()); b.once('kicked', (r) => rej(new Error(`kicked: ${String(r)}`))); b.once('error', rej); });
+
+/** the player's part, by fraction of the session: arrives, chats, asks for one thing, thanks, leaves, comes back */
+const SCRIPT: Array<{ at: number; do: 'join' | 'leave' | 'say'; line?: string }> = [
+  { at: 0.15, do: 'join' },
+  { at: 0.2, do: 'say', line: 'hey sol, what are you up to?' },
+  { at: 0.35, do: 'say', line: 'can you get me a few logs?' },
+  { at: 0.5, do: 'say', line: 'thanks!' },
+  { at: 0.55, do: 'leave' },
+  { at: 0.75, do: 'join' },
+  { at: 0.8, do: 'say', line: 'how is it going, getting dark huh' },
+];
+
+async function main() {
+  const minutes = Number(args.minutes);
+  if (!(minutes > 0 && minutes <= 10)) throw new Error('--minutes must be in (0, 10]: no test run over ~10 minutes (AGENTS.md)');
+  const conf = chatProviderFromEnv();
+  if (!conf) throw new Error('needs AI_PLAYER_ANTHROPIC_API_KEY (env or .env.local)');
+  if (spawnSync('bash', ['scripts/server.sh', 'start'], { stdio: 'inherit' }).status !== 0) throw new Error('server failed to start');
+  const rcon = await Rcon.connect({ host: '127.0.0.1', port: Number(process.env.MC_RCON_PORT ?? 25575), password: readFileSync('.local/rcon-password', 'utf8').trim() });
+  const cmd = (c: string) => rcon.send(c);
+  await assertServerFree(cmd, [AGENT, TESTER]);
+  const a = ARENAS.grove!;
+  await buildArena(cmd, a);
+  // ordinary survival: the day goes on (noon to midnight in 10 minutes), mobs spawn
+  for (const c of ['time set 6000', 'gamerule advance_time true', 'gamerule spawn_mobs true', 'gamerule advance_weather false', 'weather clear', 'difficulty easy']) await cmd(c);
+
+  const events: Ev[] = [];
+  const t0 = Date.now();
+  const at = () => Date.now() - t0;
+  const runId = new Date(t0).toISOString().replace(/[:.]/g, '-');
+  const agent = createAgent({
+    host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION,
+    chatProvider: conf.provider, chatSecrets: conf.secrets, chatBudgetUsd: 0.5, mind: true,
+    stateDir: `artifacts/mind/session-${runId}`, sightDir: `artifacts/mind/session-${runId}/views`,
+    log: (event, data) => {
+      events.push({ t: Date.now(), event, ...data });
+      if (['mind_decision', 'say', 'task', 'look', 'death', 'chat_plan'].includes(event)) console.log(`[${(at() / 1000).toFixed(0)} s] ${event} ${JSON.stringify(data).slice(0, 300)}`);
+    },
+  });
+  await spawned(agent);
+  const [sx, sy, sz] = world(a, a.start[0] + 0.5, a.start[1], a.start[2] + 0.5);
+  for (const c of [`clear ${AGENT}`, `effect give ${AGENT} minecraft:instant_health 1 5 true`, `effect give ${AGENT} minecraft:saturation 1 20 true`, `tp ${AGENT} ${sx} ${sy} ${sz}`]) await cmd(c);
+
+  let tester: Bot | null = null;
+  const total = minutes * 60_000;
+  for (const step of SCRIPT) {
+    const wait = step.at * total - at();
+    if (wait > 0) await sleep(wait);
+    if (step.do === 'join' && !tester) {
+      tester = mineflayer.createBot({ host: '127.0.0.1', port: PORT, username: TESTER, version: VERSION, auth: 'offline' });
+      await spawned(tester);
+      await cmd(`effect give ${TESTER} minecraft:resistance 100000 4 true`);
+      const p = agent.entity.position;
+      await cmd(`tp ${TESTER} ${(p.x + 6).toFixed(1)} ${p.y.toFixed(1)} ${p.z.toFixed(1)}`);
+      console.log(`[${(at() / 1000).toFixed(0)} s] tester joined`);
+    } else if (step.do === 'leave' && tester) {
+      tester.quit(); tester = null;
+      console.log(`[${(at() / 1000).toFixed(0)} s] tester left`);
+    } else if (step.do === 'say' && tester) {
+      tester.chat(step.line!);
+      console.log(`[${(at() / 1000).toFixed(0)} s] tester: ${step.line}`);
+    }
+  }
+  const rest = total - at();
+  if (rest > 0) await sleep(rest);
+  const durationS = at() / 1000;
+  agent.quit(); tester?.quit();
+  await cmd('gamerule advance_time false');
+  await rcon.end();
+
+  const calls = events.filter((e) => e.event === 'model_call') as Array<Ev & { purpose: string; spentUsd: number; inputTokens: number; cachedInputTokens: number; outputTokens: number; ms: number }>;
+  const price = conf.provider.price;
+  const cost = (c: (typeof calls)[number]) => ((c.inputTokens - c.cachedInputTokens * 0.9) * price.inputPerMTok + c.outputTokens * price.outputPerMTok) / 1e6;
+  const byPurpose: Record<string, { calls: number; usd: number; inputTokens: number; cachedInputTokens: number; outputTokens: number }> = {};
+  for (const c of calls) {
+    const b = (byPurpose[c.purpose ?? 'chat'] ??= { calls: 0, usd: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 });
+    b.calls++; b.usd += cost(c); b.inputTokens += c.inputTokens; b.cachedInputTokens += c.cachedInputTokens; b.outputTokens += c.outputTokens;
+  }
+  for (const b of Object.values(byPurpose)) b.usd = +b.usd.toFixed(5);
+  const spent = calls.at(-1)?.spentUsd ?? 0;
+  const perHour = (usd: number) => +((usd * 3600) / durationS).toFixed(4);
+  const decisions = events.filter((e) => e.event === 'mind_decision') as Array<Ev & { outcome: string }>;
+  const result = {
+    run: runId, commit: spawnSync('git', ['rev-parse', '--short', 'HEAD']).stdout.toString().trim(),
+    dirty: spawnSync('git', ['status', '--porcelain']).stdout.toString().trim().length > 0,
+    provider: conf.provider.name, durationS: Math.round(durationS),
+    spentUsd: spent, usdPerPlayHour: perHour(spent), mindUsdPerPlayHour: perHour(byPurpose.mind?.usd ?? 0),
+    modelCalls: calls.length, callsPerMinute: +((calls.length * 60) / durationS).toFixed(2), byPurpose,
+    mindDecisions: decisions.length, outcomes: Object.fromEntries(['acted', 'said', 'nothing', 'skipped'].map((o) => [o, decisions.filter((d) => d.outcome === o).length])),
+    looks: events.filter((e) => e.event === 'look').length,
+    deaths: events.filter((e) => e.event === 'death' || (e.event === 'task' && e.reason === 'died')).length,
+    ownTasks: events.filter((e) => e.event === 'task' && e.type === 'started' && e.source === 'self').map((e) => e.goal),
+    said: events.filter((e) => e.event === 'say').map((e) => e.message),
+  };
+  console.log(JSON.stringify(result, null, 2));
+  mkdirSync('artifacts/mind', { recursive: true });
+  writeFileSync(`artifacts/mind/session-${runId}.json`, JSON.stringify({ ...result, events }, null, 2));
+  if (args.save) { mkdirSync('bench/mind', { recursive: true }); writeFileSync(`bench/mind/session-${runId}.json`, JSON.stringify(result, null, 2)); }
+  process.exit(0);
+}
+
+main().catch((err) => { console.error('SESSION ERROR', err); process.exit(1); });
