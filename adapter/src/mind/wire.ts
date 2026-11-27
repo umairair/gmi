@@ -27,6 +27,8 @@ export interface MindDeps {
   execute: (plan: { actions: Action[]; rejected: Array<{ call: ToolCall; error: string }> }, own: true, line: string) => string[];
   /** its learned skills: those about a text, and a skill's program for now (learn/library.ts) */
   skills?: { relevant: (text: string) => SkillSummary[]; resolve: NonNullable<ToolContext['skill']> };
+  /** sight: a picture of what it sees, for the model's `look` (ToolContext.view) */
+  view?: ToolContext['view'];
   /** where each decision is logged, and the lessons it is shown */
   experience?: Experience;
   say: (text: string) => void;
@@ -165,7 +167,7 @@ export function startMind(d: MindDeps): Mind {
     const known = d.skills?.relevant(about) ?? [], lessons = d.experience?.relevant(about) ?? [];
     if (known.length) Object.assign(observation, { known_skills: known });
     if (lessons.length) Object.assign(observation, { lessons });
-    const plan = await d.gateway.decide(observation, { self: bot.username, speaker, players: others.filter((n) => n !== speaker), item: (raw) => acquirerFor(bot).canonical(raw), ...(d.skills ? { skill: d.skills.resolve } : {}) });
+    const plan = await d.gateway.decide(observation, { self: bot.username, speaker, players: others.filter((n) => n !== speaker), item: (raw) => acquirerFor(bot).canonical(raw), ...(d.skills ? { skill: d.skills.resolve } : {}), ...(d.view ? { view: d.view } : {}) });
     if (!plan) return 'skipped';
     // a player spoke while it was thinking: their line decides what happens now
     if (d.chat.seq() !== seq0 || d.chat.busy()) { log('mind_stale', { ms: Date.now() - t0 }); return 'skipped'; }

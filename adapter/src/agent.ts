@@ -30,6 +30,8 @@ import type { MindLoopOptions } from './mind/loop.ts';
 import { entityIds, firstPos, instantiate, SkillLibrary } from './learn/library.ts';
 import { Experience } from './learn/experience.ts';
 import { join } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { describeView, lookNow } from './act/sight.ts';
 
 export interface AgentOptions {
   host: string;
@@ -49,6 +51,10 @@ export interface AgentOptions {
   mindThinks?: boolean;
   /** where what it learns is kept (skills.json, lessons.json, experience.jsonl: `learn/`); absent: in memory only, for this run */
   stateDir?: string;
+  /** sight (act/sight.ts): the model may ask for a picture of what it sees (default on) */
+  sight?: boolean;
+  /** save every picture it looked at here as look-<time>.png (evidence runs) */
+  sightDir?: string;
 }
 
 export type Mover = Locomotion | BaselineLocomotion;
@@ -155,7 +161,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
         bot, gateway, say, log, describeTask, ownSlot: OWN_SLOT, lastSaid: () => lastSayAt,
         execute: (plan, own, line) => execute('', plan, own, line),
         skills: { relevant: (text) => skills.relevant(text, 3), resolve: skillFor },
-        experience,
+        experience, ...(view ? { view } : {}),
         chat: { busy: () => chatBusy > 0, seq: () => seq, partner: () => lastPartner },
         options: typeof opts.mind === 'object' ? opts.mind : undefined,
       });
@@ -373,6 +379,15 @@ export function createAgent(opts: AgentOptions): AgentBot {
     try { return { name: s.name, program: instantiate(s, at, nearest) }; } catch (err) { return `skill ${s.name}: ${(err as Error).message}`; }
   }
 
+  /** what it sees now (or turned towards `at`), for the model's `look` */
+  const view = opts.sight === false ? undefined : async (at: [number, number, number] | null) => {
+    if (!bot.entity) return null;
+    const v = await lookNow(bot, at);
+    log('sight', { ms: v.ms, at, center: v.center, bytes: v.png.length });
+    if (opts.sightDir) { mkdirSync(opts.sightDir, { recursive: true }); writeFileSync(join(opts.sightDir, `look-${new Date().toISOString().replace(/[:.]/g, '-')}.png`), v.png); }
+    return { png: v.png.toString('base64'), note: describeView(v) };
+  };
+
   function chatContext(username: string, inConversation: boolean, line = ''): ChatContext {
     const running = bot.tasks.arbiter.tasks().find((x) => x.state === 'running' && !x.parentId);
     const known = skills.relevant(line), lessons = experience.relevant(line);
@@ -381,7 +396,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     return {
       self: bot.username, speaker: username,
       players: Object.keys(bot.players).filter((n) => n !== bot.username), item: (raw) => acquirerFor(bot).canonical(raw),
-      skill: skillFor, skills: known, lessons,
+      skill: skillFor, skills: known, lessons, ...(view ? { view } : {}),
       pos: bot.entity.position.toArray() as [number, number, number], facing: facingOf(bot.entity.yaw), health: bot.health, food: bot.food,
       inventory: inventory(bot), task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot), time: isNight(bot) ? 'night' : 'day',
       inConversation,

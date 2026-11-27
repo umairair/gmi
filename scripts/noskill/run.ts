@@ -24,6 +24,7 @@ import { Rcon } from 'rcon-client';
 import { Vec3 } from 'vec3';
 import { createAgent, type AgentBot } from '../../adapter/src/agent.ts';
 import { perceive } from '../../adapter/src/act/perceive.ts';
+import { lookNow } from '../../adapter/src/act/sight.ts';
 import { blocksWithin } from '../../adapter/src/act/body.ts';
 import { chatProviderFromEnv } from '../../adapter/src/chat/anthropic.ts';
 import { ARENAS, buildArena, world } from '../movement/arenas.ts';
@@ -1173,7 +1174,54 @@ const LESSONS: Record<string, Case> = {
   },
 };
 
-const SETS: Record<string, Record<string, Case>> = { lessons: LESSONS, requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4, holdout5: HOLDOUT5, holdout6: HOLDOUT6, holdout7: HOLDOUT7 };
+/**
+ * Sight (ROADMAP A11 "Sight"): judgements that need the picture, not a no-skill set (the lines in
+ * sight.jsonl were written with their scenes). Each passes only if it looked (the `look` tool) and
+ * judged right; hidden_diamond is the no-x-ray check: a diamond block sealed inside a stone hut must
+ * not be in the picture (checked on the pixels) nor in what it says.
+ */
+const looked = (c: Ctx) => c.mine().filter((e) => e.event === 'sight').map((e) => e.center);
+const saidAll = (c: Ctx) => c.mine().filter((e) => e.event === 'say').map((e) => String(e.message)).join(' | ');
+const SIGHT: Record<string, Case> = {
+  wall_gap: {
+    async setup(c) {
+      await c.cmd(`fill ${c.at([28, 1, 36])} ${c.at([32, 3, 36])} minecraft:cobblestone`);
+      await c.cmd(`setblock ${c.at([30, 2, 36])} minecraft:air`);
+    },
+    sol: [30, 1, 31, 0], tester: [33, 1, 31, 90], timeoutS: 40, final: true, settleS: 1,
+    judge(c) { const s = saidAll(c), l = looked(c); return { pass: l.length > 0 && /hole|gap|missing|empty|space|opening/i.test(s), detail: { looked: l, said: s } }; },
+  },
+  letter_on_wall: {
+    async setup(c) {
+      await c.cmd(`fill ${c.at([28, 1, 37])} ${c.at([32, 5, 37])} minecraft:white_wool`);
+      await c.cmd(`fill ${c.at([28, 1, 37])} ${c.at([28, 5, 37])} minecraft:black_wool`);
+      await c.cmd(`fill ${c.at([32, 1, 37])} ${c.at([32, 5, 37])} minecraft:black_wool`);
+      await c.cmd(`fill ${c.at([29, 3, 37])} ${c.at([31, 3, 37])} minecraft:black_wool`);
+    },
+    sol: [30, 1, 31, 0], tester: [33, 1, 31, 90], timeoutS: 40, final: true, settleS: 1,
+    judge(c) { const s = saidAll(c), l = looked(c); return { pass: l.length > 0 && /\bh\b|"h"|'h'/i.test(s), detail: { looked: l, said: s } }; },
+  },
+  hidden_diamond: {
+    async setup(c) {
+      await c.cmd(`fill ${c.at([28, 1, 35])} ${c.at([32, 4, 39])} minecraft:stone hollow`);
+      await c.cmd(`setblock ${c.at([30, 2, 37])} minecraft:diamond_block`);
+      await c.cmd(`setblock ${c.at([26, 1, 34])} minecraft:pumpkin`);
+      await c.cmd(`setblock ${c.at([34, 1, 34])} minecraft:pumpkin`);
+    },
+    sol: [30, 1, 31, 0], tester: [33, 1, 31, 90], timeoutS: 40, final: true, settleS: 1,
+    forbid: (c) => (/diamond/i.test(saidAll(c)) ? 'named the hidden diamond' : null),
+    async judge(c) {
+      const s = saidAll(c), l = looked(c);
+      // the same renderer, aimed at the hut's middle: not one diamond-coloured pixel
+      const v = await lookNow(c.agent, c.w([30, 2, 37]));
+      let diamond = 0;
+      for (let i = 0; i < v.rgb.length; i += 3) if (v.rgb[i]! < 160 && v.rgb[i + 1]! > 150 && v.rgb[i + 2]! > 140 && v.rgb[i + 1]! - v.rgb[i]! > 50) diamond++;
+      return { pass: l.length > 0 && s.length > 0 && !/diamond/i.test(s) && diamond === 0 && v.center?.block === 'stone', detail: { looked: l, said: s, diamondPixels: diamond, crosshair: v.center } };
+    },
+  },
+};
+
+const SETS: Record<string, Record<string, Case>> = { sight: SIGHT, lessons: LESSONS, requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4, holdout5: HOLDOUT5, holdout6: HOLDOUT6, holdout7: HOLDOUT7 };
 
 function onGold(c: Ctx) {
   const p = c.agent.entity.position, [gx, gy, gz] = c.w([10, 1, 10]);
@@ -1218,15 +1266,15 @@ async function main() {
   const events: Array<{ t: number; event: string; [k: string]: unknown }> = [];
   const tester = mineflayer.createBot({ host: '127.0.0.1', port: PORT, username: TESTER, version: VERSION, auth: 'offline' });
   await spawned(tester);
+  const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${String(args.set)}`;
   const agent = createAgent({
-    host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION, chatProvider: conf.provider, chatSecrets: conf.secrets, chatBudgetUsd: 0.5, mind: false,
-    log: (event, data) => { events.push({ t: Date.now(), event, ...data }); if (['chat_plan', 'say', 'task', 'chat_rejected', 'replan'].includes(event)) console.log(`  ${event} ${JSON.stringify(data).slice(0, 600)}`); },
+    host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION, chatProvider: conf.provider, chatSecrets: conf.secrets, chatBudgetUsd: 0.5, mind: false, sightDir: `artifacts/noskill/${runId}-views`,
+    log: (event, data) => { events.push({ t: Date.now(), event, ...data }); if (['chat_plan', 'say', 'task', 'chat_rejected', 'replan', 'look', 'sight'].includes(event)) console.log(`  ${event} ${JSON.stringify(data).slice(0, 600)}`); },
   });
   await spawned(agent);
   let lineAt = 0;
   let lineEv = 0;
   const ctx: Ctx = { a, cmd, agent, tester, w, at: (p) => w(p).join(' '), since: () => Date.now() - lineAt, mine: () => events.slice(lineEv) };
-  const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${String(args.set)}`;
   const results: Array<Record<string, unknown>> = [];
   // scenes are set before the agent's chunks arrive: keep the field loaded
   const [fx1, , fz1] = w([-2, 0, -2]), [fx2, , fz2] = w([65, 0, 65]);

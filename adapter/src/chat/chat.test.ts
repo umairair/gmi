@@ -293,3 +293,32 @@ test('store and take: a particular container by position, checked', () => {
   assert.equal(validateCall({ name: 'store', args: { item: 'bread', count: null, at: [40, 9999, 32] } }, ctx).ok, false);
   assert.equal(validateCall({ name: 'store', args: { item: 'bread', count: null, at: 'the left one' } }, ctx).ok, false);
 });
+
+test('sight: a look call renders the view and asks again with the picture; look is never a step', async () => {
+  const reqs: ModelRequest[] = [];
+  const looks: unknown[] = [];
+  const gw = new ChatGateway({ provider: new ScriptedProvider((req) => {
+    reqs.push(req);
+    const usage = { inputTokens: 100, outputTokens: 10 };
+    if (reqs.length === 1) return { text: '', calls: [{ name: 'look', args: { at: [3, 64, -2] } }], usage };
+    return { text: '', calls: [{ name: 'act', args: { say: 'there is a hole in the middle', steps: [] } }, { name: 'look', args: { at: null } }], usage };
+  }) });
+  const view = async (at: [number, number, number] | null) => { looks.push(at); return { png: 'iVBORw0KGgo=', note: 'Facing north; the + is on stone.' }; };
+  const plan = await gw.interpret('does my wall look right?', { ...ctx, view });
+  assert.deepEqual(looks, [[3, 64, -2]]);
+  assert.equal(reqs.length, 2);
+  assert.ok(reqs[0]!.tools.some((t) => t.name === 'look'));
+  assert.match(reqs[0]!.system, /call look first/);
+  const last = reqs[1]!.messages.at(-1)!;
+  assert.deepEqual(last.images, ['iVBORw0KGgo=']);
+  assert.match(last.content, /does my wall look right\?\n\[you looked\] Facing north/);
+  assert.equal(plan.reply, 'there is a hole in the middle');
+  assert.deepEqual(plan.actions, []);
+  assert.equal(plan.rejected.length, 0);
+  // without a view there is no look tool and no sight line
+  const plain: ModelRequest[] = [];
+  const gw2 = new ChatGateway({ provider: new ScriptedProvider((req) => { plain.push(req); return { text: 'hm', calls: [], usage: { inputTokens: 1, outputTokens: 1 } }; }) });
+  await gw2.interpret('does my wall look right?', ctx);
+  assert.ok(!plain[0]!.tools.some((t) => t.name === 'look'));
+  assert.doesNotMatch(plain[0]!.system, /call look/);
+});

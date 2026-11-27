@@ -48,6 +48,8 @@ export interface ToolContext {
   item?: (raw: string) => string | null;
   /** a learned skill's program for now (moved to `at`), or why not; absent: none learned (learn/library.ts) */
   skill?: (name: string, at: [number, number, number] | null) => { name: string; program: unknown } | string;
+  /** sight (act/sight.ts): a picture of what it sees now, or turned towards `at`, as base64 PNG with a line about it; absent: no `look` tool */
+  view?: (at: [number, number, number] | null) => Promise<{ png: string; note: string } | null>;
 }
 
 export const GAME_VERSION = '1.21.11';
