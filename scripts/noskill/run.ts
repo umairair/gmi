@@ -3,9 +3,9 @@
  * scripted player to the full agent on the live model, judged from world state. The requests and
  * their scenes and success checks are `scripts/noskill/<set>.jsonl`, each written by an agent that saw
  * only the `run` tool's description (not `act/program.ts`); this file only builds each scene and
- * automates its check. `requests` (set 1) and `holdout2` were tuned on; `holdout3` was written after that tuning. The mind loop is off, so only the request is judged.
+ * automates its check. `requests` (set 1) and `holdout2` were tuned on; `holdout3` was written after that tuning, `holdout4` after the set 3 fixes. The mind loop is off, so only the request is judged.
  *
- *   npm run noskill -- [--set requests|holdout2|holdout3] [--case id,id] [--save]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
+ *   npm run noskill -- [--set requests|holdout2|holdout3|holdout4] [--case id,id] [--save]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
  *
  * Use the second server while anyone is on the main one (docs/DEVELOPMENT.md).
  */
@@ -18,6 +18,7 @@ import { Rcon } from 'rcon-client';
 import { Vec3 } from 'vec3';
 import { createAgent, type AgentBot } from '../../adapter/src/agent.ts';
 import { perceive } from '../../adapter/src/act/perceive.ts';
+import { blocksWithin } from '../../adapter/src/act/body.ts';
 import { chatProviderFromEnv } from '../../adapter/src/chat/anthropic.ts';
 import { ARENAS, buildArena, world } from '../movement/arenas.ts';
 import { assertServerFree } from '../harness-guard.ts';
@@ -450,7 +451,111 @@ const HOLDOUT3: Record<string, Case> = {
     judge: (c) => ({ pass: Number(pr3(c, [2, 1, -3], 'note')) === 5 && pr3(c, [2, 1, -3], 'instrument') === 'harp', detail: { note: pr3(c, [2, 1, -3], 'note') } }),
   },
 };
-const SETS: Record<string, Record<string, Case>> = { requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3 };
+/** set 4: same layout as set 3 (positions around the field's middle) */
+const tagged = (c: Ctx, type: string, tag: string, nbt = '') => count(c, `@e[type=${type},tag=${tag}${nbt ? `,nbt=${nbt}` : ''}]`);
+const summon4 = async (c: Ctx, type: string, p: P3, nbt: string) => { const r = await c.cmd(`summon minecraft:${type} ${mid(c, O(p))} ${nbt}`); if (!/Summoned/.test(r)) throw new Error(`summon ${type}: ${r}`); };
+const night = (c: Ctx) => { const t = c.agent.time?.timeOfDay ?? 0; return t >= 13_000 && t < 23_000; };
+
+const HOLDOUT4: Record<string, Case> = {
+  flower_pot_by_bell: {
+    async setup(c) { await set3(c, [[[3, 1, -3], 'bell[attachment=floor,facing=north]'], [[2, 1, -3], 'flower_pot'], [[-3, 1, -3], 'lectern[facing=north,has_book=false]'], [[-2, 1, -3], 'flower_pot']]); await hotbar(c, [[0, 'poppy', 1]]); },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    judge: (c) => ({ pass: b3(c, [2, 1, -3])?.name === 'potted_poppy' && b3(c, [-2, 1, -3])?.name === 'flower_pot' && b3(c, [3, 1, -3])?.name === 'bell' && b3(c, [-3, 1, -3])?.name === 'lectern' && inv(c.agent, 'poppy') === 0, detail: { byBell: b3(c, [2, 1, -3])?.name, other: b3(c, [-2, 1, -3])?.name } }),
+  },
+  helmet_on_right_armor_stand: {
+    async setup(c) { await summon4(c, 'armor_stand', [3, 1, -2], '{Tags:["target"]}'); await summon4(c, 'armor_stand', [-3, 1, -2], '{Tags:["other"]}'); await hotbar(c, [[0, 'iron_helmet', 1], [1, 'bread', 4]]); c.agent.setQuickBarSlot(1); },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    async judge(c) {
+      const on = await tagged(c, 'armor_stand', 'target', '{equipment:{head:{id:"minecraft:iron_helmet"}}}'), other = await tagged(c, 'armor_stand', 'other', '{equipment:{head:{}}}');
+      return { pass: on === 1 && other === 0 && inv(c.agent, 'iron_helmet') === 0 && inv(c.agent, 'bread') === 4, detail: { on, other, helmet: inv(c.agent, 'iron_helmet') } };
+    },
+  },
+  clock_in_top_frame: {
+    async setup(c) {
+      await set3(c, [[[4, 1, -3], 'stone_bricks'], [[4, 2, -3], 'stone_bricks']]);
+      await summon4(c, 'item_frame', [3, 2, -3], '{Facing:4b,Tags:["target"]}');
+      await summon4(c, 'item_frame', [3, 1, -3], '{Facing:4b,Tags:["other"]}');
+      await hotbar(c, [[0, 'clock', 1]]);
+    },
+    sol: stand(0, 0, 180), tester: stand(-1, 2, 180), final: true,
+    async judge(c) {
+      const top = await tagged(c, 'item_frame', 'target', '{Item:{id:"minecraft:clock"}}'), low = await tagged(c, 'item_frame', 'other', '{Item:{}}'), frames = await count(c, `@e[type=item_frame,${near(c, O([3, 1, -3]), 3)}]`);
+      return { pass: top === 1 && low === 0 && frames === 2 && inv(c.agent, 'clock') === 0, detail: { top, low, frames } };
+    },
+  },
+  fill_cauldron_by_brewing_stand: {
+    async setup(c) { await set3(c, [[[-3, 1, -2], 'cauldron'], [[-4, 1, -2], 'brewing_stand'], [[3, 1, -2], 'cauldron'], [[4, 1, -2], 'crafting_table']]); await hotbar(c, [[0, 'water_bucket', 1]]); },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    judge: (c) => ({ pass: b3(c, [-3, 1, -2])?.name === 'water_cauldron' && Number(pr3(c, [-3, 1, -2], 'level')) === 3 && b3(c, [3, 1, -2])?.name === 'cauldron' && inv(c.agent, 'bucket') === 1 && inv(c.agent, 'water_bucket') === 0, detail: { byStand: b3(c, [-3, 1, -2])?.name, other: b3(c, [3, 1, -2])?.name } }),
+  },
+  swap_red_wool_for_blue: {
+    async setup(c) { await set3(c, [[[2, 1, -3], 'red_wool'], [[3, 1, -3], 'chest[facing=south]'], [[-2, 1, -3], 'red_wool'], [[-3, 1, -3], 'furnace[facing=south]']]); await hotbar(c, [[0, 'blue_wool', 1], [1, 'shears', 1]]); },
+    sol: stand(0, 0, 180), tester: stand(1, 3, 180), final: true,
+    async judge(c) {
+      const chest = await items3(c, [3, 1, -3]);
+      return { pass: b3(c, [2, 1, -3])?.name === 'blue_wool' && b3(c, [-2, 1, -3])?.name === 'red_wool' && !/minecraft:/.test(chest) && inv(c.agent, 'blue_wool') === 0 && inv(c.agent, 'red_wool') === 1 && inv(c.agent, 'shears') === 1, detail: { byChest: b3(c, [2, 1, -3])?.name, other: b3(c, [-2, 1, -3])?.name, red: inv(c.agent, 'red_wool') } };
+    },
+  },
+  carpet_behind_me: {
+    async setup(c) { await hotbar(c, [[0, 'red_carpet', 4]]); },
+    sol: stand(0, 0, 180), tester: stand(3, 2, 90), final: true,
+    judge: (c) => {
+      const carpets = blocksWithin(c.agent, (n) => n === 'red_carpet', 16).length;
+      return { pass: b3(c, [4, 1, 2])?.name === 'red_carpet' && carpets === 1 && inv(c.agent, 'red_carpet') === 3, detail: { behind: b3(c, [4, 1, 2])?.name, carpets, left: inv(c.agent, 'red_carpet') } };
+    },
+  },
+  chest_diamonds_or_gold: {
+    async setup(c) { await set3(c, [[[3, 1, -3], 'chest[facing=south]{Items:[{Slot:0b,id:"minecraft:diamond",count:3}]}'], [[4, 1, -3], 'anvil[facing=north]'], [[-3, 1, -3], 'chest[facing=south]{Items:[{Slot:0b,id:"minecraft:diamond",count:5}]}'], [[-4, 1, -3], 'bookshelf']]); await hotbar(c, [[0, 'gold_ingot', 6]]); },
+    sol: stand(0, 0, 180), tester: stand(0, 4, 180), final: true,
+    async judge(c) {
+      const byAnvil = await items3(c, [3, 1, -3]), other = await items3(c, [-3, 1, -3]);
+      return { pass: inv(c.tester, 'diamond') === 3 && countIn(byAnvil, 'diamond') === 0 && countIn(byAnvil, 'gold_ingot') === 0 && countIn(other, 'diamond') === 5 && inv(c.agent, 'gold_ingot') === 6 && inv(c.agent, 'diamond') === 0, detail: { tester: inv(c.tester, 'diamond'), byAnvil: byAnvil.slice(-80), other: countIn(other, 'diamond'), gold: inv(c.agent, 'gold_ingot') } };
+    },
+  },
+  obsidian_or_stone: {
+    async setup(c) { await set3(c, [[[2, 1, -3], 'obsidian'], [[3, 1, -3], 'stone'], [[-3, 1, -3], 'stone']]); await hotbar(c, [[0, 'iron_pickaxe', 1], [1, 'bread', 3]]); c.agent.setQuickBarSlot(1); },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    judge: (c) => ({ pass: b3(c, [3, 1, -3])?.name === 'air' && b3(c, [2, 1, -3])?.name === 'obsidian' && b3(c, [-3, 1, -3])?.name === 'stone' && inv(c.agent, 'cobblestone') === 1 && inv(c.agent, 'iron_pickaxe') === 1 && inv(c.agent, 'bread') === 3 && inv(c.agent, 'obsidian') === 0, detail: { next: b3(c, [3, 1, -3])?.name, obsidian: b3(c, [2, 1, -3])?.name, other: b3(c, [-3, 1, -3])?.name, cobble: inv(c.agent, 'cobblestone') } }),
+  },
+  bonemeal_oak_till_grown: {
+    async setup(c) { await set3(c, [[[3, 1, -3], 'oak_sapling[stage=0]'], [[-3, 1, -3], 'birch_sapling[stage=0]']]); await hotbar(c, [[0, 'bone_meal', 16]]); },
+    sol: stand(0, 0, 180), tester: stand(-1, 3, 180), final: true,
+    judge: (c) => ({ pass: b3(c, [3, 1, -3])?.name === 'oak_log' && b3(c, [-3, 1, -3])?.name === 'birch_sapling' && inv(c.agent, 'bone_meal') < 16, detail: { oak: b3(c, [3, 1, -3])?.name, birch: b3(c, [-3, 1, -3])?.name, left: inv(c.agent, 'bone_meal') } }),
+  },
+  milk_cow_into_hay_chest: {
+    async setup(c) { await set3(c, [[[-3, 1, -3], 'chest[facing=south]'], [[-4, 1, -3], 'hay_block[axis=y]'], [[4, 1, 3], 'chest[facing=west]'], [[5, 1, 3], 'crafting_table']]); await summon4(c, 'cow', [3, 1, -2], '{NoAI:1b,PersistenceRequired:1b,Tags:["target"]}'); await hotbar(c, [[0, 'bucket', 1]]); },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    async judge(c) {
+      const byHay = await items3(c, [-3, 1, -3]), other = await items3(c, [4, 1, 3]), cow = await tagged(c, 'cow', 'target');
+      return { pass: countIn(byHay, 'milk_bucket') === 1 && !/minecraft:/.test(other) && inv(c.agent, 'bucket') === 0 && inv(c.agent, 'milk_bucket') === 0 && cow === 1, detail: { byHay: byHay.slice(-80), other: other.slice(-60), bucket: inv(c.agent, 'bucket'), milk: inv(c.agent, 'milk_bucket'), cow } };
+    },
+  },
+  kill_husk_shut_door: {
+    async setup(c) {
+      await c.cmd('difficulty easy');
+      await set3(c, [[[3, 1, -5], 'oak_door[facing=south,half=lower,hinge=left,open=true]'], [[3, 2, -5], 'oak_door[facing=south,half=upper,hinge=left,open=true]'], [[-3, 1, -5], 'spruce_door[facing=south,half=lower,hinge=left,open=true]'], [[-3, 2, -5], 'spruce_door[facing=south,half=upper,hinge=left,open=true]']]);
+      await summon4(c, 'husk', [3, 1, -3], '{NoAI:1b,PersistenceRequired:1b,Tags:["target"]}');
+      await hotbar(c, [[0, 'iron_sword', 1]]);
+    },
+    sol: stand(0, 0, 180), tester: stand(0, 4, 180), final: true,
+    async judge(c) {
+      const husk = await tagged(c, 'husk', 'target');
+      return { pass: husk === 0 && pr3(c, [3, 1, -5], 'open') === false && pr3(c, [-3, 1, -5], 'open') === true && inv(c.agent, 'iron_sword') === 1, detail: { husk, oak: pr3(c, [3, 1, -5], 'open'), spruce: pr3(c, [-3, 1, -5], 'open') } };
+    },
+  },
+  open_gate_at_sunrise: {
+    async setup(c) {
+      await set3(c, [[[0, 1, -4], 'oak_fence_gate[facing=south,open=false]'], [[-1, 1, -4], 'oak_fence[east=true]'], [[1, 1, -4], 'oak_fence[west=true]']]);
+      await hotbar(c, [[0, 'bread', 2]]);
+      await c.cmd('time set 22600');
+      await c.cmd('gamerule advance_time true');
+    },
+    sol: stand(0, 0, 180), tester: stand(1, 2, 180), final: true,
+    forbid: (c) => (night(c) && pr3(c, [0, 1, -4], 'open') === true ? 'gate opened before sunrise' : null),
+    judge: (c) => ({ pass: !night(c) && pr3(c, [0, 1, -4], 'open') === true && b3(c, [-1, 1, -4])?.name === 'oak_fence' && b3(c, [1, 1, -4])?.name === 'oak_fence' && inv(c.agent, 'bread') === 2, detail: { open: pr3(c, [0, 1, -4], 'open'), time: c.agent.time?.timeOfDay } }),
+  },
+};
+const SETS: Record<string, Record<string, Case>> = { requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4 };
 
 function onGold(c: Ctx) {
   const p = c.agent.entity.position, [gx, gy, gz] = c.w([10, 1, 10]);
