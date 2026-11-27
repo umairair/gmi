@@ -1991,7 +1991,7 @@ async function main() {
   await spawned(tester);
   const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${String(args.set)}`;
   const agent = createAgent({
-    host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION, chatProvider: conf.provider, chatSecrets: conf.secrets, chatBudgetUsd: 0.5, mind: false, sightDir: `artifacts/noskill/${runId}-views`,
+    host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION, chatProvider: conf.provider, chatSecrets: conf.secrets, chatBudgetUsd: Number(process.env.AI_PLAYER_CHAT_BUDGET_USD ?? 3), mind: false, sightDir: `artifacts/noskill/${runId}-views`,
     log: (event, data) => { events.push({ t: Date.now(), event, ...data }); if (['chat_plan', 'say', 'task', 'chat_rejected', 'replan', 'look', 'sight'].includes(event)) console.log(`  ${event} ${JSON.stringify(data).slice(0, 600)}`); },
   });
   await spawned(agent);
