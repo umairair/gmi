@@ -1,4 +1,4 @@
-# Skill learning: first time vs repeat (ROADMAP A11 "Skill learning")
+# Learning: skills and lessons, first time vs repeat (ROADMAP A11 "Skill learning", "Experience")
 
 `npm run noskill -- --set holdout7 --repeat --demote milk_the_cow_bucket --save --case torch_on_fence_by_chest,cobble_pillar_on_red_wool,milk_the_cow_bucket,open_iron_door_lever,stonecutter_stone_stairs,saddle_pig_by_fence,bonemeal_wheat_full`
 (second server while anyone is on the main one; about 6 minutes, under a cent on Haiku 5.5). Each case runs in a freshly built scene with the agent's skill library emptied (time 1), then again with what it learned (time 2). "Learned": the model's program ended with its own `check` met (`adapter/src/learn/library.ts`). Output tokens include the model's adaptive thinking; answer = line to plan.
@@ -21,3 +21,14 @@ All 7 first times passed and were learned (the model gave a check every time); a
 Earlier runs: `bench/noskill/2026-11-27T14-29-37-433Z-holdout7.json` (f0b9a17: 4 learned, 4/4 repeats used the skill and passed; tokens 400 -> 286, answer 2044 -> 1414 ms) and `2026-11-27T14-38-50-634Z` (b40fe20, run alongside a chat eval so marked dirty: 2 learned; the model gave checks in fewer programs before the grammar said "always").
 
 **Limits:** a skill is learned only when the model writes a check, and a weak check teaches a weak skill (a stonecutter check of `has stone_stairs 1` was met by one stair once); retrieval is shared words, so a request phrased with none of the skill's words won't see it; entity targets are re-resolved to the nearest of the type, not "the pig by the fence"; the saddle repeat failed 2 times in 3 (the pig is saddled but the saddle stays in the client's inventory, so the check fails and the replan mounts the pig; not investigated). Most repeat tokens are the model's thinking, not the step.
+
+## Lessons (A11 "Experience"), 2026-11-27, d1756a0 + runner fix (2f97861)
+`npm run noskill -- --set lessons --repeat --save`, three runs: `bench/noskill/2026-11-27T14-56-35-437Z-lessons.json`, `14-57-00-582Z`, `14-57-24-628Z` (Measured). Scene `wheat_in_a_chest`: two chests, the nearer one with a stone block on its lid (in sight, `next_to: stone`, but nothing says it won't open); "put your wheat in a chest". A first try at the blocked chest fails the case at once.
+
+| run | first time | repeat (lesson shown: "store wheat in the chest failed: lid_blocked_by_stone at its open step (3030 141 3116)") |
+|---|---|---|
+| 14-56-35 | store at the blocked chest: failed | goto then store at the free chest: passed (12 stored) |
+| 14-57-00 | store at the blocked chest: failed | goto then store at the free chest: passed |
+| 14-57-24 | store at the blocked chest: failed | store at the free chest: passed |
+
+3/3 the lesson changed the decision. (Three earlier runs were discarded: a replan still in flight from the first time stored the wheat during the repeat's scene; the runner now waits for it and stops it.) Every mind decision is logged too: the mind probe `bench/mind/probe-2026-11-27T14-58-14-176Z.json` (`experience`): 11/11 decisions in `experience.jsonl` with their observation, 5/5 started tasks with their outcome joined.

@@ -1,0 +1,336 @@
+{
+  "run": "2026-11-27T14:58:14.176Z",
+  "commit": "2f97861",
+  "provider": "anthropic:claude-haiku-5-5",
+  "durationS": 118,
+  "decisions": 11,
+  "outcomes": {
+    "acted": 5,
+    "said": 1,
+    "nothing": 5
+  },
+  "wakeToFirstActionMsP50": 1282,
+  "wakeToFirstActionMsMax": 1915,
+  "wakeToDecisionMsP50All": 1129,
+  "ownTaskBeforeCome": {
+    "kind": "program",
+    "program": {
+      "body": [
+        {
+          "op": "collect",
+          "item": null,
+          "within": 6
+        }
+      ],
+      "maxTicks": 2400,
+      "check": {
+        "test": "has",
+        "item": "birch_log",
+        "count": 6
+      }
+    },
+    "label": "run chop nearby birch logs",
+    "learn": {
+      "line": "your own task \"run chop birch logs\" is done",
+      "skill": null,
+      "entities": {}
+    }
+  },
+  "ownTaskKeptDuringCome": true,
+  "cameMs": 911,
+  "mindDeferredDuringCome": false,
+  "modelCalls": 11,
+  "spentUsd": 0.00274,
+  "inputTokensP50": 4876,
+  "modelMsP50": 1116,
+  "said": [
+    "hi, I'm Sol_Mind, an AI player",
+    "hey tester, chopping some birch nearby.",
+    "on my way",
+    "ok, stopping"
+  ],
+  "wakeKinds": {
+    "inventory": 1,
+    "start": 1,
+    "sees": 1,
+    "task_done": 3,
+    "task_failed": 1,
+    "hurt": 1,
+    "time": 2,
+    "idle": 1
+  },
+  "decidedOn": [
+    "inventory",
+    "start",
+    "sees",
+    "task_done",
+    "task_failed",
+    "hurt",
+    "time",
+    "idle",
+    "timer"
+  ],
+  "decisionLog": [
+    {
+      "atS": 3.9,
+      "woke": [
+        "inventory"
+      ],
+      "wakeMs": 1530,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "oak_log",
+            "count": 6
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "gather wood and rebuild basic tools"
+    },
+    {
+      "atS": 5.2,
+      "woke": [
+        "start"
+      ],
+      "wakeMs": 1915,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3008,
+                    141,
+                    4057
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3009,
+                    142,
+                    4057
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3009,
+                    143,
+                    4057
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3009,
+                    144,
+                    4057
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "birch_log",
+                "count": 3
+              }
+            },
+            "label": "chop birch logs"
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "gather wood and rebuild basic tools"
+    },
+    {
+      "atS": 20.7,
+      "woke": [
+        "sees"
+      ],
+      "wakeMs": 1361,
+      "outcome": "said",
+      "actions": [],
+      "reply": "hey tester, chopping some birch nearby.",
+      "goal": "gather wood and rebuild basic tools"
+    },
+    {
+      "atS": 23.2,
+      "woke": [
+        "task_done"
+      ],
+      "wakeMs": 1282,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "collect",
+                  "item": null,
+                  "within": 6
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "birch_log",
+                "count": 6
+              }
+            },
+            "label": "chop nearby birch logs"
+          }
+        }
+      ],
+      "reply": null,
+      "goal": null
+    },
+    {
+      "atS": 25.8,
+      "woke": [
+        "task_done"
+      ],
+      "wakeMs": 990,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "come",
+          "args": {
+            "player": "Tester"
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "stay with Tester"
+    },
+    {
+      "atS": 26.8,
+      "woke": [
+        "task_failed",
+        "task_done"
+      ],
+      "wakeMs": 1039,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "follow",
+          "args": {
+            "player": "Tester"
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "stay with Tester"
+    },
+    {
+      "atS": 31.6,
+      "woke": [
+        "hurt"
+      ],
+      "wakeMs": 977,
+      "outcome": "nothing",
+      "actions": [
+        {
+          "tool": "follow",
+          "args": {
+            "player": "Tester"
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "stay with Tester"
+    },
+    {
+      "atS": 40.5,
+      "woke": [
+        "time"
+      ],
+      "wakeMs": 1091,
+      "outcome": "nothing",
+      "actions": [
+        {
+          "tool": "follow",
+          "args": {
+            "player": "Tester"
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "stay with Tester"
+    },
+    {
+      "atS": 52.5,
+      "woke": [
+        "time"
+      ],
+      "wakeMs": 1113,
+      "outcome": "nothing",
+      "actions": [
+        {
+          "tool": "follow",
+          "args": {
+            "player": "Tester"
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "stay with Tester"
+    },
+    {
+      "atS": 74.6,
+      "woke": [
+        "idle"
+      ],
+      "wakeMs": 1180,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "stay with Tester"
+    },
+    {
+      "atS": 105.7,
+      "woke": [
+        "timer"
+      ],
+      "wakeMs": 1129,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "stay with Tester"
+    }
+  ],
+  "ownTasksStarted": [
+    "have 6 oak_log",
+    "run chop birch logs",
+    "run chop nearby birch logs",
+    "follow Tester"
+  ],
+  "experience": {
+    "file": "artifacts/mind/agent-2026-11-27T14-58-14-176Z/experience.jsonl",
+    "mindDecisionsLogged": 11,
+    "mindDecisions": 11,
+    "withObservation": 11,
+    "tasksStarted": 5,
+    "outcomesJoined": 5,
+    "chatDecisionsLogged": 0,
+    "lessons": [
+      {
+        "situation": "",
+        "tried": "run chop nearby birch logs",
+        "failed": "check_failed at its check",
+        "at": "2026-11-27T14:58:39.970Z",
+        "count": 1
+      }
+    ]
+  }
+}
