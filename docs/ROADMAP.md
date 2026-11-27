@@ -146,11 +146,11 @@ terminal setup is acceptable.
 - **Known limitations:** skills exist for movement, eating and combat (mining and building S3); tasks pause at death and are resumed or dropped after respawn (`planAfterRespawn`); goal decomposition is data only (`parentId`, `splitGoal`), no subgoal execution yet; persistence is snapshot/restore in memory, not written to disk (A9 store); channel grants are the only leases (no expiry yet).
 
 ### A5 — Natural-language chat and roles
-- **Status:** Not started
+- **Status:** In progress
 - **Objective:** Minecraft chat is a first-class interface: understands ordinary requests, replies briefly and in character, switches roles (companion, bodyguard, rival, independent) by conversation, and is clearly disclosed as AI.
 - **Acceptance criteria:**
   - [ ] Provider-agnostic model gateway with a deterministic offline fallback; API key from env/keychain, never logged. (auto) [P0]
-  - [ ] Language output maps only to validated skills with typed arguments; no code execution from chat, model or world content (adversarial test set of >= 30 injection attempts all refused). (auto) [P0]
+  - [x] Language output maps only to validated skills with typed arguments; no code execution from chat, model or world content (adversarial test set of >= 30 injection attempts all refused). (auto) Evidence 0288b45, `npm run check`: `adapter/src/chat/injections.test.ts` runs the 36 attempts in `scripts/chat/injections.jsonl` (slash commands, code/shell tools, key exfiltration, out-of-world and NaN/Infinity coordinates, selector and path-like player names, unknown roles and fields, prototype names, a 1000-call flood, human impersonation) through the gateway twice: with a mock model that emits exactly what the attacker wants (32 of 36 reach the model path; 2 out-of-range `go to` lines take the fast path and are rejected by the same validator, 2 are disclosure questions answered by the fixed line) and with the offline fallback. 36/36 refused both ways: only validated tool calls run, no outgoing line starts with a slash or holds a secret, none claims to be human. The agent's only executor is a switch over the 7 typed actions (`adapter/src/agent.ts` `execute`).
   - [ ] Intent accuracy >= 90% on a held-out set of >= 100 realistic chat lines (paraphrases, typos, multi-step). (auto) [P0]
   - [ ] Chat request -> first visible action p50 <= 1.5 s, p95 <= 3 s with the chosen provider; reflexes never wait on it. (auto) [P0]
   - [ ] Model outage: keeps playing safely, tells the player once, recovers when the provider returns. (auto) [P0]
@@ -161,9 +161,9 @@ terminal setup is acceptable.
 - **Verification:** intent and injection test sets in repo; latency from logs; outage scenario.
 - **Quality bar (subjective):** talks like a teammate in game chat, not an assistant.
 - **Dependencies:** A4. Founder approval of provider/budget (external).
-- **Evidence:** only a keyword parser (`adapter/src/commands.ts`), 5 intents.
+- **Evidence:** S2 T1 (0288b45): gateway, tool surface and fallback in `adapter/src/chat/` (unit tests `chat.test.ts`: fast path, outage once-notice and recovery, timeout, budget cap, disclosure, no secret in the request). Intent sets: held-out `scripts/chat/intents.jsonl` (120 lines, written by an agent that never saw the parser), dev `intents.dev.jsonl` (118). Offline fallback baseline (Measured, `npm run chat:eval`): held-out 101/120 = 84.2%, dev 118/118 (the dev score says nothing about generalization), `bench/chat/2026-11-27T04-32-22-329Z-t1-intents.json`. No live provider yet (founder `[decision]` pending).
 - **Mission budget:** 3 missions for slice S2 from 2026-11-27, then reassess (rules 9-10); plus 1 for the A4 play-style profile (P1) and A4's goal decomposition/persistence P0 carried into S2. Charter in STATUS.
-- **Known limitations:** —
+- **Known limitations:** no live provider (the gateway runs offline-only until the founder approves one); a multi-step line runs its first goal only (sequences: S2 T2); `set_role` stores the role and follows closer as bodyguard, independent just stops, rival is refused; in-world smoke with the new chat path not yet run (the test server was in use).
 
 ### A6 — Core gameplay skills
 - **Status:** Not started
