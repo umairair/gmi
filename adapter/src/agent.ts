@@ -1,7 +1,8 @@
 /**
- * The agent: joins, answers chat, comes to / follows the speaker, goes to coordinates.
- * One action owner: all movement goes through the locomotion controller, which owns the movement
- * keys and camera; a new intent replaces the old one, so stale goals cannot fight new ones.
+ * The agent: joins, answers chat, comes to / follows the speaker, goes to coordinates, eats.
+ * Chat requests become goals in the task arbiter (`tasks/`), which grants controls per tick by
+ * priority (reflexes such as eating interrupt a follow, then it resumes). All movement still goes
+ * through the locomotion controller, the only writer of movement keys and camera.
  *
  * LOCO=baseline selects the stock mineflayer-pathfinder executor for side-by-side comparison.
  */
@@ -10,6 +11,9 @@ import { Vec3 } from 'vec3';
 import { parseIntent, type Intent } from './commands.ts';
 import { Locomotion } from './locomotion/controller.ts';
 import { BaselineLocomotion } from './locomotion/baseline.ts';
+import { TaskRuntime } from './tasks/runtime.ts';
+import type { TaskEvent } from './tasks/arbiter.ts';
+import { describeGoal } from './tasks/goals.ts';
 
 export interface AgentOptions {
   host: string;
@@ -21,7 +25,7 @@ export interface AgentOptions {
 }
 
 export type Mover = Locomotion | BaselineLocomotion;
-export type AgentBot = Bot & { locomotion: Mover };
+export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime };
 
 const FAIL_LINES: Record<string, string> = {
   no_path: "I can't find a way there",
@@ -47,9 +51,13 @@ export function createAgent(opts: AgentOptions): AgentBot {
   bot.once('spawn', () => {
     bot.locomotion = kind === 'baseline' ? new BaselineLocomotion(bot) : new Locomotion(bot);
     bot.locomotion.on('arrived', () => log('arrived', { pos: bot.entity.position.toArray().map(Math.round) }));
-    bot.locomotion.on('failed', (reason: string) => {
-      log('move_failed', { reason });
-      say(FAIL_LINES[reason] ?? `I can't make it (${reason})`);
+    bot.tasks = new TaskRuntime(bot, bot.locomotion);
+    bot.tasks.arbiter.on('task', (e: TaskEvent) => {
+      log('task', { type: e.type, id: e.task.id, goal: describeGoal(e.task.goal), reason: e.task.reason, by: e.by });
+      if (e.type === 'failed' && e.task.source === 'player') {
+        const reason = e.task.reason ?? 'unknown';
+        say(FAIL_LINES[reason] ?? `I can't make it (${reason})`);
+      }
     });
     log('spawn', { pos: bot.entity.position.toArray().map(Math.round), locomotion: kind });
   });
@@ -60,7 +68,9 @@ export function createAgent(opts: AgentOptions): AgentBot {
   function handle(username: string, intent: Intent) {
     const speaker = bot.players[username]?.entity;
     const loco = bot.locomotion;
-    if (!loco) return;
+    const tasks = bot.tasks;
+    if (!loco || !tasks) return;
+    const directive = { slot: 'directive', requester: username };
     switch (intent.kind) {
       case 'greet': {
         // answer a greeting once; greeted again soon after, just look at them (no echo)
@@ -71,7 +81,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
         return;
       }
       case 'stop':
-        loco.stop();
+        tasks.nextGeneration();
+        tasks.stop();
         if (speaker) loco.attend(speaker);
         say('ok, stopping');
         return;
@@ -82,24 +93,24 @@ export function createAgent(opts: AgentOptions): AgentBot {
           say(`I can't see you from here, ${username}. Send me coords?`);
           return;
         }
+        tasks.nextGeneration();
         if (intent.kind === 'come') {
-          loco.approach(speaker, { distance: 2.6 });
+          tasks.arbiter.submit({ kind: 'near_player', player: username, distance: 3.6 }, directive);
           say('on my way');
         } else {
-          loco.follow(speaker, { distance: 3 });
+          tasks.arbiter.submit({ kind: 'follow', player: username, distance: 3 }, directive);
           say('right behind you');
         }
         log('goal', { kind: intent.kind, target: username });
         return;
-      case 'goto':
-        if (intent.y === null) {
-          loco.goTo(new Vec3(intent.x + 0.5, bot.entity.position.y, intent.z + 0.5), { range: 1.2, xz: true });
-        } else {
-          loco.goTo(new Vec3(intent.x + 0.5, intent.y, intent.z + 0.5), { range: 1 });
-        }
+      case 'goto': {
+        tasks.nextGeneration();
+        const pos: [number, number, number] = [intent.x + 0.5, intent.y ?? bot.entity.position.y, intent.z + 0.5];
+        tasks.arbiter.submit({ kind: 'at', pos, range: intent.y === null ? 1.6 : 1.4, xz: intent.y === null }, directive);
         say(`heading to ${intent.x}${intent.y === null ? '' : ' ' + intent.y} ${intent.z}`);
         log('goal', { ...intent });
         return;
+      }
     }
   }
 
