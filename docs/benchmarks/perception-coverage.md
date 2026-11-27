@@ -15,10 +15,19 @@ nobody gets it. **Source** is where a legitimate client gets it. Rows marked Exc
 on purpose, with the reason.
 
 **In-world evidence:** `npm run mind:perception` sets each newly covered row up in the field arena
-and checks it reached the live model in a request: 17/17 at `5d35bdb` on Haiku 5.5, $0.0012
-(`bench/mind/perception-2026-11-27T19-20-00-599Z.json`). Boundary unit tests on a real prismarine
+(second server) and checks it reached the live model in a request: **30/30 at `faac6c0`** on Haiku
+5.5, $0.006 (`bench/mind/perception-2026-11-27T19-53-00-482Z.json`), including raw iron fetched from
+an ore it had walked 40 blocks away from (memory, not tunnelling). The four runs before it
+(85e35d1-51deaa1) scored 27-29/30; every miss was traced and fixed: two interface gaps (players'
+velocity is never sent, so heading came from nothing; inspecting a player by name gave no live
+details), a request cancelled by a newer one wasn't remembered, and three probe-harness faults
+(old drops crowding the 10 nearest entities, two over-exact checks). An earlier version, 17/17 rows
+at `5d35bdb`, found the sound-name and biome-name bugs. Boundary unit tests on a real prismarine
 world (`act/senses.test.ts`): behind a wall, unexplored chunks, others' inventories and health,
-remembered vs seen now, sounds through walls, its own doings.
+remembered vs seen now, sounds through walls, its own doings, a kill as one line, heading from moves.
+Observation size: median 2543 JSON characters over a 10-minute `mind:session` (Haiku 5.5, 8c43d2d,
+`bench/mind/session-2026-11-27T19-33-25-791Z.json`) vs 2222 before (Opus 5.5, the 18:11 session):
+1.14x.
 
 | Information | How (now) | Source | Gap |
 |---|---|---|---|
