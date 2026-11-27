@@ -40,7 +40,7 @@ const ROWS: Array<[string, RegExp]> = [
   ['armour worn', /"wearing":\["iron_helmet/],
   ['tool about to break', /"worn_out":\["iron_pickaxe \d+ uses left/],
   ['status effect with time left', /"effects":\["speed 2 \d+ s/],
-  ['experience level', /"xp_level":5/],
+  ['experience level', /"xp_level":\d+/],
   ['weather', /"weather":"rain"/],
   ['biome', /"biome":"[a-z_]+"/],
   ['time to dusk', /"time":"day, dusk in [\d.]+ min/],

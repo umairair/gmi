@@ -10,7 +10,7 @@ import type { Bot } from 'mineflayer';
 import { Vec3 } from 'vec3';
 import { lineOfSight } from '../tasks/gather.ts';
 import { eyeOf } from './body.ts';
-import { agoMs, type WorldMemory } from './memory.ts';
+import { agoMs, type Person, type WorldMemory } from './memory.ts';
 import { chestNote, contentsAt, equipmentOf, facingOf, looksOf, perceive, visibleBlocks } from './perceive.ts';
 import { direction, type Senses } from './senses.ts';
 
@@ -78,12 +78,14 @@ function inspectKind(bot: Bot, raw: string, d: { memory?: WorldMemory; senses?: 
   if (/^(remembered|memory|places|everything)$/.test(kind)) return { remembered: d.memory?.summary(bot.entity.position, dim) ?? {}, note: 'remembered from earlier: each may have changed since' };
   if (/^deaths?$/.test(kind)) return { deaths: (d.memory?.deaths ?? []).filter((x) => x.dim === dim).map((x) => ({ pos: x.pos, cause: x.cause, seen: mem!.ago(x.at) })) };
   if (/^(dark|dark_spots?|spawn_spots?)$/.test(kind)) return darkSpots(bot);
-  const person = Object.entries(mem?.people ?? {}).find(([name]) => name.toLowerCase() === kind);
+  // a player by name: what they look like and do now when in sight, where it last saw them, what passed between them
+  const online = Object.values(bot.entities).find((x) => x.type === 'player' && x !== bot.entity && x.username?.toLowerCase() === kind)?.username;
+  const person: [string, Person] | undefined = Object.entries(mem?.people ?? {}).find(([name]) => name.toLowerCase() === kind) ?? (online ? [online, { dealings: [] }] : undefined);
   if (person) {
     const [name, p] = person, e = Object.values(bot.entities).find((x) => x.type === 'player' && x.username === name);
     const inSight = !!e && lineOfSight(bot, eye, e.position.offset(0, 1, 0).floored()) && e.position.distanceTo(eye) <= RANGE * 2;
     return {
-      player: name, ...(inSight ? { seen: 'now', pos: [Math.floor(e!.position.x), Math.floor(e!.position.y), Math.floor(e!.position.z)] } : p.last ? { last_seen: { pos: p.last.pos, seen: mem!.ago(p.last.at), ...(p.last.dim !== dim ? { dimension: p.last.dim } : {}) } } : { seen: 'not yet' }),
+      player: name, ...(inSight ? inspectEntity(bot, e!.id, d.senses) : p.last ? { last_seen: { pos: p.last.pos, seen: mem!.ago(p.last.at), ...(p.last.dim !== dim ? { dimension: p.last.dim } : {}) } } : { seen: 'not yet' }),
       ...(p.dealings.length ? { between_you: p.dealings.slice(-6).map((x) => ({ what: x.what, when: mem!.ago(x.at) })) } : {}),
     };
   }

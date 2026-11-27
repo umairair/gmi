@@ -160,8 +160,10 @@ export function createAgent(opts: AgentOptions): AgentBot {
     bot.tasks.arbiter.on('task', (e: TaskEvent) => {
       log('task', { type: e.type, id: e.task.id, source: e.task.source, goal: describeGoal(e.task.goal), reason: e.task.reason, by: e.by });
       learnFrom(e);
+      // what each player asked and how it ended, kept with the world (act/memory.ts)
+      if ((e.type === 'done' || e.type === 'failed' || e.type === 'cancelled') && !e.task.parentId && e.task.source === 'player' && e.task.requester) memory.dealt(e.task.requester, `asked you to ${describeGoal(e.task.goal)}: ${e.type === 'done' ? 'done' : `${e.type} (${e.task.reason ?? 'unknown'})`}`);
       if ((e.type === 'done' || e.type === 'failed') && !e.task.parentId && e.task.source !== 'reflex') {
-        if (e.task.source === 'player' && e.task.requester) memory.dealt(e.task.requester, `asked you to ${describeGoal(e.task.goal)}: ${e.type === 'done' ? 'done' : `failed (${e.task.reason ?? 'unknown'})`}`);
+
         finished.push({ at: Date.now(), what: `${describeGoal(e.task.goal)}${e.task.source === 'player' && e.task.requester ? ` (for ${e.task.requester})` : ''}`, result: e.type === 'done' ? 'done' : `failed (${e.task.reason ?? 'unknown'})` });
         if (finished.length > 6) finished.shift();
       }
