@@ -36,7 +36,7 @@ Asked "Approve Haiku 5.5 + Sonnet 5.5 with a $20/month dev cap?" (the S2 `[decis
 - Next session: remove the answered `[decision]` line in STATUS and do S2 T2 with this.
 
 ## Founder instruction: stronger runtime models (2026-11-27)
-"make it use stronger models now from the claude api": the bot's chat and mind loop default to Claude Opus 5.5 (`claude-opus-5-5`, low effort), replacing the Haiku 5.5 default approved 2026-11-26. Haiku 5.5, Sonnet 5.5 and Fable 5.2 stay selectable with `AI_PLAYER_CHAT_MODEL`. The per-play-hour budget for the stronger model is still the founder's call (STATUS `[decision]`).
+"make it use stronger models now from the claude api": the bot's chat and mind loop default to Claude Opus 5.5 (`claude-opus-5-5`, low effort), replacing the Haiku 5.5 default approved 2026-11-26. Haiku 5.5, Sonnet 5.5 and Fable 5.2 stay selectable with `AI_PLAYER_CHAT_MODEL`. Asked "Raise the per-session cap to $5 so Opus can play a full session?", the founder answered: "Yes, raise to $5". The per-bot-session cap (`AI_PLAYER_CHAT_BUDGET_USD`) defaults to $5, so is `mind:session`'s; the monthly cap stays whatever the founder sets in the Anthropic Console.
 
 ## Founder instruction: runner model (2026-11-26)
 "change it to use opus 5.5 high every time": runner sessions are pinned to `--model claude-opus-5-5 --effort high` (`scripts/agent/runner.ts`), not the CLI default. Change only on founder say-so.

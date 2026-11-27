@@ -59,7 +59,7 @@ async function main() {
   const runId = new Date(t0).toISOString().replace(/[:.]/g, '-');
   const agent = createAgent({
     host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION,
-    chatProvider: conf.provider, chatSecrets: conf.secrets, chatBudgetUsd: 0.5, mind: true,
+    chatProvider: conf.provider, chatSecrets: conf.secrets, chatBudgetUsd: 5, mind: true,
     stateDir: `artifacts/mind/session-${runId}`, sightDir: `artifacts/mind/session-${runId}/views`,
     log: (event, data) => {
       events.push({ t: Date.now(), event, ...data });

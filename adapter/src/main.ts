@@ -8,7 +8,7 @@ console.log(JSON.stringify({ t: Date.now(), event: 'chat_provider', provider: ch
 const bot = createAgent({
   chatProvider: chat?.provider ?? null,
   chatSecrets: chat?.secrets,
-  chatBudgetUsd: Number(process.env.AI_PLAYER_CHAT_BUDGET_USD ?? 0.5),
+  chatBudgetUsd: Number(process.env.AI_PLAYER_CHAT_BUDGET_USD ?? 5),
   // its own mind loop (acts unasked between requests); AI_PLAYER_MIND=off for a commands-only bot
   mind: process.env.AI_PLAYER_MIND !== 'off',
   mindThinks: process.env.AI_PLAYER_MIND_THINK === 'on',
