@@ -49,7 +49,7 @@ const prop = (c: Ctx, p: P3, k: string) => (blockAt(c, p)?.getProperties() as Re
 /** how many entities match a selector (rcon `execute if entity`: "Test passed, count: N") */
 async function count(c: Ctx, sel: string): Promise<number> {
   const r = await c.cmd(`execute if entity ${sel}`);
-  return /passed/.test(r) ? Number(/count:\s*(\d+)/.exec(r)?.[1] ?? 1) : 0;
+  return /passed/.test(r) ? Number(/count:\s*(\d+)/i.exec(r)?.[1] ?? 1) : 0;
 }
 /** a block's centre on the floor, for summons and tp */
 const mid = (c: Ctx, p: P3) => { const [x, y, z] = c.w(p); return `${x + 0.5} ${y} ${z + 0.5}`; };

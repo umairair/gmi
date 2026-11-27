@@ -165,7 +165,13 @@ export class BotHands implements ProgramEnv {
         return;
       }
       case 'goto': {
-        const ok = await walkTo(bot, loco, new Vec3(p.pos[0] + 0.5, p.pos[1], p.pos[2] + 0.5), { range: p.range, maxTicks: 2400, cancelled: stopped });
+        const to = new Vec3(p.pos[0] + 0.5, p.pos[1], p.pos[2] + 0.5);
+        let ok = await walkTo(bot, loco, to, { range: p.range, maxTicks: 2400, cancelled: stopped });
+        // a spot to stand on (solid under it) reached at the wrong height (beside the block it is
+        // on top of): step onto the spot itself
+        if (ok && !stopped() && Math.abs(bot.entity.position.y - p.pos[1]) >= 0.6 && bot.blockAt(to.offset(0, -1, 0))?.boundingBox === 'block') {
+          ok = await walkTo(bot, loco, to, { range: 0.5, maxTicks: 400, cancelled: stopped });
+        }
         if (!ok && !stopped()) fail('cant_get_there');
         return;
       }
@@ -224,6 +230,22 @@ export class BotHands implements ProgramEnv {
         return;
       }
       case 'dismount': if (vehicleOf(bot)) bot.dismount(); return;
+      case 'collect': {
+        await wait(8); // drops pop out and settle
+        const skip = new Set<number>();
+        for (let i = 0; i < 12 && !stopped(); i++) {
+          const me = bot.entity.position, eye = eyeOf(bot);
+          const drop = Object.values(bot.entities)
+            .filter((e) => e.name === 'item' && !skip.has(e.id) && e.position.distanceTo(me) <= p.within
+              && (!p.item || e.getDroppedItem?.()?.name === p.item) && lineOfSight(bot, eye, e.position.offset(0, 0.25, 0).floored()))
+            .sort((a, b) => a.position.distanceTo(me) - b.position.distanceTo(me))[0];
+          if (!drop) return;
+          await walkTo(bot, loco, drop.position.clone(), { range: 0.3, maxTicks: 100, cancelled: stopped });
+          await wait(4);
+          if (bot.entities[drop.id]) skip.add(drop.id); // couldn't get it: try the others
+        }
+        return;
+      }
       case 'mine': {
         const b = await this.reachBlock(p.pos, stopped);
         if (b.boundingBox === 'empty' && /^(air|cave_air|void_air|water|lava)$/.test(b.name)) fail('nothing_there');
