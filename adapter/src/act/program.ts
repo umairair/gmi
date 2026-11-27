@@ -77,7 +77,7 @@ export type Prim =
   /** put `count` of an item from our inventory into one slot of the open window (a workstation input) or of our inventory */
   | { op: 'put'; item: string; slot: number; count: Count }
   /** press a button of the open window: an enchanting offer (0-2), a stonecutter recipe or loom pattern (its index, or the first whose output is `item`) */
-  | { op: 'button'; id: number | null; item: string | null }
+  | { op: 'button'; id: number | null; item: string | null; pattern?: string | null }
   /** type a name into the open anvil */
   | { op: 'rename'; text: string }
   /** trade with a villager: offer `index` of its list, `count` times */
@@ -224,6 +224,9 @@ function str(v: unknown, max: number, what: string): string {
   return v as string;
 }
 
+/** the loom's patterns that need no pattern item, in its menu order (button id = index; 1.21.11 tag banner_pattern/no_item_required) */
+export const LOOM_PATTERNS = ['square_bottom_left', 'square_bottom_right', 'square_top_left', 'square_top_right', 'stripe_bottom', 'stripe_top', 'stripe_left', 'stripe_right', 'stripe_center', 'stripe_middle', 'stripe_downright', 'stripe_downleft', 'small_stripes', 'cross', 'straight_cross', 'triangle_bottom', 'triangle_top', 'triangles_bottom', 'triangles_top', 'diagonal_left', 'diagonal_up_right', 'diagonal_up_left', 'diagonal_right', 'circle', 'rhombus', 'half_vertical', 'half_horizontal', 'half_vertical_right', 'half_horizontal_bottom', 'border', 'gradient', 'gradient_up'];
+
 function itemName(v: unknown, ctx: ProgramContext, what: string): string {
   const s = str(v, 48, what);
   const id = s.trim().toLowerCase().replace(/^minecraft:/, '');
@@ -270,7 +273,7 @@ const PRIM_FIELDS: Record<Prim['op'], readonly string[]> = {
   wait: ['ticks'], look: ['at'], turn: ['yaw', 'pitch'], keys: ['keys', 'ticks'], goto: ['pos', 'range'], approach: ['target', 'distance'],
   hotbar: ['slot'], equip: ['item', 'to'], attack: ['target'], kill: ['target'], use: ['ticks', 'offhand'], use_on: ['pos'], interact: ['target', 'item'],
   collect: ['item', 'within'], mount: ['target'], dismount: [], mine: ['pos'], place: ['item', 'pos'], pillar: ['item', 'height'], drop: ['item', 'count', 'to'], open: ['pos'], close: ['pos'],
-  deposit: ['item', 'count'], withdraw: ['item', 'count'], click: ['slot', 'button', 'hotbar'], put: ['item', 'slot', 'count'], button: ['id', 'item'], rename: ['text'],
+  deposit: ['item', 'count'], withdraw: ['item', 'count'], click: ['slot', 'button', 'hotbar'], put: ['item', 'slot', 'count'], button: ['id', 'item', 'pattern'], rename: ['text'],
   trade: ['target', 'index', 'count'], sign: ['pos', 'lines'], beacon: ['primary', 'secondary'], write_book: ['pages', 'title'], glide: ['ticks'], swap_hands: [], fish: ['ticks'], craft: ['item', 'count'], sleep: ['pos'], wake: [], say: ['text'], get: ['item', 'count'],
 };
 const FLOW_FIELDS: Record<Flow['op'], readonly string[]> = {
@@ -346,9 +349,11 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
     case 'put': return { op: 'put', item: itemName(o.item, ctx, `${w}.item`), slot: int(o.slot, 0, SLOT_MAX, `${w}.slot`), count: opt('count', 'all' as Count, (x) => count(x, `${w}.count`)) };
     case 'button': {
       const id = opt('id', null as number | null, (x) => int(x, 0, 63, `${w}.id`));
-      const item = opt('item', null as string | null, (x) => itemName(x, ctx, `${w}.item`));
-      if ((id === null) === (item === null)) bad(`${w}: exactly one of id, item`);
-      return { op: 'button', id, item };
+      // a loom pattern by name ("stripe_center"); the model can't know the menu's order
+      const pattern = opt('pattern', null as string | null, (x) => { const n = str(x, 48, `${w}.pattern`).trim().toLowerCase().replace(/^minecraft:/, '').replace(/[\s-]+/g, '_'); if (!LOOM_PATTERNS.includes(n)) bad(`${w}.pattern: not a loom pattern (${LOOM_PATTERNS.join(' ')})`); return n; });
+      const item = pattern ? null : opt('item', null as string | null, (x) => itemName(x, ctx, `${w}.item`));
+      if ([id, item, pattern].filter((x) => x !== null).length !== 1) bad(`${w}: exactly one of id, item, pattern`);
+      return pattern ? { op: 'button', id: LOOM_PATTERNS.indexOf(pattern), item: null, pattern } : { op: 'button', id, item };
     }
     case 'rename': {
       const text = str(o.text, 50, `${w}.text`); // vanilla's anvil limit

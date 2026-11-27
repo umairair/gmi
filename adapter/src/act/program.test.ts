@@ -195,3 +195,8 @@ test('validator: window clicks, workstation buttons, anvil names, trades, swap h
   assert.equal((st.value.body[0] as { item: string }).item, 'stone');
   assert.equal((st.value.body[1] as { item: string }).item, 'cobblestone');
 });
+
+test('a loom pattern is named, not numbered: button{pattern} becomes its menu index', () => {
+  assert.deepEqual(ok({ body: [{ op: 'button', pattern: 'Stripe Center' }] }).body[0], { op: 'button', id: 8, item: null, pattern: 'stripe_center' });
+  rejected({ body: [{ op: 'button', pattern: 'red_stripe' }] }, /not a loom pattern/);
+});

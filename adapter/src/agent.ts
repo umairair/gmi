@@ -24,7 +24,7 @@ import { acquirerFor, inventory } from './tasks/gather.ts';
 import type { StyleName } from './playstyle.ts';
 import { chestProgram, giveProgram } from './act/builtins.ts';
 import { describeProgram } from './act/program.ts';
-import { CONTAINER, facingOf, perceive, visibleBlocks } from './act/perceive.ts';
+import { CONTAINER, facingOf, perceive, visibleBlocks, watchVariants } from './act/perceive.ts';
 import { startMind, type Mind } from './mind/wire.ts';
 import type { MindLoopOptions } from './mind/loop.ts';
 
@@ -105,6 +105,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     version: opts.version,
     auth: 'offline',
   }) as AgentBot;
+  watchVariants(bot); // before login: the variant registries arrive during configuration
   const kind = opts.locomotion ?? (process.env.LOCO === 'baseline' ? 'baseline' : 'ours');
 
   bot.once('spawn', () => {

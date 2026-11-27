@@ -20,7 +20,7 @@ import { equipFor, GatherSkill, inventory, lineOfSight } from '../tasks/gather.t
 import type { SkillCtl } from '../tasks/arbiter.ts';
 import { CombatSkill, type CombatMover } from '../tasks/combat.ts';
 import { DEG, pitchTo, yawTo } from '../locomotion/motion.ts';
-import { aimAt, eyeOf, syncInventory, walkTo, type WorkMover } from './body.ts';
+import { aimAt, blocksWithin, eyeOf, syncInventory, walkTo, type WorkMover } from './body.ts';
 import { ProgramFailure, type ProgramEnv } from './interpreter.ts';
 import type { EventSpec, Pred, Prim, Target } from './program.ts';
 import type { WorkLog } from '../tasks/gather.ts';
@@ -29,6 +29,26 @@ export const BLOCK_REACH = 4.5;
 export const ENTITY_REACH = 3;
 /** what goes in a furnace's fuel slot when deposited (logs are smelted into charcoal, so they are input) */
 const FUEL = /^(coal|charcoal|coal_block|blaze_rod|lava_bucket|\w+_planks|stick|dried_kelp_block|bamboo)$/;
+/** items that become an entity when used on a block (place puts them down by use) */
+const ENTITY_ITEM = /^(\w*minecart|\w+_boat|\w+_raft|armor_stand|end_crystal|\w+_spawn_egg)$/;
+/**
+ * The pitch (radians, up positive) at which a cast bobber comes down `dist` blocks away (flat),
+ * `drop` blocks below the eye: vanilla's hook leaves at about 1.1 blocks a tick, then each tick
+ * moves, keeps 92% of its speed and falls 0.03.
+ */
+export function castPitch(dist: number, drop: number): number {
+  let best = 0, err = Infinity;
+  for (let deg = -60; deg <= 30; deg += 1) {
+    const a = (deg * Math.PI) / 180;
+    let x = 0, y = 0, vx = 1.1 * Math.cos(a), vy = 1.1 * Math.sin(a);
+    for (let t = 0; t < 100; t++) {
+      x += vx; y += vy; vx *= 0.92; vy = vy * 0.92 - 0.03;
+      if (y <= -drop && vy < 0) break;
+    }
+    if (Math.abs(x - dist) < err) { err = Math.abs(x - dist); best = a; }
+  }
+  return best;
+}
 const SEE_RANGE = 48;
 const SAY_GAP_TICKS = 20;
 const MAX_SAYS = 5;
@@ -121,7 +141,8 @@ export class BotHands implements ProgramEnv {
     if (this.bot.targetDigBlock) try { this.bot.stopDigging(); } catch { /* not digging */ }
     if (this.gather) { this.gather.cancel(); this.gather = null; }
     if (this.combat) { this.combat.cancel(); this.combat = null; }
-    this.shut();
+    // what a window click moved can be missing from our view of the inventory until it is re-sent (a smithing result)
+    if (this.shut()) void syncInventory(this.bot).catch(() => {});
     this.says = 0;
   }
 
@@ -359,7 +380,7 @@ export class BotHands implements ProgramEnv {
         return;
       }
       case 'close': {
-        this.shut();
+        if (this.shut()) await syncInventory(bot); // as at release: the view can miss what a click moved
         if (!p.pos) return;
         // shut a door, gate or trapdoor (one already shut stays shut)
         const b = bot.blockAt(new Vec3(...p.pos)) ?? fail('not_loaded');
@@ -391,6 +412,8 @@ export class BotHands implements ProgramEnv {
       case 'click': {
         const w = this.window ?? bot.inventory;
         if (p.slot >= w.slots.length) fail('no_such_slot');
+        // a click on an empty slot with nothing held does nothing (an output that shows nothing: no recipe or pattern picked)
+        if (!w.slots[p.slot] && !w.selectedItem && p.button !== 'swap') fail('slot_empty');
         const [button, mode] = p.button === 'swap' ? [p.hotbar!, 2] : CLICK[p.button]!;
         await bot.clickWindow(p.slot, button, mode);
         await this.ticksPass(2); // the server answers with the slots it changed
@@ -424,7 +447,9 @@ export class BotHands implements ProgramEnv {
         const ent = this.entity(p.target) ?? fail('target_not_seen');
         if (ent.name !== 'villager') fail('not_a_villager');
         await this.reachEntity(ent, stopped);
+        const wasOpen = !!bot.currentWindow;
         this.shut();
+        if (wasOpen) await this.ticksPass(2); // the server shuts it before the villager is asked again
         const v = await bot.openVillager(ent);
         try {
           const t = v.trades?.[p.index] ?? fail('no_such_trade');
@@ -500,6 +525,22 @@ export class BotHands implements ProgramEnv {
       }
       case 'fish': {
         if (bot.heldItem?.name !== 'fishing_rod') { const rod = this.item('fishing_rod') ?? fail('no_fishing_rod'); await bot.equip(rod, 'hand'); }
+        // cast at open water in sight, as a player turns to the pond first (unless already looking at water)
+        const look = bot.blockAtCursor?.(16, (b: Block) => b.name !== 'air');
+        if (!/water/.test(look?.name ?? '')) {
+          const me = bot.entity.position, eye = eyeOf(bot);
+          const water = (q: Vec3) => /water/.test(bot.blockAt(q)?.name ?? '');
+          const open = (q: Vec3) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => water(q.offset(dx!, 0, dz!))).length;
+          // the middle of the water, not too close: a cast that lands a little long or short still lands in it
+          const pond = blocksWithin(bot, (n) => n === 'water', 12, 200)
+            .filter((q) => bot.blockAt(q.offset(0, 1, 0))?.name === 'air' && q.distanceTo(me) >= 2.5 && lineOfSight(bot, eye, q.offset(0, 1, 0)))
+            .sort((a, c) => Math.abs(a.distanceTo(me) - 5) - 2 * open(a) - (Math.abs(c.distanceTo(me) - 5) - 2 * open(c)))[0];
+          if (pond) {
+            const to = pond.offset(0.5, 1, 0.5), flat = Math.hypot(to.x - eye.x, to.z - eye.z);
+            const pitch = castPitch(flat, eye.y - to.y);
+            await this.aim(eye.offset(((to.x - eye.x) / flat) * 4, Math.tan(pitch) * 4, ((to.z - eye.z) / flat) * 4), stopped, 20);
+          }
+        }
         let over = false, err: Error | null = null;
         // mineflayer casts, watches for the bite splash by the bobber and reels in
         void bot.fish().then(() => { over = true; }, (e: Error) => { over = true; err = e; });
@@ -660,8 +701,14 @@ export class BotHands implements ProgramEnv {
   }
 
   /** close the window we opened, if any */
-  private shut(): void {
+  /** shut any open window; true if one was open */
+  private shut(): boolean {
+    const had = !!this.window || !!this.bot.currentWindow;
     if (this.window) { try { this.bot.closeWindow(this.window as Parameters<Bot['closeWindow']>[0]); } catch { /* gone */ } this.window = null; }
+    // a window a right-click opened (a villager's trades, a chest by interact) is open too: a player shuts it before the next
+    const cur = this.bot.currentWindow;
+    if (cur) { try { this.bot.closeWindow(cur); } catch { /* gone */ } }
+    return had;
   }
 
   /** put `count` of an item from our inventory into `slot` of the open window (or our inventory) */
@@ -707,7 +754,8 @@ export class BotHands implements ProgramEnv {
   /** a perceived entity (not dead, within sight range), or null */
   private entity(t: Target): Entity | null {
     const bot = this.bot;
-    const e = 'entity' in t ? bot.entities[t.entity] : 'player' in t ? bot.players[t.player]?.entity : undefined;
+    // a block position names what stands in that cell ("the minecart on that rail")
+    const e = 'entity' in t ? bot.entities[t.entity] : 'player' in t ? bot.players[t.player]?.entity : this.entityIn(t.pos) ?? undefined;
     if (!e || e === bot.entity || this.o.isDead?.(e.id)) return null;
     return e.position.distanceTo(bot.entity.position) <= SEE_RANGE ? e : null;
   }
@@ -804,10 +852,38 @@ export class BotHands implements ProgramEnv {
     return best;
   }
 
+  /**
+   * Put down an item that becomes an entity (a minecart, a boat, an armour stand, a spawn egg) at
+   * `at`, as a player does: use it on the rail there, on the water there, or on the floor under
+   * an empty cell. Done when the new entity shows up.
+   */
+  private async placeEntity(it: { type: number; name: string }, at: Block, stopped: () => boolean): Promise<void> {
+    const bot = this.bot;
+    const onto = /rail$/.test(at.name) || at.boundingBox === 'block' || /water/.test(at.name) ? at : bot.blockAt(at.position.offset(0, -1, 0)) ?? fail('not_loaded');
+    if (/minecart/.test(it.name) && !/rail$/.test(onto.name)) fail('minecart_needs_rail');
+    const before = new Set(Object.keys(bot.entities));
+    const b = await this.reachBlock([onto.position.x, onto.position.y, onto.position.z], stopped);
+    if (bot.heldItem?.type !== it.type) await bot.equip(it as Parameters<Bot['equip']>[0], 'hand');
+    if (/water/.test(b.name)) {
+      // a boat goes on water by using it where you look (the client ray-casts to the fluid)
+      await this.aim(b.position.offset(0.5, 0.9, 0.5), stopped, 20);
+      bot.activateItem();
+    } else {
+      await this.aim(b.position.offset(0.5, /rail$/.test(b.name) ? 0.1 : 1, 0.5), stopped, 20);
+      await bot.activateBlock(b, new Vec3(0, 1, 0));
+    }
+    for (let i = 0; i < 10 && !stopped(); i++) {
+      await this.ticksPass(1);
+      if (Object.keys(bot.entities).some((k) => !before.has(k) && bot.entities[k]!.position.distanceTo(b.position.offset(0.5, 1, 0.5)) < 2.5 && bot.entities[k]!.name !== 'item')) return;
+    }
+    if (!stopped()) fail('not_placed');
+  }
+
   private async place(itemName: string, pos: Vec3, stopped: () => boolean): Promise<void> {
     const bot = this.bot;
     const it = this.item(itemName) ?? fail(`no_${itemName}`);
     const here = bot.blockAt(pos) ?? fail('not_loaded');
+    if (ENTITY_ITEM.test(it.name)) return this.placeEntity(it, here, stopped);
     if (!/^(air|cave_air|water|lava|short_grass|tall_grass|fern|snow|vine|dead_bush)$/.test(here.name)) fail('occupied');
     await this.walkInReach(pos, stopped);
     // not inside our own body (feet and head cells): a player steps out of the way first

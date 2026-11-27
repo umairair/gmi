@@ -1,0 +1,1265 @@
+{
+  "run": "2026-11-27T12-32-11-433Z-holdout5",
+  "set": "holdout5",
+  "commit": "f9eead5",
+  "dirty": true,
+  "provider": "anthropic:claude-haiku-5-5",
+  "passed": 4,
+  "total": 12,
+  "spentUsd": 0.00463,
+  "results": [
+    {
+      "id": "stonecutter_cobble_slabs",
+      "line": "run your cobble through the stonecutter, make slabs",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 8,
+      "slabs": 0,
+      "cobble": 4,
+      "planks": 2,
+      "planMs": 3083,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3110
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3034,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "put",
+                  "item": "cobblestone",
+                  "slot": 0,
+                  "count": 4
+                },
+                {
+                  "op": "click",
+                  "slot": 1,
+                  "button": "shift",
+                  "hotbar": null
+                },
+                {
+                  "op": "close",
+                  "pos": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "stonecutter cobble to slabs"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run stonecutter cobble to slabs:skill_done"
+      ],
+      "said": [
+        "on it, cutting the cobble into slabs.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "stonecutter",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8
+          },
+          {
+            "block": "crafting_table",
+            "pos": [
+              3030,
+              141,
+              3109
+            ],
+            "dist": 3.8
+          }
+        ]
+      }
+    },
+    {
+      "id": "loom_red_stripe_banner",
+      "line": "put a red stripe down the middle of your banner on the loom",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 10,
+      "striped": false,
+      "patterns": 1,
+      "banner": 1,
+      "red": 0,
+      "planMs": 4565,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3034,
+                    141,
+                    3111
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3034,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "put",
+                  "item": "white_banner",
+                  "slot": 0,
+                  "count": 1
+                },
+                {
+                  "op": "put",
+                  "item": "red_dye",
+                  "slot": 1,
+                  "count": 1
+                },
+                {
+                  "op": "button",
+                  "id": 4,
+                  "item": null
+                },
+                {
+                  "op": "click",
+                  "slot": 3,
+                  "button": "shift",
+                  "hotbar": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "loom red center stripe on banner"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run loom red center stripe on banner:skill_done"
+      ],
+      "said": [
+        "on it, putting a red stripe down the middle of the banner.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "loom",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8
+          }
+        ]
+      }
+    },
+    {
+      "id": "farmer_trade_bread",
+      "line": "trade the farmer an emerald for some bread",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 8,
+      "bread": 0,
+      "emerald": 3,
+      "farmer": 0,
+      "fletcher": 0,
+      "planMs": 2927,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 9
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 9
+                  },
+                  "item": null
+                },
+                {
+                  "op": "wait",
+                  "ticks": 10
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "walk to villager 9 and open trade window"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run walk to villager 9 and open trade window:skill_done"
+      ],
+      "said": [
+        "on it, trying the villager trade now. not sure which one is the farmer yet.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 9,
+            "type": "villager",
+            "pos": [
+              3035.5,
+              141,
+              3109.5
+            ],
+            "dist": 4.2
+          },
+          {
+            "id": 10,
+            "type": "villager",
+            "pos": [
+              3029.5,
+              141,
+              3109.5
+            ],
+            "dist": 4.2
+          }
+        ],
+        "blocks": []
+      }
+    },
+    {
+      "id": "netherite_pick_upgrade",
+      "line": "upgrade your diamond pick to netherite",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 9,
+      "pick": 0,
+      "diamondPick": 0,
+      "sword": 0,
+      "planMs": 3344,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3111
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3034,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "put",
+                  "item": "netherite_upgrade_smithing_template",
+                  "slot": 0,
+                  "count": 1
+                },
+                {
+                  "op": "put",
+                  "item": "diamond_pickaxe",
+                  "slot": 1,
+                  "count": 1
+                },
+                {
+                  "op": "put",
+                  "item": "netherite_ingot",
+                  "slot": 2,
+                  "count": 1
+                },
+                {
+                  "op": "wait",
+                  "ticks": 10
+                },
+                {
+                  "op": "click",
+                  "slot": 3,
+                  "button": "shift",
+                  "hotbar": null
+                },
+                {
+                  "op": "close",
+                  "pos": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "smithing upgrade diamond pickaxe to netherite"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run smithing upgrade diamond pickaxe to netherite:skill_done"
+      ],
+      "said": [
+        "on it, upgrading the diamond pickaxe at the smithing table.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "smithing_table",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8
+          }
+        ]
+      }
+    },
+    {
+      "id": "brew_awkward_potions",
+      "line": "brew up some awkward potions, youve got the stuff",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 8,
+      "awkward": 0,
+      "water": 3,
+      "wart": 0,
+      "planMs": 3116,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3034,
+                    141,
+                    3110
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3034,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "put",
+                  "item": "potion",
+                  "slot": 0,
+                  "count": 1
+                },
+                {
+                  "op": "put",
+                  "item": "potion",
+                  "slot": 1,
+                  "count": 1
+                },
+                {
+                  "op": "put",
+                  "item": "potion",
+                  "slot": 2,
+                  "count": 1
+                },
+                {
+                  "op": "put",
+                  "item": "nether_wart",
+                  "slot": 3,
+                  "count": 1
+                },
+                {
+                  "op": "put",
+                  "item": "blaze_powder",
+                  "slot": 4,
+                  "count": 1
+                },
+                {
+                  "op": "wait_until",
+                  "cond": {
+                    "test": "contains",
+                    "item": "potion",
+                    "count": 3
+                  },
+                  "ticks": 900
+                }
+              ],
+              "maxTicks": 1200,
+              "check": null
+            },
+            "label": "brew awkward potions"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run brew awkward potions:skill_done"
+      ],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "brewing_stand",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8
+          }
+        ]
+      }
+    },
+    {
+      "id": "saddle_brown_horse",
+      "line": "throw the saddle on the brown horse",
+      "pass": true,
+      "reason": "met",
+      "timeS": 8,
+      "brown": 1,
+      "white": 0,
+      "horses": 2,
+      "saddle": 0,
+      "planMs": 3139,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 11
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 11
+                  },
+                  "item": "saddle"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "saddle horse 11"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run saddle horse 11:skill_done"
+      ],
+      "said": [
+        "my game state doesn't show horse colors, so i'm saddling the horse to my east and you'll have to tell me if it's the wrong one.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 11,
+            "type": "horse",
+            "pos": [
+              3035.5,
+              141,
+              3109.5
+            ],
+            "dist": 4.2
+          },
+          {
+            "id": 12,
+            "type": "horse",
+            "pos": [
+              3029.5,
+              141,
+              3109.5
+            ],
+            "dist": 4.2
+          }
+        ],
+        "blocks": []
+      }
+    },
+    {
+      "id": "minecart_on_track_get_in",
+      "line": "stick a minecart on the track and get in",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 8,
+      "carts": 0,
+      "onRails": 0,
+      "riding": null,
+      "rails": true,
+      "planMs": 3684,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3110
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "place",
+                  "item": "minecart",
+                  "pos": [
+                    3033,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "wait",
+                  "ticks": 10
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "pos": [
+                      3033,
+                      141,
+                      3109
+                    ]
+                  },
+                  "item": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "place minecart on rail and board"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run place minecart on rail and board:occupied"
+      ],
+      "said": [
+        "on it, placing the minecart on the track.",
+        "I can't make it (occupied)"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 15,
+            "type": "item",
+            "pos": [
+              3030,
+              141,
+              3109.7
+            ],
+            "dist": 3.8,
+            "name": "leather"
+          },
+          {
+            "id": 13,
+            "type": "item",
+            "pos": [
+              3036.1,
+              141,
+              3110.2
+            ],
+            "dist": 4.3,
+            "name": "leather"
+          },
+          {
+            "id": 14,
+            "type": "item",
+            "pos": [
+              3036.4,
+              141,
+              3109.3
+            ],
+            "dist": 5,
+            "name": "saddle"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "rail",
+            "pos": [
+              3033,
+              141,
+              3109
+            ],
+            "dist": 3.4,
+            "next_to": [
+              "rail"
+            ]
+          },
+          {
+            "block": "rail",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "rail"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "dye_left_sheep_blue",
+      "line": "dye the sheep on my left blue",
+      "pass": true,
+      "reason": "met",
+      "timeS": 7,
+      "left": 1,
+      "right": 1,
+      "dye": 1,
+      "planMs": 2294,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 16
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 16
+                  },
+                  "item": "blue_dye"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "dye sheep 16 blue"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run dye sheep 16 blue:skill_done"
+      ],
+      "said": [
+        "on it, dyeing the sheep on your left blue.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 16,
+            "type": "sheep",
+            "pos": [
+              3029.5,
+              141,
+              3110.5
+            ],
+            "dist": 3.6
+          },
+          {
+            "id": 17,
+            "type": "sheep",
+            "pos": [
+              3035.5,
+              141,
+              3110.5
+            ],
+            "dist": 3.6
+          }
+        ],
+        "blocks": []
+      }
+    },
+    {
+      "id": "book_on_lectern_by_bookshelf",
+      "line": "put the book on the lectern next to the bookshelf",
+      "pass": true,
+      "reason": "met",
+      "timeS": 7,
+      "byShelf": true,
+      "other": false,
+      "book": 0,
+      "planMs": 2281,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3034,
+                    141,
+                    3111
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "pos": [
+                      3035,
+                      141,
+                      3109
+                    ]
+                  },
+                  "item": "writable_book"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "place book on lectern next to bookshelf"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run place book on lectern next to bookshelf:skill_done"
+      ],
+      "said": [
+        "on it, putting the book on the lectern by the bookshelf.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 18,
+            "type": "item",
+            "pos": [
+              3029.9,
+              141,
+              3110.3
+            ],
+            "dist": 3.4,
+            "name": "mutton"
+          },
+          {
+            "id": 20,
+            "type": "item",
+            "pos": [
+              3035.1,
+              141,
+              3110.2
+            ],
+            "dist": 3.5,
+            "name": "mutton"
+          },
+          {
+            "id": 21,
+            "type": "item",
+            "pos": [
+              3035.2,
+              141,
+              3110.3
+            ],
+            "dist": 3.5,
+            "name": "white_wool"
+          },
+          {
+            "id": 19,
+            "type": "item",
+            "pos": [
+              3028.7,
+              141,
+              3111.2
+            ],
+            "dist": 4,
+            "name": "blue_wool"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "lectern",
+            "pos": [
+              3035,
+              141,
+              3109
+            ],
+            "dist": 4.4,
+            "next_to": [
+              "bookshelf"
+            ]
+          },
+          {
+            "block": "lectern",
+            "pos": [
+              3029,
+              141,
+              3109
+            ],
+            "dist": 4.4,
+            "next_to": [
+              "barrel"
+            ]
+          },
+          {
+            "block": "barrel",
+            "pos": [
+              3028,
+              141,
+              3109
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "lectern"
+            ]
+          },
+          {
+            "block": "bookshelf",
+            "pos": [
+              3036,
+              141,
+              3109
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "lectern"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "lever_by_iron_door",
+      "line": "hit the lever by the iron door so i can get in",
+      "pass": true,
+      "reason": "met",
+      "timeS": 7,
+      "lever": true,
+      "door": true,
+      "other": false,
+      "lamp": false,
+      "planMs": 1992,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3108
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "look",
+                  "at": {
+                    "pos": [
+                      3034,
+                      141,
+                      3108
+                    ]
+                  }
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3034,
+                    141,
+                    3108
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "flip lever by iron door"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run flip lever by iron door:skill_done"
+      ],
+      "said": [
+        "on it, flipping the lever by the iron door.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "lever",
+            "pos": [
+              3034,
+              141,
+              3108
+            ],
+            "dist": 4.6,
+            "next_to": [
+              "iron_door"
+            ]
+          },
+          {
+            "block": "iron_door",
+            "pos": [
+              3035,
+              142,
+              3108
+            ],
+            "dist": 5,
+            "next_to": [
+              "lever",
+              "iron_door"
+            ]
+          },
+          {
+            "block": "iron_door",
+            "pos": [
+              3035,
+              141,
+              3108
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "lever",
+              "iron_door"
+            ]
+          },
+          {
+            "block": "lever",
+            "pos": [
+              3029,
+              141,
+              3108
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "redstone_lamp"
+            ]
+          },
+          {
+            "block": "redstone_lamp",
+            "pos": [
+              3028,
+              141,
+              3108
+            ],
+            "dist": 5.8,
+            "next_to": [
+              "lever"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "name_tag_black_cat",
+      "line": "put the name tag on the black cat",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 6,
+      "black": 0,
+      "tabby": 0,
+      "cats": 2,
+      "tag": 1,
+      "planMs": 2292,
+      "actions": [],
+      "tasks": [],
+      "said": [
+        "i can't tell the cat colors from here, which one is the black cat? i'll name it once you point."
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 25,
+            "type": "cat",
+            "pos": [
+              3035.5,
+              141,
+              3110.5
+            ],
+            "dist": 3.6
+          },
+          {
+            "id": 26,
+            "type": "cat",
+            "pos": [
+              3029.5,
+              141,
+              3110.5
+            ],
+            "dist": 3.6
+          }
+        ],
+        "blocks": []
+      }
+    },
+    {
+      "id": "fish_till_catch",
+      "line": "fish til you catch something",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 66.1,
+      "loot": [
+        "fishing_rodx1",
+        "breadx2"
+      ],
+      "pond": true,
+      "planMs": 2208,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "fish",
+                  "ticks": 1200
+                }
+              ],
+              "maxTicks": 1200,
+              "check": null
+            },
+            "label": "fish until a catch"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run fish until a catch:time_limit"
+      ],
+      "said": [
+        "on it, fishing till i catch something.",
+        "I can't make it (time_limit)"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 28,
+            "type": "item",
+            "pos": [
+              3030.2,
+              141,
+              3110.6
+            ],
+            "dist": 3,
+            "name": "string"
+          },
+          {
+            "id": 27,
+            "type": "item",
+            "pos": [
+              3036.3,
+              140.2,
+              3109.2
+            ],
+            "dist": 5.1,
+            "name": "string"
+          }
+        ],
+        "blocks": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+{
+  "run": "2026-11-27T12-49-05-150Z",
+  "commit": "f9eead5",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "program_basics",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "placed": true,
+      "mined": true,
+      "doorOpen": true,
+      "moved": true,
+      "z": 3095.41,
+      "hpLoss": 0,
+      "timeS": 7.2,
+      "tickIntervalP95Ms": 51.6
+    },
+    {
+      "scenario": "body_inputs",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "split": true,
+      "swapped": true,
+      "offhand": true,
+      "sneak": true,
+      "sprint": true,
+      "ate": true,
+      "foodBefore": 17,
+      "food": 20,
+      "inv": "Sol_Bench has the following entity data: [{count: 6, Slot: 1b, id: \"minecraft:cobblestone\"}, {count: 3, Slot: 2b, id: \"minecraft:bread\"}, {count: 4, Slot: 20b, id: \"minecraft:cobblestone\"}]",
+      "off": "Sol_Bench has the following entity data: {count: 1, id: \"minecraft:iron_sword\"}",
+      "hpLoss": 0,
+      "timeS": 5.75,
+      "tickIntervalP95Ms": 51.6
+    },
+    {
+      "scenario": "boat_steer",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "boatMoved": 12.8,
+      "stillRiding": false,
+      "boatPos": "ity data: [3010.5d, 140.52298893183377d, 3106.271820668845d]",
+      "hpLoss": 0,
+      "timeS": 2,
+      "tickIntervalP95Ms": 51.6
+    },
+    {
+      "scenario": "ride_horse",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "horseMoved": 28.8,
+      "stillRiding": false,
+      "horsePos": "ollowing entity data: [3010.5d, 141.0d, 3121.2952342462027d]",
+      "hpLoss": 0,
+      "timeS": 1.6,
+      "tickIntervalP95Ms": 52
+    },
+    {
+      "scenario": "minecart_ride",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "cartMoved": 3,
+      "stillRiding": false,
+      "hpLoss": 0,
+      "timeS": 1.95,
+      "tickIntervalP95Ms": 51.5
+    },
+    {
+      "scenario": "anvil_rename",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "named": true,
+      "inventory": "Sol_Bench has the following entity data: [{components: {\"minecraft:custom_name\": \"Blade\"}, count: 1, Slot: 8b, id: \"minecraft:iron_sword\"}]",
+      "hpLoss": 0,
+      "timeS": 2.35,
+      "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "smithing_netherite",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "sword": true,
+      "inventory": "Sol_Bench has the following entity data: [{count: 1, Slot: 8b, id: \"minecraft:netherite_sword\"}]",
+      "hpLoss": 0,
+      "timeS": 2.35,
+      "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "stonecutter_bricks",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "bricks": true,
+      "inventory": "Sol_Bench has the following entity data: [{count: 4, Slot: 8b, id: \"minecraft:stone_bricks\"}]",
+      "hpLoss": 0,
+      "timeS": 2.9,
+      "tickIntervalP95Ms": 51.5
+    },
+    {
+      "scenario": "loom_banner",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "patterned": true,
+      "inventory": "Sol_Bench has the following entity data: [{components: {\"minecraft:banner_patterns\": [{color: \"red\", pattern: \"minecraft:square_bottom_right\"}]}, count: 1, Slot: 8b, id: \"minecraft:white_banner\"}]",
+      "hpLoss": 0,
+      "timeS": 2.4,
+      "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "brew_awkward",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "awkward": 3,
+      "inventory": "aft:awkward\"}}, count: 1, Slot: 6b, id: \"minecraft:potion\"}, {components: {\"minecraft:potion_contents\": {potion: \"minecraft:awkward\"}}, count: 1, Slot: 7b, id: \"minecraft:potion\"}, {components: {\"minecraft:potion_contents\": {potion: \"minecraft:awkward\"}}, count: 1, Slot: 8b, id: \"minecraft:potion\"}]",
+      "hpLoss": 0,
+      "timeS": 23,
+      "tickIntervalP95Ms": 51.6
+    },
+    {
+      "scenario": "trade_villager",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "bread": 12,
+      "emerald": 1,
+      "hpLoss": 0,
+      "timeS": 1.6,
+      "tickIntervalP95Ms": 51.5
+    },
+    {
+      "scenario": "fish_pool",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "caught": [
+        "tropical_fish"
+      ],
+      "hpLoss": 0,
+      "timeS": 35.1,
+      "tickIntervalP95Ms": 51.6
+    }
+  ]
+}

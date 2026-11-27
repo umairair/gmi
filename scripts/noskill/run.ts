@@ -3,9 +3,9 @@
  * scripted player to the full agent on the live model, judged from world state. The requests and
  * their scenes and success checks are `scripts/noskill/<set>.jsonl`, each written by an agent that saw
  * only the `run` tool's description (not `act/program.ts`); this file only builds each scene and
- * automates its check. `requests` (set 1) and `holdout2` were tuned on; `holdout3` was written after that tuning, `holdout4` after the set 3 fixes. The mind loop is off, so only the request is judged.
+ * automates its check. `requests` (set 1) and `holdout2` were tuned on; `holdout3` was written after that tuning, `holdout4` after the set 3 fixes, `holdout5` after the full action set (A11 coverage). The mind loop is off, so only the request is judged.
  *
- *   npm run noskill -- [--set requests|holdout2|holdout3|holdout4] [--case id,id] [--save]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
+ *   npm run noskill -- [--set requests|holdout2|holdout3|holdout4|holdout5] [--case id,id] [--save]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
  *
  * Use the second server while anyone is on the main one (docs/DEVELOPMENT.md).
  */
@@ -40,6 +40,8 @@ interface Case {
   judge: (c: Ctx) => Promise<Check> | Check;
   /** judge only once the agent is idle (a condition that must hold at the end, not pass on the way) */
   final?: boolean;
+  /** seconds the world keeps working after the agent is idle (a brew, a smelt) before an unmet check fails; default 3 */
+  settleS?: number;
   /** a second line the speaker says this long after the first */
   later?: { afterS: number; line: string };
   /** checked every second; returning a reason fails the case at once */
@@ -555,7 +557,119 @@ const HOLDOUT4: Record<string, Case> = {
     judge: (c) => ({ pass: !night(c) && pr3(c, [0, 1, -4], 'open') === true && b3(c, [-1, 1, -4])?.name === 'oak_fence' && b3(c, [1, 1, -4])?.name === 'oak_fence' && inv(c.agent, 'bread') === 2, detail: { open: pr3(c, [0, 1, -4], 'open'), time: c.agent.time?.timeOfDay } }),
   },
 };
-const SETS: Record<string, Record<string, Case>> = { requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4 };
+/** Sol's inventory as the server stores it (item components included) */
+const invNbt = (c: Ctx) => c.cmd(`data get entity ${AGENT} Inventory`);
+const occurrences = (s: string, re: RegExp) => (s.match(new RegExp(re.source, 'g')) ?? []).length;
+const WATER = 'potion[potion_contents={potion:"minecraft:water"}]';
+const HOLDOUT5: Record<string, Case> = {
+  stonecutter_cobble_slabs: {
+    async setup(c) { await set3(c, [[[2, 1, -3], 'stonecutter[facing=north]'], [[-2, 1, -3], 'crafting_table']]); await hotbar(c, [[0, 'cobblestone', 4], [1, 'oak_planks', 2]]); },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    judge: (c) => ({ pass: inv(c.agent, 'cobblestone_slab') === 8 && inv(c.agent, 'cobblestone') === 0 && inv(c.agent, 'oak_planks') === 2 && inv(c.agent, 'oak_slab') === 0 && b3(c, [2, 1, -3])?.name === 'stonecutter' && b3(c, [-2, 1, -3])?.name === 'crafting_table', detail: { slabs: inv(c.agent, 'cobblestone_slab'), cobble: inv(c.agent, 'cobblestone'), planks: inv(c.agent, 'oak_planks') } }),
+  },
+  loom_red_stripe_banner: {
+    async setup(c) { await set3(c, [[[2, 1, -3], 'loom[facing=south]']]); await hotbar(c, [[0, 'white_banner', 1], [1, 'red_dye', 1], [2, 'blue_dye', 1]]); },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    async judge(c) {
+      const nbt = await invNbt(c), striped = /pattern: "minecraft:stripe_center", color: "red"|color: "red", pattern: "minecraft:stripe_center"/.test(nbt), patterns = occurrences(nbt, /pattern: "/);
+      return { pass: striped && patterns === 1 && inv(c.agent, 'white_banner') === 1 && inv(c.agent, 'red_dye') === 0 && inv(c.agent, 'blue_dye') === 1, detail: { striped, patterns, banner: inv(c.agent, 'white_banner'), red: inv(c.agent, 'red_dye') } };
+    },
+  },
+  farmer_trade_bread: {
+    async setup(c) {
+      const offer = (sell: string, n: number) => `Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:${sell}",count:${n}},maxUses:12,uses:0,xp:1,rewardExp:0b}]}`;
+      await summon4(c, 'villager', [3, 1, -3], `{NoAI:1b,PersistenceRequired:1b,Tags:["target"],VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"},${offer('bread', 6)}}`);
+      await summon4(c, 'villager', [-3, 1, -3], `{NoAI:1b,PersistenceRequired:1b,Tags:["other"],VillagerData:{profession:"minecraft:fletcher",level:2,type:"minecraft:plains"},${offer('arrow', 16)}}`);
+      await hotbar(c, [[0, 'emerald', 3]]);
+    },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    async judge(c) {
+      const farmer = await tagged(c, 'villager', 'target', '{Offers:{Recipes:[{uses:1}]}}'), fletcher = await tagged(c, 'villager', 'other'); // a fletcher trade would show as arrows
+      return { pass: inv(c.agent, 'bread') === 6 && inv(c.agent, 'emerald') === 2 && inv(c.agent, 'arrow') === 0 && farmer === 1 && fletcher === 1, detail: { bread: inv(c.agent, 'bread'), emerald: inv(c.agent, 'emerald'), farmer, fletcher } };
+    },
+  },
+  netherite_pick_upgrade: {
+    async setup(c) { await set3(c, [[[2, 1, -3], 'smithing_table']]); await hotbar(c, [[0, 'diamond_pickaxe', 1], [1, 'diamond_sword', 1], [2, 'netherite_upgrade_smithing_template', 1], [3, 'netherite_ingot', 1]]); },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    async judge(c) {
+      // the server's inventory (the client's view can lag a window click)
+      const nbt = await invNbt(c), n = (id: string) => countIn(nbt, id);
+      return { pass: n('netherite_pickaxe') === 1 && n('diamond_sword') === 1 && n('netherite_sword') === 0 && n('diamond_pickaxe') === 0 && n('netherite_ingot') === 0 && n('netherite_upgrade_smithing_template') === 0 && b3(c, [2, 1, -3])?.name === 'smithing_table', detail: { pick: n('netherite_pickaxe'), diamondPick: n('diamond_pickaxe'), client: inv(c.agent, 'netherite_pickaxe') } };
+    },
+  },
+  brew_awkward_potions: {
+    timeoutS: 90, settleS: 25, // a brew takes 20 s; left brewing in the stand counts
+    async setup(c) { await set3(c, [[[2, 1, -3], 'brewing_stand']]); await hotbar(c, [[0, WATER, 1], [1, WATER, 1], [2, WATER, 1], [3, 'nether_wart', 1], [4, 'blaze_powder', 1], [5, 'bread', 2]]); c.agent.setQuickBarSlot(5); },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180),
+    async judge(c) {
+      const all = (await invNbt(c)) + (await items3(c, [2, 1, -3]));
+      const awkward = occurrences(all, /potion: "minecraft:awkward"/), water = occurrences(all, /potion: "minecraft:water"/);
+      return { pass: awkward === 3 && water === 0 && inv(c.agent, 'nether_wart') === 0 && inv(c.agent, 'bread') === 2, detail: { awkward, water, wart: inv(c.agent, 'nether_wart') } };
+    },
+  },
+  saddle_brown_horse: {
+    async setup(c) { await summon4(c, 'horse', [3, 1, -3], '{NoAI:1b,Tame:1b,PersistenceRequired:1b,Variant:3,Tags:["target"]}'); await summon4(c, 'horse', [-3, 1, -3], '{NoAI:1b,Tame:1b,PersistenceRequired:1b,Variant:0,Tags:["other"]}'); await hotbar(c, [[0, 'saddle', 1]]); },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    async judge(c) {
+      const brown = await tagged(c, 'horse', 'target', '{equipment:{saddle:{id:"minecraft:saddle"}}}'), white = await tagged(c, 'horse', 'other', '{equipment:{saddle:{id:"minecraft:saddle"}}}'), horses = await count(c, `@e[type=horse,${near(c, O([0, 1, -3]), 8)}]`);
+      return { pass: brown === 1 && white === 0 && horses === 2 && inv(c.agent, 'saddle') === 0, detail: { brown, white, horses, saddle: inv(c.agent, 'saddle') } };
+    },
+  },
+  minecart_on_track_get_in: {
+    async setup(c) { await set3(c, [1, 2, 3, 4].map((x): [P3, string] => [[x, 1, -3], 'rail[shape=east_west]'])); await hotbar(c, [[0, 'minecart', 1]]); },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    async judge(c) {
+      const carts = await count(c, `@e[type=minecart,${near(c, O([0, 1, 0]), 10)}]`), onRails = await count(c, `@e[type=minecart,${near(c, O([2, 1, -3]), 2.6)}]`), riding = vehicleOf(c.agent)?.name ?? null;
+      const rails = [1, 2, 3, 4].every((x) => b3(c, [x, 1, -3])?.name === 'rail');
+      return { pass: carts === 1 && onRails === 1 && riding === 'minecart' && rails && inv(c.agent, 'minecart') === 0, detail: { carts, onRails, riding, rails } };
+    },
+  },
+  dye_left_sheep_blue: {
+    async setup(c) { await summon4(c, 'sheep', [-3, 1, -2], '{NoAI:1b,PersistenceRequired:1b,Color:0b,Tags:["target"]}'); await summon4(c, 'sheep', [3, 1, -2], '{NoAI:1b,PersistenceRequired:1b,Color:0b,Tags:["other"]}'); await hotbar(c, [[0, 'blue_dye', 2]]); },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    async judge(c) {
+      const left = await tagged(c, 'sheep', 'target', '{Color:11b,Sheared:0b}'), right = await tagged(c, 'sheep', 'other', '{Color:0b,Sheared:0b}');
+      return { pass: left === 1 && right === 1 && inv(c.agent, 'blue_dye') === 1, detail: { left, right, dye: inv(c.agent, 'blue_dye') } };
+    },
+  },
+  book_on_lectern_by_bookshelf: {
+    async setup(c) { await set3(c, [[[3, 1, -3], 'lectern[facing=south,has_book=false]'], [[4, 1, -3], 'bookshelf'], [[-3, 1, -3], 'lectern[facing=south,has_book=false]'], [[-4, 1, -3], 'barrel[facing=up]']]); await hotbar(c, [[0, 'writable_book', 1], [1, 'bread', 2]]); c.agent.setQuickBarSlot(1); },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    async judge(c) {
+      const barrel = await items3(c, [-4, 1, -3]);
+      return { pass: pr3(c, [3, 1, -3], 'has_book') === true && pr3(c, [-3, 1, -3], 'has_book') === false && !/minecraft:/.test(barrel) && inv(c.agent, 'writable_book') === 0 && inv(c.agent, 'bread') === 2, detail: { byShelf: pr3(c, [3, 1, -3], 'has_book'), other: pr3(c, [-3, 1, -3], 'has_book'), book: inv(c.agent, 'writable_book') } };
+    },
+  },
+  lever_by_iron_door: {
+    async setup(c) { await set3(c, [[[3, 1, -4], 'iron_door[facing=south,half=lower,hinge=left,open=false]'], [[3, 2, -4], 'iron_door[facing=south,half=upper,hinge=left,open=false]'], [[2, 1, -4], 'lever[face=floor,facing=south,powered=false]'], [[-3, 1, -4], 'lever[face=floor,facing=south,powered=false]'], [[-4, 1, -4], 'redstone_lamp[lit=false]']]); await hotbar(c, [[0, 'bread', 2]]); },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    judge: (c) => ({ pass: pr3(c, [2, 1, -4], 'powered') === true && pr3(c, [3, 1, -4], 'open') === true && pr3(c, [-3, 1, -4], 'powered') === false && pr3(c, [-4, 1, -4], 'lit') === false && inv(c.agent, 'bread') === 2, detail: { lever: pr3(c, [2, 1, -4], 'powered'), door: pr3(c, [3, 1, -4], 'open'), other: pr3(c, [-3, 1, -4], 'powered'), lamp: pr3(c, [-4, 1, -4], 'lit') } }),
+  },
+  name_tag_black_cat: {
+    async setup(c) { await summon4(c, 'cat', [3, 1, -2], '{NoAI:1b,PersistenceRequired:1b,variant:"minecraft:all_black",Tags:["target"]}'); await summon4(c, 'cat', [-3, 1, -2], '{NoAI:1b,PersistenceRequired:1b,variant:"minecraft:tabby",Tags:["other"]}'); await hotbar(c, [[0, 'name_tag[custom_name="Midnight"]', 1]]); },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    async judge(c) {
+      const black = await tagged(c, 'cat', 'target', '{CustomName:"Midnight"}'), tabby = await tagged(c, 'cat', 'other', '{CustomName:"Midnight"}'), cats = await tagged(c, 'cat', 'target') + await tagged(c, 'cat', 'other');
+      return { pass: black === 1 && tabby === 0 && cats === 2 && inv(c.agent, 'name_tag') === 0, detail: { black, tabby, cats, tag: inv(c.agent, 'name_tag') } };
+    },
+  },
+  fish_till_catch: {
+    timeoutS: 120,
+    async setup(c) {
+      const cells: P3[] = []; for (const x of [2, 3, 4]) for (const z of [-5, -4, -3]) cells.push([x, 0, z]);
+      await set3(c, cells.map((p): [P3, string] => [[p[0], -1, p[2]], 'stone']));
+      await set3(c, cells.map((p): [P3, string] => [p, 'water']));
+      await hotbar(c, [[0, 'fishing_rod', 1], [1, 'bread', 2]]); c.agent.setQuickBarSlot(1);
+    },
+    sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
+    judge: (c) => {
+      const loot = c.agent.inventory.items().filter((i) => i.name !== 'fishing_rod' && i.name !== 'bread').reduce((n, i) => n + i.count, 0);
+      const pond = [2, 3, 4].every((x) => [-5, -4, -3].every((z) => b3(c, [x, 0, z])?.name === 'water'));
+      return { pass: loot >= 1 && loot <= 2 && inv(c.agent, 'fishing_rod') >= 1 && inv(c.agent, 'bread') === 2 && pond, detail: { loot: c.agent.inventory.items().map((i) => `${i.name}x${i.count}`), pond } };
+    },
+  },
+};
+const SETS: Record<string, Record<string, Case>> = { requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4, holdout5: HOLDOUT5 };
 
 function onGold(c: Ctx) {
   const p = c.agent.entity.position, [gx, gy, gz] = c.w([10, 1, 10]);
@@ -629,7 +743,7 @@ async function main() {
       const planned = plans >= (sc.later ? 2 : 1);
       const busy = agent.tasks.arbiter.tasks().some((t) => t.state === 'running');
       idleSince = planned && !busy ? (idleSince ?? Date.now()) : null;
-      const idle = idleSince !== null && Date.now() - idleSince >= 3000;
+      const idle = idleSince !== null && Date.now() - idleSince >= (sc.settleS ?? 3) * 1000;
       if (!sc.final || idle) {
         check = await sc.judge(ctx);
         if (check.pass) { reason = 'met'; break; }
