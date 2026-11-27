@@ -1,0 +1,115 @@
+{
+  "run": "2026-11-27T03-08-35-535Z-t2stop",
+  "commit": "7ee806a",
+  "dirty": true,
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "stop_now",
+      "rep": 0,
+      "pass": true,
+      "reason": "checked",
+      "results": [
+        {
+          "state": "travelling",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        },
+        {
+          "state": "following",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        },
+        {
+          "state": "eating",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        },
+        {
+          "state": "fighting",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 16.05,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "stop_now",
+      "rep": 1,
+      "pass": true,
+      "reason": "checked",
+      "results": [
+        {
+          "state": "travelling",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        },
+        {
+          "state": "following",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        },
+        {
+          "state": "eating",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        },
+        {
+          "state": "fighting",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 16,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "stop_now",
+      "rep": 2,
+      "pass": true,
+      "reason": "checked",
+      "results": [
+        {
+          "state": "travelling",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        },
+        {
+          "state": "following",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        },
+        {
+          "state": "eating",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        },
+        {
+          "state": "fighting",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 16,
+      "tickIntervalP95Ms": 51.4
+    }
+  ]
+}

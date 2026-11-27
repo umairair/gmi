@@ -242,6 +242,67 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    // Following the tester (creative, so mobs go for the agent) across the field at night; a
+    // zombie, then a skeleton, then a spider turn up 7 blocks away, each once the previous fight is
+    // over. Fight each, then pick the follow back up within 2 ticks and catch up within 10 s.
+    name: 'fight_follow', arena: 'field', timeoutS: 120, allowDamage: true,
+    async setup(c, a) {
+      await clearMobs(c, a);
+      await c.cmd('time set 18000');
+      await c.cmd(`gamemode creative ${c.tester.username}`);
+      await place(c, c.agent, v(a, [6, 1, 4]), v(a, [4, 1, 10]));
+      await place(c, c.tester, v(a, [4, 1, 10]), v(a, [40, 1, 10]));
+      await setInventory(c, [['iron_sword', 1], ['bread', 8]], 'iron_sword');
+      await armour(c, 'iron');
+    },
+    async run(c, a) {
+      const P = (x: number, z: number) => v(a, [x, 1, z]);
+      const route = driveRoute(c.tester, [
+        { to: P(40, 10), mode: 'walk' }, { to: P(40, 10), mode: 'pause', ticks: 60 },
+        { to: P(40, 50), mode: 'walk' }, { to: P(40, 50), mode: 'pause', ticks: 60 },
+        { to: P(10, 40), mode: 'sprint' }, { to: P(12, 12), mode: 'walk' }, { to: P(12, 12), mode: 'pause', ticks: 100 },
+      ]);
+      const follow = c.rt.arbiter.submit({ kind: 'follow', player: c.tester.username, distance: 3 }, { slot: 'directive' })!;
+      const mobs = [['zombie', undefined], ['skeleton', '{PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow",count:1}}}'], ['spider', undefined]] as const;
+      const ids: number[] = [], dead = new Set<number>();
+      let spawning = false, lastFightEnd = 0;
+      const dists: number[] = [];
+      const onDead = (e: { id: number }) => { if (ids.includes(e.id)) dead.add(e.id); };
+      c.agent.on('entityDead', onDead);
+      const fighting = () => Boolean(c.rt.arbiter.find((t) => t.slot === COMBAT_SLOT));
+      const onTick = () => {
+        route.tick();
+        dists.push(c.agent.entity.position.distanceTo(c.tester.entity.position));
+        if (fighting() || ids.some((id) => !dead.has(id) && c.agent.entities[id])) { lastFightEnd = c.tick(); return; }
+        if (spawning || ids.length >= mobs.length || c.tick() - lastFightEnd < 100) return;
+        // 7 blocks from the agent towards the middle of the field (stays inside the walls)
+        const me = c.agent.entity.position, mid = P(32, 32);
+        const d = Math.hypot(mid.x - me.x, mid.z - me.z) || 1;
+        const at = new Vec3(Math.floor(me.x + ((mid.x - me.x) / d) * 7) + 0.5, me.y, Math.floor(me.z + ((mid.z - me.z) / d) * 7) + 0.5);
+        const [mob, nbt] = mobs[ids.length]!;
+        spawning = true;
+        void summon(c, mob, at, nbt).then((id) => { ids.push(id); }).catch((e) => console.log(`summon: ${(e as Error).message}`)).finally(() => { spawning = false; });
+      };
+      return {
+        onTick,
+        done: () => (route.done && ids.length >= mobs.length && dead.size === ids.length && !fighting()) || c.deaths.length > 0,
+        evaluate: () => {
+          const eps = episodes(c, follow.id);
+          const caught = eps.map((e) => (e.resumedAt === null ? null : dists.slice(e.resumedAt).findIndex((d) => d <= 6)));
+          const resumedOk = eps.filter((e, i) => e.resumedAt !== null && e.resumedAt - (e.reflexEndedAt ?? Infinity) <= 2 && (caught[i] ?? -1) >= 0 && caught[i]! <= 200).length;
+          const followAlive = Boolean(c.rt.arbiter.find((t) => t.id === follow.id));
+          const end = dists.at(-1) ?? 99;
+          return {
+            pass: c.deaths.length === 0 && ids.length === mobs.length && dead.size === ids.length && eps.length >= ids.length && resumedOk === eps.length && followAlive && end < 5,
+            reason: c.deaths.length ? 'agent_died' : dead.size < mobs.length ? 'not_killed' : !followAlive ? 'follow_ended' : resumedOk < eps.length ? 'not_resumed' : 'route_complete',
+            extra: { mobs: ids.length, killed: dead.size, episodes: eps.length, resumedOk, catchUpTicks: caught, hp: c.agent.health, endDist: +end.toFixed(2) },
+          };
+        },
+        cleanup: () => { c.agent.removeListener('entityDead', onDead); c.tester.clearControlStates(); },
+      };
+    },
+  },
+  {
     // Following through a field with pauses; hunger hits three times. Eat at a pause (or when it
     // can't wait), sword back in hand, then catch up and keep following.
     name: 'eat_follow', arena: 'field', timeoutS: 90,

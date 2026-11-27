@@ -1,0 +1,70 @@
+{
+  "run": "2026-11-27T03-11-46-836Z-t2follow",
+  "commit": "7ee806a",
+  "dirty": true,
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "fight_follow",
+      "rep": 0,
+      "pass": true,
+      "reason": "route_complete",
+      "mobs": 3,
+      "killed": 3,
+      "episodes": 3,
+      "resumedOk": 3,
+      "catchUpTicks": [
+        41,
+        0,
+        19
+      ],
+      "hp": 20,
+      "endDist": 2.22,
+      "hpLoss": 1.9,
+      "timeS": 40.8,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "fight_follow",
+      "rep": 1,
+      "pass": true,
+      "reason": "route_complete",
+      "mobs": 3,
+      "killed": 3,
+      "episodes": 3,
+      "resumedOk": 3,
+      "catchUpTicks": [
+        40,
+        11,
+        19
+      ],
+      "hp": 20,
+      "endDist": 2.07,
+      "hpLoss": 1.9,
+      "timeS": 40.8,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "fight_follow",
+      "rep": 2,
+      "pass": true,
+      "reason": "route_complete",
+      "mobs": 3,
+      "killed": 3,
+      "episodes": 3,
+      "resumedOk": 3,
+      "catchUpTicks": [
+        41,
+        0,
+        22
+      ],
+      "hp": 20,
+      "endDist": 2.05,
+      "hpLoss": 1.9,
+      "timeS": 40.8,
+      "tickIntervalP95Ms": 51.3
+    }
+  ]
+}
