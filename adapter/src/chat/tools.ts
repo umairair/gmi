@@ -85,13 +85,13 @@ export const TOOL_DEFS: readonly ToolDef[] = [
     parameters: obj({ item: { type: 'string' }, count: { type: ['integer', 'null'] } }, ['item', 'count']),
   },
   { name: 'give', description: "Hand items to a player (walk up and throw them over). count: how many, or null for all you have.", parameters: obj({ player, item: { type: 'string' }, count: { type: ['integer', 'null'] } }, ['player', 'item', 'count']) },
-  { name: 'store', description: 'Put items into a chest or barrel you can see. count: how many, or null for all. at: that container\'s [x,y,z] from in_sight when they mean a particular one, or null for the nearest.', parameters: obj({ item: { type: 'string' }, count: { type: ['integer', 'null'] }, at }, ['item', 'count', 'at']) },
-  { name: 'take', description: 'Take items out of a chest or barrel you can see. count: how many, or null for all. at: that container\'s [x,y,z] from in_sight when they mean a particular one, or null for the nearest.', parameters: obj({ item: { type: 'string' }, count: { type: ['integer', 'null'] }, at }, ['item', 'count', 'at']) },
+  { name: 'store', description: 'Put items into a chest, barrel, shulker box, hopper or dispenser you can see. item: null for everything you carry. count: how many, or null for all. at: that container\'s [x,y,z] from in_sight when they mean a particular one, or null for the nearest.', parameters: obj({ item: { type: ['string', 'null'] }, count: { type: ['integer', 'null'] }, at }, ['item', 'count', 'at']) },
+  { name: 'take', description: 'Take items out of a chest, barrel, shulker box, hopper or dispenser you can see. item: null for everything in it. count: how many, or null for all. at: that container\'s [x,y,z] from in_sight when they mean a particular one, or null for the nearest.', parameters: obj({ item: { type: ['string', 'null'] }, count: { type: ['integer', 'null'] }, at }, ['item', 'count', 'at']) },
   {
     name: 'run',
     description: [
       'Do something no other tool covers, as a small program of player actions (label: a few words saying what it does).',
-      'program = {body:[step...], maxTicks?}. Steps {op,...}: wait{ticks} look{at} turn{yaw,pitch} keys{keys:[forward|back|left|right|jump|sneak|sprint],ticks} goto{pos,range(0.5 to stand on that spot)} approach{target,distance} hotbar{slot} equip{item,to:hand|off-hand|head|torso|legs|feet} attack{target} (one swing) kill{target} (fight it until dead) use{ticks,offhand} use_on{pos} interact{target,item?(held for it)} collect{item?,within} (pick up dropped items in sight) mount{target} dismount mine{pos} place{item,pos} (from where you stand: at most 1 block above your head) pillar{item,height} (jump and place under yourself height times: how you get up to build or reach higher) drop{item,count} open{pos} close{pos?} (a door, gate or trapdoor at pos, else the open container) deposit{item,count} withdraw{item,count} craft{item,count} sleep{pos} wake say{text} get{item,count} trade{target:{entity},index,count} (villager offer index) sign{pos,lines:[...]} write_book{pages:[...],title?} swap_hands fish{ticks} glide{ticks} (elytra: steps off the edge you face, glides where you look);',
+      'program = {body:[step...], maxTicks?}. Steps {op,...}: wait{ticks} look{at} turn{yaw,pitch} keys{keys:[forward|back|left|right|jump|sneak|sprint],ticks} goto{pos,range(0.5 to stand on that spot)} (in a boat: rows there) approach{target,distance} hotbar{slot} equip{item,to:hand|off-hand|head|torso|legs|feet} attack{target} (one swing) kill{target} (fight it until dead) use{ticks,offhand} use_on{pos} interact{target,item?(held for it)} collect{item?,within} (pick up dropped items in sight) mount{target} dismount mine{pos} place{item,pos} (from where you stand: at most 1 block above your head) pillar{item,height} (jump and place under yourself height times: how you get up to build or reach higher) drop{item,count} open{pos} close{pos?} (a door, gate or trapdoor at pos, else the open container) deposit{item,count} withdraw{item,count} (item null: everything) craft{item,count} sleep{pos} wake say{text} get{item,count} trade{target:{entity},index,count} (villager offer index) sign{pos,lines:[...]} write_book{pages:[...],title?} swap_hands fish{ticks} glide{ticks} (elytra: steps off the edge you face, glides where you look);',
       'windows: open{pos} also opens anvil, enchanting_table, brewing_stand, smithing_table, grindstone, stonecutter, loom, cartography_table, lectern, crafter, beacon; then put{item,slot,count} (into a slot), click{slot,button:left|right|shift|drop|swap,hotbar?} (shift on the output takes it), button{id} (enchanting offer 0-2, lectern 1 back 2 next 3 take) or button{item} (the stonecutter result: pick it before taking the output) or button{pattern} (loom: stripe_center is a vertical stripe down the middle, stripe_middle horizontal; also stripe_left/right/top/bottom, cross, straight_cross, border, circle, rhombus, half_vertical, half_horizontal, gradient, small_stripes, triangle_top/bottom, diagonal_left/right, square_top_left...), rename{text} (anvil), beacon{primary,secondary?} (after put the payment in slot 0). Slots: anvil, grindstone 0,1 in 2 out; enchanting 0 item 1 lapis; brewing 0-2 bottles 3 ingredient 4 blaze_powder; smithing 0 template 1 item 2 material 3 out; stonecutter 0 in 1 out; loom 0 banner 1 dye 3 out; furnace 0 in 1 fuel 2 out. With nothing open click/put act on your inventory: 9-35 main, 36-44 hotbar, 5-8 armour.',
       'control: seq{do:[...]} repeat{do,times|until} if{cond,then,else} wait_until{cond,ticks} wait_for{event:{event:chat|hurt|sees,...},ticks} fail{reason}.',
       'target = {pos:[x,y,z]} | {entity:id} | {player:name}; positions and entity ids come from what you see in the game state; 20 ticks = 1 s; count may be "all".',
@@ -238,8 +238,10 @@ export function validateCall(call: ToolCall, ctx: ToolContext): Validation {
     case 'give':
     case 'store':
     case 'take': {
-      if (typeof args.item !== 'string' || args.item.length > 40) return fail('not an item');
-      const item = (ctx.item ?? canonicalItem)(args.item);
+      // store/take with no item: everything ("empty that chest")
+      const all = def.name !== 'give' && (args.item === null || args.item === undefined);
+      if (!all && (typeof args.item !== 'string' || args.item.length > 40)) return fail('not an item');
+      const item = all ? '*' : (ctx.item ?? canonicalItem)(args.item as string);
       if (!item) return fail('unknown item');
       const n: Count | undefined = args.count === null || args.count === undefined ? 'all' : coord(args.count, 1, MAX_GET * 9);
       if (n === undefined) return fail('bad count');
@@ -258,7 +260,8 @@ export function validateCall(call: ToolCall, ctx: ToolContext): Validation {
     case 'run': {
       const v = validateProgram(args.program, { item: ctx.item ?? canonicalItem, exact: knownItem, players: [ctx.speaker, ...ctx.players] });
       if (!v.ok) return fail(`program: ${v.error}`);
-      const label = typeof args.label === 'string' ? args.label.replace(/[^\w ,.'-]/g, '').slice(0, 60) || null : null;
+      const named = typeof args.label === 'string' ? args.label : (args.program as { label?: unknown } | null)?.label;
+      const label = typeof named === 'string' ? named.replace(/[^\w ,.'-]/g, '').slice(0, 60) || null : null;
       return { ok: true, action: { tool: 'run', args: { program: v.value, label } } };
     }
     case 'get': {

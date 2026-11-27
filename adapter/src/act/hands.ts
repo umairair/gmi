@@ -88,9 +88,12 @@ const fail = (reason: string): never => { throw new ProgramFailure(reason); };
 const walkTicks = (bot: Bot, to: Vec3): number => Math.min(2400, Math.round(200 + 30 * to.distanceTo(bot.entity.position)));
 
 /** does an item name belong to a requested item or family (`log`, `planks`)? */
+/** `item` names this item: itself, a family ("log"), or `*` (everything: "take everything from the chest") */
 export function matches(name: string, item: string): boolean {
-  return name === item || Boolean(FAMILIES[item]?.(name));
+  return name === item || item === EVERYTHING || Boolean(FAMILIES[item]?.(name));
 }
+
+export const EVERYTHING = '*';
 
 export class BotHands implements ProgramEnv {
   private window: Window | Furnace | Station | null = null;
@@ -239,6 +242,13 @@ export class BotHands implements ProgramEnv {
       }
       case 'goto': {
         const to = new Vec3(p.pos[0] + 0.5, p.pos[1], p.pos[2] + 0.5);
+        // in a boat, goto rows there
+        const boat = vehicleOf(bot);
+        if (boat && /_boat$|_raft$/.test(boat.name ?? '')) {
+          const ticks = Math.ceil(boat.position.distanceTo(to) * 20) + 100;
+          if (!(await this.rowBoat(boat, 0, 0, ticks, stopped, { pos: to, range: Math.max(p.range ?? 1, 1.2) })) && !stopped()) fail('cant_get_there');
+          return;
+        }
         let ok = await walkTo(bot, loco, to, { range: p.range, maxTicks: walkTicks(bot, to), cancelled: stopped });
         // a spot to stand on (solid under it) reached at the wrong height (beside the block it is
         // on top of): step onto the spot itself
@@ -605,7 +615,8 @@ export class BotHands implements ProgramEnv {
    * and the new position goes to the server. Deliberate limits: open water only (it stops at a
    * solid block or the shore instead of beaching), no waves, currents or ice.
    */
-  private async rowBoat(boat: Entity, forward: number, left: number, ticks: number, stopped: () => boolean): Promise<void> {
+  private async rowBoat(boat: Entity, forward: number, left: number, ticks: number, stopped: () => boolean, to?: { pos: Vec3; range: number }): Promise<boolean> {
+    let reached = false;
     const bot = this.bot, client = (bot as unknown as { _client: { write(n: string, d: object): void; on(e: string, f: (p: { x: number; y: number; z: number }) => void): void; removeListener(e: string, f: unknown): void } })._client;
     let yaw = ((-boat.yaw * 180) / Math.PI + 180) % 360; // Minecraft degrees (0 south, 90 west)
     let turn = 0;
@@ -614,8 +625,18 @@ export class BotHands implements ProgramEnv {
     client.on('vehicle_move', corrected);
     try {
       for (let i = 0; i < ticks + 20 && !stopped() && vehicleOf(bot) === boat; i++) {
-        const held = i < ticks; // after letting go it glides to a stop
-        const f = held ? forward : 0, l = held ? left : 0;
+        let held = i < ticks; // after letting go it glides to a stop
+        let f = held ? forward : 0, l = held ? left : 0;
+        if (to && held) {
+          // row towards a spot: steer at it (easing off as the turn builds up), push when roughly facing it
+          const dx = to.pos.x - pos.x, dz = to.pos.z - pos.z;
+          if (Math.hypot(dx, dz) <= to.range) { reached = true; held = false; f = 0; l = 0; }
+          else {
+            const err = ((((Math.atan2(-dx, dz) * 180) / Math.PI - yaw) % 360) + 540) % 360 - 180, slack = 4 + Math.abs(turn) * 3;
+            l = err < -slack ? 1 : err > slack ? -1 : 0;
+            f = Math.abs(err) < 50 ? 1 : 0;
+          }
+        }
         client.write('player_input', { inputs: { forward: f > 0, backward: f < 0, left: l > 0, right: l < 0 } });
         if (l > 0) turn -= 1; else if (l < 0) turn += 1;
         yaw += turn;
@@ -636,11 +657,13 @@ export class BotHands implements ProgramEnv {
         bot.entity.position.set(pos.x, pos.y + 0.4, pos.z);
         await this.ticksPass(1);
         if (!held && vel.norm() < 0.01) break;
+        if (to && reached && i >= ticks) break;
       }
     } finally {
       client.write('player_input', { inputs: {} });
       client.removeListener('vehicle_move', corrected);
     }
+    return reached;
   }
 
   /**
@@ -722,6 +745,8 @@ export class BotHands implements ProgramEnv {
     const sources: number[] = [];
     for (let i = start; i < end; i++) if (i !== slot && w.slots[i] && matches(w.slots[i]!.name, item)) sources.push(i);
     if (!sources.length) fail(`no_${item}`);
+    const ours = () => { let n = 0; for (let i = start; i < end; i++) if (i !== slot && w.slots[i] && matches(w.slots[i]!.name, item)) n += w.slots[i]!.count; return n; };
+    const before = ours();
     let left = count === 'all' ? Infinity : count;
     for (const src of sources) {
       if (left <= 0) break;
@@ -735,7 +760,10 @@ export class BotHands implements ProgramEnv {
       }
       if (w.selectedItem) await bot.clickWindow(src, 0, 0); // the slot was full: keep what didn't fit
     }
-    await this.ticksPass(2);
+    await this.ticksPass(2); // the server's corrections arrive (a slot that holds one item)
+    if (w.selectedItem) { const back = sources.find((i) => !w.slots[i] || matches(w.slots[i]!.name, item)) ?? w.firstEmptyInventorySlot?.() ?? sources[0]!; await bot.clickWindow(back, 0, 0); await this.ticksPass(1); }
+    // fewer went in than asked (a brewing slot holds one bottle): say so, so a replan can spread them
+    if (count !== 'all' && before - ours() < Math.min(count, before)) fail('slot_full');
   }
 
   /** run a skill inline as one step until it is done (null) or fails (its reason); `each` runs every tick */
@@ -889,7 +917,7 @@ export class BotHands implements ProgramEnv {
     // not inside our own body (feet and head cells): a player steps out of the way first
     const inSelf = () => { const me = bot.entity.position; return Math.abs(pos.x + 0.5 - me.x) < 0.8 && Math.abs(pos.z + 0.5 - me.z) < 0.8 && pos.y + 1 > me.y && pos.y < me.y + 1.8; };
     if (inSelf()) await this.stepAside(pos, stopped);
-    const eye = eyeOf(bot);
+    let eye = eyeOf(bot);
     if (inSelf()) fail('would_place_in_self');
     // a solid neighbour whose face towards `pos` we can see
     const faces: Array<[number, number, number]> = [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
@@ -907,6 +935,12 @@ export class BotHands implements ProgramEnv {
     const facePoint = (s: { ref: Block; face: Vec3 }) => s.ref.position.offset(0.5 + s.face.x * 0.5, 0.5 + s.face.y * 0.5, 0.5 + s.face.z * 0.5);
     const placeOn = (s: { ref: Block; face: Vec3 }) => this.placeOn(s.ref, s.face);
     let sup = support(eye);
+    // below us and out of sight (the bottom of a hole): step up to its edge and look down into it
+    if (pos.y < eye.y - 1 && (!sup || !lineOfSight(bot, eye, pos)) && !stopped()) {
+      await walkTo(bot, this.loco, new Vec3(pos.x + 0.5, bot.entity.position.y, pos.z + 0.5), { range: 1.4, xz: true, maxTicks: 400, cancelled: stopped });
+      eye = eyeOf(bot);
+      sup = support(eye);
+    }
     // the only support is the top of a block just above eye level (stacking a pillar): jump and
     // place at the top of the jump, as a player does
     const below = bot.blockAt(pos.offset(0, -1, 0));

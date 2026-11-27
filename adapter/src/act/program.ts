@@ -178,7 +178,8 @@ const bad = (msg: string): never => { throw new Invalid(msg); };
 export function validateProgram(raw: unknown, ctx: ProgramContext): Checked<Program> {
   try {
     const st = { nodes: 0, preds: 0 };
-    const o = obj(raw, 'program', ['body', 'maxTicks', 'check']);
+    // `label` belongs to the run step; a model sometimes nests it in the program (set 6), so it is tolerated and ignored here
+    const o = obj(raw, 'program', ['body', 'maxTicks', 'check', 'label']);
     const body = nodes(o.body, ctx, st, 1, 'body');
     if (!body.length) bad('program: empty body');
     // longer than the limit is cut to it: still bounded, and "wait for night" asked for a day is not refused
@@ -339,7 +340,7 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
     case 'open': return { op: 'open', pos: vec(o.pos, `${w}.pos`) };
     case 'close': return { op: 'close', pos: opt('pos', null as Vec | null, (x) => vec(x, `${w}.pos`)) };
     case 'deposit':
-    case 'withdraw': return { op: op as 'deposit', item: itemName(o.item, ctx, `${w}.item`), count: opt('count', 'all' as Count, (x) => count(x, `${w}.count`)) };
+    case 'withdraw': return { op: op as 'deposit', item: o.item === null || o.item === undefined ? '*' : itemName(o.item, ctx, `${w}.item`), count: opt('count', 'all' as Count, (x) => count(x, `${w}.count`)) };
     case 'click': {
       const button = opt('button', 'left' as ClickButton, (x) => oneOf(x, CLICKS, `${w}.button`));
       const hotbar = opt('hotbar', null as number | null, (x) => int(x, 0, 8, `${w}.hotbar`));

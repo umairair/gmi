@@ -11,7 +11,7 @@
 import mineflayer, { type Bot } from 'mineflayer';
 import { Vec3 } from 'vec3';
 import { addressedToOther } from './chat/fallback.ts';
-import { ChatGateway, sanitizeReply, type ChatContext, type ChatPlan, type ModelProvider } from './chat/gateway.ts';
+import { ChatGateway, sanitizeReply, type ChatContext, type ChatPlan, type Failure, type ModelProvider } from './chat/gateway.ts';
 import type { Action, Role } from './chat/tools.ts';
 import { Locomotion } from './locomotion/controller.ts';
 import { BaselineLocomotion } from './locomotion/baseline.ts';
@@ -266,7 +266,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
           const chest = at ? visibleBlocks(bot, CONTAINER, 16, 20).find((b) => b.position.x === at[0] && b.position.y === at[1] && b.position.z === at[2]) : visibleBlocks(bot, CONTAINER, 16, 1)[0];
           if (!chest) { lines.push("I can't see a chest around here"); break; }
           const { item, count } = a.args;
-          if (a.tool === 'store' && !steps.length && countOf(inventory(bot), item) === 0) { lines.push(`I don't have any ${itemWords(item)}`); break; }
+          if (a.tool === 'store' && !steps.length && item !== '*' && countOf(inventory(bot), item) === 0) { lines.push(`I don't have any ${itemWords(item)}`); break; }
           const pos: [number, number, number] = [chest.position.x, chest.position.y, chest.position.z];
           const what = count === 'all' ? itemWords(item) : `${count} ${itemWords(item)}`;
           addStep({ kind: 'program', program: chestProgram(a.tool === 'store' ? 'deposit' : 'withdraw', pos, item, count), label: `${a.tool} ${what} ${a.tool === 'store' ? 'in' : 'from'} the ${chest.name.replace(/_/g, ' ')}` }, a.tool === 'store' ? 'putting them in the chest' : 'getting them from the chest');
@@ -334,10 +334,16 @@ export function createAgent(opts: AgentOptions): AgentBot {
     const g = t.goal.kind === 'sequence' ? t.goal.steps[t.step ?? 0] : t.goal;
     const req = t.requester ? requests.get(t.requester) : undefined;
     if (g?.kind !== 'program' || !g.label.startsWith('run ') || t.reason === 'died' || !req || req.replanned || gateway.status !== 'ok') return false;
+    const reason = t.reason ?? 'unknown';
+    retry(t.requester!, req, { program: g.program, reason, ...(t.detail ? { failed_step: parseDetail(t.detail) } : {}), ...(t.goal.kind === 'sequence' && t.step ? { steps_done_before_it: t.step } : {}) }, failLine(reason));
+    return true;
+  }
+
+  /** the one replan of a request: what the model answers instead runs, else `otherwise` is said */
+  function retry(username: string, req: { line: string; id: number; replanned: boolean }, failure: Failure, otherwise: string): void {
     req.replanned = true;
-    const username = t.requester!, reason = t.reason ?? 'unknown';
-    const failure = { program: g.program, reason, ...(t.detail ? { failed_step: parseDetail(t.detail) } : {}), ...(t.goal.kind === 'sequence' && t.step ? { steps_done_before_it: t.step } : {}) };
-    log('replan', { from: username, reason, step: t.detail });
+    const reason = failure.reason;
+    log('replan', { from: username, reason, step: failure.failed_step });
     chatBusy++;
     gateway.replan(req.line, failure, chatContext(username, true)).finally(() => { chatBusy--; }).then((plan) => {
       if (latest.get(username) !== req.id) { log('chat_stale', { from: username, replan: true }); return; }
@@ -347,9 +353,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
       const said = lines.filter((l) => FACT_LINE.test(l));
       if (plan?.reply) say(plan.reply);
       if (said.length) say(said.join(', '));
-      else if (!plan?.reply && !plan?.actions.length) say(failLine(reason));
-    }).catch((err) => { log('error', { where: 'replan', message: (err as Error).message }); say(failLine(reason)); });
-    return true;
+      else if (!plan?.reply && !plan?.actions.length) say(otherwise);
+    }).catch((err) => { log('error', { where: 'replan', message: (err as Error).message }); say(otherwise); });
   }
 
   async function onChat(username: string, message: string) {
@@ -376,6 +381,16 @@ export function createAgent(opts: AgentOptions): AgentBot {
     bot.mind?.engaged();
     if (plan.source === 'model' && plan.actions.some((a) => a.tool === 'run')) requests.set(username, { line: message, id, replanned: false });
     for (const n of plan.notices) say(n);
+    // a step the validator refused (malformed JSON, a missing field) with nothing else to do gets the same one retry, with the validator's reason
+    const refused = plan.source === 'model' && !plan.actions.length ? plan.rejected[0] : undefined;
+    if (refused && gateway.status === 'ok') {
+      const req = { line: message, id, replanned: false };
+      requests.set(username, req);
+      const args = refused.call?.args as { program?: unknown } | undefined;
+      const program = refused.call?.name === 'run' ? args?.program ?? null : `${String(refused.call?.name).slice(0, 20)} ${JSON.stringify(args ?? null).slice(0, 1200)}`;
+      retry(username, req, { program, reason: `invalid: ${refused.error}` }, "I can't do that");
+      return;
+    }
     const lines = execute(username, plan);
     if (plan.reply) {
       say(plan.reply);
@@ -409,5 +424,6 @@ export function createAgent(opts: AgentOptions): AgentBot {
 
 /** an item name as a player would type it ("log" -> "logs", "wooden_pickaxe" -> "wooden pickaxe") */
 export function itemWords(item: string): string {
+  if (item === '*') return 'everything';
   return FAMILIES[item] ? (item.endsWith('s') ? item : `${item}s`) : item.replace(/_/g, ' ');
 }

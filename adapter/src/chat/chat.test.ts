@@ -36,6 +36,12 @@ test('play style by chat: set_mode, kept apart from roles', () => {
   assert.equal(validateCall({ name: 'set_mode', args: { mode: 'unrestrained' } }, ctx).ok, true);
 });
 
+test('validator: take and store with no item mean everything; give still needs one', () => {
+  assert.deepEqual(validateCall({ name: 'take', args: { item: null, count: null, at: [1, 64, 2] } }, ctx), { ok: true, action: { tool: 'take', args: { item: '*', count: 'all', at: [1, 64, 2] } } });
+  assert.equal(validateCall({ name: 'store', args: { item: null, count: null, at: null } }, ctx).ok, true);
+  assert.equal(validateCall({ name: 'give', args: { player: 'Ana', item: null, count: null } }, ctx).ok, false);
+});
+
 test('validator: typed args, online players only, world limits', () => {
   assert.equal(validateCall({ name: 'follow', args: { player: 'me' } }, ctx).ok, true);
   assert.equal(validateCall({ name: 'follow', args: { player: 'ben' } }, ctx).ok, true);

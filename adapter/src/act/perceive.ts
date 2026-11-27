@@ -7,10 +7,11 @@
 import type { Bot } from 'mineflayer';
 import type { Block } from 'prismarine-block';
 import { lineOfSight } from '../tasks/gather.ts';
+import { Vec3 } from 'vec3';
 import { blocksWithin, eyeOf } from './body.ts';
 
 export const NOTABLE = /^(chest|trapped_chest|barrel|ender_chest|\w*shulker_box|crafting_table|furnace|blast_furnace|smoker|\w+_bed|\w+_door|\w+_trapdoor|\w+_fence_gate|anvil|chipped_anvil|damaged_anvil|enchanting_table|brewing_stand|lever|\w+_button|cauldron|composter|grindstone|stonecutter|smithing_table|loom|cartography_table|fletching_table|lectern|bell|jukebox|hopper|dispenser|dropper)$/;
-export const CONTAINER = /^(chest|trapped_chest|barrel|\w*shulker_box)$/;
+export const CONTAINER = /^(chest|trapped_chest|barrel|\w*shulker_box|dispenser|dropper|hopper)$/;
 /** the ground and plants a scene is made of; anything else in sight (a gold block, wool, a lamp, a fence) is worth naming */
 export const TERRAIN = /^(air|cave_air|void_air|barrier|grass_block|dirt|coarse_dirt|podzol|mycelium|rooted_dirt|mud|dirt_path|farmland|stone|deepslate|granite|diorite|andesite|tuff|calcite|dripstone_block|sand|red_sand|sandstone|red_sandstone|gravel|clay|water|lava|bubble_column|bedrock|snow|snow_block|ice|packed_ice|short_grass|tall_grass|fern|large_fern|\w+_leaves|vine|seagrass|tall_seagrass|kelp|kelp_plant|dead_bush|netherrack|moss_block|moss_carpet|glow_lichen|hanging_roots|sugar_cane|\w+_tulip|dandelion|poppy|azure_bluet|oxeye_daisy|cornflower|allium|blue_orchid|lily_of_the_valley|sunflower|lilac|rose_bush|peony|pointed_dripstone)$/;
 const PER_KIND = 2;
@@ -77,8 +78,65 @@ export function visibleBlocks(bot: Bot, names: RegExp | ((name: string) => boole
 }
 const standsOut = (name: string) => !TERRAIN.test(name) && !NOTABLE.test(name);
 
+/** a crop's ripe age (the block's `age` at full growth) */
+const RIPE: Record<string, number> = { wheat: 7, carrots: 7, potatoes: 7, beetroots: 3, nether_wart: 3, sweet_berry_bush: 3, cocoa: 2 };
+const LIQUID = /^(water|lava)$/;
+export interface GroundPatch { block: string; y: number; at: Array<[number, number, number]>; count?: number; x_range?: [number, number]; z_range?: [number, number]; ripe?: boolean; depth?: number; raised?: number }
+export interface Ground { level_y: number; mostly: string; other: GroundPatch[] }
+
+/**
+ * The ground around us as a player sees it: what it mostly is at our level, and the patches that
+ * differ (water, a hole and how deep, dirt among grass, farmland, a raised bit), plus what grows on it
+ * (crops with whether they are ripe, saplings). Only columns whose top shows from our eyes (no x-ray).
+ */
+export function groundAround(bot: Bot, radius = 10, maxPatches = 8): Ground {
+  const eye = eyeOf(bot), me = bot.entity.position.floored(), level = me.y - 1;
+  const cols = new Map<string, { name: string; y: number; at: Array<[number, number, number]>; ripe?: boolean; d: number }>();
+  const add = (name: string, y: number, pos: [number, number, number], d: number, ripe?: boolean) => {
+    const k = `${name}|${y}|${ripe ?? ''}`;
+    const g = cols.get(k) ?? { name, y, at: [], ripe, d };
+    g.at.push(pos); g.d = Math.min(g.d, d);
+    cols.set(k, g);
+  };
+  const v = new Vec3(0, 0, 0);
+  for (let dx = -radius; dx <= radius; dx++) for (let dz = -radius; dz <= radius; dz++) {
+    const d = Math.hypot(dx, dz);
+    if (d > radius) continue;
+    const x = me.x + dx, z = me.z + dz;
+    let top: { name: string; y: number; ripe?: boolean } | null = null, surface: { name: string; y: number } | null = null;
+    for (let y = level + 1; y >= level - 5; y--) {
+      const b = bot.blockAt(v.set(x, y, z));
+      if (!b) break;
+      if (LIQUID.test(b.name) || (b.boundingBox === 'block' && (y <= level || TERRAIN.test(b.name)))) { surface = { name: b.name, y }; break; }
+      // something growing on the ground (not grass and flowers, which are just ground)
+      if (y === level + 1 && b.boundingBox === 'empty' && !TERRAIN.test(b.name) && b.name !== 'air' && !NOTABLE.test(b.name)) {
+        const age = (b.getProperties() as { age?: number }).age;
+        top = { name: b.name, y, ...(RIPE[b.name] !== undefined && age !== undefined ? { ripe: age >= RIPE[b.name]! } : {}) };
+      }
+    }
+    const sy = surface?.y ?? level - 6;
+    // a hole shows by its opening even when its bottom is out of sight
+    if (!lineOfSight(bot, eye, new Vec3(x, sy, z)) && !(sy < level && lineOfSight(bot, eye, new Vec3(x, level, z)))) continue;
+    add(surface?.name ?? 'deep_hole', sy, [x, sy, z], d);
+    if (top) add(top.name, top.y, [x, top.y, z], d, top.ripe);
+  }
+  // what most of it is at our level
+  let mostly = '', most = -1;
+  for (const g of cols.values()) if (g.y === level && !LIQUID.test(g.name) && g.at.length > most) { most = g.at.length; mostly = g.name; }
+  const other = [...cols.values()].filter((g) => !(g.y === level && g.name === mostly)).sort((a, b) => a.d - b.d).slice(0, maxPatches).map((g): GroundPatch => ({
+    block: g.name, y: g.y,
+    at: g.at.sort((a, b) => Math.hypot(a[0] - me.x, a[2] - me.z) - Math.hypot(b[0] - me.x, b[2] - me.z)).slice(0, 12),
+    // a big patch (a pond, a field): how far it reaches, as only the nearest cells are listed
+    ...(g.at.length > 12 ? { count: g.at.length, x_range: [Math.min(...g.at.map((q) => q[0])), Math.max(...g.at.map((q) => q[0]))], z_range: [Math.min(...g.at.map((q) => q[2])), Math.max(...g.at.map((q) => q[2]))] } : {}),
+    ...(g.ripe !== undefined ? { ripe: g.ripe } : {}),
+    ...(g.y < level && !LIQUID.test(g.name) ? { depth: level - g.y } : {}),
+    ...(g.y > level && TERRAIN.test(g.name) ? { raised: g.y - level } : {}),
+  }));
+  return { level_y: level, mostly, other };
+}
+
 /** Entities and notable blocks in sight. */
-export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?: number; max?: number; blocks?: boolean; kinds?: ReadonlySet<string> } = {}): { entities: SeenEntity[]; blocks: SeenBlock[] } {
+export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?: number; max?: number; blocks?: boolean; kinds?: ReadonlySet<string> } = {}): { entities: SeenEntity[]; blocks: SeenBlock[]; ground?: Ground } {
   const range = o.range ?? 24, max = o.max ?? 10;
   const eye = eyeOf(bot), me = bot.entity.position;
   const entities: SeenEntity[] = [];
@@ -109,5 +167,5 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
     }
     return { block: b.name, pos: [b.position.x, b.position.y, b.position.z], dist: r1(b.position.offset(0.5, 0.5, 0.5).distanceTo(eye)), ...(next.length ? { next_to: next } : {}) };
   });
-  return { entities: entities.slice(0, max), blocks };
+  return { entities: entities.slice(0, max), blocks, ...(o.blocks === false ? {} : { ground: groundAround(bot) }) };
 }

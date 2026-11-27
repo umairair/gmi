@@ -752,6 +752,17 @@ export class Locomotion extends EventEmitter {
     return len;
   }
 
+  private farmlandAt = { tick: -100, near: false };
+  /** farmland within 4 blocks at our feet level or just below (checked every 5 ticks) */
+  private nearFarmland(): boolean {
+    if (this.tick - this.farmlandAt.tick < 5) return this.farmlandAt.near;
+    const c = this.bot.entity.position.floored();
+    let near = false;
+    for (let dx = -4; dx <= 4 && !near; dx++) for (let dz = -4; dz <= 4 && !near; dz++) for (const dy of [-1, 0]) if (this.bot.blockAt(c.offset(dx, dy, dz))?.name === 'farmland') { near = true; break; }
+    this.farmlandAt = { tick: this.tick, near };
+    return near;
+  }
+
   private choosePace(goalDist: number): Pace {
     const it = this.intent!;
     const food = this.bot.food;
@@ -771,6 +782,8 @@ export class Locomotion extends EventEmitter {
       if (it.face && remaining < 4) want = 'sprint';
       void goalDist;
     }
+    // landing from a jump tramples farmland: a player crossing a field doesn't hop
+    if (want === 'sprintJump' && this.nearFarmland()) want = 'sprint';
     // energy: no sprinting at <= 6 food (vanilla rule); conserve when low and nothing to eat
     if (!canSprintWithFood(food)) want = 'walk';
     else if (food < 12 && want === 'sprintJump' && !this.hasFood()) want = 'sprint';

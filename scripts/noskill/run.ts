@@ -740,7 +740,8 @@ const HOLDOUT6: Record<string, Case> = {
       const f = await items3(c, [0, 1, -3]), chest = await items3(c, [2, 1, -3]), coal = inv(c.agent, 'coal');
       const burning = pr3(c, [0, 1, -3], 'lit') === true || countIn(f, 'glass') > 0 || inSlot(f, 1, 'coal');
       const sand = countIn(f, 'sand') + countIn(f, 'glass') + inv(c.agent, 'glass');
-      return { pass: coal >= 1 && coal <= 5 && burning && sand === 8 && !/minecraft:/.test(chest), detail: { coal, burning, sand, furnace: f.slice(-160) } };
+      // the success line says both "between 1 and 5 coal" left and "1 to 6 moved"; "some coal" allows all 6 (check fixed after the first run)
+      return { pass: coal <= 5 && burning && sand === 8 && !/minecraft:/.test(chest), detail: { coal, burning, sand, furnace: f.slice(-160) } };
     },
   },
   load_dispenser_arrows: {
@@ -964,7 +965,9 @@ async function main() {
     await sleep(2500); // chunks, inventory and entities reach both clients
     const n0 = events.length, t0 = Date.now();
     console.log(`> ${r.id}: "${r.line}"`);
+    const tp = performance.now();
     const seen = perceive(agent); // what the model is shown with the line (for diagnosis)
+    const perceiveMs = +(performance.now() - tp).toFixed(1);
     tester.chat(r.line);
     lineAt = t0;
     const later = sc.later ? setTimeout(() => tester.chat(sc.later!.line), sc.later.afterS * 1000) : null;
@@ -991,7 +994,7 @@ async function main() {
     const plan = mine.find((e) => e.event === 'chat_plan');
     const res = {
       id: r.id, line: r.line, pass: check.pass, reason, timeS: +((Date.now() - t0) / 1000).toFixed(1), ...check.detail,
-      planMs: plan?.ms ?? null, actions: plan?.actions ?? null,
+      planMs: plan?.ms ?? null, perceiveMs, actions: plan?.actions ?? null,
       tasks: mine.filter((e) => e.event === 'task' && e.type !== 'started').map((e) => `${e.type}:${e.goal}${e.reason ? `:${e.reason}` : ''}`),
       replans: mine.filter((e) => e.event === 'replan').map((e) => e.reason),
       said: mine.filter((e) => e.event === 'say').map((e) => e.message), seen,
