@@ -5,7 +5,7 @@ This is the single, canonical set of project instructions for every coding agent
 ## "Continue the current mission"
 With no prior conversation, this is the whole procedure:
 1. `npm run resume`: sync state, signs of interrupted work, who is on the test server, roadmap readiness, and `docs/STATUS.md` (the handoff). Do what its ACTIONS say (e.g. `git pull --ff-only`; see "Recovering interrupted work"). If it says STATUS predates code commits, read those commits: their state may be missing from STATUS.
-2. Read `docs/VISION.md`, `docs/ROADMAP.md` (Active milestone), `docs/STATUS.md` and `docs/TASTE.md`; consult the others below when relevant.
+2. Read `docs/STATUS.md`, `docs/TASTE.md` and the Active milestone's section of `docs/ROADMAP.md`. Read `docs/VISION.md` when chartering a slice or making a product call; consult the others below when relevant. Don't read `docs/archive/` or whole long files without a reason.
 3. Verify the state you are building on: `npm run doctor` and `npm run check` (a new machine: `npm run setup` first, see `docs/DEVELOPMENT.md`). Treat STATUS as the previous agent's claims; re-run what your next step depends on.
 4. Continue from STATUS "Next action" using the workflow in `.agents/skills/next-mission/SKILL.md`. If the top item needs the founder (a playtest, a decision), ask for it near the start of your reply, then carry on with the highest-value item you can do alone; don't wait idle.
 5. After each coherent unit of work: update STATUS/ROADMAP, commit, push. Before you stop, `npm run handoff` must pass.
@@ -52,6 +52,7 @@ The founder prefers Rust for original core systems while retaining Mineflayer an
 
 ## Engineering rules
 - Use version control, small coherent changes, pinned dependencies/lockfiles, useful types and clear module boundaries. Do not add architecture for hypothetical features before evidence warrants it.
+- Keep the codebase lean: extend what exists before adding a module, reuse one helper rather than writing a near-copy, delete dead code and experiments that lost, and keep only tests that would catch a real regression.
 - Prefer established permissively licensed libraries; check license compatibility, preserve notices, and do not copy AGPL or otherwise incompatible code without explicit approval. Study competitors separately. Log provenance.
 - Test physical behavior with real server runs (the disposable server and scenario harness in `scripts/`), not only mocks. Store machine-readable results, traces and known failures. No destructive tests on the founder's real saves.
 - Keep one authoritative action owner per player tick; avoid concurrent writers and stale commands. Separate model-provider adapters, world perception, behavior/skills and movement/action execution where useful. Keep typed, versioned cross-language contracts small; measure bridge overhead and event-loop health. Do not transfer full chunks every tick. Secrets stay out of prompts, logs and commits. Do not add broad permission bypasses; respect tool sandbox and approvals.
@@ -62,6 +63,12 @@ The founder prefers Rust for original core systems while retaining Mineflayer an
 - Label claims in STATUS, ROADMAP, reviews and reports: **Verified** (a command you ran, with commit and run ID or output), **Measured** (numbers with the command that produced them), **Source claim** (with link), **Hypothesis** or **Untested**. "Implemented" is not "verified".
 - Benchmarks and scenario runs that back a criterion are committed under `bench/` with their run ID; `docs/benchmarks/` holds the readable tables. Raw traces in `artifacts/` are local and disposable.
 - Another agent must be able to reproduce any claim from its recorded command. Independent review follows `.agents/skills/independent-review/SKILL.md` and writes to `docs/reviews/`. A reviewer reproduces before trusting, and unticks criteria whose evidence doesn't reproduce.
+
+## Documentation lifecycle: one home per fact, history in git
+- **One home per kind of information:** current state, active mission and next action in STATUS; criteria, evidence pointers and backlog in ROADMAP; decisions in DECISIONS; founder words in TASTE; how-to in DEVELOPMENT; design in ARCHITECTURE; ambition in VISION. Elsewhere, link to it instead of restating it.
+- **STATUS is the present, not a diary** (`npm run handoff` fails above 12 KB). When a mission ends, replace its progress log with a few-line result (outcome, evidence files, what's open) and move any detail still worth keeping, verbatim, to `docs/archive/status-<yyyy-mm>.md`. Git history and commit messages are the record of how things were built; don't duplicate them in docs.
+- **Consolidate as you go:** when you touch a doc section that is outdated, redundant or superseded, fix or remove it in the same commit. No separate cleanup projects.
+- Never drop vision, decisions, founder preferences, acceptance criteria or evidence that backs a ticked criterion; move it, don't delete it.
 
 ## Continuity: GitHub is the source of truth (founder standing instruction, 2026-11-26)
 Any agent, in any session, must be able to resume exactly where the last one stopped using only this repo. The founder has authorized this without per-change approval:
@@ -136,7 +143,7 @@ Agent-specific integration stays small and contains no project rules:
 ## Reference files
 - `docs/VISION.md`: experience, scope and scenarios.
 - `docs/ROADMAP.md`: release gates, milestones, acceptance criteria, definition of done.
-- `docs/STATUS.md`: current state, evidence, open branches and next action (the handoff).
+- `docs/STATUS.md`: current state, active mission, next action, blockers, open branches (the handoff). `docs/archive/`: past mission logs, on demand.
 - `docs/ARCHITECTURE.md`: runtime, boundaries and performance evaluation.
 - `docs/DECISIONS.md`: technical decision record.
 - `docs/TASTE.md`: founder feedback and experiential standards.

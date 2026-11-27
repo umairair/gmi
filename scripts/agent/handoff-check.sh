@@ -22,6 +22,8 @@ if [[ -n "$last_status" ]]; then
   ((${stale:-0} >= 3)) && problems+=("docs/STATUS.md has not changed across $stale code commits (the handoff is likely stale)")
   ((${stale:-0} > 0 && ${stale:-0} < 3)) && echo "note: $stale code commit(s) since docs/STATUS.md last changed; update it if they change the handoff."
 fi
+status_kb=$(( $(wc -c < docs/STATUS.md 2>/dev/null || echo 0) / 1024 ))
+((status_kb > 12)) && problems+=("docs/STATUS.md is ${status_kb} KB (limit 12): condense finished missions, move detail to docs/archive/ (AGENTS.md \"Documentation lifecycle\")")
 if ((${#problems[@]} == 0)); then echo "handoff OK: everything is committed and pushed ($(git rev-parse --short HEAD))."; exit 0; fi
 
 {
