@@ -46,7 +46,7 @@ export interface Mind {
 }
 
 const SEEN_KINDS: ReadonlySet<string> = new Set(['player', 'hostile', 'animal', 'passive', 'mob', 'ambient', 'living']);
-const QUIET_MS = 45_000, IDLE_MS = 20_000, HURT_GAP_MS = 10_000, SEEN_AGAIN_MS = 60_000, INVENTORY_SETTLE_MS = 2_000;
+const QUIET_MS = 45_000, RETRY_MS = 60_000, IDLE_MS = 20_000, HURT_GAP_MS = 10_000, SEEN_AGAIN_MS = 60_000, INVENTORY_SETTLE_MS = 2_000;
 
 /** night by the sky (sunset to sunrise), from the world time the server sends everyone */
 const isNight = (bot: Bot) => { const t = bot.time?.timeOfDay ?? 6000; return t >= 12_542 && t < 23_460; };
@@ -54,6 +54,8 @@ const isNight = (bot: Bot) => { const t = bot.time?.timeOfDay ?? 6000; return t 
 export function startMind(d: MindDeps): Mind {
   const { bot, log } = d;
   let goal: string | null = null, lastOwn = '';
+  /** own action sets that just failed, by JSON: asking for the same again within RETRY_MS is refused */
+  const failed = new Map<string, { at: number; reason: string }>();
   const loop = new MindLoop({ ...d.options, log, decide: (woke, recent) => decide(woke, recent) });
   const wake = (e: Omit<MindEvent, 'at'>) => { log('mind_wake', { kind: e.kind, text: e.text, urgent: Boolean(e.urgent) }); loop.wake(e); };
 
@@ -79,6 +81,7 @@ export function startMind(d: MindDeps): Mind {
     }
     primed = true;
     for (const [id, t] of lastSeen) if (now - t > 5 * 60_000) lastSeen.delete(id);
+    for (const [k, f] of failed) if (now - f.at > RETRY_MS) failed.delete(k);
     const n = isNight(bot);
     if (n !== night) { night = n; wake({ kind: 'time', text: n ? 'the sun is setting: night is coming, mobs will spawn' : 'the sun is up: it is morning', urgent: true }); }
     const busy = bot.tasks.arbiter.tasks().some((t) => !t.parentId && t.source !== 'reflex') || bot.locomotion.state === 'moving';
@@ -98,6 +101,7 @@ export function startMind(d: MindDeps): Mind {
   const onTask = (e: TaskEvent) => {
     const t = e.task;
     if (t.parentId || t.source === 'reflex' || (e.type !== 'done' && e.type !== 'failed')) return;
+    if (t.source === 'self' && e.type === 'failed' && lastOwn) failed.set(lastOwn, { at: Date.now(), reason: t.reason ?? 'unknown' });
     const whose = t.source === 'self' ? 'your own task' : `${t.requester ?? 'a player'}'s request`;
     wake({ kind: e.type === 'done' ? 'task_done' : 'task_failed', text: `${whose} "${describeGoal(t.goal)}" ${e.type === 'done' ? 'is done' : `failed (${t.reason ?? 'unknown'})`}`, urgent: true });
   };
@@ -157,12 +161,20 @@ export function startMind(d: MindDeps): Mind {
     if (d.chat.seq() !== seq0 || d.chat.busy()) { log('mind_stale', { ms: Date.now() - t0 }); return 'skipped'; }
     goal = plan.goal;
     const forPlayer = bot.tasks.arbiter.tasks().some((t) => !t.parentId && t.source === 'player');
-    const actions = forPlayer ? [] : plan.actions;
+    const actions = forPlayer ? [] : [...plan.actions];
     if (forPlayer && plan.actions.length) log('mind_deferred', { actions: plan.actions.map((a) => a.tool) });
     const ownBefore = bot.tasks.arbiter.find((t) => t.slot === d.ownSlot)?.id;
     // asking again for the own task that is already running would restart it: keep it going instead
-    const same = ownBefore !== undefined && JSON.stringify(actions) === lastOwn;
+    const key = JSON.stringify(actions);
+    const same = ownBefore !== undefined && key === lastOwn;
     if (same) log('mind_same_task', { actions: actions.map((a) => a.tool) });
+    // the same thing again right after it failed: refused, and it hears why (a small model loops otherwise)
+    const recentFail = failed.get(key);
+    if (recentFail && Date.now() - recentFail.at < RETRY_MS && !same) {
+      log('mind_retry_refused', { actions: actions.map((a) => a.tool), reason: recentFail.reason });
+      loop.wake({ kind: 'note', text: `not trying that again yet: it just failed (${recentFail.reason}); do something else`, silent: true });
+      actions.length = 0;
+    }
     const lines = actions.length && !same ? d.execute({ actions, rejected: plan.rejected }, true) : [];
     if (actions.length && !same) lastOwn = JSON.stringify(actions);
     const ownAfter = bot.tasks.arbiter.find((t) => t.slot === d.ownSlot)?.id;

@@ -101,7 +101,7 @@ async function main() {
   await sleep(500);
   await cmd(`tp ${AGENT} ${fx} ${fy} ${fz}`);
   await cmd(`tp ${TESTER} ${fx + 6} ${fy} ${fz}`);
-  await sleep(45_000);
+  await sleep(65_000); // idle after 20 s; its timer (30 s here) after the last decision
 
   agent.quit(); tester.quit();
   await rcon.end();
