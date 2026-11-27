@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,iron_pickaxe] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,iron_pickaxe,give_items,chest_store,chest_take,program_basics,sleep_bed] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -27,6 +27,9 @@ import { countOf } from '../../adapter/src/tasks/acquire.ts';
 import { ARENAS, buildArena, ensureArenas, world, type Arena } from '../movement/arenas.ts';
 import { assertServerFree } from '../harness-guard.ts';
 import { DEFAULT_STYLE, STYLES, type StyleName } from '../../adapter/src/playstyle.ts';
+import { chestProgram, giveProgram } from '../../adapter/src/act/builtins.ts';
+import { validateProgram, type Program } from '../../adapter/src/act/program.ts';
+import { canonicalItem } from '../../adapter/src/chat/tools.ts';
 
 const VERSION = '1.21.11';
 const AGENT_NAME = 'Sol_Bench';
@@ -591,7 +594,157 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
   };
 }
 
+// ---- programs (A11): errands and primitives run by the interpreter as one task ------------------
+
+const inv = (b: Bot, item: string) => b.inventory.items().filter((i) => i.name === item).reduce((n, i) => n + i.count, 0);
+/** how many of an item a `data get block ... Items` answer lists (summed over slots) */
+const countIn = (items: string, id: string) => items.split('}').filter((seg) => seg.includes(`minecraft:${id}"`)).reduce((n, seg) => n + Number(/count:\s*(\d+)/.exec(seg)?.[1] ?? 0), 0);
+
+/** Submit a program goal; the run ends when the task ends (plus `settleTicks`), and `judge` decides. */
+function programScenario(name: string, timeoutS: number, o: {
+  setup: (c: Ctx, a: Arena) => Promise<void>;
+  program: (c: Ctx, a: Arena) => Program;
+  judge: (c: Ctx, a: Arena, end: { type: string; reason?: string } | null) => Promise<Outcome> | Outcome;
+  settleTicks?: number; onTick?: (c: Ctx) => void;
+}): Scenario {
+  return {
+    name, arena: 'field', timeoutS, rebuild: true,
+    setup: o.setup,
+    async run(c, a) {
+      const program = o.program(c, a);
+      // what a model would send is validated first: the scenario programs must pass it too
+      const v = validateProgram(JSON.parse(JSON.stringify(program)), { item: canonicalItem, players: [c.tester.username] });
+      if (!v.ok) throw new Error(`invalid program: ${v.error}`);
+      const task = c.rt.arbiter.submit({ kind: 'program', program: v.value, label: name }, { slot: 'directive' })!;
+      const ended = () => c.events.find((e) => e.ev.task.id === task.id && ['done', 'failed', 'cancelled'].includes(e.ev.type));
+      let endTick: number | null = null, verdict: Outcome | null = null, judging = false;
+      return {
+        onTick: () => {
+          o.onTick?.(c);
+          const end = ended();
+          if (end && endTick === null) endTick = c.tick();
+          if (endTick !== null && !judging && c.tick() - endTick >= (o.settleTicks ?? 20)) {
+            judging = true;
+            void Promise.resolve(o.judge(c, a, { type: end!.ev.type, reason: end!.ev.task.reason })).then((r) => { verdict = r; }, (e) => { verdict = { pass: false, reason: `judge: ${(e as Error).message}` }; });
+          }
+        },
+        done: () => verdict !== null,
+        evaluate: () => verdict ?? { pass: false, reason: ended() ? 'not_judged' : 'not_ended' },
+      };
+    },
+  };
+}
+
+async function chestItems(c: Ctx, at: [number, number, number]): Promise<string> {
+  return c.cmd(`data get block ${at.join(' ')} Items`);
+}
+
+const PROGRAM_SCENARIOS: Scenario[] = [
+  // "give me 6 cobble": walk to the player, look at them, throw six; they pick them up
+  programScenario('give_items', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [20, 1, 20]));
+      await place(c, c.tester, v(a, [18, 1, 16]), v(a, [10, 1, 10]));
+      await c.cmd(`clear ${c.tester.username}`);
+      await setInventory(c, [['cobblestone', 10], ['bread', 2]]);
+    },
+    program: (c) => giveProgram(c.tester.username, 'cobblestone', 6),
+    settleTicks: 40,
+    judge: (c, _a, end) => {
+      const got = inv(c.tester, 'cobblestone'), left = inv(c.agent, 'cobblestone');
+      return { pass: end?.type === 'done' && got === 6 && left === 4, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { testerGot: got, agentLeft: left } };
+    },
+  }),
+  // "put the wheat in that chest": walk over, open, deposit all, close
+  programScenario('chest_store', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [20, 1, 10]));
+      await c.cmd(`setblock ${world(a, 18, 1, 13).join(' ')} minecraft:chest`);
+      await setInventory(c, [['wheat', 12], ['bread', 2]]);
+    },
+    program: (_c, a) => chestProgram('deposit', world(a, 18, 1, 13), 'wheat', 'all'),
+    judge: async (c, a, end) => {
+      const items = await chestItems(c, world(a, 18, 1, 13));
+      const inChest = countIn(items, 'wheat') === 12;
+      const left = inv(c.agent, 'wheat');
+      return { pass: end?.type === 'done' && left === 0 && inChest, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { agentLeft: left, chest: items.slice(-160) } };
+    },
+  }),
+  // "get 3 iron from the chest"
+  programScenario('chest_take', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [20, 1, 10]));
+      await c.cmd(`setblock ${world(a, 16, 1, 6).join(' ')} minecraft:barrel{Items:[{Slot:4b,id:"minecraft:iron_ingot",count:5},{Slot:5b,id:"minecraft:apple",count:2}]}`);
+      await setInventory(c, [['bread', 2]]);
+    },
+    program: (_c, a) => chestProgram('withdraw', world(a, 16, 1, 6), 'iron_ingot', 3),
+    judge: async (c, a, end) => {
+      const got = inv(c.agent, 'iron_ingot');
+      const items = await chestItems(c, world(a, 16, 1, 6));
+      return { pass: end?.type === 'done' && got === 3 && countIn(items, 'iron_ingot') === 2 && countIn(items, 'apple') === 2, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { got, barrel: items.slice(-200) } };
+    },
+  }),
+  // raw inputs: turn, hold keys, hotbar, equip, place a block, mine it back, open a door, say
+  programScenario('program_basics', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      const [dx, dy, dz] = world(a, 12, 1, 16);
+      await c.cmd(`setblock ${dx} ${dy} ${dz} minecraft:oak_door[half=lower,facing=west]`);
+      await c.cmd(`setblock ${dx} ${dy + 1} ${dz} minecraft:oak_door[half=upper,facing=west]`);
+      await setInventory(c, [['cobblestone', 4], ['stone_pickaxe', 1], ['bread', 2]]);
+    },
+    program: (_c, a) => ({ maxTicks: 1200, check: null, body: [
+      { op: 'turn', yaw: 0, pitch: 0 }, // face south (+z)
+      { op: 'keys', keys: ['forward'], ticks: 15 },
+      { op: 'hotbar', slot: 2 },
+      { op: 'equip', item: 'cobblestone', to: 'hand' },
+      { op: 'place', item: 'cobblestone', pos: world(a, 10, 1, 15) },
+      { op: 'if', cond: { test: 'block', pos: world(a, 10, 1, 15), is: 'cobblestone' }, then: [{ op: 'say', text: 'placed it' }], else: [{ op: 'fail', reason: 'not placed' }] },
+      { op: 'equip', item: 'stone_pickaxe', to: 'hand' },
+      { op: 'mine', pos: world(a, 10, 1, 15) },
+      { op: 'approach', target: { pos: world(a, 12, 1, 16) }, distance: 2.5 },
+      { op: 'use_on', pos: world(a, 12, 1, 16) },
+      { op: 'wait', ticks: 5 },
+      { op: 'repeat', times: 3, until: null, do: [{ op: 'keys', keys: ['jump'], ticks: 2 }, { op: 'wait', ticks: 10 }] },
+    ] }),
+    settleTicks: 10,
+    judge: (c, a, end) => {
+      const placed = c.work.some((w) => w.kind === 'placed' && w.block === 'cobblestone');
+      const mined = c.work.some((w) => w.kind === 'mined' && w.block === 'cobblestone');
+      const door = c.agent.blockAt(new Vec3(...world(a, 12, 1, 16)));
+      const open = (door?.getProperties() as { open?: boolean } | undefined)?.open === true;
+      const moved = c.agent.entity.position.z > world(a, 10, 1, 10)[2] + 1.5; // walked south from z=10.5
+      return { pass: end?.type === 'done' && placed && mined && open, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { placed, mined, doorOpen: open, moved, z: +c.agent.entity.position.z.toFixed(2) } };
+    },
+  }),
+  // "sleep in that bed" at night
+  programScenario('sleep_bed', 60, {
+    async setup(c, a) {
+      await c.cmd('time set 13000');
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [14, 1, 14]));
+      const [bx, by, bz] = world(a, 14, 1, 14);
+      await c.cmd(`setblock ${bx} ${by} ${bz} minecraft:red_bed[part=foot,facing=south]`);
+      await c.cmd(`setblock ${bx} ${by} ${bz + 1} minecraft:red_bed[part=head,facing=south]`);
+      await setInventory(c, [['bread', 2]]);
+    },
+    program: (_c, a) => ({ maxTicks: 1200, check: null, body: [
+      { op: 'approach', target: { pos: world(a, 14, 1, 14) }, distance: 2.5 },
+      { op: 'sleep', pos: world(a, 14, 1, 14) },
+      { op: 'wait', ticks: 40 },
+    ] }),
+    onTick: (c) => { if (c.agent.isSleeping) slept = true; },
+    judge: async (c, _a, end) => {
+      const was = slept; slept = false;
+      if (c.agent.isSleeping) try { await c.agent.wake(); } catch { /* already up */ }
+      await c.cmd('time set day');
+      return { pass: end?.type === 'done' && was, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { slept: was } };
+    },
+  }),
+];
+let slept = false;
+
 const SCENARIOS: Scenario[] = [
+  ...PROGRAM_SCENARIOS,
   gatherScenario('gather_logs', 'log', 8, 90),
   gatherScenario('craft_pickaxe', 'wooden_pickaxe', 1, 120),
   gatherScenario('gather_hungry', 'log', 6, 120, { hunger: true }),
