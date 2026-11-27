@@ -167,7 +167,7 @@ export interface Program {
 
 export const LIMITS = {
   nodes: 64, depth: 6, repeat: 200, waitTicks: 12_000, holdTicks: 200, maxTicks: 12_000, defaultTicks: 2400,
-  text: 100, reason: 40, distance: 64, count: 2304, preds: 16, frames: 32, inputTicks: 400,
+  text: 100, reason: 100, distance: 64, count: 2304, preds: 16, frames: 32, inputTicks: 400,
 } as const;
 
 /** what may be written on an anvil name or a sign */
@@ -452,7 +452,7 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
     case 'wait_for': return { op: 'wait_for', event: eventSpec(o.event, ctx, `${w}.event`), ticks: waitTicks(o.ticks, `${w}.ticks`) };
     case 'fail': {
       const reason = str(o.reason, LIMITS.reason, `${w}.reason`);
-      if (!/^[a-z0-9_ ]+$/i.test(reason)) bad(`${w}.reason: words only`);
+      if (!/^[a-z0-9_ ,.'-]+$/i.test(reason)) bad(`${w}.reason: words only`); // a note to itself for the retry ("look for the pink axolotl from here")
       return { op: 'fail', reason };
     }
   }

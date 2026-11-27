@@ -2006,6 +2006,7 @@ const NIGHT: Record<string, Case> = {
  * one grass layer over air).
  */
 const u0 = stand(0, 0, 180), uSp = stand(0, 3, 180);
+let tridentFlew = 0;
 const day1 = (c: Ctx) => c.cmd('time set 1000');
 const offhand = (c: Ctx, item: string) => c.cmd(`item replace entity ${AGENT} weapon.offhand with minecraft:${item} 1`);
 const feetIn = (c: Ctx, y: number, [x1, x2]: [number, number], [z1, z2]: [number, number]) => {
@@ -2073,14 +2074,16 @@ const UNCOMMON: Record<string, Case> = {
     async setup(c) {
       await day1(c); await set3(c, box(5, 5, 1, 6, -6, -6).map((p): [P3, string] => [p, 'stone']));
       await hotbar(c, [[0, 'trident[enchantments={"minecraft:loyalty":3}]', 1]]);
+      tridentFlew = 0;
       await summon4(c, 'chicken', [5, 7, -6], '{NoAI:1b,PersistenceRequired:1b,Tags:["target"]}');
       await summon4(c, 'chicken', [-5, 1, -6], '{NoAI:1b,PersistenceRequired:1b,Tags:["other"]}');
     },
     sol: u0, tester: uSp, final: true, settleS: 5,
+    forbid: async (c) => { tridentFlew = Math.max(tridentFlew, await count(c, `@e[type=trident,${atCell(c, [0, 1, 0], 40)}]`)); return null; },
     async judge(c) {
       const target = await count(c, '@e[type=chicken,tag=target]'), other = await count(c, '@e[type=chicken,tag=other,nbt={Health:4.0f}]');
       const hp = await c.cmd('data get entity @e[type=chicken,tag=target,limit=1] Health'), flying = await count(c, `@e[type=trident,${atCell(c, [0, 1, 0], 40)}]`);
-      return { pass: target === 0 && other === 1 && inv(c.agent, 'trident') === 1 && named(c, box(5, 5, 1, 6, -6, -6), 'stone'), detail: { target, otherUnhurt: other, trident: inv(c.agent, 'trident'), targetHealth: hp.split(':').pop()?.trim(), tridentsOut: flying } };
+      return { pass: target === 0 && other === 1 && inv(c.agent, 'trident') === 1 && named(c, box(5, 5, 1, 6, -6, -6), 'stone'), detail: { target, otherUnhurt: other, trident: inv(c.agent, 'trident'), targetHealth: hp.split(':').pop()?.trim(), tridentsOut: flying, thrown: tridentFlew > 0 } };
     },
   },
   axolotl_bucket_pink: {

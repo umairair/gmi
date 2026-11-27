@@ -33,6 +33,12 @@ export function equipmentOf(e: Bot['entity']): { holds?: string; off_hand?: stri
 
 const COLOURS = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black'];
 const HORSE = ['white', 'creamy', 'chestnut', 'brown', 'black', 'gray', 'dark_brown'];
+/** variants that are a fixed list in the game, not a registry the server syncs (by the metadata's index) */
+const FIXED_VARIANTS: Record<string, string[]> = {
+  axolotl: ['lucy (pink)', 'wild (brown)', 'gold', 'cyan', 'blue'],
+  parrot: ['red', 'blue', 'green', 'cyan', 'gray'],
+  llama: ['creamy', 'white', 'brown', 'gray'], trader_llama: ['creamy', 'white', 'brown', 'gray'],
+};
 /** the villager_profession registry in id order (built in, not synced) */
 const PROFESSIONS = ['none', 'armorer', 'butcher', 'cartographer', 'cleric', 'farmer', 'fisherman', 'fletcher', 'leatherworker', 'librarian', 'mason', 'nitwit', 'shepherd', 'toolsmith', 'weaponsmith'];
 /** the server's synced registries (cat and wolf variants, biomes, enchantments...) by bot: entry names in id order */
@@ -61,7 +67,7 @@ export function looksOf(bot: Bot, e: Bot['entity']): string | undefined {
   const hv = md('type_variant');
   if (typeof hv === 'number' && e.name === 'horse') out.push(HORSE[hv & 0xff] ?? `variant ${hv}`);
   const v = md('variant');
-  if (typeof v === 'number') { const name = syncedName(bot, `${e.name ?? ''}_variant`, v); if (name) out.push(name); }
+  if (typeof v === 'number') { const name = FIXED_VARIANTS[e.name ?? '']?.[v] ?? syncedName(bot, `${e.name ?? ''}_variant`, v); if (name) out.push(name); }
   const collar = md('collar_color');
   if (typeof collar === 'number' && md('owneruuid')) out.push(`${COLOURS[collar]} collar`);
   return out.length ? out.join(', ') : undefined;
@@ -178,8 +184,12 @@ export function groundAround(bot: Bot, radius = 10, maxPatches = 8): Ground {
       }
     }
     const sy = surface?.y ?? level - 6;
-    // a hole shows by its opening even when its bottom is out of sight
-    if (!lineOfSight(bot, eye, new Vec3(x, sy, z)) && !(sy < level && lineOfSight(bot, eye, new Vec3(x, level, z)))) continue;
+    // a hole shows by its opening even when its bottom is out of sight; a raised column by any part of it
+    // (a pillar under a cap: its top is hidden from below, its side is not)
+    const shows = (y: number) => lineOfSight(bot, eye, new Vec3(x, y, z));
+    let seen = shows(sy) || (sy < level && shows(level));
+    for (let y = sy - 1; !seen && y > level; y--) seen = shows(y);
+    if (!seen) continue;
     add(surface?.name ?? 'deep_hole', sy, [x, sy, z], d);
     if (top) add(top.name, top.y, [x, top.y, z], d, top.ripe);
   }

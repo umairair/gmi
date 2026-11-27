@@ -123,6 +123,8 @@ const vehicleOf = (bot: Bot): Entity | null => (bot as unknown as { vehicle?: En
 const fail = (reason: string): never => { throw new ProgramFailure(reason); };
 /** how close a deliberate look or turn step gets before the next step (radians: about 0.6 and 1.1 degrees; the pitch spring is slow, an 85-degree look down takes ~25 ticks to get there) */
 const FINE = { yaw: 0.01, pitch: 0.02 };
+/** close enough to click or let go at, within a frame (about 3 degrees): a critical's swing can't wait long */
+const SETTLE = { yaw: 0.05, pitch: 0.05 };
 /** mineflayer's face numbers (0 down, 1 up, 2 north, 3 south, 4 west, 5 east) as offsets */
 const FACES = [new Vec3(0, -1, 0), new Vec3(0, 1, 0), new Vec3(0, 0, -1), new Vec3(0, 0, 1), new Vec3(-1, 0, 0), new Vec3(1, 0, 0)];
 /** the unit vector the camera points along at Minecraft's angles in degrees (yaw 0 south, 90 west; pitch 90 down) */
@@ -979,9 +981,9 @@ export class BotHands implements ProgramEnv {
   private aimPoint(t: Target): Vec3 | null {
     const at = 'pos' in t ? new Vec3(t.pos[0] + 0.5, t.pos[1] + 0.5, t.pos[2] + 0.5) : (() => {
       const e = this.entity(t);
-      // something we shoot or throw goes for the middle of the body; a look, for the head
+      // something we shoot or throw goes for the body (clear of what it stands on); a look, for the head
       const h = (e as unknown as { height?: number } | null)?.height ?? 1.8;
-      return e ? e.position.offset(0, h * (this.flight() ? 0.5 : 0.85), 0) : null;
+      return e ? e.position.offset(0, h * (this.flight() ? 0.6 : 0.85), 0) : null;
     })();
     const f = this.flight();
     if (!at || !f) return at;
@@ -1187,10 +1189,14 @@ export class BotHands implements ProgramEnv {
           aim = () => { const q = this.aimPoint(t); if (q) { off = q.minus(eyeOf(bot)); return q; } return eyeOf(bot).plus(off); };
         }
         else if (f.turn) aim = ahead(f.turn.yaw, f.turn.pitch);
-        if (!f.use) letGo();
+        // a click (or letting go of a drawn bow or a trident) under a new look goes where the camera
+        // got to, so it waits for the camera to get there first, as a player aims and then clicks
+        const settle = () => (f.look || f.turn ? this.aim(aim, stopped, 12, SETTLE) : Promise.resolve());
+        if (!f.use) { if (held) await settle(); letGo(); }
         for (let i = 0; i < f.ticks && !stopped(); i++) {
           if (f.until && this.test(f.until)) break;
           loco.lookAt?.(aim());
+          if (i === 0 && (f.attack || (f.use && !held))) await settle();
           // jump pressed in the air with an elytra on opens the wings, as the vanilla client does
           if (i === 0 && f.keys.includes('jump') && !bot.entity.onGround && bot.inventory.slots[bot.getEquipmentDestSlot('torso')]?.name === 'elytra' && !(bot.entity as unknown as { elytraFlying?: boolean }).elytraFlying) openWings(bot);
           if (i === 0 && f.attack) {
