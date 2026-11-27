@@ -157,6 +157,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     bot.once('end', () => { clearInterval(remember); bot.senses?.stop(); memory.save(); });
     bot.locomotion = kind === 'baseline' ? new BaselineLocomotion(bot) : new Locomotion(bot);
     bot.locomotion.on('arrived', () => log('arrived', { pos: bot.entity.position.toArray().map(Math.round) }));
+    bot.locomotion.on('breath', (e: unknown) => log('breath', e as Record<string, unknown>));
     bot.tasks = new TaskRuntime(bot, bot.locomotion, bot.username, (text) => say(text));
     bot.tasks.arbiter.on('task', (e: TaskEvent) => {
       log('task', { type: e.type, id: e.task.id, source: e.task.source, goal: describeGoal(e.task.goal), reason: e.task.reason, by: e.by });

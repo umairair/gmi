@@ -155,3 +155,25 @@ export function fixDismount(bot: { _client: { on(e: string, f: (p: { entityId: n
     if (v && v.id === entityId && !passengers.includes(bot.entity.id)) { bot.vehicle = null; bot.emit('dismount', v); }
   });
 }
+
+/**
+ * mineflayer 4.39 sets `bot.oxygenLevel` from the `air_supply` metadata of any entity
+ * (lib/plugins/entities.js, no check that it is ours), so a fish, squid or zombie in the water
+ * near us overwrites our air (an axolotl's 6000 read as 400). The breath reflex then went for air
+ * too late in an aquifer full of fish (A8 Dragon Run seed 1 drowned so). This listener is added
+ * after mineflayer's and puts our own last value back on every metadata packet.
+ */
+export function fixOwnAir(bot: { _client: { on(e: string, f: (p: { entityId: number; metadata: Array<{ key: number; value: unknown }> }) => void): void }; entity?: { id: number }; registry: unknown; oxygenLevel?: number; __airFix?: boolean }): void {
+  if (bot.__airFix) return;
+  bot.__airFix = true;
+  const keys = (bot.registry as { entitiesByName?: Record<string, { metadataKeys?: string[] }> }).entitiesByName?.player?.metadataKeys;
+  const key = keys ? keys.indexOf('air_supply') : 1;
+  let own: number | undefined;
+  bot._client.on('entity_metadata', ({ entityId, metadata }) => {
+    if (bot.entity && entityId === bot.entity.id) {
+      const m = metadata.find((x) => x.key === key);
+      if (m && typeof m.value === 'number') own = Math.round(m.value / 15);
+    }
+    if (own !== undefined) bot.oxygenLevel = own;
+  });
+}

@@ -42,6 +42,8 @@ const SMELT_TICKS = 200; // vanilla furnace: 10 s an item
 /** natural blocks a tunnel may go through (never planks, cobblestone, bricks: those are someone's build) */
 const TUNNEL = /^(stone|deepslate|granite|diorite|andesite|tuff|calcite|dirt|coarse_dirt|gravel|(deepslate_)?\w+_ore)$/;
 const FLUID = /^(lava|water)$/;
+/** what a tunnel is plugged with when it opens onto water or lava: what mining leaves us */
+const PLUG = /^(cobblestone|cobbled_deepslate|dirt|stone|deepslate|andesite|diorite|granite|tuff|netherrack)$/;
 /** where each ore is most common (1.18+ generation, https://minecraft.wiki/w/Ore): a tunnel steps down towards it */
 const ORE_Y: Record<string, number> = { coal_ore: 96, copper_ore: 48, iron_ore: 16, gold_ore: -16, lapis_ore: 0, redstone_ore: -58, diamond_ore: -58, emerald_ore: 232 };
 /** what a tunnel starts into */
@@ -470,7 +472,7 @@ export class GatherSkill implements Skill {
       }
       if (stop !== 'length') break;
       dug += opened; this.explored += opened;
-      if (cells.some((c) => this.nearFluid(c))) { stop = 'fluid'; break; }
+      if (cells.some((c) => this.nearFluid(c))) { stop = 'fluid'; await this.plug(ctl, cells); break; }
       open = opened ? 0 : open + 1;
       if (open >= 2 && dug > 0) { stop = 'open_air'; break; } // came out the other side
       if (open >= 4) { stop = 'open'; break; } // walking an open way (or our own tunnel), not digging
@@ -485,6 +487,28 @@ export class GatherSkill implements Skill {
 
   private logExplore(from: Vec3, dir: [number, number], dug: number, stop: string): void {
     this.onWork?.({ kind: 'explore', from: [from.x, from.y, from.z], dir, dug, found: stop === 'found', stop });
+  }
+
+  /**
+   * Seal the cells we just opened when they came out beside water or lava, the way a player does,
+   * before it pours into the tunnel: an aquifer flooding a tunnel drowned A8 Dragon Run seed 1.
+   * Top cell first (the flow comes in from above or the side); each against any solid neighbour.
+   */
+  private async plug(ctl: SkillCtl, cells: Vec3[]): Promise<void> {
+    for (const cell of [...cells].sort((a, b) => b.y - a.y)) {
+      const it = this.bot.inventory.items().filter((i) => PLUG.test(i.name)).sort((a, b) => b.count - a.count)[0];
+      if (!it) return;
+      if (this.bot.blockAt(cell)?.boundingBox !== 'empty') continue;
+      const ref = FACES.map(([dx, dy, dz]) => ({ block: this.bot.blockAt(cell.offset(dx, dy, dz)), face: new Vec3(-dx, -dy, -dz) })).find((r) => r.block?.boundingBox === 'block');
+      if (!ref) continue;
+      try {
+        await this.bot.equip(it, 'hand');
+        await this.aim(ctl, cell.offset(0.5, 0.5, 0.5));
+        await (this.bot as unknown as { _placeBlockWithOptions(b: Block, f: Vec3, o: object): Promise<void> })._placeBlockWithOptions(ref.block!, ref.face, { forceLook: 'ignore', swingArm: 'right' });
+        this.onWork?.({ kind: 'placed', block: it.name, pos: [cell.x, cell.y, cell.z] });
+      } catch { /* refused: the reflexes still have breath, and the tunnel has stopped */ }
+      this.check(ctl);
+    }
   }
 
   /** Dig out one tunnel cell (falling gravel refills it, so dig until it stays open). */

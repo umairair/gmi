@@ -538,7 +538,7 @@ function guardScenario(role: 'bodyguard' | 'companion'): Scenario {
  * the plan needed (no stray digging), and no x-ray: every buried ore it mined had a neighbour it
  * had already dug out (a tunnel opened it to view), since those have no open face otherwise.
  */
-function gatherScenario(name: string, item: string, n: number, timeoutS: number, opts: { hunger?: boolean; give?: Array<[string, number]>; expectFail?: string } = {}): Scenario {
+function gatherScenario(name: string, item: string, n: number, timeoutS: number, opts: { hunger?: boolean; give?: Array<[string, number]>; expectFail?: string; water?: boolean } = {}): Scenario {
   // tunnelling for iron goes through the mound's stone (and any coal in the way)
   const allowed = item === 'raw_iron' || item === 'iron_pickaxe' ? /_log$|^stone$|^iron_ore$|^coal_ore$/ : item === 'cobblestone' || item === 'stone_pickaxe' ? /_log$|^stone$/ : /_log$/;
   return {
@@ -546,11 +546,15 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
     async setup(c, a) {
       await place(c, c.agent, v(a, a.start), v(a, [12, 1, 16]));
       await setInventory(c, [...(opts.hunger ? [['bread', 4] as [string, number]] : []), ...(opts.give ?? [])]);
+      // an aquifer inside the mound, between its west face and the buried iron: the tunnel opens onto it
+      if (opts.water) { const [x0, y0, z0] = world(a, 38, 1, 10), [x1, y1, z1] = world(a, 38, 3, 22); await c.cmd(`fill ${x0} ${y0} ${z0} ${x1} ${y1} ${z1} minecraft:water`); }
     },
     async run(c, a) {
       const task = c.rt.arbiter.submit({ kind: 'have', item, count: n }, { slot: 'directive' })!;
-      let drained = false, draining = false;
+      let drained = false, draining = false, minAir = 20, wetTicks = 0;
       const onTick = () => {
+        minAir = Math.min(minAir, c.agent.oxygenLevel ?? 20);
+        if ((c.agent.entity as unknown as { isInWater?: boolean }).isInWater) wetTicks++;
         // hunger strikes once, after the first block is mined: eat, then carry on gathering
         if (opts.hunger && !drained && !draining && c.work.some((w) => w.kind === 'mined')) {
           draining = true;
@@ -576,8 +580,11 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
           const meals = c.events.filter((e) => e.ev.task.slot === 'reflex:eat' && e.ev.type === 'done').length;
           const resumed = c.events.some((e) => e.ev.task.id === task.id && e.ev.type === 'resumed');
           const have = countOf(inv, item);
+          const plugged = c.work.filter((w) => w.kind === 'placed' && /cobblestone|stone|dirt/.test((w as { block: string }).block)).length;
           return {
-            pass: (opts.expectFail ? end?.ev.type === 'failed' && end.ev.task.reason === opts.expectFail : end?.ev.type === 'done' && have >= n)
+            // with the aquifer: the tunnel is sealed where it opens onto the water and it never runs short of air (how it ends doesn't matter)
+            pass: opts.water ? Boolean(end) && plugged > 0 && minAir >= 15 && stray.length === 0
+              : (opts.expectFail ? end?.ev.type === 'failed' && end.ev.task.reason === opts.expectFail : end?.ev.type === 'done' && have >= n)
               && stray.length === 0 && unexposed === 0 && (!opts.hunger || (meals >= 1 && resumed)),
             reason: end ? `${end.ev.type}:${end.ev.task.reason ?? ''}` : 'not_ended',
             extra: {
@@ -585,7 +592,7 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
               crafted: c.work.filter((w) => w.kind === 'crafted').map((w) => (w as { item: string }).item),
               smelted: c.work.filter((w) => w.kind === 'smelted'),
               explores: c.work.filter((w) => w.kind === 'explore'),
-              placed: c.work.filter((w) => w.kind === 'placed').length, meals, resumed, inv,
+              placed: c.work.filter((w) => w.kind === 'placed').length, plugged, minAir, wetTicks, meals, resumed, inv,
             },
           };
         },
@@ -1159,6 +1166,8 @@ const SCENARIOS: Scenario[] = [
   // asked for more than it can see: takes the visible two, then tunnels into the mound until the
   // buried ore shows (no x-ray: each buried ore mined had a dug-out neighbour)
   gatherScenario('mine_iron_hidden', 'raw_iron', 5, 180, { give: [['stone_pickaxe', 1]] }),
+  // the same with an aquifer in the way (A8 Dragon Run seed 1 drowned in one): it seals the opening and keeps its air
+  gatherScenario('tunnel_aquifer', 'raw_iron', 5, 180, { give: [['stone_pickaxe', 1], ['cobblestone', 16]], water: true }),
   // the whole tool chain from nothing: wood, table, wooden and stone pickaxes, a furnace, iron
   // (two in sight, the third found by tunnelling), smelting with planks, the iron pickaxe
   gatherScenario('iron_pickaxe', 'iron_pickaxe', 1, 420),

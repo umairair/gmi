@@ -18,7 +18,7 @@ import { Vec3 } from 'vec3';
 import { DEG, distToSegmentXZ, keysFor, pitchTo, springStepLinear, wrap, yawTo, canSprintWithFood, type Spring } from './motion.ts';
 import { Planner, fallSpeedAfter, goals, isHandOpenable, type PathNode, type PlanResult } from './planner.ts';
 import { applyCoast, applyDrive, applySwim, majorCollision, Simulator, STAND_EYE, stateWorld, type Body, type Drive, type JumpMode, type World, type BlockLike, type SwimDrive } from './sim.ts';
-import { fixDismount, fixSprintPacket, isWaterAt, patchSwimming } from './physics-fix.ts';
+import { fixDismount, fixOwnAir, fixSprintPacket, isWaterAt, patchSwimming } from './physics-fix.ts';
 import { Breath, type BreathStatus } from './breath.ts';
 import { playStyle, type PlayStyle } from '../playstyle.ts';
 
@@ -145,6 +145,7 @@ export class Locomotion extends EventEmitter {
     patchSwimming(bot.physics as never);
     fixSprintPacket(bot as never); // so the server (and other players) know when we sprint and swim
     fixDismount(bot as never); // so we know when we got out of a boat
+    fixOwnAir(bot as never); // our air, not a nearby fish's
     this.onTick = this.onTick.bind(this);
     bot.on('physicsTick', this.onTick);
     bot.on('forcedMove', () => this.onForcedMove());
@@ -1488,9 +1489,11 @@ export class Locomotion extends EventEmitter {
         for (let i = 0; i < r.length; i++) { const dd = r[i]!.distanceTo(me); if (dd < best) { best = dd; near = i; } }
         aim = r[Math.min(r.length - 1, near + 3)]!.offset(0, 0.3, 0);
         const hd = Math.hypot(t.stand.x - me.x, t.stand.z - me.z);
-        if (hd < 1.6 && t.stand.y - me.y < 2.5) {
+        if (hd < 1.6 && t.stand.y - me.y < 2.5 && me.y < t.stand.y + 0.5) {
           // last stretch: stop sprinting, line up under it (a pocket can be 1 wide, we're 0.6),
-          // then float straight up with jump held, nudging with whichever keys fix the offset
+          // then float straight up with jump held, nudging with whichever keys fix the offset.
+          // Not from above it: a pocket off the side below us (a tunnel into a roofed aquifer) is
+          // reached by following the route down, and floating up pins us under the roof (A8 seed 1 drowned so)
           const heading = yawTo(me.x, me.z, t.stand.x, t.stand.z);
           applyCoast(body, this.cam, null);
           if (hd > 0.12) Object.assign(body.control, keysFor(heading, this.cam.angle));
