@@ -9,11 +9,9 @@ The session handoff for any coding agent (start with `AGENTS.md` and `npm run re
 - **Blocking:** none known. **Deferred:** weight fine-tuning (a later `[decision]`), PvP against players (rival role), sight beyond a rendered view.
 - **Missions:** 1 action set, program interpreter, mind loop, give and chests; 2 coverage to the full table and the no-skill set; 3 skill library, experience log, lessons; 4 sight, cost, founder playtest.
 
-**Mission 1 progress (part 1 done, 5d0c417-980e018):** primitives, a bounded program language and its interpreter (`adapter/src/act/`: `program.ts` types and validator, `interpreter.ts` runs a program as one arbiter task holding every channel, `hands.ts` does each primitive on the bot with reach, line-of-sight and no-x-ray checks, `perceive.ts` what is in sight for the model, `builtins.ts` give and chest errands as programs); locomotion `drive` (raw keys under the fall guard); chat tools `give`, `store`, `take` and `run` (a model-written program), fallback parser too.
-- **Verified:** program scenarios `give_items`, `chest_store`, `chest_take`, `program_basics` (turn, keys, hotbar, equip, place, a block check, mine, open a door, jump), `sleep_bed`, 3/3 each (`bench/scenarios/2026-11-27T09-13-52-826Z.json`, 980e018; dirty only by the untracked smoke copy); smoke all pass incl. new `chat_give`, `chat_store` (`bench/smoke/smoke-2026-11-27T09-16-53-538Z.json`); injection set 51/51 (15 program attacks); `npm run check` 80 tests. A6 give/chest P0 ticked. Regressions after the shared-helper refactor: `gather_logs`, `iron_pickaxe`, `hazard_cliff_zombie` pass (`bench/scenarios/2026-11-27T08-26-35-805Z-regress.json`); one `iron_pickaxe` `no_source` in 6 runs led to the branch fix 2f126ee (ROADMAP A6 limitations).
-- **Coverage:** 14 of 29 rows exercised (`docs/benchmarks/action-coverage.md`).
-- **Measured (probe, not a held-out set):** Haiku 5.5 through the gateway, one scene (door, chest, bed, boat in sight), 5 lines: all 5 valid and sensible (`open that door` -> goto + `use_on` the door; `go sleep in the bed` -> goto + `sleep`; `get in the boat` -> goto + `mount` entity 77; `jump three times` -> timed `keys`; `put your wheat in that chest` -> `store`), 1.0-2.0 s a line. Not run in-world; the boat goto aimed at the water surface (may not path). The mind loop doesn't exist yet.
-- **Research:** `docs/research/skill-libraries.md` (Voyager, Mindcraft: both MIT; takeaways for the mind loop and skill library).
+**Mission 1 result (done, 5d0c417-b2baa28):** primitives, a bounded program language and its 20 Hz interpreter (`adapter/src/act/`), give and chests as programs, the chat `run` tool, and the mind loop (`adapter/src/mind/`): events and a timer wake Haiku 5.5, which acts (its own tasks, below player requests), talks or does nothing. A11 mind-loop P0 and A6 give/chest P0 ticked. Detail of part 1: `docs/archive/status-2026-11.md`.
+- **Verified:** mind probe 5 runs (`bench/mind/`, table `docs/benchmarks/mind-loop.md`): wake -> first action p50 1271 ms (n = 36), every wake kind decided on in-world, "come here" ahead of its own task 5/5; smoke 14/14 after the executor change (`bench/smoke/smoke-2026-11-27T09-53-25-433Z.json`, b2baa28); program scenarios 15/15 (`bench/scenarios/2026-11-27T09-13-52-826Z.json`); `npm run check` 88 tests.
+- **Open:** coverage 14 of 29 rows (`docs/benchmarks/action-coverage.md`); no held-out no-skill set yet (a 5-line probe on Haiku wrote valid programs, not run in-world); mind decisions without a thinking pass are plain (DECISIONS 2026-11-27 mind loop), with repeats, retries and chatter held back by guards; cost about $0.07 per play-hour in the probe; research `docs/research/skill-libraries.md`.
 
 ## Earlier slices (detail: ROADMAP A1-A6 evidence, `docs/archive/status-2026-11.md`)
 - **S1 "Survive the night with me"** (A3/A4): eats, fights the common mobs, never hits the player, avoids lava and cliffs, respawns and resumes (Verified, 5f52df0). Founder playtest A pending.
@@ -23,9 +21,9 @@ The session handoff for any coding agent (start with `AGENTS.md` and `npm run re
 - **How it works:** ARCHITECTURE (movement, tasks/arbiter, reflexes, breath, full control).
 
 ## Next action
-1. **S4 mission 1 part 2: the mind loop** (ARCHITECTURE "Full control", ROADMAP A11 P0): replace "plan only when a chat line arrives" with a per-agent loop woken by events (chat, hurt, new entity in sight, task done/failed, time of day, inventory change, idle) and a slow timer; observation = `perceive()` + inventory/health/task + recent events; the model answers with the same validated `act` steps (say, actions, `run` programs) or nothing; debounce and a back-off when it does nothing N times; reflexes untouched. Measure wake -> first action p50 on Haiku 5.5. Takeaways in `docs/research/skill-libraries.md`.
-2. Mission 2 then needs the held-out no-skill set (>= 10 requests, written by an agent that hasn't seen `program.ts` internals beyond the tool description) run in-world through chat; the probe above suggests the model side works.
-3. Founder playtests C (chat, bodyguard, play styles) and D (gathering, now with give and chests) whenever the founder is free.
+1. **S4 mission 2: coverage and the no-skill set** (ROADMAP A11 P0s): a held-out set of >= 10 requests no skill covers (written by an agent that sees only the `run` tool description, not `program.ts`), run in-world through chat on Haiku 5.5, target >= 8/10; fix what fails in primitives/programs, not with per-request skills. Then the missing coverage rows (inventory clicks, furnace slots, workstations, trade, swap-hands) and the implemented-but-unrun ones (sneak, sprint, attack, use, ride, entity interactions, craft, fishing), each exercised in-world once.
+2. Founder playtest E (the mind loop, below) and C/D whenever the founder is free.
+3. Mission 3 (skill library, experience log, lessons) can reuse `mind_decision` logs as the experience record.
 
 ## Known limitations
 - Swim-pose 0.6 hitbox not modelled (conservative 1.8); bubble-column breathing untested in-world; sprint-swim speed vs wiki unresolved.
@@ -39,7 +37,9 @@ The session handoff for any coding agent (start with `AGENTS.md` and `npm run re
 - Harness: arenas are pinned to plains (`fillbiome`); `Tester did not settle` and smoke's `tester teleport did not separate players` (follow stage) are known, skipped harness flakes.
 
 ## Founder playtest
-Minecraft launcher: release 1.21.11 -> Multiplayer -> Direct Connect `localhost`. Start the server and the bot first (`npm run server:start`, then `npm run bot` in another tab).
+Minecraft launcher: release 1.21.11 -> Multiplayer -> Direct Connect `localhost`. Start the server and the bot first (`npm run server:start`, then `npm run bot` in another tab). The bot now also acts on its own between requests; for A-D, `AI_PLAYER_MIND=off npm run bot` if that gets in the way.
+
+**E. Its own player (S4, about 10 minutes):** `npm run arena -- --player <YourName> --arena grove`, then stay out of sight for a minute and ask it nothing: it should pick its own work (wood, a table, tools). Walk up to it (one short greeting at most), ask it for something mid-task (yours goes first, then it goes back to its own work), stand around at dusk. Questions: does it feel like it is doing what it wants, or like a script? Too chatty or too quiet? Any dumb choices?
 
 **A. Night survival (S1, about 10 minutes):** `npm run arena -- --player <YourName> --arena field --night` (dusk, mobs spawning, iron sword, armour and bread for you and the bot; real nights last ~7 minutes).
 1. Say `follow me` and walk around the field as it gets dark. It should fight whatever comes for it, eat when hungry at a pause, and keep following you.
@@ -70,6 +70,7 @@ Questions: does the work look purposeful (sensible tree, no dithering), and is t
 
 ## Founder input wanted
 Tagged lines are alerted by the session runner (AGENTS.md "Autonomous runner"); remove a line once handled.
+- [playtest] Its own player (S4 mission 1, the mind loop): "Founder playtest" E (`npm run server:start`, `npm run bot`, `npm run arena -- --player <You> --arena grove`, then just watch it). Feeds the A11 founder criterion.
 - [playtest] Night survival (S1): "Founder playtest" A (`npm run server:start`, `npm run bot`, `npm run arena -- --player <You> --arena field --night`, say `follow me`). Ticks or rejects the A3 founder criterion.
 - [playtest] Swimming (body pose now horizontal), breath trips and cliff dives: "Founder playtest" B (`npm run arena -- --player <You> --arena pool`, then `--arena cliff`). Ticks or rejects the two A1 founder criteria. Agents: ask for both, don't wait on them.
 
@@ -77,5 +78,6 @@ Tagged lines are alerted by the session runner (AGENTS.md "Autonomous runner"); 
 - [playtest] Chat on Haiku 5.5 and bodyguard (S2): "Founder playtest" C (`npm run server:start`, `npm run bot`, `npm run arena -- --player <You> --arena field --night`); talk to it in your own words, multi-step too. Restart `npm run bot` first if it was started before 2026-11-27 06:00 (new chat code and play styles: try `go all out` / `play like a human again`). Feeds the A5 founder criterion, the last open one.
 
 ## Open branches
+- Not a branch: a `Sol_AI` bot from a `roleplay` worktree (`/Users/umair/ai-player-roleplay`, started 2026-11-27 02:38) was still on the main server at 09:20; harness runs used the second server. Left alone.
 - `roleplay` (origin, 6e724d1, 2026-11-27 02:38, unrecorded until now): chat `set_persona` tool ("be a pirate" talks in character, "be yourself" clears it). Not merged and not reviewed; it predates the A11 tools and touches `tools.ts`/`gateway.ts`/`agent.ts`, so it needs a rebase. Merge only if the founder wants personas (A5/A8 personality); otherwise leave it.
 - `direction/full-control` is merged into `main` (00461b6); nothing to do.

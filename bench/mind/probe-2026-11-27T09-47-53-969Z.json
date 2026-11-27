@@ -1,0 +1,296 @@
+{
+  "run": "2026-11-27T09:47:53.969Z",
+  "commit": "b2baa28",
+  "provider": "anthropic:claude-haiku-5-5",
+  "durationS": 119,
+  "decisions": 15,
+  "outcomes": {
+    "acted": 7,
+    "said": 1,
+    "nothing": 7
+  },
+  "wakeToFirstActionMsP50": 1175,
+  "wakeToFirstActionMsMax": 2039,
+  "wakeToDecisionMsP50All": 1209,
+  "ownTaskBeforeCome": {
+    "kind": "have",
+    "item": "oak_log",
+    "count": 8
+  },
+  "ownTaskKeptDuringCome": true,
+  "cameMs": 807,
+  "mindDeferredDuringCome": false,
+  "modelCalls": 15,
+  "spentUsd": 0.00241,
+  "inputTokensP50": 3364,
+  "modelMsP50": 1096,
+  "said": [
+    "hi, I'm Sol_Mind, an AI player",
+    "hey tester, just getting some wood for tools.",
+    "on my way",
+    "ok, stopping"
+  ],
+  "wakeKinds": {
+    "inventory": 2,
+    "start": 1,
+    "sees": 1,
+    "task_done": 4,
+    "hurt": 1,
+    "time": 2,
+    "idle": 2,
+    "task_failed": 2
+  },
+  "decidedOn": [
+    "inventory",
+    "start",
+    "sees",
+    "task_done",
+    "hurt",
+    "time",
+    "idle",
+    "task_failed"
+  ],
+  "decisionLog": [
+    {
+      "atS": 3.9,
+      "woke": [
+        "inventory"
+      ],
+      "wakeMs": 1515,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "oak_log",
+            "count": 8
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "gather wood for tools"
+    },
+    {
+      "atS": 5,
+      "woke": [
+        "start"
+      ],
+      "wakeMs": 1649,
+      "outcome": "nothing",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "oak_log",
+            "count": 8
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "gather wood for tools"
+    },
+    {
+      "atS": 21.6,
+      "woke": [
+        "sees"
+      ],
+      "wakeMs": 1175,
+      "outcome": "said",
+      "actions": [],
+      "reply": "hey tester, just getting some wood for tools.",
+      "goal": "gather wood for tools"
+    },
+    {
+      "atS": 26.6,
+      "woke": [
+        "task_done"
+      ],
+      "wakeMs": 1155,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "gather wood for tools"
+    },
+    {
+      "atS": 32.4,
+      "woke": [
+        "hurt"
+      ],
+      "wakeMs": 1040,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "gather wood for tools"
+    },
+    {
+      "atS": 40.7,
+      "woke": [
+        "time"
+      ],
+      "wakeMs": 1349,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "follow",
+          "args": {
+            "player": "Tester"
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "stay with Tester, build shelter for night"
+    },
+    {
+      "atS": 52.6,
+      "woke": [
+        "time"
+      ],
+      "wakeMs": 1209,
+      "outcome": "nothing",
+      "actions": [
+        {
+          "tool": "follow",
+          "args": {
+            "player": "Tester"
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "stay with Tester, gather wood"
+    },
+    {
+      "atS": 74.9,
+      "woke": [
+        "idle"
+      ],
+      "wakeMs": 1380,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "planks",
+            "count": 8
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "stay with Tester, make wooden tools"
+    },
+    {
+      "atS": 77.5,
+      "woke": [
+        "task_done"
+      ],
+      "wakeMs": 1137,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "wooden_pickaxe",
+            "count": 1
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "make wooden tools"
+    },
+    {
+      "atS": 81.9,
+      "woke": [
+        "task_done"
+      ],
+      "wakeMs": 1063,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "stone_pickaxe",
+            "count": 1
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "make stone tools"
+    },
+    {
+      "atS": 83.2,
+      "woke": [
+        "task_failed"
+      ],
+      "wakeMs": 1117,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "cobblestone",
+            "count": 8
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "make stone tools"
+    },
+    {
+      "atS": 84.1,
+      "woke": [
+        "inventory"
+      ],
+      "wakeMs": 1352,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "make stone tools"
+    },
+    {
+      "atS": 85.4,
+      "woke": [
+        "task_failed"
+      ],
+      "wakeMs": 2039,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "come",
+          "args": {
+            "player": "Tester"
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "find stone for stone tools"
+    },
+    {
+      "atS": 87.5,
+      "woke": [
+        "task_done"
+      ],
+      "wakeMs": 1226,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "find stone for stone tools"
+    },
+    {
+      "atS": 102.6,
+      "woke": [
+        "idle"
+      ],
+      "wakeMs": 1191,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "find stone for stone tools"
+    }
+  ],
+  "ownTasksStarted": [
+    "have 8 oak_log",
+    "follow Tester",
+    "have 8 planks",
+    "have 1 wooden_pickaxe",
+    "go to Tester"
+  ]
+}
