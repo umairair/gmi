@@ -180,7 +180,7 @@ export class ChatGateway {
     this.budget = o.budgetUsd ?? 1;
     // a long request's program takes Haiku 4-5 s to write; the keyword fallback's guess at it is worse than the wait (no-skill set 4, 2026-11-27)
     this.timeoutMs = o.timeoutMs ?? 7000;
-    this.maxTokens = o.maxTokens ?? 1024; // includes any thinking; replies themselves are one short line
+    this.maxTokens = o.maxTokens ?? 2048; // includes any thinking and a program (an 8-cell till-and-plant program ran ~950 tokens; 1024 cut some off empty)
     this.secrets = o.secrets ?? [];
     this.now = o.now ?? Date.now;
     this.log = o.log ?? (() => {});

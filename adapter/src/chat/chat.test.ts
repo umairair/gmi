@@ -182,11 +182,11 @@ test('gateway: a hanging provider times out to the fallback', async () => {
 
 test('gateway: budget cap refuses a call that could exceed it', async () => {
   const p = new ScriptedProvider(() => ({ text: 'ok', calls: [], usage: { inputTokens: 2000, outputTokens: 200 } }), { inputPerMTok: 1, outputPerMTok: 5 });
-  const gw = new ChatGateway({ provider: p, budgetUsd: 0.01 });
+  const gw = new ChatGateway({ provider: p, budgetUsd: 0.03 }); // the worst case of one call (2048 output tokens) must fit
   let n = 0;
   for (; n < 20; n++) { const plan = await gw.interpret('what do you think of my house sol', ctx); if (plan.source !== 'model') { assert.equal(plan.notices.length, 1); break; } }
   assert.ok(n > 0 && n < 20, `stopped after ${n} calls`);
-  assert.ok(gw.spentUsd <= 0.01, `spent ${gw.spentUsd}`);
+  assert.ok(gw.spentUsd <= 0.03, `spent ${gw.spentUsd}`);
   assert.equal(gw.status, 'over_budget');
   assert.equal((await gw.interpret('what do you think of my house sol', ctx)).notices.length, 0, 'told once');
 });

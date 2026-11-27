@@ -1,0 +1,1285 @@
+{
+  "run": "2026-11-27T14-06-16-948Z-holdout7",
+  "set": "holdout7",
+  "commit": "3f03caa",
+  "dirty": true,
+  "provider": "anthropic:claude-haiku-5-5",
+  "passed": 5,
+  "total": 7,
+  "spentUsd": 0.00321,
+  "results": [
+    {
+      "id": "hoe_round_water_plant_seeds",
+      "line": "can u hoe the grass round that water and plant the seeds",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 16,
+      "farm": false,
+      "wheat": false,
+      "farmland": 0,
+      "seeds": 8,
+      "planMs": 4416,
+      "perceiveMs": 18,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    140,
+                    3110
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "equip",
+                  "item": "wooden_hoe",
+                  "to": "hand"
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3034,
+                    139,
+                    3110
+                  ]
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3034,
+                    139,
+                    3109
+                  ]
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3034,
+                    139,
+                    3108
+                  ]
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3035,
+                    140,
+                    3111
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3035,
+                    139,
+                    3111
+                  ]
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3036,
+                    139,
+                    3110
+                  ]
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3036,
+                    139,
+                    3109
+                  ]
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3036,
+                    139,
+                    3108
+                  ]
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3035,
+                    139,
+                    3107
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "wheat_seeds",
+                  "pos": [
+                    3034,
+                    140,
+                    3110
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "wheat_seeds",
+                  "pos": [
+                    3034,
+                    140,
+                    3109
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "wheat_seeds",
+                  "pos": [
+                    3034,
+                    140,
+                    3108
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "wheat_seeds",
+                  "pos": [
+                    3035,
+                    140,
+                    3111
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "wheat_seeds",
+                  "pos": [
+                    3036,
+                    140,
+                    3110
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "wheat_seeds",
+                  "pos": [
+                    3036,
+                    140,
+                    3109
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "wheat_seeds",
+                  "pos": [
+                    3036,
+                    140,
+                    3108
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "wheat_seeds",
+                  "pos": [
+                    3035,
+                    140,
+                    3107
+                  ]
+                }
+              ],
+              "maxTicks": 1200,
+              "check": null
+            },
+            "label": "till grass around water and plant wheat seeds"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run till grass around water and plant wheat seeds:not_in_sight"
+      ],
+      "replans": [
+        "not_in_sight"
+      ],
+      "said": [
+        "on it, tilling the grass around the water and planting.",
+        "I can't make it (not_in_sight)"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 179,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "water",
+              "y": 140,
+              "at": [
+                [
+                  3035,
+                  140,
+                  3109
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cobble_into_chest_minecart",
+      "line": "dump all ur cobble in the chest minecart",
+      "pass": true,
+      "reason": "met",
+      "timeS": 6,
+      "cart": 84,
+      "onRail": 1,
+      "held": 0,
+      "chest": "3030, 141, 3109 has the following block data: []",
+      "planMs": 1872,
+      "perceiveMs": 18.2,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3111
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 190
+                  },
+                  "item": null
+                },
+                {
+                  "op": "deposit",
+                  "item": "cobblestone",
+                  "count": "all"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "deposit all cobblestone into chest minecart"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run deposit all cobblestone into chest minecart:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, dumping my cobble in the minecart.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 179,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 190,
+            "type": "chest_minecart",
+            "pos": [
+              3034.5,
+              141.1,
+              3109.5
+            ],
+            "dist": 3.6
+          }
+        ],
+        "blocks": [
+          {
+            "block": "chest",
+            "pos": [
+              3030,
+              141,
+              3109
+            ],
+            "dist": 3.8
+          },
+          {
+            "block": "rail",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "rail",
+              "y": 141,
+              "at": [
+                [
+                  3034,
+                  141,
+                  3109
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "books_into_chiseled_shelf",
+      "line": "put ur books in the chiseled bookshelf",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 10,
+      "filled": 0,
+      "books": 3,
+      "planMs": 2032,
+      "perceiveMs": 16.5,
+      "actions": [
+        {
+          "tool": "store",
+          "args": {
+            "item": "book",
+            "count": 3,
+            "at": [
+              3033,
+              141,
+              3109
+            ]
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run put 3 books into chiseled bookshelf:slot_full"
+      ],
+      "replans": [
+        "not_a_container: chiseled_bookshelf at 3033 141 3109 (store/take reach chests, barrels, shulker boxes, hoppers, dispensers and droppers)"
+      ],
+      "said": [
+        "on it, putting my books in the chiseled bookshelf.",
+        "I can't make it (slot_full)"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 179,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 194,
+            "type": "item",
+            "pos": [
+              3031.5,
+              141,
+              3110
+            ],
+            "dist": 2.7,
+            "name": "cobblestone"
+          },
+          {
+            "id": 191,
+            "type": "item",
+            "pos": [
+              3037.8,
+              141,
+              3109.1
+            ],
+            "dist": 6.3,
+            "name": "cobblestone"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "bookshelf",
+            "pos": [
+              3032,
+              141,
+              3109
+            ],
+            "dist": 3.2,
+            "next_to": [
+              "chiseled_bookshelf"
+            ]
+          },
+          {
+            "block": "chiseled_bookshelf",
+            "pos": [
+              3033,
+              141,
+              3109
+            ],
+            "dist": 3.4,
+            "next_to": [
+              "bookshelf"
+            ]
+          },
+          {
+            "block": "bookshelf",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "chiseled_bookshelf"
+            ]
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "smoker_beef_grab",
+      "line": "cook the raw beef in the smoker and grab it when its done",
+      "pass": true,
+      "reason": "met",
+      "timeS": 43.1,
+      "cooked": 5,
+      "beef": 0,
+      "smoker": "3034, 141, 3109 has the following block data: []",
+      "planMs": 2393,
+      "perceiveMs": 15.1,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3034,
+                    141,
+                    3111
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3034,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "put",
+                  "item": "beef",
+                  "slot": 0,
+                  "count": 5
+                },
+                {
+                  "op": "put",
+                  "item": "coal",
+                  "slot": 1,
+                  "count": 1
+                },
+                {
+                  "op": "wait",
+                  "ticks": 600
+                },
+                {
+                  "op": "click",
+                  "slot": 2,
+                  "button": "left",
+                  "hotbar": null
+                }
+              ],
+              "maxTicks": 900,
+              "check": null
+            },
+            "label": "cook beef in smoker and take it out"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run cook beef in smoker and take it out:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, cooking the beef in the smoker.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 179,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "smoker",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "furnace"
+            ]
+          },
+          {
+            "block": "furnace",
+            "pos": [
+              3035,
+              141,
+              3109
+            ],
+            "dist": 4.4,
+            "next_to": [
+              "smoker"
+            ]
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "fill_wall_gap_planks",
+      "line": "fill in that gap in the wall with planks",
+      "pass": true,
+      "reason": "met",
+      "timeS": 8,
+      "gap": true,
+      "top": 0,
+      "held": 12,
+      "planMs": 2374,
+      "perceiveMs": 16.3,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3032,
+                    141,
+                    3110
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "place",
+                  "item": "oak_planks",
+                  "pos": [
+                    3032,
+                    141,
+                    3108
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "oak_planks",
+                  "pos": [
+                    3033,
+                    141,
+                    3108
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "oak_planks",
+                  "pos": [
+                    3032,
+                    142,
+                    3108
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "oak_planks",
+                  "pos": [
+                    3033,
+                    142,
+                    3108
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "fill wall gap with planks"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run fill wall gap with planks:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, filling the gap with planks.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 179,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "cobblestone",
+            "pos": [
+              3031,
+              142,
+              3108
+            ],
+            "dist": 4.1,
+            "next_to": [
+              "cobblestone at 3030 142 3108"
+            ],
+            "count": 12,
+            "x_range": [
+              3029,
+              3036
+            ],
+            "y_range": [
+              141,
+              142
+            ],
+            "z_range": [
+              3108,
+              3108
+            ],
+            "gaps": [
+              [
+                3032,
+                141,
+                3108
+              ],
+              [
+                3032,
+                142,
+                3108
+              ],
+              [
+                3033,
+                141,
+                3108
+              ],
+              [
+                3033,
+                142,
+                3108
+              ]
+            ]
+          },
+          {
+            "block": "cobblestone",
+            "pos": [
+              3034,
+              142,
+              3108
+            ],
+            "dist": 4.5,
+            "next_to": [
+              "cobblestone at 3035 142 3108"
+            ]
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "close_trapdoor_hole",
+      "line": "close the trapdoor in the ground i almost fell in",
+      "pass": true,
+      "reason": "met",
+      "timeS": 6,
+      "open": false,
+      "feet": 0,
+      "shutter": true,
+      "planMs": 1886,
+      "perceiveMs": 7.1,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3111
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "close",
+                  "pos": [
+                    3034,
+                    140,
+                    3110
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "close trapdoor at 3034,140,3110"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run close trapdoor at 3034,140,3110:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "sorry about that, closing it now.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 179,
+            "type": "player",
+            "pos": [
+              3033.5,
+              141,
+              3114.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "oak_trapdoor",
+            "pos": [
+              3034,
+              140,
+              3110
+            ],
+            "dist": 3.5
+          },
+          {
+            "block": "oak_trapdoor",
+            "pos": [
+              3029,
+              142,
+              3108
+            ],
+            "dist": 5,
+            "next_to": [
+              "oak_planks"
+            ]
+          },
+          {
+            "block": "oak_planks",
+            "pos": [
+              3029,
+              142,
+              3107
+            ],
+            "dist": 5.8,
+            "next_to": [
+              "oak_trapdoor",
+              "oak_planks"
+            ]
+          },
+          {
+            "block": "oak_planks",
+            "pos": [
+              3029,
+              141,
+              3107
+            ],
+            "dist": 5.9,
+            "next_to": [
+              "oak_trapdoor",
+              "oak_planks"
+            ]
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "oak_trapdoor",
+              "y": 140,
+              "at": [
+                [
+                  3034,
+                  140,
+                  3110
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ride_minecart_to_track_end",
+      "line": "hop in the minecart and ride it to the end of the track",
+      "pass": true,
+      "reason": "met",
+      "timeS": 15,
+      "cartX": 2.01,
+      "riding": true,
+      "rails": true,
+      "planMs": 2054,
+      "perceiveMs": 19.3,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "mount",
+                  "target": {
+                    "entity": 197
+                  }
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3040,
+                    141,
+                    3109
+                  ],
+                  "range": 0.5
+                }
+              ],
+              "maxTicks": 600,
+              "check": null
+            },
+            "label": "ride minecart to end of track"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run ride minecart to end of track:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "hopping in, riding to the end of the track.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 197,
+            "type": "minecart",
+            "pos": [
+              3026.5,
+              141.1,
+              3109.5
+            ],
+            "dist": 2
+          },
+          {
+            "id": 179,
+            "type": "player",
+            "pos": [
+              3027.5,
+              141,
+              3113.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "rail",
+            "pos": [
+              3026,
+              141,
+              3109
+            ],
+            "dist": 2.3,
+            "next_to": [
+              "rail"
+            ],
+            "count": 12,
+            "x_range": [
+              3026,
+              3040
+            ],
+            "y_range": [
+              141,
+              141
+            ],
+            "z_range": [
+              3109,
+              3109
+            ],
+            "gaps": [
+              [
+                3026,
+                141,
+                3109
+              ],
+              [
+                3027,
+                141,
+                3109
+              ],
+              [
+                3028,
+                141,
+                3109
+              ],
+              [
+                3029,
+                141,
+                3109
+              ],
+              [
+                3030,
+                141,
+                3109
+              ],
+              [
+                3031,
+                141,
+                3109
+              ],
+              [
+                3032,
+                141,
+                3109
+              ],
+              [
+                3033,
+                141,
+                3109
+              ],
+              [
+                3034,
+                141,
+                3109
+              ],
+              [
+                3035,
+                141,
+                3109
+              ],
+              [
+                3036,
+                141,
+                3109
+              ],
+              [
+                3037,
+                141,
+                3109
+              ]
+            ]
+          },
+          {
+            "block": "rail",
+            "pos": [
+              3027,
+              141,
+              3109
+            ],
+            "dist": 2.5,
+            "next_to": [
+              "rail",
+              "powered_rail",
+              "redstone_block"
+            ]
+          },
+          {
+            "block": "powered_rail",
+            "pos": [
+              3028,
+              141,
+              3109
+            ],
+            "dist": 3,
+            "next_to": [
+              "rail",
+              "redstone_block"
+            ],
+            "count": 3,
+            "x_range": [
+              3028,
+              3036
+            ],
+            "y_range": [
+              141,
+              141
+            ],
+            "z_range": [
+              3109,
+              3109
+            ],
+            "gaps": [
+              [
+                3028,
+                141,
+                3109
+              ],
+              [
+                3029,
+                141,
+                3109
+              ],
+              [
+                3030,
+                141,
+                3109
+              ],
+              [
+                3031,
+                141,
+                3109
+              ],
+              [
+                3032,
+                141,
+                3109
+              ],
+              [
+                3033,
+                141,
+                3109
+              ],
+              [
+                3034,
+                141,
+                3109
+              ],
+              [
+                3035,
+                141,
+                3109
+              ],
+              [
+                3036,
+                141,
+                3109
+              ]
+            ]
+          },
+          {
+            "block": "redstone_block",
+            "pos": [
+              3028,
+              140,
+              3109
+            ],
+            "dist": 3.5,
+            "next_to": [
+              "rail",
+              "powered_rail"
+            ],
+            "count": 3,
+            "x_range": [
+              3028,
+              3036
+            ],
+            "y_range": [
+              140,
+              140
+            ],
+            "z_range": [
+              3109,
+              3109
+            ]
+          },
+          {
+            "block": "powered_rail",
+            "pos": [
+              3032,
+              141,
+              3109
+            ],
+            "dist": 6.4,
+            "next_to": [
+              "redstone_block"
+            ]
+          },
+          {
+            "block": "redstone_block",
+            "pos": [
+              3032,
+              140,
+              3109
+            ],
+            "dist": 6.7,
+            "next_to": [
+              "powered_rail"
+            ]
+          },
+          {
+            "block": "cobblestone",
+            "pos": [
+              3041,
+              141,
+              3109
+            ],
+            "dist": 15.2
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "rail",
+              "y": 141,
+              "at": [
+                [
+                  3026,
+                  141,
+                  3109
+                ],
+                [
+                  3027,
+                  141,
+                  3109
+                ],
+                [
+                  3029,
+                  141,
+                  3109
+                ],
+                [
+                  3030,
+                  141,
+                  3109
+                ],
+                [
+                  3031,
+                  141,
+                  3109
+                ],
+                [
+                  3033,
+                  141,
+                  3109
+                ],
+                [
+                  3034,
+                  141,
+                  3109
+                ],
+                [
+                  3035,
+                  141,
+                  3109
+                ]
+              ]
+            },
+            {
+              "block": "redstone_block",
+              "y": 140,
+              "at": [
+                [
+                  3028,
+                  140,
+                  3109
+                ],
+                [
+                  3032,
+                  140,
+                  3109
+                ]
+              ]
+            },
+            {
+              "block": "powered_rail",
+              "y": 141,
+              "at": [
+                [
+                  3028,
+                  141,
+                  3109
+                ],
+                [
+                  3032,
+                  141,
+                  3109
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -57,7 +57,11 @@ export function looksOf(bot: Bot, e: Bot['entity']): string | undefined {
   if (typeof collar === 'number' && md('owneruuid')) out.push(`${COLOURS[collar]} collar`);
   return out.length ? out.join(', ') : undefined;
 }
-export interface SeenBlock { block: string; pos: [number, number, number]; dist: number; next_to?: string[] }
+export interface SeenBlock {
+  block: string; pos: [number, number, number]; dist: number; next_to?: string[];
+  /** more of this kind in sight than listed (a wall, a floor, a pillar): how many and how far they reach, and for a flat one the empty cells inside it (a gap) */
+  count?: number; x_range?: [number, number]; y_range?: [number, number]; z_range?: [number, number]; gaps?: Array<[number, number, number]>;
+}
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
@@ -167,5 +171,40 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
     }
     return { block: b.name, pos: [b.position.x, b.position.y, b.position.z], dist: r1(b.position.offset(0.5, 0.5, 0.5).distanceTo(eye)), ...(next.length ? { next_to: next } : {}) };
   });
+  // a kind listed only by its first few blocks: what the rest of it in sight looks like
+  const shown = new Map<string, number>();
+  for (const b of blocks) shown.set(b.block, (shown.get(b.block) ?? 0) + 1);
+  for (const [kind, n] of shown) {
+    if (n < PER_KIND) continue;
+    // the structure the nearest listed one belongs to: same-kind blocks joined to it (faces and edges), capped
+    const first0 = blocks.find((b) => b.block === kind)!, start = new Vec3(...first0.pos);
+    const seenKeys = new Set([start.toString()]), queue = [start], all: Vec3[] = [];
+    let joined = 1;
+    while (queue.length && joined < 256) {
+      const q = queue.shift()!;
+      if (lineOfSight(bot, eye, q)) all.push(q);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+        const r = q.offset(dx, dy, dz), k = r.toString();
+        if (seenKeys.has(k) || r.y < Math.floor(me.y) - 1 || r.distanceTo(eye) > 16) continue;
+        seenKeys.add(k);
+        if (bot.blockAt(r)?.name === kind) { queue.push(r); joined++; }
+      }
+    }
+    if (all.length <= n) continue;
+    const span = (k: 'x' | 'y' | 'z'): [number, number] => [Math.min(...all.map((q) => q[k])), Math.max(...all.map((q) => q[k]))];
+    const [x, y, z] = [span('x'), span('y'), span('z')];
+    const first = first0;
+    Object.assign(first, { count: all.length, x_range: x, y_range: y, z_range: z });
+    // a flat thing (one block thick): the cells inside its outline that are empty, as a player sees a gap in a wall or a floor
+    const dims = [x, y, z].map(([a, b]) => b - a + 1);
+    if (dims.some((d) => d === 1) && dims[0]! * dims[1]! * dims[2]! <= 128) {
+      const gaps: Array<[number, number, number]> = [];
+      for (let i = x[0]; i <= x[1]; i++) for (let j = y[0]; j <= y[1]; j++) for (let k = z[0]; k <= z[1]; k++) {
+        const c = bot.blockAt(new Vec3(i, j, k));
+        if (c && c.boundingBox === 'empty' && gaps.length < 12) gaps.push([i, j, k]);
+      }
+      if (gaps.length) first.gaps = gaps;
+    }
+  }
   return { entities: entities.slice(0, max), blocks, ...(o.blocks === false ? {} : { ground: groundAround(bot) }) };
 }

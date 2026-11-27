@@ -66,6 +66,8 @@ type Station = Awaited<ReturnType<Bot['openBlock']>>;
 /** blocks whose window `open` opens: storage, the furnaces, and the workstations */
 const WINDOWED = /chest|barrel|shulker_box|furnace|smoker|hopper|dispenser|dropper|crafter|anvil|enchanting_table|brewing_stand|smithing_table|grindstone|stonecutter|loom|cartography_table|crafting_table|beacon|lectern/;
 const STATION = /anvil|enchanting_table|brewing_stand|smithing_table|grindstone|stonecutter|loom|cartography_table|crafting_table|beacon|lectern|crafter/;
+/** entities with an inventory a player opens by right-clicking (donkeys and llamas open with sneak, not modelled) */
+const ENTITY_CONTAINER = /^(chest|hopper)_minecart$|_chest_(boat|raft)$/;
 /** mounts the rider's client moves (a minecart is moved by the server: steer it with `moveVehicle`) */
 const LAND_MOUNT = /^(horse|donkey|mule|skeleton_horse|zombie_horse|camel|pig|strider)$/;
 const requireCjs = createRequire(import.meta.url);
@@ -249,6 +251,22 @@ export class BotHands implements ProgramEnv {
           if (!(await this.rowBoat(boat, 0, 0, ticks, stopped, { pos: to, range: Math.max(p.range ?? 1, 1.2) })) && !stopped()) fail('cant_get_there');
           return;
         }
+        // in a minecart, goto pushes it along the track: face where it should go and hold forward (the server moves the cart)
+        if (boat && /minecart$/.test(boat.name ?? '')) {
+          const range = Math.max(p.range ?? 1, 1.5), limit = Math.ceil(boat.position.distanceTo(to) * 20) + 200;
+          let best = Infinity, still = 0;
+          for (let i = 0; i < limit && !stopped(); i++) {
+            const d = boat.position.distanceTo(to);
+            if (d <= range) break;
+            if (d < best - 0.05) { best = d; still = 0; } else if (++still > 60) break; // the track ends or turns away
+            await bot.lookAt(to.offset(0, 1.6, 0), true);
+            bot.moveVehicle(0, 1);
+            await this.ticksPass(1);
+          }
+          bot.moveVehicle(0, 0);
+          if (boat.position.distanceTo(to) > range + 1 && !stopped()) fail('cant_get_there');
+          return;
+        }
         let ok = await walkTo(bot, loco, to, { range: p.range, maxTicks: walkTicks(bot, to), cancelled: stopped });
         // a spot to stand on (solid under it) reached at the wrong height (beside the block it is
         // on top of): step onto the spot itself
@@ -315,6 +333,8 @@ export class BotHands implements ProgramEnv {
         if ('pos' in p.target && !inCell) { await bot.activateBlock(await this.reachBlock(p.target.pos, stopped)); return; }
         const ent = inCell ?? this.entity(p.target as Exclude<Target, { pos: unknown }>) ?? fail('target_not_seen');
         await this.reachEntity(ent, stopped);
+        // a container on wheels or in a boat opens a window, as a chest does: deposit/withdraw use it
+        if (ENTITY_CONTAINER.test(ent.name ?? '')) { this.shut(); this.opened = ent.name!; this.window = await bot.openContainer(ent); return; }
         // as the vanilla client does: interact-at a point on it (what an armour stand answers), then interact (everything else)
         await bot.activateEntityAt(ent, ent.position.offset(0, ((ent as unknown as { height?: number }).height ?? 1.8) * 0.85, 0));
         await bot.activateEntity(ent);
@@ -384,7 +404,8 @@ export class BotHands implements ProgramEnv {
         this.shut();
         const b = await this.reachBlock(p.pos, stopped);
         // a gate, door or lever has nothing to open as a window: right-click it (a door already open stays open)
-        if (!WINDOWED.test(b.name)) { if (b.getProperties().open !== true) await bot.activateBlock(b); return; }
+        // (one already open fails: the step would do nothing, and "close the open trapdoor" needs `close`)
+        if (!WINDOWED.test(b.name)) { if (b.getProperties().open === true) fail('already_open'); await bot.activateBlock(b); return; }
         this.opened = b.name;
         this.window = /^(furnace|blast_furnace|smoker)$/.test(b.name) ? await bot.openFurnace(b) : STATION.test(b.name) ? await bot.openBlock(b) : await bot.openContainer(b);
         return;

@@ -187,10 +187,13 @@ export function createAgent(opts: AgentOptions): AgentBot {
    * as is, several as a `sequence` run step by step (each done only when its predicate holds).
    * Nothing can come after a follow (it never ends), so later steps are dropped and not acknowledged.
    */
+  /** the last `execute` refused a model's step it could have done another way (with nothing started); the one replan gets it */
+  let refusal: { call: ChatPlan['actions'][number]; reason: string } | null = null;
   function execute(username: string, plan: Pick<ChatPlan, 'actions' | 'rejected'>, own = false): string[] {
     const loco = bot.locomotion, tasks = bot.tasks;
     if (!loco || !tasks) return [];
     const lines: string[] = [];
+    refusal = null;
     let steps: Array<{ goal: StepGoal; line: string }> = [];
     const addStep = (goal: StepGoal, line: string) => {
       const last = steps.at(-1);
@@ -264,7 +267,12 @@ export function createAgent(opts: AgentOptions): AgentBot {
           // the one they meant (in sight), or the nearest
           const at = a.args.at;
           const chest = at ? visibleBlocks(bot, CONTAINER, 16, 20).find((b) => b.position.x === at[0] && b.position.y === at[1] && b.position.z === at[2]) : visibleBlocks(bot, CONTAINER, 16, 1)[0];
-          if (!chest) { lines.push("I can't see a chest around here"); break; }
+          if (!chest) {
+            // a block that isn't a container (a chiseled bookshelf, a lectern): the model may know another way, so it gets the one replan
+            const there = at ? bot.blockAt(new Vec3(at[0], at[1], at[2]))?.name : undefined;
+            refusal = { call: a, reason: there && there !== 'air' ? `not_a_container: ${there} at ${at!.join(' ')} (store/take reach chests, barrels, shulker boxes, hoppers, dispensers and droppers)` : 'no_container_in_sight' };
+            lines.push("I can't see a chest around here"); break;
+          }
           const { item, count } = a.args;
           if (a.tool === 'store' && !steps.length && item !== '*' && countOf(inventory(bot), item) === 0) { lines.push(`I don't have any ${itemWords(item)}`); break; }
           const pos: [number, number, number] = [chest.position.x, chest.position.y, chest.position.z];
@@ -392,6 +400,12 @@ export function createAgent(opts: AgentOptions): AgentBot {
       return;
     }
     const lines = execute(username, plan);
+    if (refusal && plan.source === 'model' && plan.actions.length === 1 && gateway.status === 'ok') {
+      const req = { line: message, id, replanned: false };
+      requests.set(username, req);
+      retry(username, req, { program: `${refusal.call.tool} ${JSON.stringify(refusal.call.args).slice(0, 600)}`, reason: refusal.reason }, "I can't see a chest around here");
+      return;
+    }
     if (plan.reply) {
       say(plan.reply);
       for (const l of lines) if (FACT_LINE.test(l)) say(l); // facts and refusals, not acknowledgements
