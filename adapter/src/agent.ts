@@ -11,7 +11,7 @@ import { Vec3 } from 'vec3';
 import { parseIntent, type Intent } from './commands.ts';
 import { Locomotion } from './locomotion/controller.ts';
 import { BaselineLocomotion } from './locomotion/baseline.ts';
-import { TaskRuntime } from './tasks/runtime.ts';
+import { TaskRuntime, type RespawnEvent } from './tasks/runtime.ts';
 import type { TaskEvent } from './tasks/arbiter.ts';
 import { describeGoal } from './tasks/goals.ts';
 
@@ -39,6 +39,25 @@ const FAIL_LINES: Record<string, string> = {
   no_skill: "I don't know how to do that yet",
 };
 
+const CAUSES: Record<string, string> = { lava: 'burned in lava', drowning: 'drowned' };
+
+/** One short line after a respawn: what killed us, where our things are, and what happens now. */
+export function respawnLine(e: RespawnEvent): string {
+  const how = e.cause ? CAUSES[e.cause] ?? `died to a ${e.cause.replace(/_/g, ' ')}` : 'I died';
+  const head = `ugh, ${how} (my stuff's at ${e.pos.join(' ')})`;
+  const t = e.resumed.find((r) => r.source === 'player');
+  if (t) {
+    const g = t.goal;
+    if (g.kind === 'follow' || g.kind === 'near_player') return `${head}. Coming back to you`;
+    if (g.kind === 'at') return `${head}. Heading back to ${Math.floor(g.pos[0])} ${Math.floor(g.pos[2])}`;
+    return `${head}. Picking up where I left off`;
+  }
+  const a = e.abandoned.find((x) => x.task.source === 'player');
+  if (a?.reason === 'cant_see_player') return `${head}. I respawned somewhere I can't see you, send me coords?`;
+  if (a?.reason === 'died_again') return `${head}. That's twice, I'm giving that one up`;
+  return head;
+}
+
 export function createAgent(opts: AgentOptions): AgentBot {
   const log = opts.log ?? ((event, data) => console.log(JSON.stringify({ t: Date.now(), event, ...data })));
   const bot = mineflayer.createBot({
@@ -60,6 +79,11 @@ export function createAgent(opts: AgentOptions): AgentBot {
         const reason = e.task.reason ?? 'unknown';
         say(FAIL_LINES[reason] ?? `I can't make it (${reason})`);
       }
+    });
+    bot.tasks.on('died', (e) => log('died', e));
+    bot.tasks.on('respawned', (e: RespawnEvent) => {
+      log('respawned', { cause: e.cause, pos: e.pos, resumed: e.resumed.map((t) => t.id), abandoned: e.abandoned.map((a) => `${a.task.id}:${a.reason}`) });
+      say(respawnLine(e));
     });
     log('spawn', { pos: bot.entity.position.toArray().map(Math.round), locomotion: kind });
   });

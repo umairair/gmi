@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { Arbiter, PRIORITY, type Channel, type Skill, type SkillCtl, type TaskEvent, type TaskRecord } from './arbiter.ts';
 import { isComplete, splitGoal, type WorldView } from './goals.ts';
 import { EatReflex } from './reflexes.ts';
+import { planAfterRespawn } from './runtime.ts';
+import { respawnLine } from '../agent.ts';
 
 /** A fake world + skills that record which task holds which control, tick by tick. */
 function rig() {
@@ -171,4 +173,33 @@ test('eat reflex waits for a pause unless food is low or it has waited too long'
   arb.stop();
   eat.tick({ food: 3, hasFood: false, inCombat: false, moving: false });
   assert.equal(live(), undefined, 'nothing to eat');
+});
+
+test('pause (death) releases every control and grants nothing until unpaused; the task then resumes', () => {
+  const { controls, arb, events } = rig();
+  const follow = arb.submit({ kind: 'follow', player: 'P', distance: 3 }, { slot: 'directive' })!;
+  arb.tick();
+  assert.equal(controls.move, follow.id);
+  arb.pause('died');
+  assert.deepEqual(controls, { move: null, look: null, hands: null });
+  assert.equal(arb.find((t) => t.id === follow.id)?.state, 'suspended');
+  for (let i = 0; i < 5; i++) arb.tick();
+  assert.equal(controls.move, null, 'nothing runs while paused');
+  arb.unpause();
+  arb.tick();
+  assert.equal(controls.move, follow.id);
+  assert.ok(events.some((e) => e.type === 'resumed' && e.task.id === follow.id));
+});
+
+test('after a respawn: follow resumes only if the player is visible; an errand that killed us twice is dropped', () => {
+  const { world } = rig();
+  const rec = (id: string, goal: TaskRecord['goal']): TaskRecord => ({ id, agentId: 'a1', goal, assignee: 'a1', priority: 50, source: 'player', generation: 0, state: 'suspended', attempts: 0, createdTick: 0 });
+  const follow = rec('a1:1', { kind: 'follow', player: 'P', distance: 3 });
+  const go = rec('a1:2', { kind: 'at', pos: [10, 0, 10], range: 1.4 });
+  let r = planAfterRespawn([follow, go], world, new Map([['a1:1', 1], ['a1:2', 1]]));
+  assert.deepEqual(r.resume.map((t) => t.id), ['a1:1', 'a1:2']);
+  r = planAfterRespawn([follow, go], { ...world, playerPos: () => null }, new Map([['a1:2', 2]]));
+  assert.deepEqual(r.abandon.map((a) => `${a.task.id}:${a.reason}`), ['a1:1:cant_see_player', 'a1:2:died_again']);
+  assert.match(respawnLine({ cause: 'zombie', pos: [1, 64, 2], resumed: [follow], abandoned: [] }), /^ugh, died to a zombie \(my stuff's at 1 64 2\)\. Coming back to you$/);
+  assert.match(respawnLine({ cause: 'lava', pos: [1, 64, 2], resumed: [], abandoned: [{ task: follow, reason: 'cant_see_player' }] }), /burned in lava.*send me coords/);
 });

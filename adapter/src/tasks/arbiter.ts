@@ -96,6 +96,7 @@ export class Arbiter extends EventEmitter {
   private tickNo = 0;
   private gen = 0;
   private grants: Record<Channel, string | null> = { move: null, look: null, hands: null };
+  private paused: string | null = null;
 
   constructor(
     readonly agentId: AgentId,
@@ -135,6 +136,22 @@ export class Arbiter extends EventEmitter {
     for (const l of [...this.live.values()]) this.finish(l, 'cancelled', reason);
   }
 
+  /**
+   * Release every control and hold all live tasks suspended until `unpause` (death: nothing can act
+   * until we respawn, and the runtime then decides what each task does).
+   */
+  pause(reason: string): void {
+    this.paused = reason;
+    for (const l of this.sorted()) {
+      if (l.rec.state !== 'running') continue;
+      this.release(l);
+      l.rec.state = 'suspended';
+      this.emitTask('suspended', l.rec, reason);
+    }
+  }
+  unpause(): void { this.paused = null; }
+  get pausedFor(): string | null { return this.paused; }
+
   /** Live tasks (copies), highest priority first. */
   tasks(): TaskRecord[] { return this.sorted().map((l) => ({ ...l.rec })); }
   find(pred: (t: Readonly<TaskRecord>) => boolean): TaskRecord | undefined { for (const l of this.live.values()) if (pred(l.rec)) return { ...l.rec }; return undefined; }
@@ -157,6 +174,7 @@ export class Arbiter extends EventEmitter {
 
   tick(): void {
     this.tickNo++;
+    if (this.paused) return;
     const w = this.view();
     // 1. completion from world state
     for (const l of [...this.live.values()]) {

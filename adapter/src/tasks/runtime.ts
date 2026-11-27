@@ -5,15 +5,51 @@
 import { EventEmitter } from 'node:events';
 import type { Bot } from 'mineflayer';
 import type { Entity } from 'prismarine-entity';
-import { Arbiter } from './arbiter.ts';
+import { Arbiter, type TaskRecord } from './arbiter.ts';
 import { SLOT as COMBAT_SLOT, ThreatReflex, ThreatSensor, type AttackLog } from './combat.ts';
 import { EatReflex } from './reflexes.ts';
 import { bestFood, makeSkillFactory, worldView, type Mover } from './skills.ts';
+import type { WorldView } from './goals.ts';
 
 const COMBAT_TICKS = 60; // hurt in the last 3 s = in a fight
 const STOP_HOLD_TICKS = 100; // after stop, no new meal or fight for 5 s (self-defence after 1 s; breath, in locomotion, is never held)
+const RESPAWN_SETTLE_TICKS = 20; // after respawning, 1 s for our position and nearby players to arrive before deciding
+const MAX_DEATHS_PER_TASK = 2; // dying twice on one errand: give it up rather than walk back into whatever killed us
 
-/** Emits 'attack' (AttackLog) for every melee hit we send. */
+export interface DeathEvent { cause: string | null; pos: [number, number, number] }
+export interface RespawnEvent extends DeathEvent {
+  resumed: TaskRecord[];
+  abandoned: Array<{ task: TaskRecord; reason: string }>;
+}
+
+/**
+ * After a respawn, what each task left from before the death should do. Reflex tasks are already
+ * gone (cancelled at death). Following someone resumes only if we can see them from here (no
+ * peeking at far-away positions); going to a place resumes unless this errand already killed us
+ * `MAX_DEATHS_PER_TASK` times.
+ */
+export function planAfterRespawn(tasks: readonly TaskRecord[], w: WorldView, deaths: ReadonlyMap<string, number>): { resume: TaskRecord[]; abandon: Array<{ task: TaskRecord; reason: string }> } {
+  const resume: TaskRecord[] = [], abandon: Array<{ task: TaskRecord; reason: string }> = [];
+  for (const t of tasks) {
+    const g = t.goal;
+    if ((deaths.get(t.id) ?? 0) >= MAX_DEATHS_PER_TASK) { abandon.push({ task: t, reason: 'died_again' }); continue; }
+    switch (g.kind) {
+      case 'follow':
+      case 'near_player':
+        if (w.playerPos(g.player)) resume.push(t); else abandon.push({ task: t, reason: 'cant_see_player' });
+        break;
+      case 'defeat':
+      case 'away_from':
+        abandon.push({ task: t, reason: 'died' });
+        break;
+      default:
+        resume.push(t);
+    }
+  }
+  return { resume, abandon };
+}
+
+/** Emits 'attack' (AttackLog) for every melee hit we send, 'died' (DeathEvent) and 'respawned' (RespawnEvent). */
 export class TaskRuntime extends EventEmitter {
   readonly arbiter: Arbiter;
   readonly eat: EatReflex;
@@ -35,6 +71,11 @@ export class TaskRuntime extends EventEmitter {
   private onDead = (e: Entity) => { this.dead.add(e.id); };
   private onGone = (e: Entity) => { this.dead.delete(e.id); };
   private onRespawn = () => { this.dead.clear(); };
+  /** set from death until we have respawned and settled */
+  private death: (DeathEvent & { settleAt: number | null }) | null = null;
+  private deathsByTask = new Map<string, number>();
+  private onDeath = () => this.handleDeath();
+  private onSpawn = () => { if (this.death && this.death.settleAt === null) this.death.settleAt = this.tickNo + RESPAWN_SETTLE_TICKS; };
 
   constructor(private bot: Bot, private loco: Mover, readonly agentId: string = bot.username) {
     super();
@@ -51,7 +92,11 @@ export class TaskRuntime extends EventEmitter {
     bot.on('entityDead', this.onDead);
     bot.on('entityGone', this.onGone);
     bot.on('respawn', this.onRespawn);
+    // before locomotion's own death handler, so tasks are paused rather than failed by "died"
+    bot.prependListener('death', this.onDeath);
+    bot.on('spawn', this.onSpawn);
   }
+
 
   /** Hurt in the last 3 s (starvation, food 0, hurts too and must not stop us eating), or fighting. */
   get inCombat(): boolean {
@@ -79,11 +124,44 @@ export class TaskRuntime extends EventEmitter {
     this.bot.removeListener('entityDead', this.onDead);
     this.bot.removeListener('entityGone', this.onGone);
     this.bot.removeListener('respawn', this.onRespawn);
+    this.bot.removeListener('death', this.onDeath);
+    this.bot.removeListener('spawn', this.onSpawn);
+  }
+
+  private handleDeath(): void {
+    const me = this.bot.entity as (Entity & { isInLava?: boolean; isInWater?: boolean }) | undefined;
+    const by = this.hurtBy && this.tickNo - this.hurtBy.tick < COMBAT_TICKS ? this.bot.entities[this.hurtBy.id]?.name ?? null : null;
+    const cause = by ?? (me?.isInLava ? 'lava' : me?.isInWater && (this.bot.oxygenLevel ?? 20) <= 0 ? 'drowning' : null);
+    const p = me?.position;
+    this.death = { cause, pos: p ? [Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)] : [0, 0, 0], settleAt: null };
+    // nothing to fight or eat for any more; what we were asked to do waits until we are back
+    for (const t of this.arbiter.tasks()) if (t.source === 'reflex') this.arbiter.cancel(t.id, 'died');
+    this.arbiter.pause('died');
+    for (const t of this.arbiter.tasks()) this.deathsByTask.set(t.id, (this.deathsByTask.get(t.id) ?? 0) + 1);
+    this.loco.stop();
+    this.bot.clearControlStates();
+    this.hurtBy = null;
+    this.emit('died', { cause, pos: this.death.pos } satisfies DeathEvent);
+  }
+
+  private afterRespawn(): void {
+    const d = this.death!;
+    this.death = null;
+    const { resume, abandon } = planAfterRespawn(this.arbiter.tasks(), worldView(this.bot, this.agentId), this.deathsByTask);
+    for (const a of abandon) this.arbiter.cancel(a.task.id, a.reason);
+    for (const id of this.deathsByTask.keys()) if (!this.arbiter.find((t) => t.id === id)) this.deathsByTask.delete(id);
+    this.lastHurt = -1_000;
+    this.arbiter.unpause();
+    this.emit('respawned', { cause: d.cause, pos: d.pos, resumed: resume, abandoned: abandon } satisfies RespawnEvent);
   }
 
   private tick(): void {
     this.tickNo++;
     if (!this.bot.entity) return;
+    if (this.death) {
+      if (this.death.settleAt !== null && this.tickNo >= this.death.settleAt) this.afterRespawn();
+      else return;
+    }
     const hurtRecently = this.tickNo - this.lastHurt < COMBAT_TICKS;
     const hurtBy = this.hurtBy && this.tickNo - this.hurtBy.tick < COMBAT_TICKS ? this.hurtBy.id : null;
     this.threat.tick({ threats: this.sensor.scan(), health: this.bot.health ?? 20, hurtBy, hurtRecently });

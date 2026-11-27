@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire] [--reps 3] [--save-summary]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush] [--reps 3] [--save-summary]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -18,7 +18,8 @@ import { Locomotion } from '../../adapter/src/locomotion/controller.ts';
 import { startRecording, type TickSample } from '../../adapter/src/locomotion/telemetry.ts';
 import { wrap as wrapRad, yawTo } from '../../adapter/src/locomotion/motion.ts';
 import { fixSprintPacket } from '../../adapter/src/locomotion/physics-fix.ts';
-import { TaskRuntime } from '../../adapter/src/tasks/runtime.ts';
+import { TaskRuntime, type RespawnEvent } from '../../adapter/src/tasks/runtime.ts';
+import { respawnLine } from '../../adapter/src/agent.ts';
 import type { TaskEvent } from '../../adapter/src/tasks/arbiter.ts';
 import { SLOT as COMBAT_SLOT, type AttackLog } from '../../adapter/src/tasks/combat.ts';
 import { ARENAS, ensureArenas, world, type Arena } from '../movement/arenas.ts';
@@ -43,6 +44,8 @@ const { values: args } = parseArgs({
 interface Ctx {
   agent: Bot; tester: Bot; loco: Locomotion; rt: TaskRuntime; cmd: (c: string) => Promise<string>; events: Array<{ tick: number; ev: TaskEvent }>; tick: () => number; resetTick: () => void;
   /** melee hits the agent sent, hits players took from the agent, explosions seen, agent deaths (reset per run) */
+  /** locomotion mode/plan/failure events (for diagnosis) */
+  loco_: Array<{ at: number; ev: string; data: unknown }>;
   attacks: Array<AttackLog & { at: number }>; friendlyHits: Array<{ at: number; victim: string }>; explosions: number[]; deaths: number[];
 }
 interface Outcome { pass: boolean; reason: string; extra?: Record<string, unknown> }
@@ -200,7 +203,176 @@ function episodes(c: Ctx, victimId: string) {
   return out;
 }
 
+
+/** Wait (in agent ticks) until `pred` holds; throws after `ms`. */
+async function until(c: Ctx, pred: () => boolean, ms: number, what: string) {
+  const t0 = Date.now();
+  while (!pred()) {
+    if (Date.now() - t0 > ms) throw new Error(`timed out waiting for ${what}`);
+    await c.agent.waitForTicks(1);
+  }
+}
+
+const DEATH_SCENARIO: Scenario = {
+  // Death and respawn (A3): killed by a mob while following (respawn in sight of the player),
+  // killed on an errand, killed twice on one errand, and killed with the respawn point out of the
+  // player's sight. Each time: respawn, one chat line, and resume or abandon as a player would.
+  name: 'death_respawn', arena: 'field', timeoutS: 150, allowDamage: true,
+  async setup(c, a) {
+    await clearMobs(c, a);
+    await ensureArenas(c.cmd, ['blocked']);
+    await c.cmd('time set 6000');
+    await c.cmd(`gamemode creative ${c.tester.username}`);
+    await place(c, c.agent, v(a, [6, 1, 8]), v(a, [50, 1, 12]));
+    await place(c, c.tester, v(a, [10, 1, 12]), v(a, [50, 1, 12]));
+    await setInventory(c, [['iron_sword', 1], ['bread', 4]], 'iron_sword');
+  },
+  async run(c, a) {
+    const resp: RespawnEvent[] = [];
+    const onResp = (e: RespawnEvent) => resp.push(e);
+    c.rt.on('respawned', onResp);
+    const cases: Array<Record<string, unknown> & { ok: boolean }> = [];
+    const live = (id: string) => Boolean(c.rt.arbiter.find((t) => t.id === id));
+    const distTester = () => c.agent.entity.position.distanceTo(c.tester.entity.position);
+    const die = async (spawn: Vec3, byMob: boolean) => {
+      await c.cmd(`spawnpoint ${c.agent.username} ${Math.floor(spawn.x)} ${Math.floor(spawn.y)} ${Math.floor(spawn.z)}`);
+      const n = resp.length;
+      if (byMob) {
+        await summon(c, 'zombie', c.agent.entity.position.offset(3, 0, 0).floored().offset(0.5, 0, 0.5), '{PersistenceRequired:1b,NoAI:1b,Tags:["killer"]}');
+        await c.cmd(`damage ${c.agent.username} 1000 minecraft:mob_attack by @e[tag=killer,limit=1]`);
+        await c.cmd('kill @e[tag=killer]');
+      } else await c.cmd(`kill ${c.agent.username}`);
+      await until(c, () => resp.length > n, 10_000, 'respawn');
+      return resp.at(-1)!;
+    };
+    let finished = false;
+    void (async () => {
+      const P = (x: number, z: number) => v(a, [x, 1, z]);
+      // 1. following; killed by a zombie; respawn ~40 blocks away, in sight: resume, catch up
+      let t = c.rt.arbiter.submit({ kind: 'follow', player: c.tester.username, distance: 3 }, { slot: 'directive' })!;
+      await c.agent.waitForTicks(20);
+      let e = await die(P(44, 44), true);
+      let t0 = c.tick();
+      await until(c, () => distTester() <= 6, 20_000, 'catch-up').catch(() => {});
+      cases.push({ case: 'follow_seen', cause: e.cause, line: respawnLine(e), resumed: e.resumed.some((r) => r.id === t.id), catchUpTicks: c.tick() - t0, ok: e.cause === 'zombie' && e.resumed.some((r) => r.id === t.id) && distTester() <= 6 && live(t.id) });
+      // 2. an errand; killed half-way; respawn at a corner: resume and arrive
+      c.rt.stop('case', false);
+      const goal = P(58, 58);
+      t = c.rt.arbiter.submit({ kind: 'at', pos: [goal.x, goal.y, goal.z], range: 1.4 }, { slot: 'directive' })!;
+      await c.agent.waitForTicks(40);
+      e = await die(P(4, 58), false);
+      t0 = c.tick();
+      const doneEv = () => c.events.some((x) => x.ev.task.id === t.id && x.ev.type === 'done');
+      await until(c, doneEv, 25_000, 'arrival').catch(() => {});
+      cases.push({ case: 'errand', cause: e.cause, line: respawnLine(e), resumed: e.resumed.some((r) => r.id === t.id), arriveTicks: c.tick() - t0, ok: e.resumed.some((r) => r.id === t.id) && doneEv() });
+      // 3. an errand that kills us twice: given up after the second death
+      c.rt.stop('case', false);
+      const goal2 = P(58, 6);
+      t = c.rt.arbiter.submit({ kind: 'at', pos: [goal2.x, goal2.y, goal2.z], range: 1.4 }, { slot: 'directive' })!;
+      await c.agent.waitForTicks(30);
+      const e1 = await die(P(6, 30), false);
+      await c.agent.waitForTicks(30);
+      e = await die(P(6, 30), false);
+      await c.agent.waitForTicks(5);
+      cases.push({ case: 'errand_twice', line: respawnLine(e), firstResumed: e1.resumed.some((r) => r.id === t.id), abandoned: e.abandoned.map((x) => x.reason), ok: e1.resumed.some((r) => r.id === t.id) && e.abandoned.some((x) => x.task.id === t.id && x.reason === 'died_again') && c.rt.arbiter.tasks().length === 0 });
+      // 4. following; respawn point ~600 blocks away (out of sight): abandon and ask for coords
+      await place(c, c.agent, P(6, 8), P(10, 12));
+      t = c.rt.arbiter.submit({ kind: 'follow', player: c.tester.username, distance: 3 }, { slot: 'directive' })!;
+      await c.agent.waitForTicks(20);
+      const far = ARENAS.blocked!;
+      e = await die(v(far, far.start), false);
+      await c.agent.waitForTicks(5);
+      cases.push({ case: 'follow_unseen', line: respawnLine(e), abandoned: e.abandoned.map((x) => x.reason), ok: e.abandoned.some((x) => x.task.id === t.id && x.reason === 'cant_see_player') && c.rt.arbiter.tasks().length === 0 && /coords/.test(respawnLine(e)) });
+      finished = true;
+    })().catch((err) => { cases.push({ case: 'error', error: (err as Error).message, ok: false }); finished = true; });
+    return {
+      done: () => finished,
+      evaluate: () => ({ pass: cases.length === 4 && cases.every((x) => x.ok), reason: cases.every((x) => x.ok) ? 'checked' : `failed: ${cases.filter((x) => !x.ok).map((x) => x.case).join(',')}`, extra: { deaths: c.deaths.length, cases } }),
+      cleanup: () => {
+        c.rt.removeListener('respawned', onResp);
+        const s0 = v(a, a.start);
+        void c.cmd(`spawnpoint ${c.agent.username} ${Math.floor(s0.x)} ${Math.floor(s0.y)} ${Math.floor(s0.z)}`);
+      },
+    };
+  },
+};
+
+// wall x1..x2 at z, zombie behind it at zz (one each side of the agent's path at z = 20)
+const AMBUSH_WALLS: Array<[number, number, number, number]> = [[16, 28, 24, 26], [40, 52, 16, 14]];
+const AMBUSH_SCENARIO: Scenario = {
+  // Reflex latency (A3): on an errand at night, the agent is hit by a zombie it can't see (behind
+  // a 3-high wall, more than 4 blocks off), twice. Measured from the hurt packet to the combat
+  // task starting (decision) and to the camera turning toward the attacker (action), wall clock.
+  // Then it goes round the wall, kills it and carries on to the goal.
+  name: 'ambush', arena: 'field', timeoutS: 90, allowDamage: true,
+  async setup(c, a) {
+    await clearMobs(c, a);
+    await c.cmd('time set 18000');
+    await c.cmd(`gamemode creative ${c.tester.username}`);
+    for (const [x1, x2, z] of AMBUSH_WALLS) { const [ax, ay, az] = world(a, x1, 1, z), [bx, by, bz] = world(a, x2, 3, z); await c.cmd(`fill ${ax} ${ay} ${az} ${bx} ${by} ${bz} minecraft:stone`); }
+    await place(c, c.agent, v(a, [4, 1, 20]), v(a, [60, 1, 20]));
+    await setInventory(c, [['iron_sword', 1]], 'iron_sword');
+    await armour(c, 'iron');
+  },
+  async run(c, a) {
+    const ids: number[] = [];
+    for (const [k, [x1, x2, , zz]] of AMBUSH_WALLS.entries()) ids.push(await summon(c, 'zombie', v(a, [(x1 + x2) / 2, 1, zz]), `{PersistenceRequired:1b,NoAI:1b,Tags:["amb${k}"]}`));
+    const goal = v(a, [60, 1, 20]);
+    const task = c.rt.arbiter.submit({ kind: 'at', pos: [goal.x, goal.y, goal.z], range: 1.4 }, { slot: 'directive' })!;
+    const amb = ids.map(() => ({ hitAt: 0, hitTick: 0, err0: 0, engagedBeforeHit: false, decideMs: null as number | null, turnMs: null as number | null, turnTicks: null as number | null }));
+    const dead = new Set<number>();
+    let next = 0, hitting = false;
+    const yawErr = (id: number) => { const e = c.agent.entities[id], me = c.agent.entity; return e ? Math.abs(wrapRad(me.yaw - yawTo(me.position.x, me.position.z, e.position.x, e.position.z))) : 0; };
+    const combatFor = (id: number) => c.rt.arbiter.find((t) => t.slot === COMBAT_SLOT && 'entityId' in t.goal && t.goal.entityId === id);
+    const onHurt = (e: { id: number }, src?: { id: number }) => {
+      const k = src ? ids.indexOf(src.id) : -1;
+      if (e === c.agent.entity && k >= 0 && !amb[k]!.hitAt) { amb[k]!.hitAt = performance.now(); amb[k]!.hitTick = c.tick(); amb[k]!.err0 = yawErr(src!.id); }
+    };
+    const onTask = (ev: TaskEvent) => {
+      if (ev.type !== 'started' || ev.task.slot !== COMBAT_SLOT || !('entityId' in ev.task.goal)) return;
+      const k = ids.indexOf(ev.task.goal.entityId);
+      if (k >= 0 && amb[k]!.hitAt && amb[k]!.decideMs === null) amb[k]!.decideMs = +(performance.now() - amb[k]!.hitAt).toFixed(1);
+    };
+    const onDead = (e: { id: number }) => { if (ids.includes(e.id)) dead.add(e.id); };
+    c.agent.on('entityHurt', onHurt as never);
+    c.rt.arbiter.on('task', onTask);
+    c.agent.on('entityDead', onDead);
+    const onTick = () => {
+      for (let k = 0; k < ids.length; k++) {
+        const m = amb[k]!;
+        if (m.hitAt && m.turnMs === null && m.err0 - yawErr(ids[k]!) > (5 * Math.PI) / 180) { m.turnMs = +(performance.now() - m.hitAt).toFixed(1); m.turnTicks = c.tick() - m.hitTick; }
+      }
+      if (hitting || next >= ids.length) return;
+      const x = c.agent.entity.position.x - a.origin.x;
+      const fighting = Boolean(c.rt.arbiter.find((t) => t.slot === COMBAT_SLOT));
+      if (x < AMBUSH_WALLS[next]![0] + 2 || fighting || (next > 0 && !dead.has(ids[next - 1]!))) return;
+      amb[next]!.engagedBeforeHit = Boolean(combatFor(ids[next]!));
+      hitting = true;
+      void c.cmd(`damage ${c.agent.username} 1 minecraft:mob_attack by @e[tag=amb${next},limit=1]`).finally(() => { hitting = false; next++; });
+    };
+    const ended = () => c.events.find((x) => x.ev.task.id === task.id && ['done', 'failed', 'cancelled'].includes(x.ev.type))?.ev.type ?? null;
+    return {
+      onTick,
+      done: () => (ended() !== null && next >= ids.length && !c.rt.arbiter.find((t) => t.slot === COMBAT_SLOT)) || c.deaths.length > 0,
+      evaluate: () => {
+        const ok = amb.every((m) => !m.engagedBeforeHit && m.decideMs !== null && m.decideMs <= 150 && m.turnMs !== null);
+        return {
+          pass: ok && dead.size === ids.length && ended() === 'done' && c.deaths.length === 0,
+          reason: !ok ? 'slow_or_no_response' : dead.size < ids.length ? 'not_killed' : ended() ?? 'not_arrived',
+          extra: { ambushes: amb.map(({ decideMs, turnMs, turnTicks, engagedBeforeHit }) => ({ decideMs, turnMs, turnTicks, engagedBeforeHit })), killed: dead.size, goal: ended(), hp: c.agent.health },
+        };
+      },
+      cleanup: () => {
+        c.agent.removeListener('entityHurt', onHurt as never); c.rt.arbiter.removeListener('task', onTask); c.agent.removeListener('entityDead', onDead);
+        for (const [x1, x2, z] of AMBUSH_WALLS) { const [ax, ay, az] = world(a, x1, 1, z), [bx, by, bz] = world(a, x2, 3, z); void c.cmd(`fill ${ax} ${ay} ${az} ${bx} ${by} ${bz} minecraft:air`); }
+      },
+    };
+  },
+};
+
 const SCENARIOS: Scenario[] = [
+  DEATH_SCENARIO,
+  AMBUSH_SCENARIO,
   fightScenario('zombie'),
   fightScenario('skeleton', '{PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow",count:1}}}'),
   fightScenario('spider'),
@@ -522,7 +694,7 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
   await c.cmd(`effect give ${c.agent.username} minecraft:instant_health 1 5 true`);
   await sc.setup(c, a);
   c.events.length = 0;
-  c.attacks.length = 0; c.friendlyHits.length = 0; c.explosions.length = 0; c.deaths.length = 0;
+  c.loco_.length = 0; c.attacks.length = 0; c.friendlyHits.length = 0; c.explosions.length = 0; c.deaths.length = 0;
   c.resetTick(); // episode ticks line up with per-run tick arrays
   const rec = startRecording(c.agent);
   const hp0 = c.agent.health;
@@ -547,7 +719,7 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
     scenario: sc.name, rep, pass: !timedOut && outcome.pass && (sc.allowDamage || hpLoss === 0), reason: timedOut ? 'timeout' : outcome.reason, ...outcome.extra,
     hpLoss, timeS: +(recording.samples.length / 20).toFixed(2), tickIntervalP95Ms: +recording.tickIntervalMs.p95.toFixed(1),
   };
-  writeFileSync(`${outDir}/${sc.name}-${rep}.json`, JSON.stringify({ result, events: c.events, attacks: c.attacks, friendlyHits: c.friendlyHits, explosions: c.explosions, deaths: c.deaths, samples: recording.samples }));
+  writeFileSync(`${outDir}/${sc.name}-${rep}.json`, JSON.stringify({ result, events: c.events, loco: c.loco_, attacks: c.attacks, friendlyHits: c.friendlyHits, explosions: c.explosions, deaths: c.deaths, samples: recording.samples }));
   return result;
 }
 
@@ -581,8 +753,9 @@ async function main() {
   agent.on('physicsTick', () => { tickNo++; });
   const events: Ctx['events'] = [];
   rt.arbiter.on('task', (ev: TaskEvent) => events.push({ tick: tickNo, ev }));
-  const ctx: Ctx = { agent, tester, loco, rt, cmd, events, tick: () => tickNo, resetTick: () => { tickNo = 0; }, attacks: [], friendlyHits: [], explosions: [], deaths: [] };
+  const ctx: Ctx = { agent, tester, loco, rt, cmd, events, tick: () => tickNo, resetTick: () => { tickNo = 0; }, loco_: [], attacks: [], friendlyHits: [], explosions: [], deaths: [] };
   rt.on('attack', (x: AttackLog) => ctx.attacks.push({ ...x, at: tickNo }));
+  for (const ev of ['mode', 'plan', 'plan_start', 'failed', 'arrived']) loco.on(ev, (data: unknown) => ctx.loco_.push({ at: tickNo, ev, data: ev === 'plan' ? { ...(data as object), path: undefined } : data }));
   // the tester sees its own hits; the agent's view covers any other player (no double count)
   agent.on('entityHurt', (e, src) => { if (e.type === 'player' && e !== agent.entity && e.username !== tester.username && src?.id === agent.entity?.id) ctx.friendlyHits.push({ at: tickNo, victim: e.username ?? '?' }); });
   tester.on('entityHurt', (e, src) => { if (e === tester.entity && src && agent.entity && src.id === agent.entity.id) ctx.friendlyHits.push({ at: tickNo, victim: tester.username }); });

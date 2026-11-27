@@ -110,6 +110,8 @@ export class Locomotion extends EventEmitter {
   private bestStuckGoalDist = Infinity;
   private direct: boolean | null = null; // follow: straight pursuit is currently safe
   private steer = 0; // follow: heading offset (rad) used to weave round trunks in direct pursuit
+  private stall: { tick: number; d: number; seen: number } | null = null; // follow: direct pursuit progress check
+  private noDirectUntil = -1; // follow: direct pursuit stalled (e.g. a wall between us): plan a path until then
   private noHop = false;
   private swim = { active: false, yawOff: 0, pitchOff: 0 };
   /** Breath reflex + air-source perception; higher layers read `breath.status()` and may tune `breath.setPolicy()`. */
@@ -584,7 +586,17 @@ export class Locomotion extends EventEmitter {
       this.state = 'moving';
       if (d < it.range - 0.6 && levelish) return this.holdTick(it.entity!, d); // let them get ahead
       this.pace = this.choosePace(dist);
-      if (this.direct === null || this.tick % 2 === 0) {
+      // pursuit that never closes in on a slow target (sliding along a wall, flipping between
+      // direct and a path round it): after 2 s without getting 0.75 blocks closer, commit to
+      // the planned path for 5 s
+      const st = this.stall;
+      if (!st || this.tick - st.seen > 2 || d < st.d - 0.75 || vt > 1.5) this.stall = { tick: this.tick, d, seen: this.tick };
+      else if (this.tick - st.tick > 40 && d > it.range + 1 && this.tick >= this.noDirectUntil) {
+        this.stall = null; this.noDirectUntil = this.tick + 100;
+        this.emit('mode', { direct: false, why: 'stalled' });
+      } else st.seen = this.tick;
+      if (this.tick < this.noDirectUntil) this.direct = false;
+      else if (this.direct === null || this.tick % 2 === 0) {
         const was = this.direct;
         this.direct = this.directClear(it.entity!, d);
         if (was !== this.direct) this.emit('mode', { direct: this.direct, why: this.lastSimFail });
