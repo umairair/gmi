@@ -6,13 +6,19 @@ import type { Count, Program, Vec } from './program.ts';
 
 const program = (body: Program['body'], maxTicks = 1200): Program => ({ body, maxTicks, check: null });
 
-/** Walk up to the player, look at them and throw the items at their feet. */
+/**
+ * Walk up to the player, look at them, throw the items at their feet and step back, so that when
+ * the 2 s pickup delay ends they are nearer the items than we are (standing close, we took our own
+ * throw back about half the time: smoke chat_give, 2026-11-27).
+ */
 export function giveProgram(player: string, item: string, count: Count): Program {
   return program([
     { op: 'approach', target: { player }, distance: 2.5 },
     { op: 'look', at: { player } },
     { op: 'drop', item, count, to: { player } },
-    { op: 'wait', ticks: 10 },
+    { op: 'keys', keys: ['back'], ticks: 8 },
+    { op: 'look', at: { player } },
+    { op: 'wait', ticks: 30 },
   ]);
 }
 

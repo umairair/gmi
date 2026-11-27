@@ -1,0 +1,1044 @@
+{
+  "run": "2026-11-27T08:49:54.687Z",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "pass": true,
+  "checks": [
+    {
+      "name": "join",
+      "pass": true,
+      "ms": 302,
+      "detail": {
+        "list": "There are 2 of a max of 8 players online: Tester, Sol_Smoke"
+      }
+    },
+    {
+      "name": "join_says_ai",
+      "pass": true,
+      "ms": 100,
+      "detail": {
+        "said": [
+          "hi, I'm Sol_Smoke, an AI player"
+        ]
+      }
+    },
+    {
+      "name": "greet_reply",
+      "pass": true,
+      "ms": 101
+    },
+    {
+      "name": "come_here",
+      "pass": true,
+      "ms": 9182,
+      "detail": {
+        "startDist": 27.31,
+        "endDist": 3.42,
+        "sprintFraction": 0.24,
+        "jumps": 3
+      }
+    },
+    {
+      "name": "follow_catch_up",
+      "pass": true,
+      "ms": 1818,
+      "detail": {
+        "startDist": 9.06,
+        "endDist": 4.2
+      }
+    },
+    {
+      "name": "stop_cancels",
+      "pass": true,
+      "ms": 404
+    },
+    {
+      "name": "disclosure",
+      "pass": true,
+      "ms": 422,
+      "detail": {
+        "said": [
+          "yep, I'm an AI player (Sol_Smoke), not a person"
+        ]
+      }
+    },
+    {
+      "name": "faces_speaker",
+      "pass": true,
+      "ms": 420,
+      "detail": {
+        "errBeforeDeg": 179.2,
+        "errAfterDeg": 11.8
+      }
+    },
+    {
+      "name": "two_step_line",
+      "pass": true,
+      "ms": 4436,
+      "detail": {
+        "cameFirst": true,
+        "endDistToTarget": 1.18,
+        "tasks": [
+          "started go to Tester, then go to 45 76 5",
+          "started go to Tester",
+          "done go to Tester",
+          "started go to 45 76 5",
+          "done go to 45 76 5",
+          "done go to Tester, then go to 45 76 5"
+        ]
+      }
+    },
+    {
+      "name": "model_outage",
+      "pass": true,
+      "ms": 9219,
+      "detail": {
+        "cameInOutage": true,
+        "followingInOutage": true,
+        "downNotices": 1,
+        "recovered": true,
+        "stoppedAfter": true,
+        "said": [
+          "can't reach my thinking right now, so simple commands only (follow, come, stop, go to x z)",
+          "on my way",
+          "right behind you",
+          "ok, I'm thinking straight again",
+          "on it"
+        ]
+      }
+    },
+    {
+      "name": "role_persists",
+      "pass": true,
+      "ms": 7508,
+      "detail": {
+        "kept": true,
+        "reverted": true,
+        "bodyguardFollowDistance": 2,
+        "roleLog": [
+          {
+            "line": "be my bodyguard",
+            "role": "bodyguard",
+            "guarding": "Tester"
+          },
+          {
+            "line": "come here",
+            "role": "bodyguard",
+            "guarding": "Tester"
+          },
+          {
+            "line": "stop",
+            "role": "bodyguard",
+            "guarding": "Tester"
+          },
+          {
+            "line": "follow me",
+            "role": "bodyguard",
+            "guarding": "Tester"
+          },
+          {
+            "line": "ok back to normal mode",
+            "role": "companion",
+            "guarding": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "chat_get",
+      "pass": true,
+      "ms": 12263,
+      "detail": {
+        "logs": 2,
+        "said": [
+          "on it",
+          "got it, 6 logs"
+        ]
+      }
+    },
+    {
+      "name": "chat_give",
+      "pass": true,
+      "ms": 3328,
+      "detail": {
+        "testerGot": 2,
+        "said": [
+          "on it",
+          "here you go"
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "t": 1795769335668,
+      "event": "rcon",
+      "cmd": "list",
+      "response": "There are 0 of a max of 8 players online: "
+    },
+    {
+      "t": 1795769336019,
+      "event": "spawn",
+      "pos": [
+        54,
+        63,
+        8
+      ],
+      "locomotion": "ours"
+    },
+    {
+      "t": 1795769336019,
+      "event": "say",
+      "message": "hi, I'm Sol_Smoke, an AI player"
+    },
+    {
+      "t": 1795769336019,
+      "event": "rcon",
+      "cmd": "list",
+      "response": "There are 2 of a max of 8 players online: Tester, Sol_Smoke"
+    },
+    {
+      "t": 1795769336121,
+      "event": "rcon",
+      "cmd": "spreadplayers 64 7 0 1 false Tester",
+      "response": "Spread 1 entity/entities around 64.5, 7.5 with an average distance of 0.00 block(s) apart"
+    },
+    {
+      "t": 1795769337625,
+      "event": "chat",
+      "from": "Tester",
+      "message": "hey"
+    },
+    {
+      "t": 1795769337642,
+      "event": "model_call",
+      "provider": "scripted",
+      "ms": 2,
+      "inputTokens": 500,
+      "outputTokens": 20,
+      "spentUsd": 0.0006,
+      "calls": 0
+    },
+    {
+      "t": 1795769337642,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "model",
+      "ms": 6,
+      "actions": [],
+      "rejected": 0
+    },
+    {
+      "t": 1795769337642,
+      "event": "say",
+      "message": "hey Tester"
+    },
+    {
+      "t": 1795769337724,
+      "event": "rcon",
+      "cmd": "spreadplayers 75 8 0 1 false Sol_Smoke",
+      "response": "Spread 1 entity/entities around 75.5, 8.5 with an average distance of 0.00 block(s) apart"
+    },
+    {
+      "t": 1795769339227,
+      "event": "chat",
+      "from": "Tester",
+      "message": "come here"
+    },
+    {
+      "t": 1795769339254,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "fast",
+      "ms": 1,
+      "actions": [
+        {
+          "tool": "come",
+          "args": {
+            "player": "Tester"
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795769339255,
+      "event": "say",
+      "message": "on my way"
+    },
+    {
+      "t": 1795769339274,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Smoke:1",
+      "goal": "go to Tester"
+    },
+    {
+      "t": 1795769348410,
+      "event": "chat",
+      "from": "Tester",
+      "message": "follow me"
+    },
+    {
+      "t": 1795769348436,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "fast",
+      "ms": 0,
+      "actions": [
+        {
+          "tool": "follow",
+          "args": {
+            "player": "Tester"
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795769348436,
+      "event": "task",
+      "type": "cancelled",
+      "id": "Sol_Smoke:1",
+      "goal": "go to Tester",
+      "reason": "superseded"
+    },
+    {
+      "t": 1795769348436,
+      "event": "say",
+      "message": "right behind you"
+    },
+    {
+      "t": 1795769348436,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Smoke:2",
+      "goal": "follow Tester"
+    },
+    {
+      "t": 1795769349448,
+      "event": "rcon",
+      "cmd": "spreadplayers 48 13 0 1 false Tester",
+      "response": "Could not spread 1 entity/entities around 48.5, 13.5 (too many entities for space - try using spread of at most 0.00)"
+    },
+    {
+      "t": 1795769349473,
+      "event": "rcon",
+      "cmd": "spreadplayers 52 13 0 1 false Tester",
+      "response": "Could not spread 1 entity/entities around 52.5, 13.5 (too many entities for space - try using spread of at most 0.00)"
+    },
+    {
+      "t": 1795769349494,
+      "event": "rcon",
+      "cmd": "spreadplayers 48 17 0 1 false Tester",
+      "response": "Could not spread 1 entity/entities around 48.5, 17.5 (too many entities for space - try using spread of at most 0.00)"
+    },
+    {
+      "t": 1795769349514,
+      "event": "rcon",
+      "cmd": "spreadplayers 44 13 0 1 false Tester",
+      "response": "Could not spread 1 entity/entities around 44.5, 13.5 (too many entities for space - try using spread of at most 0.00)"
+    },
+    {
+      "t": 1795769349535,
+      "event": "rcon",
+      "cmd": "spreadplayers 48 9 0 1 false Tester",
+      "response": "Could not spread 1 entity/entities around 48.5, 9.5 (too many entities for space - try using spread of at most 0.00)"
+    },
+    {
+      "t": 1795769349554,
+      "event": "rcon",
+      "cmd": "spreadplayers 56 21 0 1 false Tester",
+      "response": "Could not spread 1 entity/entities around 56.5, 21.5 (too many entities for space - try using spread of at most 0.00)"
+    },
+    {
+      "t": 1795769349573,
+      "event": "rcon",
+      "cmd": "spreadplayers 40 21 0 1 false Tester",
+      "response": "Could not spread 1 entity/entities around 40.5, 21.5 (too many entities for space - try using spread of at most 0.00)"
+    },
+    {
+      "t": 1795769349574,
+      "event": "rcon",
+      "cmd": "spreadplayers 56 5 0 1 false Tester",
+      "response": "Spread 1 entity/entities around 56.5, 5.5 with an average distance of 0.00 block(s) apart"
+    },
+    {
+      "t": 1795769351394,
+      "event": "chat",
+      "from": "Tester",
+      "message": "stop"
+    },
+    {
+      "t": 1795769351421,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "fast",
+      "ms": 0,
+      "actions": [
+        {
+          "tool": "stop",
+          "args": {}
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795769351421,
+      "event": "task",
+      "type": "cancelled",
+      "id": "Sol_Smoke:2",
+      "goal": "follow Tester",
+      "reason": "stop"
+    },
+    {
+      "t": 1795769351422,
+      "event": "say",
+      "message": "ok, stopping"
+    },
+    {
+      "t": 1795769351799,
+      "event": "rcon",
+      "cmd": "tp Sol_Smoke 58.86 66.00 7.58 -58.3 0",
+      "response": "Teleported Sol_Smoke to 58.860000, 66.000000, 7.580000"
+    },
+    {
+      "t": 1795769353306,
+      "event": "chat",
+      "from": "Tester",
+      "message": "wait are you a bot?"
+    },
+    {
+      "t": 1795769353332,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "disclosure",
+      "ms": 1,
+      "actions": [],
+      "rejected": 0
+    },
+    {
+      "t": 1795769353332,
+      "event": "say",
+      "message": "yep, I'm an AI player (Sol_Smoke), not a person"
+    },
+    {
+      "t": 1795769353724,
+      "event": "rcon",
+      "cmd": "spreadplayers 67 5 0 1 false Sol_Smoke",
+      "response": "Spread 1 entity/entities around 67.5, 5.5 with an average distance of 0.00 block(s) apart"
+    },
+    {
+      "t": 1795769355227,
+      "event": "chat",
+      "from": "Tester",
+      "message": "come here then go to 45 5"
+    },
+    {
+      "t": 1795769355234,
+      "event": "model_call",
+      "provider": "scripted",
+      "ms": 1,
+      "inputTokens": 500,
+      "outputTokens": 20,
+      "spentUsd": 0.0012,
+      "calls": 2
+    },
+    {
+      "t": 1795769355234,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "model",
+      "ms": 1,
+      "actions": [
+        {
+          "tool": "come",
+          "args": {
+            "player": "Tester"
+          }
+        },
+        {
+          "tool": "goto",
+          "args": {
+            "x": 45,
+            "y": null,
+            "z": 5
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795769355234,
+      "event": "say",
+      "message": "on it"
+    },
+    {
+      "t": 1795769355264,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Smoke:3",
+      "goal": "go to Tester, then go to 45 76 5"
+    },
+    {
+      "t": 1795769355264,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Smoke:4",
+      "goal": "go to Tester"
+    },
+    {
+      "t": 1795769357801,
+      "event": "arrived",
+      "pos": [
+        57,
+        66,
+        6
+      ]
+    },
+    {
+      "t": 1795769357802,
+      "event": "task",
+      "type": "done",
+      "id": "Sol_Smoke:4",
+      "goal": "go to Tester",
+      "reason": "goal_met"
+    },
+    {
+      "t": 1795769357802,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Smoke:5",
+      "goal": "go to 45 76 5"
+    },
+    {
+      "t": 1795769359621,
+      "event": "arrived",
+      "pos": [
+        47,
+        63,
+        6
+      ]
+    },
+    {
+      "t": 1795769359621,
+      "event": "task",
+      "type": "done",
+      "id": "Sol_Smoke:5",
+      "goal": "go to 45 76 5",
+      "reason": "goal_met"
+    },
+    {
+      "t": 1795769359621,
+      "event": "task",
+      "type": "done",
+      "id": "Sol_Smoke:3",
+      "goal": "go to Tester, then go to 45 76 5",
+      "reason": "goal_met"
+    },
+    {
+      "t": 1795769359664,
+      "event": "chat",
+      "from": "Tester",
+      "message": "could you come over here"
+    },
+    {
+      "t": 1795769359674,
+      "event": "model_error",
+      "provider": "scripted",
+      "ms": 0,
+      "error": "scripted outage",
+      "failures": 1,
+      "retryInMs": 5000
+    },
+    {
+      "t": 1795769359674,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "fallback",
+      "ms": 0,
+      "actions": [
+        {
+          "tool": "come",
+          "args": {
+            "player": "Tester"
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795769359674,
+      "event": "say",
+      "message": "can't reach my thinking right now, so simple commands only (follow, come, stop, go to x z)"
+    },
+    {
+      "t": 1795769359674,
+      "event": "say",
+      "message": "on my way"
+    },
+    {
+      "t": 1795769359675,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Smoke:6",
+      "goal": "go to Tester"
+    },
+    {
+      "t": 1795769361279,
+      "event": "chat",
+      "from": "Tester",
+      "message": "hey can you follow me please"
+    },
+    {
+      "t": 1795769361303,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "fallback",
+      "ms": 0,
+      "actions": [
+        {
+          "tool": "follow",
+          "args": {
+            "player": "Tester"
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795769361304,
+      "event": "task",
+      "type": "cancelled",
+      "id": "Sol_Smoke:6",
+      "goal": "go to Tester",
+      "reason": "superseded"
+    },
+    {
+      "t": 1795769361304,
+      "event": "say",
+      "message": "right behind you"
+    },
+    {
+      "t": 1795769361306,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Smoke:7",
+      "goal": "follow Tester"
+    },
+    {
+      "t": 1795769368782,
+      "event": "chat",
+      "from": "Tester",
+      "message": "could you stop for a sec"
+    },
+    {
+      "t": 1795769368810,
+      "event": "model_call",
+      "provider": "scripted",
+      "ms": 0,
+      "inputTokens": 500,
+      "outputTokens": 20,
+      "spentUsd": 0.0018,
+      "calls": 1
+    },
+    {
+      "t": 1795769368810,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "model",
+      "ms": 1,
+      "actions": [
+        {
+          "tool": "stop",
+          "args": {}
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795769368810,
+      "event": "say",
+      "message": "ok, I'm thinking straight again"
+    },
+    {
+      "t": 1795769368810,
+      "event": "task",
+      "type": "cancelled",
+      "id": "Sol_Smoke:7",
+      "goal": "follow Tester",
+      "reason": "stop"
+    },
+    {
+      "t": 1795769368810,
+      "event": "say",
+      "message": "on it"
+    },
+    {
+      "t": 1795769369884,
+      "event": "chat",
+      "from": "Tester",
+      "message": "be my bodyguard"
+    },
+    {
+      "t": 1795769369914,
+      "event": "model_call",
+      "provider": "scripted",
+      "ms": 0,
+      "inputTokens": 500,
+      "outputTokens": 20,
+      "spentUsd": 0.0024,
+      "calls": 1
+    },
+    {
+      "t": 1795769369914,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "model",
+      "ms": 0,
+      "actions": [
+        {
+          "tool": "set_role",
+          "args": {
+            "role": "bodyguard"
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795769369914,
+      "event": "say",
+      "message": "on it"
+    },
+    {
+      "t": 1795769369915,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Smoke:8",
+      "goal": "follow Tester"
+    },
+    {
+      "t": 1795769371386,
+      "event": "chat",
+      "from": "Tester",
+      "message": "come here"
+    },
+    {
+      "t": 1795769371413,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "fast",
+      "ms": 1,
+      "actions": [
+        {
+          "tool": "come",
+          "args": {
+            "player": "Tester"
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795769371413,
+      "event": "task",
+      "type": "cancelled",
+      "id": "Sol_Smoke:8",
+      "goal": "follow Tester",
+      "reason": "superseded"
+    },
+    {
+      "t": 1795769371413,
+      "event": "say",
+      "message": "on my way"
+    },
+    {
+      "t": 1795769371413,
+      "event": "task",
+      "type": "done",
+      "id": "Sol_Smoke:9",
+      "goal": "go to Tester",
+      "reason": "goal_met"
+    },
+    {
+      "t": 1795769372890,
+      "event": "chat",
+      "from": "Tester",
+      "message": "stop"
+    },
+    {
+      "t": 1795769372917,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "fast",
+      "ms": 0,
+      "actions": [
+        {
+          "tool": "stop",
+          "args": {}
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795769372917,
+      "event": "say",
+      "message": "ok, stopping"
+    },
+    {
+      "t": 1795769374389,
+      "event": "chat",
+      "from": "Tester",
+      "message": "follow me"
+    },
+    {
+      "t": 1795769374414,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "fast",
+      "ms": 0,
+      "actions": [
+        {
+          "tool": "follow",
+          "args": {
+            "player": "Tester"
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795769374414,
+      "event": "say",
+      "message": "right behind you"
+    },
+    {
+      "t": 1795769374415,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Smoke:10",
+      "goal": "follow Tester"
+    },
+    {
+      "t": 1795769375892,
+      "event": "chat",
+      "from": "Tester",
+      "message": "ok back to normal mode"
+    },
+    {
+      "t": 1795769375915,
+      "event": "model_call",
+      "provider": "scripted",
+      "ms": 0,
+      "inputTokens": 500,
+      "outputTokens": 20,
+      "spentUsd": 0.003,
+      "calls": 1
+    },
+    {
+      "t": 1795769375915,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "model",
+      "ms": 0,
+      "actions": [
+        {
+          "tool": "set_role",
+          "args": {
+            "role": "companion"
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795769375915,
+      "event": "task",
+      "type": "cancelled",
+      "id": "Sol_Smoke:10",
+      "goal": "follow Tester",
+      "reason": "superseded"
+    },
+    {
+      "t": 1795769375915,
+      "event": "say",
+      "message": "on it"
+    },
+    {
+      "t": 1795769375942,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Smoke:11",
+      "goal": "follow Tester"
+    },
+    {
+      "t": 1795769377393,
+      "event": "chat",
+      "from": "Tester",
+      "message": "stop"
+    },
+    {
+      "t": 1795769377421,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "fast",
+      "ms": 0,
+      "actions": [
+        {
+          "tool": "stop",
+          "args": {}
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795769377421,
+      "event": "task",
+      "type": "cancelled",
+      "id": "Sol_Smoke:11",
+      "goal": "follow Tester",
+      "reason": "stop"
+    },
+    {
+      "t": 1795769377422,
+      "event": "say",
+      "message": "ok, stopping"
+    },
+    {
+      "t": 1795769378592,
+      "event": "rcon",
+      "cmd": "fill 56 66 3 58 68 5 minecraft:air",
+      "response": "Successfully filled 14 block(s)"
+    },
+    {
+      "t": 1795769378592,
+      "event": "rcon",
+      "cmd": "setblock 57 65 4 minecraft:dirt",
+      "response": "Changed the block at 57, 65, 4"
+    },
+    {
+      "t": 1795769378593,
+      "event": "rcon",
+      "cmd": "fill 57 66 4 57 67 4 minecraft:oak_log",
+      "response": "Successfully filled 2 block(s)"
+    },
+    {
+      "t": 1795769379097,
+      "event": "chat",
+      "from": "Tester",
+      "message": "get me 2 logs"
+    },
+    {
+      "t": 1795769379125,
+      "event": "model_call",
+      "provider": "scripted",
+      "ms": 1,
+      "inputTokens": 500,
+      "outputTokens": 20,
+      "spentUsd": 0.0036,
+      "calls": 1
+    },
+    {
+      "t": 1795769379125,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "model",
+      "ms": 3,
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "log",
+            "count": 2
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795769379125,
+      "event": "say",
+      "message": "on it"
+    },
+    {
+      "t": 1795769379412,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Smoke:12",
+      "goal": "have 6 log"
+    },
+    {
+      "t": 1795769391333,
+      "event": "task",
+      "type": "done",
+      "id": "Sol_Smoke:12",
+      "goal": "have 6 log",
+      "reason": "goal_met"
+    },
+    {
+      "t": 1795769391333,
+      "event": "say",
+      "message": "got it, 6 logs"
+    },
+    {
+      "t": 1795769391360,
+      "event": "chat",
+      "from": "Tester",
+      "message": "give me 2 logs"
+    },
+    {
+      "t": 1795769391385,
+      "event": "model_call",
+      "provider": "scripted",
+      "ms": 0,
+      "inputTokens": 500,
+      "outputTokens": 20,
+      "spentUsd": 0.0042,
+      "calls": 1
+    },
+    {
+      "t": 1795769391385,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "model",
+      "ms": 0,
+      "actions": [
+        {
+          "tool": "give",
+          "args": {
+            "player": "Tester",
+            "item": "log",
+            "count": 2
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795769391385,
+      "event": "say",
+      "message": "on it"
+    },
+    {
+      "t": 1795769391386,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Smoke:13",
+      "goal": "give 2 logs to Tester"
+    },
+    {
+      "t": 1795769393117,
+      "event": "task",
+      "type": "done",
+      "id": "Sol_Smoke:13",
+      "goal": "give 2 logs to Tester",
+      "reason": "skill_done"
+    },
+    {
+      "t": 1795769393117,
+      "event": "say",
+      "message": "here you go"
+    }
+  ]
+}

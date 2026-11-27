@@ -84,17 +84,18 @@ async function main() {
     return { text: calls.length ? 'on it' : `hey ${TESTER}`, calls, usage: { inputTokens: 500, outputTokens: 20 } };
   });
   const said: Array<{ t: number; m: string }> = [];
+  // the tester joins first, so it hears the agent's join line
+  const tester = mineflayer.createBot({ host: '127.0.0.1', port: PORT, username: TESTER, version: VERSION, auth: 'offline' });
+  tester.on('chat', (u, m) => { if (u === AGENT) said.push({ t: Date.now(), m }); });
+  let t0 = Date.now();
+  await spawned(tester);
   const agent = createAgent({
     chatProvider: model,
     locomotion: process.env.LOCO === 'baseline' ? 'baseline' : 'ours',
     host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION,
     log: (event, data) => events.push({ t: Date.now(), event, ...data }),
   });
-  const tester = mineflayer.createBot({ host: '127.0.0.1', port: PORT, username: TESTER, version: VERSION, auth: 'offline' });
-
-  tester.on('chat', (u, m) => { if (u === AGENT) said.push({ t: Date.now(), m }); });
-  let t0 = Date.now();
-  await Promise.all([spawned(agent), spawned(tester)]);
+  await spawned(agent);
   checks.push({ name: 'join', pass: true, ms: Date.now() - t0, detail: { list: await cmd('list') } });
   const joinLine = await waitFor(() => said.some((x) => /an AI player/.test(x.m)), 5000);
   checks.push({ name: 'join_says_ai', pass: joinLine !== null, ms: joinLine ?? 5000, detail: { said: said.map((x) => x.m) } });
@@ -237,24 +238,45 @@ async function main() {
     tester.chat('stop');
     await sleep(1200);
     const a = agent.entity.position.floored();
+    // the tester stands off, or it picks up the agent's drops (a player beside the tree would)
+    await spreadTo(TESTER, a.x - 8, a.z);
     await cmd(`fill ${a.x + 2} ${a.y} ${a.z - 1} ${a.x + 4} ${a.y + 2} ${a.z + 1} minecraft:air`);
     await cmd(`setblock ${a.x + 3} ${a.y - 1} ${a.z} minecraft:dirt`);
     await cmd(`fill ${a.x + 3} ${a.y} ${a.z} ${a.x + 3} ${a.y + 1} ${a.z} minecraft:oak_log`);
     await sleep(500);
     const logs = () => agent.inventory.items().filter((i) => i.name.endsWith('_log')).reduce((n, i) => n + i.count, 0);
-    const before = logs(), n0 = said.length;
+    const testerLogs = () => tester.inventory.items().filter((i) => i.name.endsWith('_log')).reduce((k, i) => k + i.count, 0);
+    const before = logs(), n0 = said.length, testerBefore = testerLogs(), testerDist = +dist(agent, tester).toFixed(2);
     t0 = Date.now();
     tester.chat('get me 2 logs');
     const got = await waitFor(() => logs() >= before + 2 && said.slice(n0).some((x) => x.m.startsWith('got it')), 30000);
-    checks.push({ name: 'chat_get', pass: got !== null, ms: Date.now() - t0, detail: { logs: logs() - before, said: said.slice(n0).map((x) => x.m) } });
+    checks.push({ name: 'chat_get', pass: got !== null, ms: Date.now() - t0, detail: { logs: logs() - before, testerPickedUp: testerLogs() - testerBefore, testerDist, said: said.slice(n0).map((x) => x.m) } });
 
-    // and hands them over: "give me 2 logs" -> walks up, throws them, the tester picks them up
-    const testerLogs = () => tester.inventory.items().filter((i) => i.name.endsWith('_log')).reduce((k, i) => k + i.count, 0);
+    // and hands one over: "give me a log" -> walks up, throws it, the tester picks it up (the rest are stored next)
     const tBefore = testerLogs(), n1 = said.length;
     t0 = Date.now();
-    tester.chat('give me 2 logs');
-    const given = await waitFor(() => testerLogs() >= tBefore + 2 && said.slice(n1).some((x) => x.m === 'here you go'), 20000);
-    checks.push({ name: 'chat_give', pass: given !== null, ms: Date.now() - t0, detail: { testerGot: testerLogs() - tBefore, said: said.slice(n1).map((x) => x.m) } });
+    tester.chat('give me a log');
+    const distBefore = +dist(agent, tester).toFixed(2), agentLogs = logs();
+    let distAtThrow: number | null = null, agentAfterThrow: number | null = null;
+    const watch = () => { if (distAtThrow === null && said.slice(n1).some((x) => x.m === 'here you go')) { distAtThrow = +dist(agent, tester).toFixed(2); agentAfterThrow = logs(); } };
+    const given = await waitFor(() => { watch(); return testerLogs() >= tBefore + 1 && said.slice(n1).some((x) => x.m === 'here you go'); }, 20000);
+    checks.push({ name: 'chat_give', pass: given !== null, ms: Date.now() - t0, detail: { testerGot: testerLogs() - tBefore, distBefore, distAtThrow, agentLogs, agentAfterThrow, agentAtEnd: logs(), drops: Object.values(agent.entities).filter((e) => e.name === 'item').map((e) => +e.position.distanceTo(tester.entity.position).toFixed(2)), said: said.slice(n1).map((x) => x.m) } });
+
+    // a chest put down in sight: "put the logs in the chest" -> walks over, opens it, deposits them all
+    const b = agent.entity.position.floored();
+    await cmd(`fill ${b.x - 4} ${b.y} ${b.z - 1} ${b.x - 2} ${b.y + 2} ${b.z + 1} minecraft:air`);
+    await cmd(`setblock ${b.x - 3} ${b.y - 1} ${b.z} minecraft:dirt`);
+    await cmd(`fill ${b.x - 12} ${b.y - 3} ${b.z - 12} ${b.x + 12} ${b.y + 3} ${b.z + 12} minecraft:air replace minecraft:chest`); // only this chest in sight
+    await cmd(`setblock ${b.x - 3} ${b.y} ${b.z} minecraft:chest`);
+    await sleep(500);
+    const held = logs(), n2 = said.length;
+    t0 = Date.now();
+    tester.chat('put the logs in the chest');
+    const stored = await waitFor(() => held > 0 && logs() === 0 && said.slice(n2).some((x) => x.m === 'put them away'), 20000);
+    await sleep(1000); // the server applies the last clicks on its next tick
+    const inChest = await cmd(`data get block ${b.x - 3} ${b.y} ${b.z} Items`);
+    checks.push({ name: 'chat_store', pass: stored !== null && inChest.includes('_log'), ms: Date.now() - t0, detail: { held, left: logs(), chest: inChest.slice(-120), said: said.slice(n2).map((x) => x.m) } });
+    await cmd(`setblock ${b.x - 3} ${b.y} ${b.z} minecraft:air`); // leave the anchor as we found it
   }
 
   if (process.argv.includes('--live')) {

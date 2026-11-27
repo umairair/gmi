@@ -301,7 +301,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     const lines = execute(username, plan);
     if (plan.reply) {
       say(plan.reply);
-      for (const l of lines) if (/^(I'm at|\d+\/20|I've got|my inventory|I can't)/.test(l)) say(l); // facts and refusals, not acknowledgements
+      for (const l of lines) if (/^(I'm at|\d+\/20|I've got|my inventory|I can't|I don't)/.test(l)) say(l); // facts and refusals, not acknowledgements
     } else if (lines.length) {
       say(lines.join(', '));
     } else if (plan.source !== 'model' && /^(hi|hey|hello|yo|sup|hiya|howdy)\b/i.test(message.trim())) {
