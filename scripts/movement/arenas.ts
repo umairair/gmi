@@ -283,6 +283,9 @@ function grove(): Omit<Arena, 'origin'> {
   return { name: 'grove', size: { x: L, z: W }, ops, start: [4, 1, 16], goal: [30, 1, 16], note: 'oak and birch trees, a stone mound with surface and buried coal/iron: gathering, crafting, mining' };
 }
 
+/** arenas that play consumes (mining): rebuilt before each use */
+export const CONSUMED = new Set(['grove']);
+
 const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool, cliff, underground, grove];
 
 export const ARENAS: Record<string, Arena> = Object.fromEntries(

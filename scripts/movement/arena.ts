@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { Rcon } from 'rcon-client';
-import { ARENAS, ensureArenas, world } from './arenas.ts';
+import { ARENAS, buildArena, CONSUMED, ensureArenas, world } from './arenas.ts';
 
 const { values: args } = parseArgs({ options: { player: { type: 'string' }, arena: { type: 'string', default: 'field' }, bot: { type: 'string', default: 'Sol_AI' }, list: { type: 'boolean', default: false }, night: { type: 'boolean', default: false } } });
 if (args.list || !args.player) {
@@ -21,7 +21,8 @@ const a = ARENAS[String(args.arena)];
 if (!a) { console.error(`unknown arena ${args.arena}`); process.exit(2); }
 const rcon = await Rcon.connect({ host: '127.0.0.1', port: Number(process.env.MC_RCON_PORT ?? 25575), password: readFileSync('.local/rcon-password', 'utf8').trim() });
 const cmd = (c: string) => rcon.send(c);
-await ensureArenas(cmd, [a.name]);
+if (CONSUMED.has(a.name)) await buildArena(cmd, a); // play uses it up (trees, ore): fresh each time
+else await ensureArenas(cmd, [a.name]);
 const night = ['gamerule advance_time true', 'time set 13000', 'gamerule spawn_mobs true', 'difficulty normal'];
 const day = ['gamerule advance_time false', 'time set 6000', 'gamerule spawn_mobs false'];
 for (const c of [...(args.night ? night : day), 'gamerule advance_weather false', 'weather clear']) await cmd(c);

@@ -1,0 +1,311 @@
+{
+  "run": "2026-11-27T06-35-28-414Z-s3gather",
+  "commit": "b7f0725",
+  "dirty": false,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "gather_logs",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 8,
+      "doneTick": 803,
+      "mined": 8,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "birch_log": 8
+      },
+      "hpLoss": 0,
+      "timeS": 40.45,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "gather_logs",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 8,
+      "doneTick": 961,
+      "mined": 8,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "birch_log": 8
+      },
+      "hpLoss": 0,
+      "timeS": 48.35,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "gather_logs",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 8,
+      "doneTick": 810,
+      "mined": 8,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "birch_log": 8
+      },
+      "hpLoss": 0,
+      "timeS": 40.8,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "craft_pickaxe",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 456,
+      "mined": 3,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe"
+      ],
+      "placed": 1,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stick": 2,
+        "birch_planks": 3,
+        "wooden_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 23.4,
+      "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "craft_pickaxe",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 519,
+      "mined": 3,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe"
+      ],
+      "placed": 1,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stick": 2,
+        "birch_planks": 3,
+        "wooden_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 26.55,
+      "tickIntervalP95Ms": 51.9
+    },
+    {
+      "scenario": "craft_pickaxe",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 936,
+      "mined": 3,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe"
+      ],
+      "placed": 1,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stick": 2,
+        "birch_planks": 3,
+        "wooden_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 47.4,
+      "tickIntervalP95Ms": 50.7
+    },
+    {
+      "scenario": "gather_hungry",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 6,
+      "doneTick": 1264,
+      "mined": 6,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [],
+      "placed": 0,
+      "meals": 1,
+      "resumed": true,
+      "inv": {
+        "bread": 1,
+        "birch_log": 6
+      },
+      "hpLoss": 0,
+      "timeS": 63.5,
+      "tickIntervalP95Ms": 51.6
+    },
+    {
+      "scenario": "gather_hungry",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 6,
+      "doneTick": 875,
+      "mined": 6,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [],
+      "placed": 0,
+      "meals": 1,
+      "resumed": true,
+      "inv": {
+        "bread": 1,
+        "birch_log": 6
+      },
+      "hpLoss": 0,
+      "timeS": 44.05,
+      "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "gather_hungry",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 6,
+      "doneTick": 835,
+      "mined": 6,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [],
+      "placed": 0,
+      "meals": 1,
+      "resumed": true,
+      "inv": {
+        "bread": 1,
+        "birch_log": 6
+      },
+      "hpLoss": 0,
+      "timeS": 42.05,
+      "tickIntervalP95Ms": 51.6
+    },
+    {
+      "scenario": "stone_pickaxe",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 1485,
+      "mined": 7,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe",
+        "stone_pickaxe"
+      ],
+      "placed": 2,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "birch_planks": 3,
+        "wooden_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 74.55,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "stone_pickaxe",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 825,
+      "mined": 6,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe",
+        "stone_pickaxe"
+      ],
+      "placed": 1,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "birch_planks": 3,
+        "wooden_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 41.55,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "stone_pickaxe",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 956,
+      "mined": 7,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe",
+        "stone_pickaxe"
+      ],
+      "placed": 2,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "birch_planks": 3,
+        "wooden_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 48.1,
+      "tickIntervalP95Ms": 51.1
+    }
+  ]
+}

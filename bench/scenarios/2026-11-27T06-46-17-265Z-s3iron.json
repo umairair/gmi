@@ -1,0 +1,143 @@
+{
+  "run": "2026-11-27T06-46-17-265Z-s3iron",
+  "commit": "5da2091",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "mine_iron",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 2,
+      "doneTick": 332,
+      "mined": 2,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 2
+      },
+      "hpLoss": 0,
+      "timeS": 16.9,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "mine_iron",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 2,
+      "doneTick": 330,
+      "mined": 2,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 2
+      },
+      "hpLoss": 0,
+      "timeS": 16.8,
+      "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "mine_iron",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 2,
+      "doneTick": 332,
+      "mined": 2,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 2
+      },
+      "hpLoss": 0,
+      "timeS": 16.9,
+      "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "mine_iron_hidden",
+      "rep": 0,
+      "pass": true,
+      "reason": "failed:no_source",
+      "have": 2,
+      "doneTick": 334,
+      "mined": 2,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 2
+      },
+      "hpLoss": 0,
+      "timeS": 17.1,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "mine_iron_hidden",
+      "rep": 1,
+      "pass": true,
+      "reason": "failed:no_source",
+      "have": 2,
+      "doneTick": 334,
+      "mined": 2,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 2
+      },
+      "hpLoss": 0,
+      "timeS": 17.1,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "mine_iron_hidden",
+      "rep": 2,
+      "pass": true,
+      "reason": "failed:no_source",
+      "have": 2,
+      "doneTick": 340,
+      "mined": 2,
+      "stray": [],
+      "buriedTouched": 0,
+      "crafted": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 2
+      },
+      "hpLoss": 0,
+      "timeS": 17.4,
+      "tickIntervalP95Ms": 51.3
+    }
+  ]
+}
