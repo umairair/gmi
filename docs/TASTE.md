@@ -29,6 +29,11 @@ Engineering defaults chosen for the locomotion milestone (2026-11-26); change th
 - Following: ~3 blocks behind; match the player's pace (walk with a walker, sprint/sprint-jump to catch up); stand still and face them when they stop; step back if they walk into its space. Looks at the player while walking close on open ground, looks where it goes among obstacles.
 - Camera: mouse-like turns (smooth start, ease-out, up to ~38 deg/tick), looking at chest height a few blocks down the path; no idle jitter or random looks.
 
+## Founder decision: A1 residue reclassified, start S1 (2026-11-26)
+Asked "Reclassify the rare tunnel trailing as P1 and start S1 now?" (the `[decision]` in STATUS after L3: 163/165, follow-gap overshoots to 9-10 blocks in 1-wide tunnels and stairs, about 1 rep in 25 per lane, never stuck or hurt), the founder answered: "Yes, start S1".
+- Approved: the 1-wide-lane follow-gap residue moves from P0 to P1 (ROADMAP "Criteria changes" plus a backlog entry; revisit trigger: the founder's playtest or S1's mining and shelters show the agent trailing underground). A1 stays open only on its founder criteria (the swim/cliff playtest).
+- Next runner session: don't continue L4; do STATUS Next action 1 (log the criteria change, A4 Active, start S1 with its charter) and remove the answered `[decision]` line. The L4 sprint change (4785c48) keeps whatever its saved suite shows; if that suite regressed, fix or revert it first.
+
 ## Founder direction: runtime model choice (2026-11-26)
 - Words: "we'll do api maybe we could look else where as well in our considerations for model, find the cheapest one that is sitll really raally good for us. if its claudes model then so be it but check othres too like openai and google and the chinese etc etc"
 - Founder follow-up: "dont make it judge its own test" - no self-made eval graded by the agent.
