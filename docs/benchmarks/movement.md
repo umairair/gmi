@@ -299,3 +299,82 @@ Route planning compute ms, pooled over all plans and repetitions:
 | follow_ladder | ours | 80 | 1 | 2.1 | 2.3 |
 | under_cave | ours | 5 | 25 | 29.9 | 29.9 |
 | follow_cave | ours | 93 | 1.9 | 7.3 | 23.7 |
+
+## 2026-11-26 L3 full suite (33 scenarios x 5)
+
+163/165 at ef64c99 (L2: 163/165). Earlier L3 saved runs: 163/165 at 8dc6c04 (`natural_long` 1 hp x2 at a cactus corner), 164/165 at 06b2c2e (`follow_ladder` p95 9.00). Fixes this mission: ledge landings in drop staircases and the in-water exit cursor (16d5c66), walking plans may slide round tunnel corners (8dc6c04), sprint hazard margin (06b2c2e), ladder-foot replans (ef64c99). Now 5/5 in all three L3 runs: `natural` (0 hp), `cliff_*`, `follow_dive`. Failures here: `follow_tunnel` rep 3 gap p95 10.29 and `follow_stairs` rep 0 p95 9.13 (limit 9): both trail on path-mode stretches in 1-wide spaces (2-4 b/s against the tester's sprint).
+
+Run `2026-11-27T00-56-24-726Z-full5` at commit `ef64c99`, darwin-arm64, Node v24.13.0, Minecraft 1.21.11. Medians over repetitions.
+
+| scenario | impl | pass | time s | progress b/s | stops | collision ticks | sprint-jump % | cam yaw p95 deg/t | head-vs-travel p50 deg | tick ms p95 | hp lost | notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| flat | ours | 5/5 | 12.9 | 6.7 | 0 | 0 | 84 | 0 | 0 | 2.5 | 0 |  |
+| follow_dive | ours | 5/5 | 8.4 | 1 | 2 | 0 | 1 | 16.5 | 0 | 7.3 | 0 | gap p50 2.6 / p95 3.9, lag-stop 0 ticks |
+| cliff_dive | ours | 5/5 | 3.6 | 2.4 | 2 | 0 | 0 | 20 | 0 | 7.8 | 0 |  |
+| cliff_shallow | ours | 5/5 | 8.9 | 1.1 | 0 | 0 | 15 | 7.9 | 2.5 | 3.8 | 0 |  |
+| turnaround | ours | 5/5 | 13.2 | 6.6 | 0 | 0 | 80 | 1.8 | 0.3 | 2.7 | 0 |  |
+| diagonal | ours | 5/5 | 11 | 6.6 | 0 | 0 | 79 | 0 | 0 | 3.2 | 0 |  |
+| corridor | ours | 5/5 | 20.1 | 2.2 | 0 | 23 | 48 | 9.4 | 1.3 | 4.1 | 0 |  |
+| forest | ours | 5/5 | 13.3 | 6.9 | 0 | 0 | 84 | 0.4 | 0.2 | 2.7 | 0 |  |
+| hills | ours | 5/5 | 17.9 | 5.0 | 1 | 6 | 24 | 0 | 0 | 5.7 | 0 |  |
+| obstacles | ours | 5/5 | 16.5 | 5.5 | 0 | 5 | 40 | 4.4 | 0.8 | 5.7 | 0 |  |
+| water | ours | 5/5 | 12.2 | 4.1 | 1 | 10 | 23 | 0 | 0 | 7.5 | 0 |  |
+| gaps | ours | 5/5 | 9.3 | 6.4 | 0 | 0 | 71 | 0 | 0 | 4.4 | 0 |  |
+| hazards | ours | 5/5 | 12.4 | 5.6 | 0 | 0 | 25 | 0 | 0 | 2.5 | 0 |  |
+| hungry | ours | 5/5 | 21.1 | 4.2 | 0 | 0 | 0 | 0 | 0 | 2.1 | 0 |  |
+| approach | ours | 5/5 | 7.0 | 6.2 | 0 | 0 | 71 | 6.3 | 0.1 | 3.4 | 0 |  |
+| follow_field | ours | 5/5 | 35.1 | 0.3 | 4 | 0 | 9 | 3.6 | 0.3 | 1.0 | 0 | gap p50 3.1 / p95 5.3, lag-stop 0 ticks |
+| follow_forest | ours | 5/5 | 24.6 | 3.7 | 3 | 7 | 7.0 | 4.6 | 1.8 | 1.2 | 0 | gap p50 3.3 / p95 4.7, lag-stop 0 ticks |
+| follow_swim | ours | 5/5 | 29.3 | 1.1 | 4 | 6 | 0 | 5.0 | 3.9 | 7.4 | 0 | gap p50 5.0 / p95 16.1, lag-stop 42 ticks |
+| breath_pocket | ours | 5/5 | 14.3 | 0 | 1 | 0 | 0 | 18.5 | 0 | 9.0 | 0 |  |
+| blocked | ours | 5/5 | 14.1 | 6.2 | 0 | 1 | 67 | 3.9 | 0.4 | 6.6 | 0 |  |
+| unreachable | ours | 5/5 | 8.1 | 5.4 | 1 | 21 | 61 | 0 | 0 | 6.8 | 0 |  |
+| natural_long | ours | 5/5 | 25.9 | 4.5 | 0 | 8 | 28.0 | 7.4 | 4.7 | 6.6 | 0 |  |
+| natural | ours | 5/5 | 11.5 | 1.1 | 2 | 35 | 1 | 19 | 7.9 | 3.0 | 0 |  |
+| under_tunnel | ours | 5/5 | 9.4 | 5.4 | 0 | 50 | 44 | 11.7 | 0.3 | 3.9 | 0 |  |
+| follow_tunnel | ours | 4/5 | 14 | 3.5 | 1 | 56 | 17 | 14.0 | 0.7 | 2.6 | 0 | gap p50 3.9 / p95 8.1, lag-stop 0 ticks; fail: route_complete |
+| under_stairs | ours | 5/5 | 8.4 | 3.3 | 5 | 39 | 15 | 23.1 | 0.2 | 2.8 | 0 |  |
+| follow_stairs | ours | 4/5 | 13 | 2.0 | 6 | 36 | 2 | 14.5 | 0.3 | 1.8 | 0 | gap p50 2.9 / p95 7.4, lag-stop 4 ticks; fail: route_complete |
+| under_door | ours | 5/5 | 3.4 | 7.3 | 0 | 0 | 73 | 0 | 0 | 4.5 | 0 |  |
+| follow_door | ours | 5/5 | 8.8 | 2.8 | 1 | 0 | 0 | 0 | 0 | 0.9 | 0 | gap p50 3.1 / p95 3.8, lag-stop 0 ticks |
+| under_ladder | ours | 5/5 | 9 | 2.9 | 2 | 51 | 22 | 0 | 0 | 2.6 | 0 |  |
+| follow_ladder | ours | 5/5 | 14.8 | 1.7 | 8 | 39 | 7.0 | 14.3 | 0.2 | 1.8 | 0 | gap p50 2.7 / p95 7.5, lag-stop 24 ticks |
+| under_cave | ours | 5/5 | 13.8 | 3.8 | 1 | 17 | 9 | 22.9 | 2.3 | 5.2 | 0 |  |
+| follow_cave | ours | 5/5 | 19.9 | 2.5 | 7 | 36 | 5 | 10.7 | 1.3 | 2.5 | 0 | gap p50 3.3 / p95 5.8, lag-stop 2 ticks |
+
+Route planning compute ms, pooled over all plans and repetitions:
+
+| scenario | impl | plans | p50 | p95 | max |
+|---|---|---|---|---|---|
+| flat | ours | 6 | 16.6 | 63.9 | 63.9 |
+| follow_dive | ours | 15 | 3.1 | 22.2 | 22.2 |
+| cliff_dive | ours | 5 | 52.2 | 59.3 | 59.3 |
+| cliff_shallow | ours | 5 | 59.8 | 71.2 | 71.2 |
+| turnaround | ours | 6 | 20.2 | 54.4 | 54.4 |
+| diagonal | ours | 5 | 11.8 | 18 | 18 |
+| corridor | ours | 5 | 34.8 | 38.6 | 38.6 |
+| forest | ours | 5 | 25.7 | 40.7 | 40.7 |
+| hills | ours | 5 | 52.6 | 85.9 | 85.9 |
+| obstacles | ours | 5 | 69.1 | 80.8 | 80.8 |
+| water | ours | 5 | 52.8 | 60.8 | 60.8 |
+| gaps | ours | 5 | 8.4 | 11.7 | 11.7 |
+| hazards | ours | 5 | 12.6 | 15.4 | 15.4 |
+| hungry | ours | 5 | 18.6 | 21.1 | 21.1 |
+| approach | ours | 5 | 17.3 | 31.4 | 31.4 |
+| follow_field | ours | 7 | 2.5 | 6.7 | 6.7 |
+| follow_forest | ours | 12 | 2.1 | 4.3 | 4.3 |
+| follow_swim | ours | 31 | 5.7 | 27.5 | 28.8 |
+| blocked | ours | 10 | 56.7 | 89.9 | 89.9 |
+| unreachable | ours | 5 | 155 | 202 | 202 |
+| natural_long | ours | 6 | 211 | 366 | 366 |
+| natural | ours | 39 | 0.9 | 63.1 | 63.2 |
+| under_tunnel | ours | 5 | 10 | 12.9 | 12.9 |
+| follow_tunnel | ours | 57 | 1.5 | 2.4 | 2.6 |
+| under_stairs | ours | 5 | 4.9 | 7.7 | 7.7 |
+| follow_stairs | ours | 64 | 1 | 3.9 | 5.3 |
+| under_door | ours | 5 | 4.8 | 7.9 | 7.9 |
+| follow_door | ours | 10 | 0.5 | 0.7 | 0.7 |
+| under_ladder | ours | 5 | 8.3 | 12 | 12 |
+| follow_ladder | ours | 73 | 1.3 | 2.3 | 3.4 |
+| under_cave | ours | 5 | 26.1 | 33.3 | 33.3 |
+| follow_cave | ours | 75 | 1.7 | 4.2 | 5.6 |
