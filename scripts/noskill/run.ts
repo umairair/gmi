@@ -7,6 +7,10 @@
  *
  *   npm run noskill -- [--set requests|holdout2|holdout3|holdout4|holdout5|holdout6|holdout7] [--case id,id] [--save] [--dry: build scenes and judge them without saying the line]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
  *
+ * --repeat (the skill-learning benchmark, ROADMAP A11): each case twice in a freshly built scene, the
+ * learned-skill library emptied before the first time and kept for the second; compares the model's
+ * output tokens, answer time and time to done.
+ *
  * Use the second server while anyone is on the main one (docs/DEVELOPMENT.md).
  */
 import { spawnSync } from 'node:child_process';
@@ -25,7 +29,7 @@ import { assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11', PORT = Number(process.env.MC_PORT ?? 25565);
 const AGENT = 'Sol_Ask', TESTER = 'Tester';
-const { values: args } = parseArgs({ options: { set: { type: 'string', default: 'requests' }, case: { type: 'string', default: '' }, save: { type: 'boolean', default: false }, dry: { type: 'boolean', default: false } } });
+const { values: args } = parseArgs({ options: { set: { type: 'string', default: 'requests' }, case: { type: 'string', default: '' }, save: { type: 'boolean', default: false }, dry: { type: 'boolean', default: false }, repeat: { type: 'boolean', default: false } } });
 
 type P3 = [number, number, number];
 interface Check { pass: boolean; detail?: Record<string, unknown> }
@@ -1150,6 +1154,19 @@ function onGold(c: Ctx) {
   return Math.abs(p.y - (gy + 1)) < 0.1 && Math.abs(p.x - (gx + 0.5)) <= 0.7 && Math.abs(p.z - (gz + 0.5)) <= 0.7;
 }
 
+/** first time vs repeat, over the cases whose first time passed and taught a skill */
+function repeatSummary(results: Array<Record<string, unknown>>) {
+  const med = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)]! : null; };
+  const pairs = [...new Set(results.map((r) => r.id as string))].map((id) => [results.find((r) => r.id === id && r.time === 1)!, results.find((r) => r.id === id && r.time === 2)] as const).filter(([a, b]) => b && a.pass && (a.learned as string[]).length);
+  const pick = (k: string, i: 0 | 1) => pairs.map((p) => p[i]![k]).filter((x): x is number => typeof x === 'number');
+  return {
+    cases: results.length / 2, learned: pairs.length, repeatPassed: pairs.filter(([, b]) => b!.pass).length, repeatUsedSkill: pairs.filter(([, b]) => b!.skillUsed).length,
+    outputTokensMedian: { first: med(pick('outputTokens', 0)), repeat: med(pick('outputTokens', 1)) },
+    planMsMedian: { first: med(pick('planMs', 0)), repeat: med(pick('planMs', 1)) },
+    doneSMedian: { first: med(pick('doneS', 0)), repeat: med(pick('doneS', 1)) },
+  };
+}
+
 const spawned = (b: Bot) => new Promise<void>((res, rej) => { b.once('spawn', () => res()); b.once('kicked', (r) => rej(new Error(`kicked: ${String(r)}`))); b.once('error', rej); });
 
 async function main() {
@@ -1185,8 +1202,9 @@ async function main() {
   const [fx1, , fz1] = w([-2, 0, -2]), [fx2, , fz2] = w([65, 0, 65]);
   await cmd(`forceload add ${fx1} ${fz1} ${fx2} ${fz2}`);
 
-  for (const r of todo) {
+  for (const r of todo) for (const pass of args.repeat ? [1, 2] : [1]) {
     const sc = CASES_[r.id]!;
+    if (pass === 1) agent.skills.clear(); // no-skill scores and first runs start from an empty library
     agent.tasks.stop('reset', false);
     await cmd('gamerule advance_time false');
     await cmd('time set 6000');
@@ -1204,7 +1222,7 @@ async function main() {
       const d = await sc.judge(ctx); console.log(`DRY ${r.id} ${d.pass ? 'ALREADY MET' : 'unmet'} ${JSON.stringify(d.detail ?? {})}`); continue;
     }
     const n0 = events.length, t0 = Date.now();
-    console.log(`> ${r.id}: "${r.line}"`);
+    console.log(`> ${r.id}${args.repeat ? ` (pass ${pass})` : ''}: "${r.line}"`);
     const tp = performance.now();
     const seen = perceive(agent); // what the model is shown with the line (for diagnosis)
     const perceiveMs = +(performance.now() - tp).toFixed(1);
@@ -1230,10 +1248,18 @@ async function main() {
       }
       if (idle) { reason = 'idle_unmet'; break; }
     }
+    // learning happens when the program ends with its check met: let it finish (the judge can pass on the way)
+    if (args.repeat) for (let i = 0; i < 20 && agent.tasks.arbiter.tasks().some((t) => t.state === 'running'); i++) await sleep(500);
     const mine = events.slice(n0);
     const plan = mine.find((e) => e.event === 'chat_plan');
+    const calls = mine.filter((e) => e.event === 'model_call') as unknown as Array<{ inputTokens: number; outputTokens: number; ms: number }>;
+    const done = mine.filter((e) => e.event === 'task' && e.type === 'done').at(-1); // a sequence's own end comes after its steps'
     const res = {
-      id: r.id, line: r.line, pass: check.pass, reason, timeS: +((Date.now() - t0) / 1000).toFixed(1), ...check.detail,
+      id: r.id, line: r.line, ...(args.repeat ? { time: pass } : {}), pass: check.pass,
+      outputTokens: calls.reduce((n, c) => n + c.outputTokens, 0), inputTokens: calls.reduce((n, c) => n + c.inputTokens, 0), modelCalls: calls.length,
+      doneS: check.pass && done ? +((done.t - t0) / 1000).toFixed(1) : null,
+      skillUsed: ((plan?.actions ?? []) as Array<{ args?: { skill?: string } }>).map((a) => a.args?.skill).find(Boolean) ?? null,
+      learned: mine.filter((e) => e.event === 'skill_learned').map((e) => e.name), reason, timeS: +((Date.now() - t0) / 1000).toFixed(1), ...check.detail,
       planMs: plan?.ms ?? null, perceiveMs, actions: plan?.actions ?? null,
       tasks: mine.filter((e) => e.event === 'task' && e.type !== 'started').map((e) => `${e.type}:${e.goal}${e.reason ? `:${e.reason}` : ''}`),
       replans: mine.filter((e) => e.event === 'replan').map((e) => e.reason),
@@ -1253,11 +1279,13 @@ async function main() {
   const summary = {
     run: runId, set, commit: spawnSync('git', ['rev-parse', '--short', 'HEAD']).stdout.toString().trim(),
     dirty: spawnSync('git', ['status', '--porcelain']).stdout.toString().trim().length > 0,
-    provider: conf.provider.name, passed: results.filter((r) => r.pass).length, total: results.length, spentUsd: calls.at(-1)?.spentUsd ?? 0, results,
+    provider: conf.provider.name, passed: results.filter((r) => r.pass).length, total: results.length, spentUsd: calls.at(-1)?.spentUsd ?? 0,
+    ...(args.repeat ? { repeat: repeatSummary(results) } : {}), results,
   };
   mkdirSync('artifacts/noskill', { recursive: true });
   writeFileSync(`artifacts/noskill/${runId}.json`, JSON.stringify({ ...summary, events }, null, 2));
   if (args.save) { mkdirSync('bench/noskill', { recursive: true }); writeFileSync(`bench/noskill/${runId}.json`, JSON.stringify(summary, null, 2)); }
+  if (summary.repeat) console.log(`\nrepeat: ${JSON.stringify(summary.repeat)}`);
   console.log(`\n${summary.passed}/${summary.total} passed, $${summary.spentUsd} -> artifacts/noskill/${runId}.json`);
   process.exit(0);
 }

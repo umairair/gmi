@@ -31,7 +31,8 @@ export type GoalSpec =
   /** at least `distance` from this entity (or it is gone): getting clear of a creeper, or of a fight at low health */
   | { kind: 'away_from'; entityId: number; mob: string; distance: number }
   /** run a validated behaviour program (act/program.ts); `label` says what it is for. Done when it ends with its own check met */
-  | { kind: 'program'; program: Program; label: string }
+  /** `learn`: a model's program (or a learned skill's, `skill`), whose outcome the skill library keeps: the request it answers and the entity types it targets */
+  | { kind: 'program'; program: Program; label: string; learn?: { line: string; skill: string | null; entities: Record<string, string> } }
   /** do these in order ("come here, then go to 10 64 20"); only the last step may be maintained */
   | { kind: 'sequence'; steps: StepGoal[] };
 

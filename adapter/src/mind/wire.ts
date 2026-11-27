@@ -9,7 +9,8 @@
  * Chat lines are context only: the chat path answers them and marks the mind engaged.
  */
 import type { Bot } from 'mineflayer';
-import type { Action, ToolCall } from '../chat/tools.ts';
+import type { Action, ToolCall, ToolContext } from '../chat/tools.ts';
+import type { SkillSummary } from '../learn/library.ts';
 import type { ChatGateway } from '../chat/gateway.ts';
 import type { TaskEvent, TaskRecord } from '../tasks/arbiter.ts';
 import type { TaskRuntime, RespawnEvent } from '../tasks/runtime.ts';
@@ -22,7 +23,9 @@ export interface MindDeps {
   bot: Bot & { tasks: TaskRuntime; role: string; locomotion: { state: string } };
   gateway: ChatGateway;
   /** the agent's executor, `own` = true: the agent's own task */
-  execute: (plan: { actions: Action[]; rejected: Array<{ call: ToolCall; error: string }> }, own: true) => string[];
+  execute: (plan: { actions: Action[]; rejected: Array<{ call: ToolCall; error: string }> }, own: true, line: string) => string[];
+  /** its learned skills: those about a text, and a skill's program for now (learn/library.ts) */
+  skills?: { relevant: (text: string) => SkillSummary[]; resolve: NonNullable<ToolContext['skill']> };
   say: (text: string) => void;
   /** when the agent last said anything in chat (ms) */
   lastSaid: () => number;
@@ -155,7 +158,9 @@ export function startMind(d: MindDeps): Mind {
       players_online: others,
       in_sight: perceive(bot),
     };
-    const plan = await d.gateway.decide(observation, { self: bot.username, speaker, players: others.filter((n) => n !== speaker), item: (raw) => acquirerFor(bot).canonical(raw) });
+    const known = d.skills?.relevant([goal ?? '', ...woke.map((e) => e.text)].join(' ')) ?? [];
+    if (known.length) Object.assign(observation, { known_skills: known });
+    const plan = await d.gateway.decide(observation, { self: bot.username, speaker, players: others.filter((n) => n !== speaker), item: (raw) => acquirerFor(bot).canonical(raw), ...(d.skills ? { skill: d.skills.resolve } : {}) });
     if (!plan) return 'skipped';
     // a player spoke while it was thinking: their line decides what happens now
     if (d.chat.seq() !== seq0 || d.chat.busy()) { log('mind_stale', { ms: Date.now() - t0 }); return 'skipped'; }
@@ -175,7 +180,7 @@ export function startMind(d: MindDeps): Mind {
       loop.wake({ kind: 'note', text: `not trying that again yet: it just failed (${recentFail.reason}); do something else`, silent: true });
       actions.length = 0;
     }
-    const lines = actions.length && !same ? d.execute({ actions, rejected: plan.rejected }, true) : [];
+    const lines = actions.length && !same ? d.execute({ actions, rejected: plan.rejected }, true, plan.goal ?? woke.map((e) => e.text).join('; ')) : [];
     if (actions.length && !same) lastOwn = JSON.stringify(actions);
     const ownAfter = bot.tasks.arbiter.find((t) => t.slot === d.ownSlot)?.id;
     for (const l of lines) if (/^I (can't|don't)/.test(l)) loop.wake({ kind: 'note', text: `couldn't do that: ${l}`, silent: true });

@@ -27,6 +27,7 @@ import { describeProgram } from './act/program.ts';
 import { CONTAINER, facingOf, perceive, visibleBlocks, watchVariants } from './act/perceive.ts';
 import { startMind, type Mind } from './mind/wire.ts';
 import type { MindLoopOptions } from './mind/loop.ts';
+import { entityIds, firstPos, instantiate, SkillLibrary } from './learn/library.ts';
 
 export interface AgentOptions {
   host: string;
@@ -44,10 +45,12 @@ export interface AgentOptions {
   mind?: boolean | Partial<Omit<MindLoopOptions, 'decide'>>;
   /** give mind decisions a thinking pass (slower: p50 ~1.6 s a call vs ~1.1 s on Haiku 5.5, bench/mind) */
   mindThinks?: boolean;
+  /** where its learned skills are kept (learn/library.ts); absent: in memory only, for this run */
+  skillsFile?: string;
 }
 
 export type Mover = Locomotion | BaselineLocomotion;
-export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime; chatGateway: ChatGateway; role: Role; mind: Mind | null };
+export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime; chatGateway: ChatGateway; role: Role; mind: Mind | null; skills: SkillLibrary };
 
 const FAIL_LINES: Record<string, string> = {
   no_path: "I can't find a way there",
@@ -119,6 +122,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     auth: 'offline',
   }) as AgentBot;
   watchVariants(bot); // before login: the variant registries arrive during configuration
+  const skills = bot.skills = new SkillLibrary(opts.username, opts.skillsFile ?? null, log);
   const kind = opts.locomotion ?? (process.env.LOCO === 'baseline' ? 'baseline' : 'ours');
 
   bot.once('spawn', () => {
@@ -127,6 +131,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     bot.tasks = new TaskRuntime(bot, bot.locomotion, bot.username, (text) => say(text));
     bot.tasks.arbiter.on('task', (e: TaskEvent) => {
       log('task', { type: e.type, id: e.task.id, source: e.task.source, goal: describeGoal(e.task.goal), reason: e.task.reason, by: e.by });
+      learnFrom(e);
       // a failed step fails its sequence with the same reason: say it once, for the sequence
       if (e.type === 'failed' && e.task.source === 'player' && !e.task.parentId) {
         if (!replan(e.task)) say(failLine(e.task.reason ?? 'unknown'));
@@ -145,7 +150,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
     if (opts.mind && gateway.status !== 'offline') {
       bot.mind = startMind({
         bot, gateway, say, log, describeTask, ownSlot: OWN_SLOT, lastSaid: () => lastSayAt,
-        execute: (plan, own) => execute('', plan, own),
+        execute: (plan, own, line) => execute('', plan, own, line),
+        skills: { relevant: (text) => skills.relevant(text, 3), resolve: skillFor },
         chat: { busy: () => chatBusy > 0, seq: () => seq, partner: () => lastPartner },
         options: typeof opts.mind === 'object' ? opts.mind : undefined,
       });
@@ -189,7 +195,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
    */
   /** the last `execute` refused a model's step it could have done another way (with nothing started); the one replan gets it */
   let refusal: { call: ChatPlan['actions'][number]; reason: string } | null = null;
-  function execute(username: string, plan: Pick<ChatPlan, 'actions' | 'rejected'>, own = false): string[] {
+  /** `line`: the request (or its own goal) these actions answer, kept with a program the skill library may learn */
+  function execute(username: string, plan: Pick<ChatPlan, 'actions' | 'rejected'>, own = false, line = ''): string[] {
     const loco = bot.locomotion, tasks = bot.tasks;
     if (!loco || !tasks) return [];
     const lines: string[] = [];
@@ -282,7 +289,9 @@ export function createAgent(opts: AgentOptions): AgentBot {
         }
         case 'run': {
           const label = a.args.label ?? describeProgram(a.args.program);
-          addStep({ kind: 'program', program: a.args.program, label: `run ${label}` }, 'on it');
+          const entities: Record<string, string> = {};
+          for (const id of entityIds(a.args.program)) { const e = bot.entities[id]; if (e) entities[id] = e.type === 'player' ? 'player' : e.name ?? 'unknown'; }
+          addStep({ kind: 'program', program: a.args.program, label: `run ${label}`, learn: { line, skill: a.args.skill ?? null, entities } }, 'on it');
           break;
         }
         case 'set_mode':
@@ -322,11 +331,36 @@ export function createAgent(opts: AgentOptions): AgentBot {
   }
 
   /** what the agent knows when it answers `username` (only legitimately perceived state) */
-  function chatContext(username: string, inConversation: boolean): ChatContext {
+  /**
+   * A finished model program: one that met its own check is learned (or counted, or a new
+   * version); a learned skill's run counts for or against it (demoted when it keeps failing).
+   * A death isn't the skill's fault, and a program without a check proves nothing.
+   */
+  function learnFrom(e: TaskEvent): void {
+    const g = e.task.goal;
+    if (g.kind !== 'program' || !g.learn || (e.type !== 'done' && e.type !== 'failed') || e.task.reason === 'died') return;
+    if (g.learn.skill) { skills.outcome(g.learn.skill, e.type === 'done', e.task.reason ?? undefined); return; }
+    const name = g.label.replace(/^run /, '');
+    if (e.type !== 'done' || !g.program.check || name === 'steps') return;
+    const at = firstPos(g.program);
+    skills.learn({ name, line: g.learn.line, program: g.program, anchorBlock: at ? bot.blockAt(new Vec3(...at))?.name ?? null : null, entities: g.learn.entities });
+  }
+
+  /** a learned skill's program for now (validated again by the caller), or why not */
+  function skillFor(name: string, at: [number, number, number] | null): { name: string; program: unknown } | string {
+    const s = skills.get(name);
+    if (!s) return `no skill called ${JSON.stringify(name.slice(0, 40))}`;
+    if (s.status === 'demoted') return `skill ${s.name} was demoted: it kept failing (${s.lastFailure}); write a run program instead`;
+    const nearest = (type: string) => perceive(bot, { blocks: false }).entities.find((x) => x.type === type)?.id ?? null;
+    try { return { name: s.name, program: instantiate(s, at, nearest) }; } catch (err) { return `skill ${s.name}: ${(err as Error).message}`; }
+  }
+
+  function chatContext(username: string, inConversation: boolean, line = ''): ChatContext {
     const running = bot.tasks.arbiter.tasks().find((x) => x.state === 'running' && !x.parentId);
     return {
       self: bot.username, speaker: username,
       players: Object.keys(bot.players).filter((n) => n !== bot.username), item: (raw) => acquirerFor(bot).canonical(raw),
+      skill: skillFor, skills: skills.relevant(line),
       pos: bot.entity.position.toArray() as [number, number, number], facing: facingOf(bot.entity.yaw), health: bot.health, food: bot.food,
       inventory: inventory(bot), task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot),
       inConversation,
@@ -353,10 +387,10 @@ export function createAgent(opts: AgentOptions): AgentBot {
     const reason = failure.reason;
     log('replan', { from: username, reason, step: failure.failed_step });
     chatBusy++;
-    gateway.replan(req.line, failure, chatContext(username, true)).finally(() => { chatBusy--; }).then((plan) => {
+    gateway.replan(req.line, failure, chatContext(username, true, req.line)).finally(() => { chatBusy--; }).then((plan) => {
       if (latest.get(username) !== req.id) { log('chat_stale', { from: username, replan: true }); return; }
       log('chat_plan', { from: username, source: 'replan', ms: plan?.ms, actions: plan?.actions, rejected: plan?.rejected.length });
-      const lines = plan?.actions.length ? execute(username, plan) : [];
+      const lines = plan?.actions.length ? execute(username, plan, false, req.line) : [];
       // it already said "on it" for this line: only a reply, a fact or a refusal is worth saying now
       const said = lines.filter((l) => FACT_LINE.test(l));
       if (plan?.reply) say(plan.reply);
@@ -379,7 +413,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
       && (inConversation || others.length <= 1 || message.toLowerCase().includes(bot.username.split('_')[0]!.toLowerCase()));
     if (speaking && forUs && speaking.position.distanceTo(bot.entity.position) <= 16) bot.locomotion.attend(speaking, true);
     chatBusy++;
-    const plan = await gateway.interpret(message, chatContext(username, inConversation)).finally(() => { chatBusy--; });
+    const plan = await gateway.interpret(message, chatContext(username, inConversation, message)).finally(() => { chatBusy--; });
     log('chat_plan', { from: username, source: plan.source, ms: plan.ms, actions: plan.actions, rejected: plan.rejected.length });
     if (plan.source === 'ignored') return;
     // a newer line from this player while the model was thinking wins
@@ -399,7 +433,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
       retry(username, req, { program, reason: `invalid: ${refused.error}` }, "I can't do that");
       return;
     }
-    const lines = execute(username, plan);
+    const lines = execute(username, plan, false, message);
     if (refusal && plan.source === 'model' && plan.actions.length === 1 && gateway.status === 'ok') {
       const req = { line: message, id, replanned: false };
       requests.set(username, req);

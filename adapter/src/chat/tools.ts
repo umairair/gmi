@@ -29,8 +29,10 @@ export type Action =
   | { tool: 'give'; args: { player: string; item: string; count: Count } }
   | { tool: 'store'; args: { item: string; count: Count; at: [number, number, number] | null } }
   | { tool: 'take'; args: { item: string; count: Count; at: [number, number, number] | null } }
-  | { tool: 'run'; args: { program: Program; label: string | null } };
-export type ToolName = Action['tool'];
+  /** a model-written program, or a learned skill's (`skill`: its name) */
+  | { tool: 'run'; args: { program: Program; label: string | null; skill?: string } };
+/** tools a model may call: every action, and `skill` (validated into a `run` of the learned program) */
+export type ToolName = Action['tool'] | 'skill';
 
 /** A raw call from the fallback parser or a model: untrusted until `validateCall` accepts it. */
 export interface ToolCall { name: string; args?: unknown }
@@ -44,6 +46,8 @@ export interface ToolContext {
   players: readonly string[];
   /** an item request's words as a plannable item name, or null (default: the game's item table, GAME_VERSION) */
   item?: (raw: string) => string | null;
+  /** a learned skill's program for now (moved to `at`), or why not; absent: none learned (learn/library.ts) */
+  skill?: (name: string, at: [number, number, number] | null) => { name: string; program: unknown } | string;
 }
 
 export const GAME_VERSION = '1.21.11';
@@ -91,13 +95,18 @@ export const TOOL_DEFS: readonly ToolDef[] = [
     name: 'run',
     description: [
       'Do something no other tool covers, as a small program of player actions (label: a few words saying what it does).',
-      'program = {body:[step...], maxTicks?}. Steps {op,...}: wait{ticks} look{at} turn{yaw,pitch} keys{keys:[forward|back|left|right|jump|sneak|sprint],ticks} goto{pos,range(0.5 to stand on that spot)} (in a boat: rows there; in a minecart: pushes it along the track there) approach{target,distance} hotbar{slot} equip{item,to:hand|off-hand|head|torso|legs|feet} attack{target} (one swing) kill{target} (fight it until dead) use{ticks,offhand} use_on{pos} interact{target,item?(held for it)} (a chest minecart or chest boat: opens it for deposit/withdraw) collect{item?,within} (pick up dropped items in sight) mount{target} dismount mine{pos} place{item,pos} (from where you stand: at most 1 block above your head) pillar{item,height} (jump and place under yourself height times: how you get up to build or reach higher) drop{item,count} open{pos} close{pos?} (a door, gate or trapdoor at pos, else the open container) deposit{item,count} withdraw{item,count} (item null: everything) craft{item,count} sleep{pos} wake say{text} get{item,count} trade{target:{entity},index,count} (villager offer index) sign{pos,lines:[...]} write_book{pages:[...],title?} swap_hands fish{ticks} glide{ticks} (elytra: steps off the edge you face, glides where you look);',
+      'program = {body:[step...], maxTicks?, check?}. check: a cond that holds once it is done (has, block, contains, near...); give one whenever the result can be tested: a program whose check held is kept as a skill for next time. Steps {op,...}: wait{ticks} look{at} turn{yaw,pitch} keys{keys:[forward|back|left|right|jump|sneak|sprint],ticks} goto{pos,range(0.5 to stand on that spot)} (in a boat: rows there; in a minecart: pushes it along the track there) approach{target,distance} hotbar{slot} equip{item,to:hand|off-hand|head|torso|legs|feet} attack{target} (one swing) kill{target} (fight it until dead) use{ticks,offhand} use_on{pos} interact{target,item?(held for it)} (a chest minecart or chest boat: opens it for deposit/withdraw) collect{item?,within} (pick up dropped items in sight) mount{target} dismount mine{pos} place{item,pos} (from where you stand: at most 1 block above your head) pillar{item,height} (jump and place under yourself height times: how you get up to build or reach higher) drop{item,count} open{pos} close{pos?} (a door, gate or trapdoor at pos, else the open container) deposit{item,count} withdraw{item,count} (item null: everything) craft{item,count} sleep{pos} wake say{text} get{item,count} trade{target:{entity},index,count} (villager offer index) sign{pos,lines:[...]} write_book{pages:[...],title?} swap_hands fish{ticks} glide{ticks} (elytra: steps off the edge you face, glides where you look);',
       'windows: open{pos} also opens anvil, enchanting_table, brewing_stand, smithing_table, grindstone, stonecutter, loom, cartography_table, lectern, crafter, beacon; then put{item,slot,count} (into a slot), click{slot,button:left|right|shift|drop|swap,hotbar?} (shift on the output takes it), button{id} (enchanting offer 0-2, lectern 1 back 2 next 3 take) or button{item} (the stonecutter result: pick it before taking the output) or button{pattern} (loom: stripe_center is a vertical stripe down the middle, stripe_middle horizontal; also stripe_left/right/top/bottom, cross, straight_cross, border, circle, rhombus, half_vertical, half_horizontal, gradient, small_stripes, triangle_top/bottom, diagonal_left/right, square_top_left...), rename{text} (anvil), beacon{primary,secondary?} (after put the payment in slot 0). Slots: anvil, grindstone 0,1 in 2 out; enchanting 0 item 1 lapis; brewing 0-2 bottles 3 ingredient 4 blaze_powder; smithing 0 template 1 item 2 material 3 out; stonecutter 0 in 1 out; loom 0 banner 1 dye 3 out; furnace 0 in 1 fuel 2 out. With nothing open click/put act on your inventory: 9-35 main, 36-44 hotbar, 5-8 armour.',
       'control: seq{do:[...]} repeat{do,times|until} if{cond,then,else} wait_until{cond,ticks} wait_for{event:{event:chat|hurt|sees,...},ticks} fail{reason}.',
       'target = {pos:[x,y,z]} | {entity:id} | {player:name}; positions and entity ids come from what you see in the game state; 20 ticks = 1 s; count may be "all".',
       'cond = {test:has,item,count} | {test:near,target,within} | {test:block,pos,is} | health_below{value} | food_below{value} | holding{item} | night | in_water | on_ground | sees{type,within} | container_open | {test:contains,item,count} (the open container holds) | not{of} | all{of:[...]} | any{of:[...]}.',
     ].join(' '),
     parameters: obj({ program: { type: 'object' }, label: { type: ['string', 'null'] } }, ['program', 'label']),
+  },
+  {
+    name: 'skill',
+    description: 'Do something again with one of your known_skills (a program of yours that worked before) instead of writing it out as a run program. name: the skill\'s name. at: where it should happen now, as the new [x,y,z] of the skill\'s at position (the whole skill moves with it), or null for the same place.',
+    parameters: obj({ name: { type: 'string' }, at }, ['name', 'at']),
   },
   { name: 'set_mode', description: 'Change your play style, i.e. how skilled and fast your hands are (not your role): human (the default: plays like a normal person), expert (plays like a very strong player: tryhard, pro, sweaty), unrestrained (full machine precision and speed, no holding back).', parameters: obj({ mode: { type: 'string', enum: STYLES } }, ['mode']) },
 ];
@@ -246,12 +255,8 @@ export function validateCall(call: ToolCall, ctx: ToolContext): Validation {
       const n: Count | undefined = args.count === null || args.count === undefined ? 'all' : coord(args.count, 1, MAX_GET * 9);
       if (n === undefined) return fail('bad count');
       if (def.name !== 'give') {
-        let pos: [number, number, number] | null = null;
-        if (args.at !== null && args.at !== undefined) {
-          const a = Array.isArray(args.at) && args.at.length === 3 ? [coord(args.at[0], -WORLD_LIMIT, WORLD_LIMIT), coord(args.at[1], Y_MIN, Y_MAX), coord(args.at[2], -WORLD_LIMIT, WORLD_LIMIT)] : [];
-          if (a.length !== 3 || a.some((x) => x === undefined)) return fail('bad container position');
-          pos = a as [number, number, number];
-        }
+        const pos = blockPos(args.at);
+        if (pos === undefined) return fail('bad container position');
         return { ok: true, action: { tool: def.name, args: { item, count: n, at: pos } } };
       }
       const p = resolvePlayer(args.player, ctx);
@@ -263,6 +268,18 @@ export function validateCall(call: ToolCall, ctx: ToolContext): Validation {
       const named = typeof args.label === 'string' ? args.label : (args.program as { label?: unknown } | null)?.label;
       const label = typeof named === 'string' ? named.replace(/[^\w ,.'-]/g, '').slice(0, 60) || null : null;
       return { ok: true, action: { tool: 'run', args: { program: v.value, label } } };
+    }
+    case 'skill': {
+      if (typeof args.name !== 'string' || !args.name.trim() || args.name.length > 60) return fail('not a skill name');
+      const at = blockPos(args.at);
+      if (at === undefined) return fail('bad skill position');
+      if (!ctx.skill) return fail(`no skill called ${JSON.stringify(args.name.slice(0, 40))}`);
+      const r = ctx.skill(args.name, at);
+      if (typeof r === 'string') return fail(r);
+      // a skill is a program like any other: checked again where it is going to run now
+      const v = validateProgram(r.program, { item: ctx.item ?? canonicalItem, exact: knownItem, players: [ctx.speaker, ...ctx.players] });
+      if (!v.ok) return fail(`skill ${r.name}: ${v.error}`);
+      return { ok: true, action: { tool: 'run', args: { program: v.value, label: r.name, skill: r.name } } };
     }
     case 'get': {
       if (typeof args.item !== 'string' || args.item.length > 40) return fail('not an item');
@@ -279,6 +296,13 @@ export function validateCall(call: ToolCall, ctx: ToolContext): Validation {
 function coord(v: unknown, lo: number, hi: number): number | undefined {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) return undefined;
   return Math.floor(v);
+}
+
+/** null/missing -> null; a whole-block [x, y, z] in the world -> it; anything else -> undefined */
+function blockPos(v: unknown): [number, number, number] | null | undefined {
+  if (v === null || v === undefined) return null;
+  const a = Array.isArray(v) && v.length === 3 ? [coord(v[0], -WORLD_LIMIT, WORLD_LIMIT), coord(v[1], Y_MIN, Y_MAX), coord(v[2], -WORLD_LIMIT, WORLD_LIMIT)] : [];
+  return a.length === 3 && a.every((x) => x !== undefined) ? a as [number, number, number] : undefined;
 }
 
 /** "me" / missing -> the speaker; otherwise an online player, matched case-insensitively. */
