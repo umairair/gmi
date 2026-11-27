@@ -9,7 +9,7 @@ Missing = nothing yet. The criterion is met when every row is Exercised.
 Evidence at 980e018: `bench/scenarios/2026-11-27T09-13-52-826Z.json` (give_items, chest_store,
 chest_take, program_basics, sleep_bed, 3/3 each), `bench/smoke/smoke-2026-11-27T09-16-53-538Z.json`
 (chat_give, chat_store). "noskill" rows: a live model (Haiku 5.5) wrote the program and it passed its
-world-state check, `bench/noskill/` (table `docs/benchmarks/noskill.md`), 625cb5d-d38e392.
+world-state check, `bench/noskill/` (table `docs/benchmarks/noskill.md`), 625cb5d-d38e392, and 701df51-8ce4171 (kill, pillar, set 4).
 
 | Input / interaction | Primitive | Status | Where exercised / what is missing |
 |---|---|---|---|
@@ -20,11 +20,11 @@ world-state check, `bench/noskill/` (table `docs/benchmarks/noskill.md`), 625cb5
 | Look at point/entity/player | `look` | Exercised | give_items, every block primitive aims first |
 | Look by angle | `turn` | Exercised | program_basics |
 | Walk to / approach | `goto`, `approach` | Exercised | chest_store, give_items, sleep_bed |
-| Attack (tap) | `attack` | Implemented | not run in a program (combat skill swings via the same call); players refused |
+| Attack (tap) / fight one entity | `attack` (one swing), `kill` (the combat skill until it is dead) | Exercised (kill) | noskill kill_spider_by_chest (holdout2 rerun, 701df51), kill_husk_shut_door (holdout4); a single `attack` swing not passed alone; players refused |
 | Attack (hold: mining) | `mine` | Exercised | program_basics |
 | Use item (tap / hold) | `use` | Implemented | eat, bow, shield, fishing rod cast: not run in a program |
-| Use on block | `use_on`; `interact`/`open` on a non-container block right-click it | Exercised | program_basics (door); noskill lever, trapdoor, button, campfire with flint and steel, note block x5, fence gate |
-| Place block | `place` | Exercised | program_basics |
+| Use on block | `use_on`; `interact`/`open`/`close{pos}` on a non-container block right-click it | Exercised | program_basics (door); noskill lever, trapdoor, button, campfire with flint and steel, note block x5, fence gate; holdout4: poppy into a flower pot, water bucket into a cauldron, bone meal on a sapling, door shut |
+| Place block | `place` (steps off the cell first), `pillar` (jump-place under itself) | Exercised | program_basics; noskill pillar_on_red_wool (`pillar`, 701df51), swap_red_wool_for_blue, carpet_behind_me |
 | Hotbar slot | `hotbar` | Exercised | program_basics |
 | Equip (hand, off-hand, armour) | `equip` (armour and shield default to their slots) | Exercised | program_basics (hand); noskill gear_up_armor_shield (4 armour slots, shield off-hand), pull_out_shovel (hotbar item) |
 | Swap hands (F) | — | Missing | `equip ... off-hand` covers the effect, not the key |
@@ -37,7 +37,7 @@ world-state check, `bench/noskill/` (table `docs/benchmarks/noskill.md`), 625cb5
 | Anvil, enchanting, brewing, smithing, grindstone, stonecutter, loom | — | Missing | |
 | Trade (villager) | `interact` opens it | Partial | no trade-selection primitive |
 | Ride (boat, minecart, horse) | `mount`, `dismount`, `keys` steer | Exercised (mount) | noskill board_boat, ride_pig_by_hay; steering not run |
-| Breed, shear, leash, name tag | `interact{target,item}` | Exercised (breed, feed, shear, leash) | noskill breed_cows_in_pen, feed_sheep_if_wheat, shear_white_sheep; leash passed in a case rerun (03f1730, not saved); name tag not run |
+| Entities: breed, shear, leash, milk, armour stand, item frame, name tag | `interact{target,item}` (interact-at, then interact, as the vanilla client; a position holding an entity means that entity) | Exercised (breed, feed, shear, leash, milk, armour stand, item frame) | noskill breed_cows_in_pen, feed_sheep_if_wheat, shear_white_sheep, leash (holdout3 rerun); holdout4 milk_cow_into_hay_chest, helmet_on_right_armor_stand, clock_in_top_frame; name tag not run |
 | Sleep / wake | `sleep`, `wake` | Exercised | sleep_bed |
 | Fish | `use` with a rod | Implemented | no reel-in-on-bite (needs a `wait_for` bobber event) |
 | Chat | `say` (sanitized, rate-limited) | Exercised | program_basics |

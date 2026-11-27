@@ -46,6 +46,13 @@ const vehicleOf = (bot: Bot): Entity | null => (bot as unknown as { vehicle?: En
 
 const fail = (reason: string): never => { throw new ProgramFailure(reason); };
 
+/**
+ * How long a walk may take before it counts as stuck: 10 s plus 1.5 s a block (walking is ~0.25 s
+ * a block, so detours fit), at most 2 min. A 2-block goto once neither arrived nor failed and held
+ * its program for 86 s (no-skill set 3, 2026-11-27).
+ */
+const walkTicks = (bot: Bot, to: Vec3): number => Math.min(2400, Math.round(200 + 30 * to.distanceTo(bot.entity.position)));
+
 /** does an item name belong to a requested item or family (`log`, `planks`)? */
 export function matches(name: string, item: string): boolean {
   return name === item || Boolean(FAMILIES[item]?.(name));
@@ -182,7 +189,7 @@ export class BotHands implements ProgramEnv {
       }
       case 'goto': {
         const to = new Vec3(p.pos[0] + 0.5, p.pos[1], p.pos[2] + 0.5);
-        let ok = await walkTo(bot, loco, to, { range: p.range, maxTicks: 2400, cancelled: stopped });
+        let ok = await walkTo(bot, loco, to, { range: p.range, maxTicks: walkTicks(bot, to), cancelled: stopped });
         // a spot to stand on (solid under it) reached at the wrong height (beside the block it is
         // on top of): step onto the spot itself
         if (ok && !stopped() && Math.abs(bot.entity.position.y - p.pos[1]) >= 0.6 && bot.blockAt(to.offset(0, -1, 0))?.boundingBox === 'block') {
@@ -193,7 +200,8 @@ export class BotHands implements ProgramEnv {
       }
       case 'approach': {
         if ('pos' in p.target) {
-          const ok = await walkTo(bot, loco, new Vec3(p.target.pos[0] + 0.5, p.target.pos[1], p.target.pos[2] + 0.5), { range: p.distance, maxTicks: 2400, cancelled: stopped });
+          const to = new Vec3(p.target.pos[0] + 0.5, p.target.pos[1], p.target.pos[2] + 0.5);
+          const ok = await walkTo(bot, loco, to, { range: p.distance, maxTicks: walkTicks(bot, to), cancelled: stopped });
           if (!ok && !stopped()) fail('cant_get_there');
           return;
         }
