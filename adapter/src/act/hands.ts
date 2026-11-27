@@ -15,7 +15,7 @@ import type { Block } from 'prismarine-block';
 import type { Entity } from 'prismarine-entity';
 import { Vec3 } from 'vec3';
 import { countOf, FAMILIES } from '../tasks/acquire.ts';
-import { GatherSkill, inventory, lineOfSight } from '../tasks/gather.ts';
+import { equipFor, GatherSkill, inventory, lineOfSight } from '../tasks/gather.ts';
 import type { SkillCtl } from '../tasks/arbiter.ts';
 import { CombatSkill, type CombatMover } from '../tasks/combat.ts';
 import { DEG } from '../locomotion/motion.ts';
@@ -62,6 +62,9 @@ export class BotHands implements ProgramEnv {
   private gather: GatherSkill | null = null;
   private combat: CombatSkill | null = null;
   private onTick = () => { this.ticks++; };
+  /** entities we saw die lately (a `kill` of one is already done) */
+  private readonly died = new Set<number>();
+  private onDied = (e: Entity) => { this.died.add(e.id); if (this.died.size > 256) this.died.delete(this.died.values().next().value!); };
 
   constructor(
     private bot: Bot,
@@ -69,9 +72,10 @@ export class BotHands implements ProgramEnv {
     private o: { say: (text: string) => void; isDead?: (id: number) => boolean; onWork?: (w: WorkLog) => void },
   ) {
     bot.on('physicsTick', this.onTick);
+    bot.on('entityDead', this.onDied);
   }
 
-  destroy(): void { this.release(); this.bot.removeListener('physicsTick', this.onTick); }
+  destroy(): void { this.release(); this.bot.removeListener('physicsTick', this.onTick); this.bot.removeListener('entityDead', this.onDied); }
 
   now(): number { return this.ticks; }
   nextTick(): Promise<void> { return this.bot.waitForTicks(1); }
@@ -213,6 +217,7 @@ export class BotHands implements ProgramEnv {
         return;
       }
       case 'kill': {
+        if ('entity' in p.target && this.died.has(p.target.entity)) return; // already dead (the combat reflex got there first)
         const ent = this.entity(p.target) ?? fail('target_not_seen');
         if (ent.type === 'player') fail('wont_attack_players');
         // the combat skill as one step: chases, keeps arm's length, strikes at full charge; done once the target is dead or gone
@@ -240,6 +245,8 @@ export class BotHands implements ProgramEnv {
         if ('pos' in p.target) { await bot.activateBlock(await this.reachBlock(p.target.pos, stopped)); return; }
         const ent = this.entity(p.target) ?? fail('target_not_seen');
         await this.reachEntity(ent, stopped);
+        // as the vanilla client does: interact-at a point on it (what an armour stand answers), then interact (everything else)
+        await bot.activateEntityAt(ent, ent.position.offset(0, ((ent as unknown as { height?: number }).height ?? 1.8) * 0.85, 0));
         await bot.activateEntity(ent);
         return;
       }
@@ -262,6 +269,7 @@ export class BotHands implements ProgramEnv {
         const b = await this.reachBlock(p.pos, stopped);
         if (b.boundingBox === 'empty' && /^(air|cave_air|void_air|water|lava)$/.test(b.name)) fail('nothing_there');
         if ((b as unknown as { diggable?: boolean }).diggable === false) fail('unbreakable');
+        await equipFor(bot, b); // a player mines with the right tool they carry (stone by hand drops nothing)
         const t0 = Date.now();
         await bot.dig(b, 'ignore');
         this.o.onWork?.({ kind: 'mined', block: b.name, pos: p.pos, tool: bot.heldItem?.name ?? null, ms: Date.now() - t0 });
@@ -296,12 +304,20 @@ export class BotHands implements ProgramEnv {
       case 'open': {
         if (this.window) { try { this.window.close(); } catch { /* gone */ } this.window = null; }
         const b = await this.reachBlock(p.pos, stopped);
-        // a gate, door or lever has nothing to open as a window: right-click it
-        if (!/chest|barrel|shulker_box|furnace|smoker|hopper|dispenser|dropper|crafter/.test(b.name)) { await bot.activateBlock(b); return; }
+        // a gate, door or lever has nothing to open as a window: right-click it (a door already open stays open)
+        if (!/chest|barrel|shulker_box|furnace|smoker|hopper|dispenser|dropper|crafter/.test(b.name)) { if (b.getProperties().open !== true) await bot.activateBlock(b); return; }
         this.window = /^(furnace|blast_furnace|smoker)$/.test(b.name) ? await bot.openFurnace(b) : await bot.openContainer(b);
         return;
       }
-      case 'close': if (this.window) { this.window.close(); this.window = null; } return;
+      case 'close': {
+        if (this.window) { this.window.close(); this.window = null; }
+        if (!p.pos) return;
+        // shut a door, gate or trapdoor (one already shut stays shut)
+        const b = bot.blockAt(new Vec3(...p.pos)) ?? fail('not_loaded');
+        if (!('open' in b.getProperties())) { if (/chest|barrel|shulker_box|furnace|smoker|hopper/.test(b.name)) return; fail('nothing_to_close'); }
+        if (b.getProperties().open === true) await bot.activateBlock(await this.reachBlock(p.pos, stopped));
+        return;
+      }
       case 'deposit':
       case 'withdraw': {
         const w = this.window ?? fail('no_container_open');
@@ -482,10 +498,11 @@ export class BotHands implements ProgramEnv {
     const here = bot.blockAt(pos) ?? fail('not_loaded');
     if (!/^(air|cave_air|water|lava|short_grass|tall_grass|fern|snow|vine|dead_bush)$/.test(here.name)) fail('occupied');
     await this.walkInReach(pos, stopped);
+    // not inside our own body (feet and head cells): a player steps out of the way first
+    const inSelf = () => { const me = bot.entity.position; return Math.abs(pos.x + 0.5 - me.x) < 0.8 && Math.abs(pos.z + 0.5 - me.z) < 0.8 && pos.y + 1 > me.y && pos.y < me.y + 1.8; };
+    if (inSelf()) await this.stepAside(pos, stopped);
     const eye = eyeOf(bot);
-    // not inside our own body (feet and head cells)
-    const me = bot.entity.position;
-    if (Math.abs(pos.x + 0.5 - me.x) < 0.8 && Math.abs(pos.z + 0.5 - me.z) < 0.8 && pos.y + 1 > me.y && pos.y < me.y + 1.8) fail('would_place_in_self');
+    if (inSelf()) fail('would_place_in_self');
     // a solid neighbour whose face towards `pos` we can see
     const faces: Array<[number, number, number]> = [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
     const support = (e: Vec3): { ref: Block; face: Vec3 } | null => {
@@ -575,5 +592,15 @@ export class BotHands implements ProgramEnv {
     const feet = [[-0.3, -0.3], [-0.3, 0.3], [0.3, -0.3], [0.3, 0.3]].map(([dx, dz]) => new Vec3(Math.floor(me.x + dx!) + 0.5, me.y, Math.floor(me.z + dz!) + 0.5)).filter((c) => solid(c.x, c.z));
     const to = feet.sort((a, b) => a.distanceTo(me) - b.distanceTo(me))[0];
     if (to) await walkTo(bot, this.loco, to, { range: 0.25, maxTicks: 60, cancelled: stopped });
+  }
+
+  /** step off the cell `pos` (to place a block there): onto a free neighbouring spot with ground under it */
+  private async stepAside(pos: Vec3, stopped: () => boolean): Promise<void> {
+    const bot = this.bot, me = bot.entity.position;
+    const free = (v: Vec3) => bot.blockAt(v)?.boundingBox === 'empty' && bot.blockAt(v.offset(0, 1, 0))?.boundingBox === 'empty' && bot.blockAt(v.offset(0, -1, 0))?.boundingBox === 'block';
+    const spots = ([[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const)
+      .map(([dx, dz]) => new Vec3(pos.x + dx, Math.floor(me.y), pos.z + dz)).filter(free)
+      .sort((a, b) => a.offset(0.5, 0, 0.5).distanceTo(me) - b.offset(0.5, 0, 0.5).distanceTo(me));
+    if (spots[0]) await walkTo(bot, this.loco, spots[0].offset(0.5, 0, 0.5), { range: 0.2, maxTicks: 80, cancelled: stopped }); // within 0.3 of the middle our box still overlaps `pos`
   }
 }

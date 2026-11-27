@@ -61,9 +61,17 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
   entities.sort((a, b) => a.dist - b.dist);
   // what a player would interact with first (as far as it sees entities: "the spider by the chest"), then anything else that stands out from the ground
   const seen = o.blocks === false ? [] : [...visibleBlocks(bot, NOTABLE, range, max, 4), ...visibleBlocks(bot, standsOut, 16, max, PER_KIND)].slice(0, max + 4);
-  // what stands beside what ("the chest by the crafting table"), among the blocks listed
+  // what stands beside what ("the chest by the crafting table"), among the blocks listed; and a
+  // plain block built beside or on one, with where it is ("the stone next to the obsidian": stone
+  // is ground, so never listed itself). Below our feet level is the ground, left out.
+  const listed = new Set(seen.map((b) => b.position.toString()));
   const blocks = seen.map((b): SeenBlock => {
     const next = [...new Set(seen.filter((o) => o !== b && Math.max(Math.abs(o.position.x - b.position.x), Math.abs(o.position.y - b.position.y), Math.abs(o.position.z - b.position.z)) === 1).map((o) => o.name))];
+    for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]] as const) {
+      const q = b.position.offset(dx, dy, dz), n = bot.blockAt(q);
+      if (!n || q.y < Math.floor(me.y) || listed.has(q.toString()) || n.boundingBox !== 'block' || !lineOfSight(bot, eye, q)) continue;
+      next.push(`${n.name} at ${q.x} ${q.y} ${q.z}`);
+    }
     return { block: b.name, pos: [b.position.x, b.position.y, b.position.z], dist: r1(b.position.offset(0.5, 0.5, 0.5).distanceTo(eye)), ...(next.length ? { next_to: next } : {}) };
   });
   return { entities: entities.slice(0, max), blocks };

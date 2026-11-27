@@ -57,9 +57,10 @@ export type Prim =
   | { op: 'pillar'; item: string; height: number }
   /** throw items: towards `to`'s feet (handing them over), or wherever we look */
   | { op: 'drop'; item: string; count: Count; to: Target | null }
-  /** open a container (chest, barrel, shulker box, furnace, hopper...) */
+  /** open a container (chest, barrel, furnace...), or a door, gate or trapdoor (left open if it already is) */
   | { op: 'open'; pos: Vec }
-  | { op: 'close' }
+  /** close the open container; with `pos`, shut that door, gate or trapdoor (left shut if it already is) */
+  | { op: 'close'; pos: Vec | null }
   /** move items between our inventory and the open container */
   | { op: 'deposit'; item: string; count: Count }
   | { op: 'withdraw'; item: string; count: Count }
@@ -230,7 +231,7 @@ function target(v: unknown, ctx: ProgramContext, what: string): Target {
 const PRIM_FIELDS: Record<Prim['op'], readonly string[]> = {
   wait: ['ticks'], look: ['at'], turn: ['yaw', 'pitch'], keys: ['keys', 'ticks'], goto: ['pos', 'range'], approach: ['target', 'distance'],
   hotbar: ['slot'], equip: ['item', 'to'], attack: ['target'], kill: ['target'], use: ['ticks', 'offhand'], use_on: ['pos'], interact: ['target', 'item'],
-  collect: ['item', 'within'], mount: ['target'], dismount: [], mine: ['pos'], place: ['item', 'pos'], pillar: ['item', 'height'], drop: ['item', 'count', 'to'], open: ['pos'], close: [],
+  collect: ['item', 'within'], mount: ['target'], dismount: [], mine: ['pos'], place: ['item', 'pos'], pillar: ['item', 'height'], drop: ['item', 'count', 'to'], open: ['pos'], close: ['pos'],
   deposit: ['item', 'count'], withdraw: ['item', 'count'], craft: ['item', 'count'], sleep: ['pos'], wake: [], say: ['text'], get: ['item', 'count'],
 };
 const FLOW_FIELDS: Record<Flow['op'], readonly string[]> = {
@@ -248,6 +249,7 @@ const OP_ALIAS: Record<string, string> = { take: 'withdraw', store: 'deposit' };
 export const PRIM_OPS = Object.keys(PRIM_FIELDS) as Array<Prim['op']>;
 
 function nodes(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: number }, depth: number, what: string): Node[] {
+  if (typeof v === 'object' && v !== null && !Array.isArray(v) && 'op' in v) v = [v]; // one step where a list goes ("then": {op...})
   if (!Array.isArray(v)) bad(`${what}: not a list`);
   if (depth > LIMITS.depth) bad(`${what}: nested too deep`);
   return (v as unknown[]).map((n, i) => node(n, ctx, st, depth, `${what}[${i}]`));
@@ -293,7 +295,7 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
     case 'pillar': return { op: 'pillar', item: itemName(o.item, ctx, `${w}.item`), height: opt('height', 1, (x) => int(x, 1, 32, `${w}.height`)) };
     case 'drop': return { op: 'drop', item: itemName(o.item, ctx, `${w}.item`), count: opt('count', 'all' as Count, (x) => count(x, `${w}.count`)), to: opt('to', null as Target | null, (x) => target(x, ctx, `${w}.to`)) };
     case 'open': return { op: 'open', pos: vec(o.pos, `${w}.pos`) };
-    case 'close': return { op: 'close' };
+    case 'close': return { op: 'close', pos: opt('pos', null as Vec | null, (x) => vec(x, `${w}.pos`)) };
     case 'deposit':
     case 'withdraw': return { op: op as 'deposit', item: itemName(o.item, ctx, `${w}.item`), count: opt('count', 'all' as Count, (x) => count(x, `${w}.count`)) };
     case 'craft': return { op: 'craft', item: itemName(o.item, ctx, `${w}.item`), count: opt('count', 1, (x) => int(x, 1, 64, `${w}.count`)) };

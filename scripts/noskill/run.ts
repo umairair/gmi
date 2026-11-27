@@ -609,6 +609,7 @@ async function main() {
     const [sx, sy, sz, syaw] = sc.sol, [tx, ty, tz, tyaw] = sc.tester;
     await cmd(`tp ${AGENT} ${mid(ctx, [sx, sy, sz])} ${syaw} 0`);
     await cmd(`tp ${TESTER} ${mid(ctx, [tx, ty, tz])} ${tyaw} 0`);
+    agent.setQuickBarSlot(0); // a case that selects another slot must not carry it into the next
     await sc.setup(ctx);
     await sleep(2500); // chunks, inventory and entities reach both clients
     const n0 = events.length, t0 = Date.now();

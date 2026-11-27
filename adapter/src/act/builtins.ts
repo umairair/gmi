@@ -28,6 +28,6 @@ export function chestProgram(dir: 'deposit' | 'withdraw', pos: Vec, item: string
     { op: 'approach', target: { pos }, distance: 2.5 },
     { op: 'open', pos },
     { op: dir, item, count },
-    { op: 'close' },
+    { op: 'close', pos: null },
   ]);
 }

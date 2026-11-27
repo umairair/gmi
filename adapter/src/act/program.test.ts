@@ -31,6 +31,8 @@ test('validator: accepts the held-out style requests as programs', () => {
   const q = ok({ body: [{ op: 'look', at: { player: 'ana' } }, { op: 'equip', item: 'wood', to: 'hand' }] });
   assert.deepEqual(q.body[0], { op: 'look', at: { player: 'Ana' } });
   assert.equal((q.body[1] as { item: string }).item, 'log');
+  // one step where a list goes is that list
+  assert.deepEqual((ok({ body: [{ op: 'if', cond: { test: 'container_open' }, then: { op: 'close' } }] }).body[0] as { then: unknown }).then, [{ op: 'close', pos: null }]);
   // "kill the spider by the chest", "build a 3 high pillar here"
   ok({ body: [{ op: 'equip', item: 'iron_sword' }, { op: 'kill', target: { entity: 77 } }] });
   assert.deepEqual(ok({ body: [{ op: 'goto', pos: [4, 2, 4], range: 0.5 }, { op: 'pillar', item: 'cobblestone', height: 3 }] }).body[1], { op: 'pillar', item: 'cobblestone', height: 3 });

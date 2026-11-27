@@ -523,19 +523,21 @@ export class GatherSkill implements Skill {
     this.check(ctl);
   }
 
-  /** Hold the fastest tool we carry for this block (a required harvest tool if it needs one). */
-  private async equipFor(block: Block, tool: string | null): Promise<void> {
-    const e = this.bot.entity as unknown as { isInWater?: boolean; onGround: boolean };
-    const time = (type: number | null) => block.digTime(type, false, Boolean(e.isInWater), !e.onGround, [], []);
-    let best = this.bot.heldItem, bestT = time(best?.type ?? null);
-    if (tool && best?.name !== tool) { best = null; bestT = Infinity; }
-    for (const it of this.bot.inventory.items()) {
-      if (tool && it.name !== tool && !acquirerFor(this.bot).toolsFor(block.name).includes(it.name)) continue;
-      const t = time(it.type);
-      if (t < bestT) { best = it; bestT = t; }
-    }
-    if (best && best !== this.bot.heldItem) await this.bot.equip(best, 'hand');
+  private equipFor(block: Block, tool: string | null): Promise<void> { return equipFor(this.bot, block, tool); }
+}
+
+/** Hold the fastest tool we carry for this block (a required harvest tool if it needs one); `tool` insists on one. */
+export async function equipFor(bot: Bot, block: Block, tool: string | null = null): Promise<void> {
+  const e = bot.entity as unknown as { isInWater?: boolean; onGround: boolean };
+  const time = (type: number | null) => block.digTime(type, false, Boolean(e.isInWater), !e.onGround, [], []);
+  let best = bot.heldItem, bestT = time(best?.type ?? null);
+  if (tool && best?.name !== tool) { best = null; bestT = Infinity; }
+  for (const it of bot.inventory.items()) {
+    if (tool && it.name !== tool && !acquirerFor(bot).toolsFor(block.name).includes(it.name)) continue;
+    const t = time(it.type);
+    if (t < bestT) { best = it; bestT = t; }
   }
+  if (best && best !== bot.heldItem) await bot.equip(best, 'hand');
 }
 
 export function inventory(bot: Bot): Record<string, number> {
