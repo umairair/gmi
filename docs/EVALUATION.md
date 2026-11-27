@@ -39,6 +39,8 @@ Productivity gain is the point of a team, so it is measured, never asserted: ide
 ## Proportionate testing
 Test effort follows importance and risk: representative real gameplay, critical and common paths, consequential regressions, end-to-end objective completion, and the reliability of foundational systems (task lifecycle, reflexes, safety). Reuse the harness rather than writing bespoke tests. Skip synthetic tests for obscure, low-impact cases; note them as untested instead. Never trade away correctness, safety, data integrity or essential reliability for speed.
 
+**Time cap: no single test run over ~10 minutes** (founder, TASTE 2026-11-26 "no hour-long tests"). Run the scenarios a change touches, a few reps; the whole movement suite at most once at 1 rep (~10 min), only when closing a milestone; multi-rep full suites only when the founder asks. Long or flaky evidence is not worth the wait. A criterion that says "N/N reps" is met from saved runs already made plus targeted reruns of what changed, not by re-running the whole suite each session.
+
 ## Aesthetic and subjective evaluation
 Architecture and "feels like a player" are judged by the founder (and later consenting testers), supported by objective checks (blueprint match, structure and function checks) and a multimodal rubric scored on rendered views. Evaluate autonomy on unfamiliar seeds, not only curated demos.
 
