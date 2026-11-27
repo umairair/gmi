@@ -36,7 +36,7 @@ run ID or document that shows it. Implemented-but-unrun is unticked.
 during Alpha because it sets the bar. Within a gate, follow dependencies; otherwise pick the
 milestone that unblocks founder playtesting soonest.
 
-Active milestone: A11
+Active milestone: A8
 
 <!-- roadmap:milestones -->
 
@@ -200,18 +200,19 @@ terminal setup is acceptable.
 - **Known limitations:** —
 
 ### A8 — Independent initiative
-- **Status:** Not started
+- **Status:** In progress
 - **Objective:** With no request, it pursues goals it chose itself (not the player's; founder 2026-11-27 "ITS OWN"), keeps itself fed and equipped, and drops them when someone asks for something, without narrating its life.
 - **Acceptance criteria:**
-  - [ ] Its own goals: chooses long-term goals of its own (logged with reasons, said briefly if asked), works toward them across play sessions, and returns to them after a request is done. (auto)
-  - [ ] 30-minute unattended run: ends with more resources/better gear than it started, alive, with every goal choice logged with a reason. (auto)
-  - [ ] Interrupts its own goal when a teammate asks for help and returns to it later. (auto)
-  - [ ] Unprompted chat <= 1 message per 5 minutes unless something notable happens. (auto)
-  - [ ] Dragon Run stages 1-2 unattended on >= 5 unknown seeds: survives the first night and reaches iron tools and a shelter in >= 3/5. (auto)
-  - [ ] Founder: its own activity looks sensible and makes the world feel shared. (founder)
-- **Verification:** long unattended scenario with goal log.
+  - [ ] Its own goals: chooses long-term goals of its own (logged with reasons, said briefly if asked), works toward them across play sessions, and returns to them after a request is done. (auto) [P0]
+  - [ ] 30-minute unattended run: ends with more resources/better gear than it started, alive, with every goal choice logged with a reason. (auto) [P1]
+  - [ ] Interrupts its own goal when a teammate asks for help and returns to it later. (auto) [P0]
+  - [ ] Unprompted chat <= 1 message per 5 minutes unless something notable happens. (auto) [P1]
+  - [ ] Dragon Run stages 1-2 unattended on >= 5 unknown seeds: survives the first night and reaches iron tools and a shelter in >= 3/5. (auto) [P1]
+  - [ ] Founder: its own activity looks sensible and makes the world feel shared. (founder) [P1]
+- **Verification:** long unattended scenario with goal log. The 30-minute run is three back-to-back 10-minute sessions of the same agent and world (no single run over ~10 minutes, AGENTS.md), which also shows its goals carrying across sessions.
 - **Quality bar (subjective):** initiative is useful and legible, never annoying.
-- **Dependencies:** A3, A5, A6.
+- **Dependencies:** A3, A5, A6, A11 (the mind loop). Carries A11's open P0 "No skill needed" (gaps its own play shows are fixed here; blind set 10 is scored on Haiku 5.5 and Sonnet 5.5).
+- **Mission budget:** 3 missions from 2026-11-27 (slice S4 continued): 1 its own goals (persisted, with reasons, said if asked, back to them after a request) and blind set 10 on two planners; 2 the unattended 3 x 10-minute run and unprompted-chat rate; 3 Dragon Run stages 1-2 on unknown seeds. Then reassess in STATUS.
 - **Evidence:** none.
 - **Known limitations:** —
 
@@ -705,6 +706,7 @@ Fabric/Baritone client adapter; Rust planner (DECISIONS has triggers); live view
 CI on GitHub Actions; Windows build (decision due in B2). (Live view moved into D7 as the swarm visualization; a minimal debug view may be added earlier when a slice needs it.)
 
 ## Criteria changes
+- 2026-11-27: A8 made Active (S4 continues, A11 reassessed after no-skill set 9). Its criteria tagged: own goals and interrupts P0; the 30-minute run, unprompted chat, Dragon Run stages 1-2 and the founder criterion P1. The 30-minute run is verified as three back-to-back 10-minute sessions (the ~10-minute test cap); the bar is unchanged. A11 stays In progress with its open P0 carried by A8. Nothing lowered.
 - 2026-11-27: A11 no-skill criterion: measurement protocol refined after set 5 (`docs/benchmarks/noskill.md` "Reassessment"). The bar (>= 80% of held-out requests no skill covers, first run, blind) is unchanged; scoring sets grow from 12 to 20 and are written to one fixed everyday-play brief instead of being told to avoid all earlier ground (those gap-finding sets continue and are reported). Criterion text unchanged; nothing lowered; the founder can veto.
 - 2026-11-27: Full control, its own will and continuous learning (founder direction, TASTE 2026-11-27). Raised: new A11 "Full control and learning" in Gate A (action coverage, mind loop, programs and no-skill requests P0; skill learning, experience, sight, cost and the founder criterion P1); A8 gains an own-goals criterion and its objective now says its own goals; A10 depends on A11; slice S4 redefined as "Its own player", starting after S3 mission 2. Changed with founder approval ("ANYTHING IT WANTS"): the two A6 protected-block P0s now forbid breaking player-built blocks as a side effect, not as its own deliberate, logged choice; server-protected regions stay off limits. Nothing else lowered.
 - 2026-11-27: S3 starts; A6 becomes Active with a 4-mission budget, its criteria tagged (iron run, mining without x-ray, give/chests, travel digging, protected blocks P0; shelter and the founder criterion P1; underwater work P2). A6 "mines a requested amount without cheating" ticked. The chat intent sets' four gathering lines ("get me 10 oak logs", "mine some diamonds", "mine some iron for me", "craft me a pickaxe") were "none" when no gathering tool existed and now expect `get`; the held-out score is unchanged (105/110). Nothing lowered.
