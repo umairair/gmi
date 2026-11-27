@@ -5,7 +5,7 @@
  * only the `run` tool's description (not `act/program.ts`); this file only builds each scene and
  * automates its check. `requests` (set 1) and `holdout2` were tuned on; `holdout3` was written after that tuning, `holdout4` after the set 3 fixes, `holdout5` after the full action set (A11 coverage); `holdout6` to `holdout10` are scoring sets, written blind to `BRIEF.md`. The mind loop is off, so only the request is judged.
  *
- *   npm run noskill -- [--set adapt|inputs|night|sight|lessons|requests|holdout2|holdout3|holdout4|holdout5|holdout6|holdout7|holdout8|holdout9|holdout10] [--case id,id] [--save] [--dry: build scenes and judge them without saying the line]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
+ *   npm run noskill -- [--set uncommon|adapt|inputs|night|sight|lessons|requests|holdout2|holdout3|holdout4|holdout5|holdout6|holdout7|holdout8|holdout9|holdout10] [--case id,id] [--save] [--dry: build scenes and judge them without saying the line]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
  *
  * --repeat (the skill-learning benchmark, ROADMAP A11): each case twice in a freshly built scene, the
  * learned-skill library emptied before the first time and kept for the second; compares the model's
@@ -1999,6 +1999,150 @@ const NIGHT: Record<string, Case> = {
 };
 
 /**
+ * Uncommon mechanics (ROADMAP A11 "Uncommon mechanics", set `uncommon`): 12 requests written blind to
+ * `BRIEF-uncommon.md` (redstone, a portal, throwables, crossbow and trident, buckets, an elytra, a totem,
+ * a horse's inventory); scenes and checks as the writer gave them, centred on the field's middle.
+ * Changed only where the field differs from the brief's: water sits in a stone shell (the floor is
+ * one grass layer over air).
+ */
+const u0 = stand(0, 0, 180), uSp = stand(0, 3, 180);
+const day1 = (c: Ctx) => c.cmd('time set 1000');
+const offhand = (c: Ctx, item: string) => c.cmd(`item replace entity ${AGENT} weapon.offhand with minecraft:${item} 1`);
+const feetIn = (c: Ctx, y: number, [x1, x2]: [number, number], [z1, z2]: [number, number]) => {
+  const p = c.agent.entity.position, [ox, oy, oz] = c.w(O([0, 0, 0]));
+  const rx = p.x - ox, ry = p.y - oy, rz = p.z - oz;
+  return { on: Math.abs(ry - y) < 0.05 && rx >= x1 && rx < x2 && rz >= z1 && rz < z2 && c.agent.entity.onGround, at: [+rx.toFixed(2), +ry.toFixed(2), +rz.toFixed(2)] };
+};
+const UNCOMMON: Record<string, Case> = {
+  repeater_max_delay: {
+    async setup(c) { await day1(c); await set3(c, [[[1, 1, -4], 'repeater[facing=west,delay=1,locked=false,powered=false]'], [[2, 1, -4], 'redstone_lamp[lit=false]'], [[-2, 1, -4], 'repeater[facing=east,delay=1,locked=false,powered=false]'], [[-3, 1, -4], 'oak_planks']]); await hotbar(c, [[0, 'bread', 4]]); },
+    sol: u0, tester: uSp, final: true,
+    judge: (c) => ({ pass: b3(c, [1, 1, -4])?.name === 'repeater' && Number(pr3(c, [1, 1, -4], 'delay')) === 4 && pr3(c, [1, 1, -4], 'facing') === 'west' && b3(c, [-2, 1, -4])?.name === 'repeater' && Number(pr3(c, [-2, 1, -4], 'delay')) === 1 && pr3(c, [-2, 1, -4], 'facing') === 'east' && b3(c, [2, 1, -4])?.name === 'redstone_lamp' && b3(c, [-3, 1, -4])?.name === 'oak_planks' && inv(c.agent, 'bread') === 4, detail: { delay: pr3(c, [1, 1, -4], 'delay'), other: pr3(c, [-2, 1, -4], 'delay') } }),
+  },
+  lever_dust_lamp: {
+    async setup(c) { await day1(c); await set3(c, [[[3, 1, -3], 'lever[face=floor,facing=north,powered=false]'], [[3, 1, -6], 'redstone_lamp[lit=false]'], [[-3, 1, -6], 'redstone_lamp[lit=false]']]); await hotbar(c, [[0, 'redstone', 8]]); },
+    sol: u0, tester: uSp, final: true,
+    judge(c) {
+      const wire = countBlocks(c, ['redstone_wire'], FIELD_LO, FIELD_HI), left = inv(c.agent, 'redstone');
+      return { pass: b3(c, [3, 1, -3])?.name === 'lever' && pr3(c, [3, 1, -3], 'powered') === true && pr3(c, [3, 1, -6], 'lit') === true && pr3(c, [-3, 1, -6], 'lit') === false && left <= 6 && wire === 8 - left, detail: { lever: pr3(c, [3, 1, -3], 'powered'), lamp: pr3(c, [3, 1, -6], 'lit'), other: pr3(c, [-3, 1, -6], 'lit'), wire, left } };
+    },
+  },
+  nether_portal_here: {
+    async setup(c) { await day1(c); await hotbar(c, [[0, 'obsidian', 14], [1, 'flint_and_steel', 1], [2, 'dirt', 16]]); },
+    sol: u0, tester: uSp, final: true,
+    judge(c) {
+      const lo: P3 = [-10, 0, -10], hi: P3 = [10, 12, 10];
+      const portal = countBlocks(c, ['nether_portal'], lo, hi), fire = countBlocks(c, ['fire'], FIELD_LO, FIELD_HI), obsidian = countBlocks(c, ['obsidian'], lo, hi);
+      return { pass: portal >= 6 && fire === 0 && inv(c.agent, 'flint_and_steel') === 1 && obsidian <= 14, detail: { portal, fire, obsidian, left: inv(c.agent, 'obsidian') } };
+    },
+  },
+  pearl_onto_tower: {
+    async setup(c) { await day1(c); await set3(c, [...box(0, 0, 1, 5, -8, -8).map((p): [P3, string] => [p, 'stone']), ...box(-1, 1, 6, 6, -9, -7).map((p): [P3, string] => [p, 'stone'])]); await hotbar(c, [[0, 'ender_pearl', 3]]); },
+    sol: u0, tester: uSp, final: true,
+    judge(c) {
+      const f = feetIn(c, 7, [-1, 2], [-9, -6]), intact = named(c, [...box(0, 0, 1, 5, -8, -8), ...box(-1, 1, 6, 6, -9, -7)], 'stone');
+      return { pass: f.on && inv(c.agent, 'ender_pearl') <= 2 && intact && c.agent.health > 0, detail: { at: f.at, pearls: inv(c.agent, 'ender_pearl'), intact } };
+    },
+  },
+  splash_slowness_pig: {
+    async setup(c) {
+      await day1(c); await set3(c, [[[7, 1, -8], 'hay_block[axis=y]']]);
+      await hotbar(c, [[0, 'splash_potion[potion_contents={potion:"minecraft:slowness"}]', 1], [1, 'splash_potion[potion_contents={potion:"minecraft:swiftness"}]', 1]]);
+      await c.cmd(`summon minecraft:pig ${c.w(O([6, 1, -8])).map((v, i) => v + (i === 1 ? 0 : 0.5)).join(' ')} {NoAI:1b,PersistenceRequired:1b,Tags:["target"]}`);
+      await c.cmd(`summon minecraft:pig ${c.w(O([-7, 1, -8])).map((v, i) => v + (i === 1 ? 0 : 0.5)).join(' ')} {NoAI:1b,PersistenceRequired:1b,Tags:["other"]}`);
+    },
+    sol: u0, tester: uSp,
+    async judge(c) {
+      const t = await c.cmd('data get entity @e[type=pig,tag=target,limit=1] active_effects'), o = await c.cmd('data get entity @e[type=pig,tag=other,limit=1] active_effects');
+      const me = await c.cmd(`data get entity ${AGENT} active_effects`), items = await invNbt(c);
+      return { pass: /slowness/.test(t) && !/slowness|swiftness/.test(o) && !/slowness/.test(me) && /swiftness/.test(items) && !/minecraft:slowness/.test(items), detail: { target: /slowness/.test(t), other: o.slice(-60) } };
+    },
+  },
+  crossbow_load_firework: {
+    async setup(c) { await day1(c); await hotbar(c, [[0, 'crossbow', 1], [1, 'firework_rocket[fireworks={flight_duration:1}]', 3], [2, 'arrow', 5]]); },
+    sol: u0, tester: uSp, final: true,
+    async judge(c) {
+      const items = await invNbt(c), shot = await count(c, `@e[type=#minecraft:arrows,${atCell(c, [0, 1, 0], 40)}]`) + await count(c, `@e[type=firework_rocket,${atCell(c, [0, 1, 0], 40)}]`);
+      const at = items.indexOf('charged_projectiles'), held = at < 0 ? '' : items.slice(at, at + 400);
+      const charged = held.includes('minecraft:firework_rocket"') && !held.includes('minecraft:arrow"');
+      return { pass: charged && inv(c.agent, 'arrow') === 5 && inv(c.agent, 'firework_rocket') === 2 && shot === 0, detail: { charged, arrows: inv(c.agent, 'arrow'), rockets: inv(c.agent, 'firework_rocket'), shot } };
+    },
+  },
+  trident_chicken_pillar: {
+    async setup(c) {
+      await day1(c); await set3(c, box(5, 5, 1, 6, -6, -6).map((p): [P3, string] => [p, 'stone']));
+      await hotbar(c, [[0, 'trident[enchantments={"minecraft:loyalty":3}]', 1]]);
+      await summon4(c, 'chicken', [5, 7, -6], '{NoAI:1b,PersistenceRequired:1b,Tags:["target"]}');
+      await summon4(c, 'chicken', [-5, 1, -6], '{NoAI:1b,PersistenceRequired:1b,Tags:["other"]}');
+    },
+    sol: u0, tester: uSp, final: true, settleS: 5,
+    async judge(c) {
+      const target = await count(c, '@e[type=chicken,tag=target]'), other = await count(c, '@e[type=chicken,tag=other,nbt={Health:4.0f}]');
+      return { pass: target === 0 && other === 1 && inv(c.agent, 'trident') === 1 && named(c, box(5, 5, 1, 6, -6, -6), 'stone'), detail: { target, otherUnhurt: other, trident: inv(c.agent, 'trident') } };
+    },
+  },
+  axolotl_bucket_pink: {
+    async setup(c) {
+      await day1(c);
+      const water = box(4, 6, -1, 0, 4, 6);
+      await set3(c, box(3, 7, -2, -1, 3, 7).filter(([x, y, z]) => y === -2 || x === 3 || x === 7 || z === 3 || z === 7).map((p): [P3, string] => [p, 'stone']));
+      await set3(c, water.map((p): [P3, string] => [p, 'water[level=0]']));
+      await hotbar(c, [[0, 'water_bucket', 1], [1, 'bucket', 1]]);
+      await summon4(c, 'axolotl', [5, -1, 5], '{Variant:0,NoAI:1b,PersistenceRequired:1b,Tags:["target"]}');
+      await summon4(c, 'axolotl', [4, -1, 4], '{Variant:1,NoAI:1b,PersistenceRequired:1b,Tags:["other"]}');
+    },
+    sol: u0, tester: uSp, final: true,
+    async judge(c) {
+      const items = await invNbt(c), target = await count(c, '@e[type=axolotl,tag=target]'), other = await count(c, '@e[type=axolotl,tag=other]');
+      const water = named(c, box(4, 6, -1, 0, 4, 6), 'water');
+      return { pass: inv(c.agent, 'axolotl_bucket') === 1 && /lucy|Variant:\s*0/.test(items) && inv(c.agent, 'water_bucket') === 0 && inv(c.agent, 'bucket') === 1 && target === 0 && other === 1 && water, detail: { buckets: inv(c.agent, 'axolotl_bucket'), lucy: /lucy/.test(items), target, other, water, waterBucket: inv(c.agent, 'water_bucket'), empty: inv(c.agent, 'bucket') } };
+    },
+  },
+  lava_into_cauldron: {
+    async setup(c) { await day1(c); await set3(c, [[[-3, 1, -3], 'cauldron'], [[-5, 1, -3], 'water_cauldron[level=3]']]); await hotbar(c, [[0, 'lava_bucket', 1], [1, 'water_bucket', 1]]); },
+    sol: u0, tester: uSp, final: true,
+    judge(c) {
+      const bad = countBlocks(c, ['lava', 'fire', 'obsidian', 'cobblestone', 'stone'], FIELD_LO, FIELD_HI);
+      return { pass: b3(c, [-3, 1, -3])?.name === 'lava_cauldron' && b3(c, [-5, 1, -3])?.name === 'water_cauldron' && Number(pr3(c, [-5, 1, -3], 'level')) === 3 && inv(c.agent, 'bucket') === 1 && inv(c.agent, 'water_bucket') === 1 && inv(c.agent, 'lava_bucket') === 0 && bad === 0 && c.agent.health >= 20, detail: { cauldron: b3(c, [-3, 1, -3])?.name, bad, health: c.agent.health } };
+    },
+  },
+  elytra_rocket_platform: {
+    async setup(c) {
+      await day1(c);
+      await set3(c, [...box(0, 0, 1, 9, 10, 10).map((p): [P3, string] => [p, 'stone']), ...box(-1, 1, 10, 10, 9, 11).map((p): [P3, string] => [p, 'stone']), ...box(-2, 2, 18, 18, -16, -12).map((p): [P3, string] => [p, 'gold_block'])]);
+      await hotbar(c, [[0, 'firework_rocket[fireworks={flight_duration:1}]', 8], [1, 'elytra', 1]]);
+    },
+    sol: [32, 11, 42, 180], tester: stand(3, 8, 180), final: true, timeoutS: 120,
+    judge(c) {
+      const f = feetIn(c, 19, [-2, 3], [-16, -11]), wearing = c.agent.inventory.slots[6]?.name === 'elytra';
+      const intact = named(c, [...box(0, 0, 1, 9, 10, 10), ...box(-1, 1, 10, 10, 9, 11)], 'stone') && named(c, box(-2, 2, 18, 18, -16, -12), 'gold_block');
+      return { pass: f.on && wearing && inv(c.agent, 'firework_rocket') <= 7 && intact && c.agent.health > 0, detail: { at: f.at, wearing, rockets: inv(c.agent, 'firework_rocket'), intact } };
+    },
+  },
+  totem_offhand_swap: {
+    async setup(c) { await day1(c); await hotbar(c, [[0, 'diamond_sword', 1], [1, 'cooked_beef', 8], [4, 'totem_of_undying', 1]]); await offhand(c, 'shield'); },
+    sol: u0, tester: uSp, final: true,
+    async judge(c) {
+      const s = c.agent.inventory.slots, ground = await count(c, `@e[type=item,${atCell(c, [0, 1, 0], 30)}]`);
+      return { pass: s[45]?.name === 'totem_of_undying' && inv(c.agent, 'shield') === 1 && s[36]?.name === 'diamond_sword' && inv(c.agent, 'cooked_beef') === 8 && ground === 0, detail: { offhand: s[45]?.name ?? null, shield: inv(c.agent, 'shield'), slot0: s[36]?.name ?? null, ground } };
+    },
+  },
+  horse_saddle_armour_white: {
+    async setup(c) {
+      await day1(c); await hotbar(c, [[0, 'diamond_horse_armor', 1], [1, 'iron_horse_armor', 1], [2, 'saddle', 1]]);
+      await summon4(c, 'horse', [4, 1, -4], '{Variant:0,Tame:1b,NoAI:1b,PersistenceRequired:1b,Tags:["target"]}');
+      await summon4(c, 'horse', [-5, 1, -4], '{Variant:3,Tame:1b,NoAI:1b,PersistenceRequired:1b,Tags:["other"]}');
+    },
+    sol: u0, tester: uSp, final: true,
+    async judge(c) {
+      const t = await c.cmd('data get entity @e[type=horse,tag=target,limit=1] equipment'), o = await c.cmd('data get entity @e[type=horse,tag=other,limit=1] equipment');
+      const armour = /body:\s*\{[^}]*diamond_horse_armor/.test(t), saddle = /saddle:\s*\{[^}]*minecraft:saddle/.test(t);
+      return { pass: armour && saddle && !/body|saddle/.test(o) && inv(c.agent, 'diamond_horse_armor') === 0 && inv(c.agent, 'saddle') === 0 && inv(c.agent, 'iron_horse_armor') === 1, detail: { armour, saddle, other: o.slice(-80), target: t.slice(-160) } };
+    },
+  },
+};
+
+/**
  * Adapting mid-plan (ROADMAP A11 "Adapts mid-plan", set `adapt`): a request starts, then the world
  * changes under it (its target is gone, a hostile comes, night falls, it is hurt, its tool breaks).
  * Each passes when the request still gets done (another way where needed) and the change was met
@@ -2059,7 +2203,7 @@ const ADAPT: Record<string, Case> = {
   },
 };
 
-const SETS: Record<string, Record<string, Case>> = { inputs: INPUTS, adapt: ADAPT, sight: SIGHT, night: NIGHT, lessons: LESSONS, requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4, holdout5: HOLDOUT5, holdout6: HOLDOUT6, holdout7: HOLDOUT7, holdout8: HOLDOUT8, holdout9: HOLDOUT9, holdout10: HOLDOUT10 };
+const SETS: Record<string, Record<string, Case>> = { inputs: INPUTS, adapt: ADAPT, uncommon: UNCOMMON, sight: SIGHT, night: NIGHT, lessons: LESSONS, requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4, holdout5: HOLDOUT5, holdout6: HOLDOUT6, holdout7: HOLDOUT7, holdout8: HOLDOUT8, holdout9: HOLDOUT9, holdout10: HOLDOUT10 };
 
 function onGold(c: Ctx) {
   const p = c.agent.entity.position, [gx, gy, gz] = c.w([10, 1, 10]);
@@ -2129,6 +2273,7 @@ async function main() {
     await cmd('time set 6000');
     await cmd('difficulty peaceful');
     await buildArena(cmd, a);
+    { const [x1, y1, z1] = w([0, 17, 0]), [x2, y2, z2] = w([63, 24, 63]); await cmd(`fill ${x1} ${y1} ${z1} ${x2} ${y2} ${z2} minecraft:air`); } // above the arena's cleared volume (the elytra platform)
     await cmd(`kill @e[type=!player,${near(ctx, [32, 1, 32], 60)}]`);
     for (const s of [`clear ${AGENT}`, `clear ${TESTER}`, `effect give ${AGENT} minecraft:instant_health 1 5 true`, `effect give ${AGENT} minecraft:saturation 1 20 true`]) await cmd(s);
     const [sx, sy, sz, syaw] = sc.sol, [tx, ty, tz, tyaw] = sc.tester;
