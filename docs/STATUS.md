@@ -10,16 +10,14 @@ Following through a night it eats, fights zombies, skeletons, spiders and creepe
 - **Charter.** Outcome: talk to it in ordinary game chat (paraphrases, typos, multi-step requests); it answers briefly like a teammate, acts through validated skills only, changes role when asked, says it is an AI, and keeps playing without a model. Sufficient: A5 P0s (gateway with offline fallback, typed+validated skill calls, >= 30 injection attempts refused, intent >= 90% on >= 100 held-out lines scored by exact match on skill + arguments (no model grading), request -> first action p50 <= 1.5 s / p95 <= 3 s, outage handling, disclosure, budget cap) plus A4 goal decomposition/persistence for multi-step requests and A2 "faces whoever talks". Validation: unit tests for schema/validation, the intent and injection sets in the repo, latency from logs, an outage scenario, then a founder playtest with the top 1-2 models. Blocking: the provider/budget approval (below); everything else can be built against a mock provider. Deferrable: personalities, rival/independent role depth, voice.
 - **Missions:** T1 gateway interface, tool schema from the skill registry, validation, keyword fallback, disclosure, intent + injection sets, mock provider (no founder input needed). T2 live provider (needs approval), latency, outage, multi-step plans with subgoals persisted (A4). T3 roles + play-style profile, founder playtest.
 - **T1 (0288b45):** gateway, 7 typed tools + validator, keyword fallback, disclosure, sanitizer; injection set 36/36 refused (A5 ticked); fallback held-out 101/120 = 84.2% (Measured, `bench/chat/2026-11-27T04-32-22-329Z-t1-intents.json`). Detail: archive.
-- **T2 progress (2635b62-ef1d9f4, mission 2 of 3; provider approved in TASTE 344c9d2):**
-  - Multi-step lines run as `sequence` goals: one child task per step, each done only when its predicate holds; the step index persists through snapshot/restore and death; nothing after a `follow`. **Verified** by unit tests (`npm run check`, 60/60 at ef1d9f4): A4 "goals decomposable, persisted, resumed" ticked.
-  - `AnthropicProvider` (`adapter/src/chat/anthropic.ts`, official SDK pinned): Haiku 5.5, strict tools, effort low, no SDK retries; key `AI_PLAYER_ANTHROPIC_API_KEY` from env or `.env.local` (redacted from chat, `doctor` notes it). `npm run chat:eval -- --provider anthropic --save` scores the held-out set and records plan latency. Unit-tested with a fake client only. A5 budget criterion ticked (founder approval + per-session cap).
-  - Faces the speaker as a line arrives, before any model call (A2).
-  - **Smoke passes (Verified, 0676ca3, `bench/smoke/`):** join line, disclosure, `faces_speaker` (466-469 ms for 180 deg after a quick-flick change; normal camera needed 550 ms), `two_step_line`, `model_outage`: 2/2 runs on a second local server (`MC_SERVER_DIR`, DEVELOPMENT) because the founder's bot was on the main one. Ticked A5 outage + disclosure (P0) and A2 faces-speaker (P1). Third run failed in setup ("tester teleport did not separate players" on a fresh world): harness glitch, skipped.
-  - **Hypothesis to check on the first live call:** strict tools with `y: integer|null` may be rejected; any 400 shows as `model_error` and the fallback answers, so it fails safe.
+- **T2 (2635b62-0676ca3):** multi-step lines run as `sequence` goals (A4 decomposition ticked); `AnthropicProvider` (Haiku 5.5, strict tools, key `AI_PLAYER_ANTHROPIC_API_KEY` in env or `.env.local`; unit-tested with a fake client only); faces the speaker as a line arrives; smoke passes (Verified, `bench/smoke/`): A5 outage + disclosure (P0) and A2 faces-speaker ticked. First live call: strict tools with `y: integer|null` may be rejected (fails safe to the fallback). Detail: archive.
+- **T3 (de9865e, mission 3 of 3), roles:** a bodyguard guards the player who asked: mobs near that player, or that hurt them, are engaged by their distance to the player (`chooseTarget`), so it intercepts. Measured, `bench/scenarios/2026-11-27T04-58-27-549Z-s2roles.json`: zombie heading for the tester 10 blocks away, bodyguard 0 hits on the tester (zombie kept >= 5 blocks off) vs companion 2 hits; role kept through come/stop/follow and death, cleared by "normal mode" (smoke `role_persists`). A5 role criterion ticked. Harnesses ran on a second local server (`MC_SERVER_DIR`, DEVELOPMENT) while the founder's bot held the main one; arena stamps are now per server.
+- **Reassessment (S2's 3 missions spent, rule 9):** A5 is 5/9. The 3 open P0s (gateway live call, intent >= 90%, latency) wait only on the founder's API key (`[decision]` below); they keep A5 open, and are each one command once the key exists (Next action 1). The founder chat criterion (P1) needs a playtest. The A4 play-style profile (P1) keeps its 1 mission. After that, if the key is still missing, start S3 "Let's get iron" (A6) and come back to the P0s when the key lands.
 
 ## Next action
-1. When `.env.local` has the key: `npm run chat:eval -- --provider anthropic --save` (held-out bar >= 90%; p50 <= 1.5 s, p95 <= 3 s for the plan). If latency misses, try `AI_PLAYER_CHAT_EFFORT` and then a listed fallback model (TASTE 2026-11-26). One live line in-world, then tick the gateway criterion.
-2. S2 T3: roles by natural language with an observable difference (bodyguard positioning), the A4 play-style profile (P1), then the founder playtest of the chat with Haiku.
+1. A4 play-style profile (P1, the remaining S2 mission): Human/Expert/Unrestrained as parameter sets (reaction delay, camera limits, precision) read by one code path; chat can switch it (`set_mode` tool). Keep it small: the camera constants (`CAMERA`, `CAMERA_ALERT` in `sim.ts`) and reflex delays are the first parameters.
+2. When `.env.local` has the key: `npm run chat:eval -- --provider anthropic --save` (held-out bar >= 90%; p50 <= 1.5 s, p95 <= 3 s for the plan). If latency misses, try `AI_PLAYER_CHAT_EFFORT` and then a listed fallback model (TASTE 2026-11-26). One live line in-world, then tick the gateway criterion.
+3. Founder playtest of the chat (with Haiku once the key exists), then S3 "Let's get iron" (A6).
 
 ## Milestone A1: human-like locomotion (Verified; founder criteria pending)
 Our controller owns keys and camera (mineflayer-pathfinder's A* as a library); suite 163/165 at ef64c99 (`bench/movement/2026-11-27T00-56-24-726Z-full5.json`); residue is backlog R8. If play shows movement trouble around 1-wide lanes, suspect 4785c48 first (backed only by a targeted run). Detail: archive.
@@ -33,7 +31,7 @@ Movement: time-sliced A*; each decision simulates candidate inputs with prismari
 - Route planning up to ~120 ms on 120-block natural routes (spread over ticks; partial-route start after 200 ms).
 - Follow tests use scripted testers; no human reference runs yet.
 - Task resume restarts the skill (fine for movement and eating; long skills will need progress kept in world state); eating while moving is not modelled.
-- Chat uses the keyword fallback (84% held-out) until the key is in `.env.local`; nothing can follow a `follow` in one line; roles: bodyguard follows closer, independent just stops, rival refused. Rust crate is a placeholder by decision.
+- Chat uses the keyword fallback (84% held-out) until the key is in `.env.local`; nothing can follow a `follow` in one line; roles: bodyguard follows closer and intercepts mobs going for you, independent just stops, rival refused; roles reset when the bot restarts. Rust crate is a placeholder by decision.
 - `npm audit`: 6 moderate advisories via `uuid` in Mineflayer's auth deps; unused in offline mode.
 - Harness: arenas are pinned to plains (`fillbiome`); `Tester did not settle` is a known, skipped harness flake.
 
@@ -55,11 +53,18 @@ Questions: competent, or suicidal or cowardly? Any moment where it looked like i
 5. Cliff: `npm run arena -- --player <YourName> --arena cliff`, stand on the cliff top with it, say `follow me` and dive into the deep pool: it should dive after you. Then walk to the shallow pool side and jump in: it should take the stairs, not jump.
 Questions: does its swimming (and body pose) look like a player using the swim mechanic? Do its breath trips look sensible (timing, where it goes)? Does the dive look like what you'd do?
 
+**C. Chat and bodyguard (S2, about 5 minutes; keyword fallback until the key is in `.env.local`):** `npm run arena -- --player <YourName> --arena field --night`.
+1. Ask it "are you a bot?" while it faces away: it should turn to you quickly and say it is an AI.
+2. Say `come here then go to <x> <z>` (two steps, in order), then `be my bodyguard` and walk off from it as mobs come: it should go for mobs heading at you, not only those near it.
+3. Say `ok back to normal mode`. Questions: are its replies short and teammate-like? Does the bodyguard read as protective?
+
 ## Founder input wanted
 Tagged lines are alerted by the session runner (AGENTS.md "Autonomous runner"); remove a line once handled.
 - [playtest] Night survival (S1): "Founder playtest" A (`npm run server:start`, `npm run bot`, `npm run arena -- --player <You> --arena field --night`, say `follow me`). Ticks or rejects the A3 founder criterion.
 - [decision] API key for chat (approved 2026-11-26, not yet on this machine): create it in the Anthropic Console with your $20/month cap and put it in `.env.local` at the repo root as `AI_PLAYER_ANTHROPIC_API_KEY=...`. Until then chat uses the keyword fallback; nothing else waits on it.
 - [playtest] Swimming (body pose now horizontal), breath trips and cliff dives: "Founder playtest" B (`npm run arena -- --player <You> --arena pool`, then `--arena cliff`). Ticks or rejects the two A1 founder criteria. Agents: ask for both, don't wait on them.
+
+- [playtest] Chat and bodyguard (S2): "Founder playtest" C (`npm run server:start`, `npm run bot`, `npm run arena -- --player <You> --arena field --night`). Feeds the A5 founder criterion.
 
 ## Open branches
 None. `main` is the trunk.
