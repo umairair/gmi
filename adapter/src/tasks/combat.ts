@@ -36,8 +36,11 @@ export const SLOT = 'reflex:combat';
 /** a creeper this close preempts any other target (it starts to swell at 3 blocks) */
 export const CREEPER_FIRST = 6;
 
-/** wardDist: distance from the mob to the player we guard (bodyguard role), when we can see them */
-export interface Threat { id: number; name: string; dist: number; dy: number; visible: boolean; wardDist?: number }
+/**
+ * wardDist: distance from the mob to the player we guard (bodyguard role), when we can see them.
+ * passive: a hostile-type mob that won't start a fight (a spider in daylight); left alone unless it hurts us or our ward.
+ */
+export interface Threat { id: number; name: string; dist: number; dy: number; visible: boolean; wardDist?: number; passive?: boolean }
 
 export function engageRange(name: string): number { return RANGED.has(name) ? ENGAGE_RANGED : ENGAGE; }
 
@@ -51,7 +54,7 @@ export function chooseTarget(threats: Threat[], currentId: number | null, hurtBy
   const ok = (t: Threat) => !ignore.has(t.id) && Math.abs(t.dy) <= 6;
   const near = (t: Threat) => Math.min(t.dist, t.wardDist ?? Infinity);
   const hurt = (t: Threat) => t.id === hurtBy || t.id === wardHurtBy;
-  const cands = threats.filter((t) => ok(t) && near(t) <= engageRange(t.name) && (t.visible || t.dist < 4 || hurt(t)));
+  const cands = threats.filter((t) => ok(t) && (!t.passive || hurt(t)) && near(t) <= engageRange(t.name) && (t.visible || t.dist < 4 || hurt(t)));
   const cur = threats.find((t) => t.id === currentId && ok(t) && t.dist <= DISENGAGE);
   if (cur && !cands.includes(cur)) cands.push(cur);
   if (!cands.length) return null;
@@ -181,10 +184,19 @@ export class ThreatSensor {
       if (dist > 24) continue;
       let l = this.los.get(e.id);
       if (!l || this.tickNo - l.tick >= 5) { l = { tick: this.tickNo, ok: lineOfSight(this.bot, e) }; this.los.set(e.id, l); }
-      out.push({ id: e.id, name: e.name, dist, dy: e.position.y - me.y, visible: l.ok, ...(ward ? { wardDist: e.position.distanceTo(ward.position) } : {}) });
+      out.push({ id: e.id, name: e.name, dist, dy: e.position.y - me.y, visible: l.ok, ...(ward ? { wardDist: e.position.distanceTo(ward.position) } : {}), ...(this.passive(e) ? { passive: true } : {}) });
     }
     if (this.tickNo % 100 === 0) for (const id of this.los.keys()) if (!this.bot.entities[id]) this.los.delete(id);
     return out;
+  }
+
+  /** vanilla spiders only start a fight in the dark: by day under open sky (or by a bright light) they are neutral */
+  private passive(e: Entity): boolean {
+    if (e.name !== 'spider') return false;
+    const t = this.bot.time?.timeOfDay ?? 0;
+    const day = t < 12_500 || t >= 23_500;
+    const b = this.bot.blockAt(e.position.offset(0, 0.5, 0).floored()) as unknown as { skyLight?: number; light?: number } | null;
+    return (day && (b?.skyLight ?? 15) >= 12) || (b?.light ?? 0) >= 12;
   }
 }
 

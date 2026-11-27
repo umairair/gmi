@@ -25,6 +25,10 @@ test('target choice: nearest visible, keeps the current one unless another is cl
   assert.equal(chooseTarget([z(1, 5), z(2, 4.5, { name: 'creeper' })], 1, null)?.id, 2, 'a close creeper comes first');
   assert.equal(chooseTarget([z(1, 3)], null, null, new Set([1])), null, 'ignored after a failed fight');
   assert.equal(chooseTarget([z(1, 3, { dy: 9 })], null, null), null, 'far above or below');
+  const sp = z(1, 3, { name: 'spider', passive: true });
+  assert.equal(chooseTarget([sp], null, null), null, 'a spider in daylight is left alone');
+  assert.equal(chooseTarget([sp], null, 1)?.id, 1, 'unless it hurt us');
+  assert.equal(chooseTarget([sp], null, null, new Set(), 1)?.id, 1, 'or the player we guard');
 });
 
 test('target choice when guarding a player: mobs near them count, and so does what hurts them', () => {

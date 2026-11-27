@@ -17,7 +17,7 @@ import type { Block } from 'prismarine-block';
 import { Vec3 } from 'vec3';
 import { Acquirer, countOf, FAMILIES, type AcquireWorld, type Registry, type Step } from './acquire.ts';
 import type { Channel, Skill, SkillCtl } from './arbiter.ts';
-import { aimAt, syncInventory, walkTo, type WorkMover } from '../act/body.ts';
+import { aimAt, blocksWithin, syncInventory, walkTo, type WorkMover } from '../act/body.ts';
 
 export type { WorkMover };
 
@@ -179,14 +179,14 @@ export class GatherSkill implements Skill {
 
   /** Perceived blocks of these kinds, nearest first: in line of sight from our eyes. */
   private visible(names: string[], max: number, range = SEE_RANGE): Block[] {
-    const ids = names.map((n) => this.bot.registry.blocksByName[n]?.id).filter((x): x is number => x !== undefined);
-    if (!ids.length) return [];
+    const want = new Set(names.filter((n) => this.bot.registry.blocksByName[n]));
+    if (!want.size) return [];
     const eye = this.eye(), feet = this.bot.entity.position.y;
     // nearest first, lower blocks before higher ones (chop a trunk from the bottom up, as a player does)
     const score = (p: Vec3) => p.offset(0.5, 0.5, 0.5).distanceTo(eye) + 0.6 * Math.max(0, p.y - feet);
-    // findBlocks keeps only the nearest `count`: buried ones (the dirt under our feet) would crowd
-    // out the ones in view, so take many and drop those with no open face before any ray
-    const found = this.bot.findBlocks({ matching: ids, maxDistance: range, count: 8192 })
+    // take every one in range: buried ones (the dirt under our feet) would crowd out the ones in
+    // view, so drop those with no open face before any ray
+    const found = blocksWithin(this.bot, (n) => want.has(n), range)
       .filter((p) => !this.skip.has(p.toString()) && this.exposed(p))
       .sort((a, b) => score(a) - score(b));
     const out: Block[] = [];

@@ -31,6 +31,9 @@ test('validator: accepts the held-out style requests as programs', () => {
   const q = ok({ body: [{ op: 'look', at: { player: 'ana' } }, { op: 'equip', item: 'wood', to: 'hand' }] });
   assert.deepEqual(q.body[0], { op: 'look', at: { player: 'Ana' } });
   assert.equal((q.body[1] as { item: string }).item, 'log');
+  // "kill the spider by the chest", "build a 3 high pillar here"
+  ok({ body: [{ op: 'equip', item: 'iron_sword' }, { op: 'kill', target: { entity: 77 } }] });
+  assert.deepEqual(ok({ body: [{ op: 'goto', pos: [4, 2, 4], range: 0.5 }, { op: 'pillar', item: 'cobblestone', height: 3 }] }).body[1], { op: 'pillar', item: 'cobblestone', height: 3 });
 });
 
 test('validator: refuses unbounded, malformed and out-of-world programs', () => {
@@ -54,6 +57,8 @@ test('validator: refuses unbounded, malformed and out-of-world programs', () => 
   rejected({ body: [{ op: 'mine', pos: [0, 500, 0] }] });
   rejected({ body: [{ op: 'look', at: { player: '@a' } }] }, /player/);
   rejected({ body: [{ op: 'look', at: { player: 'Zed' } }] }, /not online/);
+  rejected({ body: [{ op: 'kill', target: { player: 'Ana' } }] }, /players/);
+  rejected({ body: [{ op: 'pillar', item: 'cobblestone', height: 500 }] });
   rejected({ body: [{ op: 'look', at: { player: 'Ana', entity: 3 } }] }, /exactly one/);
   rejected({ body: [{ op: 'drop', item: 'minecraft:diamond{Count:64}' }] }, /unknown item/);
   rejected({ body: [{ op: 'say', text: 'x'.repeat(500) }] });

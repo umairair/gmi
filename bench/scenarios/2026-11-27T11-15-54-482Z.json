@@ -1,0 +1,150 @@
+{
+  "run": "2026-11-27T11-15-54-482Z",
+  "commit": "90cce14",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "give_items",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "testerGot": 6,
+      "agentLeft": 4,
+      "hpLoss": 0,
+      "timeS": 7.15,
+      "tickIntervalP95Ms": 51.5
+    },
+    {
+      "scenario": "chest_store",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "agentLeft": 0,
+      "chest": "3018, 141, 3093 has the following block data: [{count: 12, Slot: 0b, id: \"minecraft:wheat\"}]",
+      "hpLoss": 0,
+      "timeS": 3.15,
+      "tickIntervalP95Ms": 51.7
+    },
+    {
+      "scenario": "chest_take",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "got": 3,
+      "barrel": "3016, 141, 3086 has the following block data: [{count: 2, Slot: 0b, id: \"minecraft:iron_ingot\"}, {count: 2, Slot: 5b, id: \"minecraft:apple\"}]",
+      "hpLoss": 0,
+      "timeS": 2.75,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "program_basics",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "placed": true,
+      "mined": true,
+      "doorOpen": true,
+      "moved": true,
+      "z": 3095.41,
+      "hpLoss": 0,
+      "timeS": 7.45,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "sleep_bed",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "slept": true,
+      "hpLoss": 0,
+      "timeS": 4.5,
+      "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "gather_logs",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 8,
+      "doneTick": 814,
+      "mined": 8,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "birch_log": 8
+      },
+      "hpLoss": 0,
+      "timeS": 41,
+      "tickIntervalP95Ms": 51.7
+    },
+    {
+      "scenario": "mine_iron_hidden",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 5,
+      "doneTick": 986,
+      "mined": 15,
+      "stray": [],
+      "buried": 3,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [
+        {
+          "kind": "explore",
+          "from": [
+            3035,
+            141,
+            4056
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 10,
+          "found": true,
+          "stop": "found",
+          "at": 639
+        }
+      ],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 5,
+        "cobblestone": 10
+      },
+      "hpLoss": 0,
+      "timeS": 49.6,
+      "tickIntervalP95Ms": 51.5
+    },
+    {
+      "scenario": "guard_bodyguard",
+      "rep": 0,
+      "pass": true,
+      "reason": "killed",
+      "engageTicks": 5,
+      "zombieHitsOnTester": 0,
+      "zombieMinDistToTester": 4.53,
+      "friendlyHits": 0,
+      "attacks": 4,
+      "hp": 20,
+      "hpLoss": 0,
+      "timeS": 5.15,
+      "tickIntervalP95Ms": 51.3
+    }
+  ]
+}

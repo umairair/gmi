@@ -7,7 +7,7 @@
 import type { Bot } from 'mineflayer';
 import type { Block } from 'prismarine-block';
 import { lineOfSight } from '../tasks/gather.ts';
-import { eyeOf } from './body.ts';
+import { blocksWithin, eyeOf } from './body.ts';
 
 export const NOTABLE = /^(chest|trapped_chest|barrel|ender_chest|\w*shulker_box|crafting_table|furnace|blast_furnace|smoker|\w+_bed|\w+_door|\w+_trapdoor|\w+_fence_gate|anvil|chipped_anvil|damaged_anvil|enchanting_table|brewing_stand|lever|\w+_button|cauldron|composter|grindstone|stonecutter|smithing_table|loom|cartography_table|fletching_table|lectern|bell|jukebox|hopper|dispenser|dropper)$/;
 export const CONTAINER = /^(chest|trapped_chest|barrel|\w*shulker_box)$/;
@@ -30,8 +30,7 @@ const r1 = (v: number) => Math.round(v * 10) / 10;
 export function visibleBlocks(bot: Bot, names: RegExp | ((name: string) => boolean), range = 16, max = 10, perKind = Infinity): Block[] {
   const eye = eyeOf(bot);
   const match = typeof names === 'function' ? names : (n: string) => names.test(n);
-  const found = bot.findBlocks({ matching: (b) => match(b.name), maxDistance: range, count: max * 20 })
-    .sort((a, b) => a.distanceTo(eye) - b.distanceTo(eye));
+  const found = blocksWithin(bot, match, range, max * 20).sort((a, b) => a.distanceTo(eye) - b.distanceTo(eye));
   const out: Block[] = [], kinds = new Map<string, number>();
   for (const p of found) {
     const b = bot.blockAt(p);
@@ -60,8 +59,8 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
     entities.push({ id: e.id, type, pos: [r1(e.position.x), r1(e.position.y), r1(e.position.z)], dist: r1(d), ...(e.type === 'player' ? { name: e.username, facing: facingOf(e.yaw) } : item ? { name: item } : {}) });
   }
   entities.sort((a, b) => a.dist - b.dist);
-  // what a player would interact with first, then anything else that stands out from the ground
-  const seen = o.blocks === false ? [] : [...visibleBlocks(bot, NOTABLE, 16, max, 4), ...visibleBlocks(bot, standsOut, 16, max, PER_KIND)].slice(0, max + 4);
+  // what a player would interact with first (as far as it sees entities: "the spider by the chest"), then anything else that stands out from the ground
+  const seen = o.blocks === false ? [] : [...visibleBlocks(bot, NOTABLE, range, max, 4), ...visibleBlocks(bot, standsOut, 16, max, PER_KIND)].slice(0, max + 4);
   // what stands beside what ("the chest by the crafting table"), among the blocks listed
   const blocks = seen.map((b): SeenBlock => {
     const next = [...new Set(seen.filter((o) => o !== b && Math.max(Math.abs(o.position.x - b.position.x), Math.abs(o.position.y - b.position.y), Math.abs(o.position.z - b.position.z)) === 1).map((o) => o.name))];

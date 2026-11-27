@@ -1,10 +1,11 @@
 /**
  * Small physical helpers shared by skills and the program interpreter: walk through locomotion
- * until it arrives, turn the camera onto a point through locomotion's spring, and resync the
- * inventory after a craft. Locomotion stays the only writer of movement keys and camera.
+ * until it arrives, turn the camera onto a point through locomotion's spring, resync the
+ * inventory after a craft, and find loaded blocks near us. Locomotion stays the only writer of
+ * movement keys and camera.
  */
 import type { Bot } from 'mineflayer';
-import type { Vec3 } from 'vec3';
+import { Vec3 } from 'vec3';
 import { pitchTo, wrap, yawTo } from '../locomotion/motion.ts';
 
 /** what these helpers need from locomotion */
@@ -62,4 +63,43 @@ export async function syncInventory(bot: Bot): Promise<void> {
     await bot.waitForTicks(2);
     await sync();
   }
+}
+
+/**
+ * Loaded blocks whose name matches, within `range` of our feet, nearest first (at most `count`).
+ * Not mineflayer's `findBlocks`: it walks chunk sections in a diamond and skips the diagonal ones
+ * inside the radius (a chest 19 blocks away, two chunks over in x and one in z, was never found;
+ * no-skill "kill the spider by the chest", 2026-11-27). Sections are skipped by their palette first.
+ * This lists what is loaded, not what is seen: callers check line of sight.
+ */
+export function blocksWithin(bot: Bot, match: (name: string) => boolean, range: number, count = Infinity): Vec3[] {
+  const game = bot.game as unknown as { minY?: number; height?: number };
+  const c = bot.entity.position.floored(), minY = game.minY ?? -64, maxY = minY + (game.height ?? 384) - 1;
+  const names = bot.registry.blocksByStateId as Record<number, { name: string } | undefined>;
+  const hit = (id: number) => { const n = names[id]?.name; return n !== undefined && match(n); };
+  const world = bot.world as unknown as { getColumn(x: number, z: number): { sections: Array<{ palette?: number[] | null; data?: { value?: number } } | null> } | null; getBlockStateId(p: Vec3): number };
+  const out: Array<{ p: Vec3; d: number }> = [];
+  const cur = new Vec3(0, 0, 0);
+  const y0 = Math.max(minY, c.y - range), y1 = Math.min(maxY, c.y + range);
+  for (let cx = (c.x - range) >> 4; cx <= (c.x + range) >> 4; cx++) {
+    for (let cz = (c.z - range) >> 4; cz <= (c.z + range) >> 4; cz++) {
+      const col = world.getColumn(cx, cz);
+      if (!col) continue;
+      for (let sy = (y0 - minY) >> 4; sy <= (y1 - minY) >> 4; sy++) {
+        const sec = col.sections[sy];
+        if (!sec) continue;
+        const pal = sec.palette ?? (typeof sec.data?.value === 'number' ? [sec.data.value] : null);
+        if (pal && !pal.some(hit)) continue;
+        const by = minY + sy * 16;
+        for (let x = cx * 16; x < cx * 16 + 16; x++) for (let y = Math.max(by, y0); y < Math.min(by + 16, y1 + 1); y++) for (let z = cz * 16; z < cz * 16 + 16; z++) {
+          const d = Math.hypot(x - c.x, y - c.y, z - c.z);
+          if (d > range) continue;
+          cur.x = x; cur.y = y; cur.z = z;
+          if (hit(world.getBlockStateId(cur))) out.push({ p: cur.clone(), d });
+        }
+      }
+    }
+  }
+  out.sort((a, b) => a.d - b.d);
+  return out.slice(0, count === Infinity ? undefined : count).map((o) => o.p);
 }

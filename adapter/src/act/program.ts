@@ -38,6 +38,8 @@ export type Prim =
   | { op: 'equip'; item: string; to: EquipSlot }
   /** one swing at an entity in reach */
   | { op: 'attack'; target: Target }
+  /** fight one entity until it is dead or gone: chase, strike at full charge (a mob or animal, never a player) */
+  | { op: 'kill'; target: Target }
   /** right-click with the held item (eat, drink, draw a bow, raise a shield): tap, or hold `ticks` */
   | { op: 'use'; ticks: number; offhand: boolean }
   /** right-click a block (door, lever, button, trapdoor, gate) */
@@ -51,6 +53,8 @@ export type Prim =
   | { op: 'mine'; pos: Vec }
   /** place an item as a block at `pos` (against a solid neighbour) */
   | { op: 'place'; item: string; pos: Vec }
+  /** tower up where we stand: jump and place `item` under our feet, `height` times (how a player climbs) */
+  | { op: 'pillar'; item: string; height: number }
   /** throw items: towards `to`'s feet (handing them over), or wherever we look */
   | { op: 'drop'; item: string; count: Count; to: Target | null }
   /** open a container (chest, barrel, shulker box, furnace, hopper...) */
@@ -225,8 +229,8 @@ function target(v: unknown, ctx: ProgramContext, what: string): Target {
 
 const PRIM_FIELDS: Record<Prim['op'], readonly string[]> = {
   wait: ['ticks'], look: ['at'], turn: ['yaw', 'pitch'], keys: ['keys', 'ticks'], goto: ['pos', 'range'], approach: ['target', 'distance'],
-  hotbar: ['slot'], equip: ['item', 'to'], attack: ['target'], use: ['ticks', 'offhand'], use_on: ['pos'], interact: ['target', 'item'],
-  collect: ['item', 'within'], mount: ['target'], dismount: [], mine: ['pos'], place: ['item', 'pos'], drop: ['item', 'count', 'to'], open: ['pos'], close: [],
+  hotbar: ['slot'], equip: ['item', 'to'], attack: ['target'], kill: ['target'], use: ['ticks', 'offhand'], use_on: ['pos'], interact: ['target', 'item'],
+  collect: ['item', 'within'], mount: ['target'], dismount: [], mine: ['pos'], place: ['item', 'pos'], pillar: ['item', 'height'], drop: ['item', 'count', 'to'], open: ['pos'], close: [],
   deposit: ['item', 'count'], withdraw: ['item', 'count'], craft: ['item', 'count'], sleep: ['pos'], wake: [], say: ['text'], get: ['item', 'count'],
 };
 const FLOW_FIELDS: Record<Flow['op'], readonly string[]> = {
@@ -273,6 +277,12 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
     case 'hotbar': return { op: 'hotbar', slot: int(o.slot, 0, 8, `${w}.slot`) };
     case 'equip': { const item = itemName(o.item, ctx, `${w}.item`); return { op: 'equip', item, to: opt('to', wornOn(item), (x) => oneOf(x, SLOTS, `${w}.to`)) }; }
     case 'attack': return { op: 'attack', target: target(o.target, ctx, `${w}.target`) };
+    case 'kill': {
+      const t = target(o.target, ctx, `${w}.target`);
+      if ('player' in t) bad(`${w}.target: won't attack players`);
+      if ('pos' in t) bad(`${w}.target: an entity id`);
+      return { op: 'kill', target: t };
+    }
     case 'use': return { op: 'use', ticks: opt('ticks', 0, (x) => int(x, 0, LIMITS.holdTicks, `${w}.ticks`)), offhand: opt('offhand', false, (x) => (typeof x === 'boolean' ? x : bad(`${w}.offhand: true or false`))) };
     case 'use_on': return { op: 'use_on', pos: vec(o.pos, `${w}.pos`) };
     case 'interact': return { op: 'interact', target: target(o.target, ctx, `${w}.target`), item: opt('item', null as string | null, (x) => itemName(x, ctx, `${w}.item`)) };
@@ -280,6 +290,7 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
     case 'dismount': return { op: 'dismount' };
     case 'mine': return { op: 'mine', pos: vec(o.pos, `${w}.pos`) };
     case 'place': return { op: 'place', item: itemName(o.item, ctx, `${w}.item`), pos: vec(o.pos, `${w}.pos`) };
+    case 'pillar': return { op: 'pillar', item: itemName(o.item, ctx, `${w}.item`), height: opt('height', 1, (x) => int(x, 1, 32, `${w}.height`)) };
     case 'drop': return { op: 'drop', item: itemName(o.item, ctx, `${w}.item`), count: opt('count', 'all' as Count, (x) => count(x, `${w}.count`)), to: opt('to', null as Target | null, (x) => target(x, ctx, `${w}.to`)) };
     case 'open': return { op: 'open', pos: vec(o.pos, `${w}.pos`) };
     case 'close': return { op: 'close' };

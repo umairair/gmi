@@ -17,6 +17,7 @@ import { Vec3 } from 'vec3';
 import { countOf, FAMILIES } from '../tasks/acquire.ts';
 import { GatherSkill, inventory, lineOfSight } from '../tasks/gather.ts';
 import type { SkillCtl } from '../tasks/arbiter.ts';
+import { CombatSkill, type CombatMover } from '../tasks/combat.ts';
 import { DEG } from '../locomotion/motion.ts';
 import { aimAt, eyeOf, syncInventory, walkTo, type WorkMover } from './body.ts';
 import { ProgramFailure, type ProgramEnv } from './interpreter.ts';
@@ -59,6 +60,7 @@ export class BotHands implements ProgramEnv {
   private lastSay = -SAY_GAP_TICKS;
   private using = false;
   private gather: GatherSkill | null = null;
+  private combat: CombatSkill | null = null;
   private onTick = () => { this.ticks++; };
 
   constructor(
@@ -81,6 +83,7 @@ export class BotHands implements ProgramEnv {
     if (this.using) { try { this.bot.deactivateItem(); } catch { /* not using */ } this.using = false; }
     if (this.bot.targetDigBlock) try { this.bot.stopDigging(); } catch { /* not digging */ }
     if (this.gather) { this.gather.cancel(); this.gather = null; }
+    if (this.combat) { this.combat.cancel(); this.combat = null; }
     if (this.window) { try { this.window.close(); } catch { /* gone */ } this.window = null; }
     this.says = 0;
   }
@@ -209,6 +212,17 @@ export class BotHands implements ProgramEnv {
         bot.attack(ent);
         return;
       }
+      case 'kill': {
+        const ent = this.entity(p.target) ?? fail('target_not_seen');
+        if (ent.type === 'player') fail('wont_attack_players');
+        // the combat skill as one step: chases, keeps arm's length, strikes at full charge; done once the target is dead or gone
+        const c = new CombatSkill(bot, loco as unknown as CombatMover, ent.id, 'fight', (id) => this.o.isDead?.(id) ?? false);
+        this.combat = c;
+        const reason = await this.runSkill(c, stopped, () => c.tick());
+        if (this.combat === c) { c.cancel(); this.combat = null; }
+        if (reason && !stopped()) fail(reason);
+        return;
+      }
       case 'use': {
         bot.activateItem(p.offhand);
         if (p.ticks > 0) { this.using = true; await wait(p.ticks); if (this.using) { bot.deactivateItem(); this.using = false; } }
@@ -258,6 +272,7 @@ export class BotHands implements ProgramEnv {
         return;
       }
       case 'place': return this.place(p.item, new Vec3(...p.pos), stopped);
+      case 'pillar': return this.pillar(p.item, p.height, stopped);
       case 'drop': {
         const items = bot.inventory.items().filter((i) => matches(i.name, p.item));
         if (!items.length) fail(`no_${p.item}`);
@@ -344,13 +359,7 @@ export class BotHands implements ProgramEnv {
         const target = countOf(inventory(bot), p.item) + p.count;
         const g = new GatherSkill(bot, loco, p.item, target, this.o.onWork);
         this.gather = g;
-        const reason = await new Promise<string | null>((resolve) => {
-          const token = { get cancelled() { return stopped(); } };
-          const ctl: SkillCtl = { token, done: () => resolve(null), fail: (r) => resolve(r) };
-          const poll = () => { if (stopped()) { bot.removeListener('physicsTick', poll); resolve('stopped'); } };
-          bot.on('physicsTick', poll);
-          g.start(ctl);
-        });
+        const reason = await this.runSkill(g, stopped);
         if (this.gather === g) { g.cancel(); this.gather = null; }
         if (reason && !stopped()) fail(reason);
         return;
@@ -359,6 +368,19 @@ export class BotHands implements ProgramEnv {
   }
 
   // ---- helpers -----------------------------------------------------------------------------
+
+  /** run a skill inline as one step until it is done (null) or fails (its reason); `each` runs every tick */
+  private runSkill(skill: { start(ctl: SkillCtl): void }, stopped: () => boolean, each?: () => void): Promise<string | null> {
+    const bot = this.bot;
+    return new Promise<string | null>((resolve) => {
+      let over = false;
+      const end = (r: string | null) => { if (over) return; over = true; bot.removeListener('physicsTick', step); resolve(r); };
+      const ctl: SkillCtl = { token: { get cancelled() { return stopped(); } }, done: () => end(null), fail: (r) => end(r) };
+      const step = () => { if (stopped()) end('stopped'); else if (!over) each?.(); };
+      bot.on('physicsTick', step);
+      skill.start(ctl);
+    });
+  }
 
   /** a perceived entity (not dead, within sight range), or null */
   private entity(t: Target): Entity | null {
@@ -478,7 +500,7 @@ export class BotHands implements ProgramEnv {
       return null;
     };
     const facePoint = (s: { ref: Block; face: Vec3 }) => s.ref.position.offset(0.5 + s.face.x * 0.5, 0.5 + s.face.y * 0.5, 0.5 + s.face.z * 0.5);
-    const placeOn = (s: { ref: Block; face: Vec3 }) => (bot as unknown as { _placeBlockWithOptions(b: Block, f: Vec3, o: object): Promise<void> })._placeBlockWithOptions(s.ref, s.face, { forceLook: 'ignore', swingArm: 'right' });
+    const placeOn = (s: { ref: Block; face: Vec3 }) => this.placeOn(s.ref, s.face);
     let sup = support(eye);
     // the only support is the top of a block just above eye level (stacking a pillar): jump and
     // place at the top of the jump, as a player does
@@ -490,7 +512,7 @@ export class BotHands implements ProgramEnv {
     if (jumpPlace) {
       const top = { ref: below!, face: new Vec3(0, 1, 0) };
       await aimAt(bot, this.loco, facePoint(top), stopped);
-      const jump = (on: boolean) => (this.loco.drive ? this.loco.drive(on ? { jump: true } : null) : bot.setControlState('jump', on));
+      const jump = (on: boolean) => this.jump(on);
       jump(true);
       try {
         for (let i = 0; i < 10 && eyeOf(bot).y <= pos.y + 0.1 && !stopped(); i++) await bot.waitForTicks(1);
@@ -503,5 +525,55 @@ export class BotHands implements ProgramEnv {
       await placeOn(sup!);
     }
     this.o.onWork?.({ kind: 'placed', block: it.name, pos: [pos.x, pos.y, pos.z] });
+  }
+
+  private placeOn(ref: Block, face: Vec3): Promise<void> {
+    return (this.bot as unknown as { _placeBlockWithOptions(b: Block, f: Vec3, o: object): Promise<void> })._placeBlockWithOptions(ref, face, { forceLook: 'ignore', swingArm: 'right' });
+  }
+
+  private jump(on: boolean): void {
+    if (this.loco.drive) this.loco.drive(on ? { jump: true } : null); else this.bot.setControlState('jump', on);
+  }
+
+  /** tower up: jump, and once our feet clear the cell we stood in, place the block in it (on the top of the one below) */
+  private async pillar(itemName: string, height: number, stopped: () => boolean): Promise<void> {
+    const bot = this.bot;
+    const landed = async () => { for (let i = 0; i < 30 && !bot.entity.onGround && !stopped(); i++) await bot.waitForTicks(1); };
+    this.loco.stop();
+    for (let n = 0; n < height && !stopped(); n++) {
+      const it = this.item(itemName) ?? fail(`no_${itemName}`);
+      await landed();
+      await this.centreOnFooting(stopped);
+      const cell = bot.entity.position.floored();
+      const below = bot.blockAt(cell.offset(0, -1, 0));
+      if (below?.boundingBox !== 'block') fail('nothing_to_place_against');
+      const here = bot.blockAt(cell);
+      if (here && !/^(air|cave_air|short_grass|tall_grass|fern|snow|vine|dead_bush)$/.test(here.name)) fail('occupied');
+      if (bot.blockAt(cell.offset(0, 2, 0))?.boundingBox === 'block') fail('no_headroom');
+      if (bot.heldItem?.type !== it.type) await bot.equip(it, 'hand');
+      const top = below!.position.offset(0.5, 1, 0.5);
+      await aimAt(bot, this.loco, top, stopped, 20);
+      this.jump(true);
+      try {
+        for (let i = 0; i < 12 && bot.entity.position.y < cell.y + 1.02 && !stopped(); i++) await bot.waitForTicks(1);
+      } finally { this.jump(false); }
+      if (stopped()) return;
+      if (bot.entity.position.y < cell.y + 1.0) fail('jump_failed');
+      bot.lookAt(top, true);
+      await this.placeOn(below!, new Vec3(0, 1, 0));
+      await landed();
+      if (bot.blockAt(cell)?.boundingBox !== 'block') fail('place_failed');
+      this.o.onWork?.({ kind: 'placed', block: it.name, pos: [cell.x, cell.y, cell.z] });
+    }
+  }
+
+  /** standing over an edge (the block under our middle is air): step to the middle of the block we stand on */
+  private async centreOnFooting(stopped: () => boolean): Promise<void> {
+    const bot = this.bot, me = bot.entity.position, y = Math.floor(me.y - 0.01);
+    const solid = (x: number, z: number) => bot.blockAt(new Vec3(Math.floor(x), y, Math.floor(z)))?.boundingBox === 'block';
+    if (solid(me.x, me.z)) return;
+    const feet = [[-0.3, -0.3], [-0.3, 0.3], [0.3, -0.3], [0.3, 0.3]].map(([dx, dz]) => new Vec3(Math.floor(me.x + dx!) + 0.5, me.y, Math.floor(me.z + dz!) + 0.5)).filter((c) => solid(c.x, c.z));
+    const to = feet.sort((a, b) => a.distanceTo(me) - b.distanceTo(me))[0];
+    if (to) await walkTo(bot, this.loco, to, { range: 0.25, maxTicks: 60, cancelled: stopped });
   }
 }
