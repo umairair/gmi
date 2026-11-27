@@ -1,0 +1,96 @@
+{
+  "run": "2026-11-27T19-33-25-791Z",
+  "commit": "8c43d2d",
+  "dirty": false,
+  "stateDir": "artifacts/mind/session-2026-11-27T19-33-25-791Z",
+  "continued": false,
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "birch_log": 4,
+    "birch_planks": 2,
+    "stick": 2,
+    "oak_log": 4,
+    "wooden_pickaxe": 1,
+    "rotten_flesh": 4,
+    "cobblestone": 5,
+    "stone_pickaxe": 1,
+    "raw_iron": 7,
+    "coal": 4,
+    "wooden_axe": 1
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-haiku-5-5",
+  "durationS": 600,
+  "spentUsd": 0.00925,
+  "usdPerPlayHour": 0.0555,
+  "mindUsdPerPlayHour": 0.0466,
+  "modelCalls": 27,
+  "callsPerMinute": 2.7,
+  "byPurpose": {
+    "mind": {
+      "calls": 23,
+      "usd": 0.00777,
+      "inputTokens": 159724,
+      "cachedInputTokens": 119306,
+      "outputTokens": 5078
+    },
+    "chat": {
+      "calls": 4,
+      "usd": 0.00148,
+      "inputTokens": 26737,
+      "cachedInputTokens": 16020,
+      "outputTokens": 497
+    }
+  },
+  "mindDecisions": 22,
+  "outcomes": {
+    "acted": 11,
+    "said": 2,
+    "nothing": 9,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 22,
+    "median": 2543,
+    "max": 3630
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "have 8 log",
+    "have 8 oak_log, then have 1 crafting_table",
+    "have 8 oak_log",
+    "have 1 crafting_table",
+    "have 1 wooden_pickaxe",
+    "have 1 wooden_axe, then have 8 cobblestone",
+    "have 1 wooden_axe",
+    "have 8 cobblestone",
+    "run placeholder",
+    "have 2 raw_iron",
+    "have 4 coal",
+    "have 5 raw_iron",
+    "have 7 raw_iron",
+    "have 10 raw_iron",
+    "run wall in for the night"
+  ],
+  "goals": [
+    {
+      "atS": 4,
+      "type": "chosen",
+      "goal": "rebuild basic tools and gather wood",
+      "reason": "inventory was lost, need wood and tools before night"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player",
+    "hey tester, rebuilding tools and wood now.",
+    "just rebuilding after losing my stuff: got a wooden pickaxe and axe, now gathering wood and looking at the iron ore nearby before night.",
+    "got coal and raw iron, going for the iron ore next before dark.",
+    "sure, sending you 4 oak logs.",
+    "here you go",
+    "no problem, enjoy the logs.",
+    "getting there. i'm boxed in with cobblestone for the night, got iron and coal ready, will smelt when i can.",
+    "still walled in for the night, will smelt the iron at dawn."
+  ]
+}
