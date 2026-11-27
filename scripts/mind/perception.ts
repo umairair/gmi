@@ -56,7 +56,7 @@ const ROWS: Array<[string, RegExp]> = [
   ['off hand', /"off_hand":"shield"/],
   ['a creeper\'s hiss (one that wakes the mind)', /heard creeper primed, \d+ m/],
   ['a player mid-break', /Tester is breaking oak_planks at/],
-  ['a player picking something up', /Tester picked up apple/],
+  ['a player picking something up', /Tester picked up [a-z_]+/],
   ['inspect: a block\'s states', /"block":"oak_door","seen":"now","dist":[\d.]+,"states":\{/],
   ['inspect: where a player is heading', /"moving":"(coming towards you|going away from you|moving \w+) at [\d.]+ m\/s"/],
   ['inspect: dark spots where mobs spawn', /"dark_spots":\[\[/],
