@@ -9,18 +9,26 @@
  *   npm run chat:eval -- --save       # also write bench/chat/<run>-<label>.json
  *   npm run chat:eval -- --set dev    # the dev set instead
  *   npm run chat:eval -- --label x    # label for the saved file
- * A live provider is selected with --provider once one is wired in (S2 T2).
+ *   npm run chat:eval -- --provider anthropic   # the configured model (AI_PLAYER_ANTHROPIC_API_KEY,
+ *                                                 # AI_PLAYER_CHAT_MODEL/_EFFORT); records latency too
+ * Costs real money with a provider: the held-out set is ~120 calls (about $0.01 on Haiku 5.5).
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execSync } from 'node:child_process';
-import { ChatGateway, type ChatContext } from '../../adapter/src/chat/gateway.ts';
+import { ChatGateway, type ChatContext, type ModelProvider } from '../../adapter/src/chat/gateway.ts';
+import { chatProviderFromEnv } from '../../adapter/src/chat/anthropic.ts';
 
 interface Row { text: string; expect: Array<{ tool: string; args: Record<string, unknown> }>; tag: string }
 
 const argv = process.argv.slice(2);
 const flag = (k: string) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
 const providerName = flag('--provider') ?? 'fallback';
-if (providerName !== 'fallback') { console.error(`unknown provider ${providerName} (only "fallback" until S2 T2)`); process.exit(2); }
+let provider: ModelProvider | null = null, secrets: string[] = [];
+if (providerName === 'anthropic') {
+  const c = chatProviderFromEnv();
+  if (!c) { console.error('no AI_PLAYER_ANTHROPIC_API_KEY in the environment or .env.local'); process.exit(2); }
+  provider = c.provider; secrets = c.secrets;
+} else if (providerName !== 'fallback') { console.error(`unknown provider ${providerName} (fallback | anthropic)`); process.exit(2); }
 
 const setName = flag('--set') === 'dev' ? 'intents.dev.jsonl' : 'intents.jsonl';
 const rows: Row[] = readFileSync(new URL(`./${setName}`, import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
@@ -31,7 +39,8 @@ const ctx: ChatContext = {
 
 const results = [];
 for (const row of rows) {
-  const gw = new ChatGateway({ provider: null });
+  // fresh gateway per line: no history carried between unrelated test lines; a model error shows as a fallback answer
+  const gw = new ChatGateway({ provider, secrets, budgetUsd: 0.05 });
   const plan = await gw.interpret(row.text, ctx);
   const got = plan.actions.map((a) => ({ tool: a.tool, args: a.args }));
   const pass = JSON.stringify(got) === JSON.stringify(row.expect);
@@ -44,13 +53,21 @@ const passed = results.filter((r) => r.pass).length;
 for (const r of results.filter((x) => !x.pass)) console.log(`MISS [${r.tag}] ${JSON.stringify(r.text)}\n     got ${JSON.stringify(r.got)}\n  expect ${JSON.stringify(r.expect)}`);
 for (const [t, v] of Object.entries(byTag)) console.log(`${t.padEnd(8)} ${v.pass}/${v.n}`);
 const accuracy = passed / results.length;
-console.log(`intent accuracy (${providerName}, ${setName}): ${passed}/${results.length} = ${(accuracy * 100).toFixed(1)}%`);
+const label = provider?.name ?? providerName;
+console.log(`intent accuracy (${label}, ${setName}): ${passed}/${results.length} = ${(accuracy * 100).toFixed(1)}%`);
+// model latency: line in -> validated plan out (the first visible action follows within a tick)
+const modelMs = results.filter((r) => r.source === 'model').map((r) => r.ms).sort((a, b) => a - b);
+const pct = (q: number) => modelMs[Math.min(modelMs.length - 1, Math.floor(q * modelMs.length))] ?? null;
+const latency = modelMs.length ? { n: modelMs.length, p50: pct(0.5), p95: pct(0.95), max: modelMs.at(-1) } : null;
+const sources: Record<string, number> = {};
+for (const r of results) sources[r.source] = (sources[r.source] ?? 0) + 1;
+console.log(`sources ${JSON.stringify(sources)}${latency ? `; model plan ms p50 ${latency.p50}, p95 ${latency.p95}, max ${latency.max} (n=${latency.n})` : ''}`);
 
 if (argv.includes('--save')) {
   const run = new Date().toISOString().replace(/[:.]/g, '-');
   const commit = execSync('git rev-parse --short HEAD').toString().trim();
   mkdirSync('bench/chat', { recursive: true });
   const file = `bench/chat/${run}-${flag('--label') ?? providerName}-${setName.replace('.jsonl', '')}.json`;
-  writeFileSync(file, JSON.stringify({ run, commit, provider: providerName, set: `scripts/chat/${setName}`, n: results.length, passed, accuracy, byTag, results }, null, 1));
+  writeFileSync(file, JSON.stringify({ run, commit, provider: label, set: `scripts/chat/${setName}`, n: results.length, passed, accuracy, byTag, sources, latency, results }, null, 1));
   console.log(`saved ${file}`);
 }

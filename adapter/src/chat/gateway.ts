@@ -116,7 +116,7 @@ export class ChatGateway {
     this.provider = o.provider ?? null;
     this.budget = o.budgetUsd ?? 1;
     this.timeoutMs = o.timeoutMs ?? 4000;
-    this.maxTokens = o.maxTokens ?? 200;
+    this.maxTokens = o.maxTokens ?? 1024; // includes any thinking; replies themselves are one short line
     this.secrets = o.secrets ?? [];
     this.now = o.now ?? Date.now;
     this.log = o.log ?? (() => {});

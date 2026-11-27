@@ -28,6 +28,8 @@ export interface AgentOptions {
   /** chat model provider; none = deterministic fallback only (S2 T2 wires a live one) */
   chatProvider?: ModelProvider | null;
   chatBudgetUsd?: number;
+  /** strings that must never reach chat (the provider's API key) */
+  chatSecrets?: readonly string[];
   log?: (event: string, data?: Record<string, unknown>) => void;
 }
 
@@ -103,12 +105,12 @@ export function createAgent(opts: AgentOptions): AgentBot {
     log('spawn', { pos: bot.entity.position.toArray().map(Math.round), locomotion: kind });
   });
 
-  const gateway = new ChatGateway({ provider: opts.chatProvider ?? null, budgetUsd: opts.chatBudgetUsd, log });
+  const gateway = new ChatGateway({ provider: opts.chatProvider ?? null, budgetUsd: opts.chatBudgetUsd, secrets: opts.chatSecrets, log });
   bot.chatGateway = gateway;
   bot.role = 'companion';
   /** every line the agent sends goes through the sanitizer: never a slash command, one short line */
   const say = (msg: string) => {
-    const line = sanitizeReply(msg, bot.username);
+    const line = sanitizeReply(msg, bot.username, opts.chatSecrets);
     if (!line) return;
     bot.chat(line);
     gateway.noteSaid(line);

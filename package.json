@@ -37,6 +37,7 @@
     "runner:stop": "tsx scripts/agent/runner.ts stop"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
     "mineflayer": "4.39.0",
     "mineflayer-pathfinder": "2.4.5",
     "prismarine-physics": "1.11.1",

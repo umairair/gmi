@@ -26,4 +26,6 @@ command -v gh >/dev/null && line ok "gh $(gh --version | head -1 | awk '{print $
 [[ -d node_modules ]] || { line MISSING "node_modules (run npm ci)"; ok=0; }
 [[ -f .eula-local ]] && line ok "Minecraft EULA accepted locally" || line note "Minecraft EULA not accepted on this machine (.eula-local missing; the founder accepts it, see docs/DEVELOPMENT.md)"
 [[ -f .local/server/server.properties ]] && line ok "test server configured (.local/server)" || line note "test server not configured yet (npm run server:setup)"
+if [[ -n "${AI_PLAYER_ANTHROPIC_API_KEY:-}" ]] || grep -q '^AI_PLAYER_ANTHROPIC_API_KEY=.' .env.local 2>/dev/null; then line ok "chat model key present (AI_PLAYER_ANTHROPIC_API_KEY; value not shown)"
+else line note "no chat model key (optional): chat uses the keyword fallback; see docs/DEVELOPMENT.md \"Chat model\""; fi
 [[ $ok == 1 ]] && echo "environment OK" || { echo "environment incomplete"; exit 1; }
