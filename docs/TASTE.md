@@ -29,6 +29,12 @@ Engineering defaults chosen for the locomotion milestone (2026-11-26); change th
 - Following: ~3 blocks behind; match the player's pace (walk with a walker, sprint/sprint-jump to catch up); stand still and face them when they stop; step back if they walk into its space. Looks at the player while walking close on open ground, looks where it goes among obstacles.
 - Camera: mouse-like turns (smooth start, ease-out, up to ~38 deg/tick), looking at chest height a few blocks down the path; no idle jitter or random looks.
 
+## Founder decision: runtime model provider and budget (2026-11-26)
+Asked "Approve Haiku 5.5 + Sonnet 5.5 with a $20/month dev cap?" (the S2 `[decision]`, research `docs/research/model-provider.md`), the founder answered: "Approve".
+- Approved: Claude Haiku 5.5 for chat and intent -> tool calls, Claude Sonnet 5.5 for multi-step planning, behind the provider-agnostic gateway; switch chat to a listed fallback if measured request -> first-action latency isn't ~1-2 s. Development budget: $20/month hard cap. The final model is still the founder's pick after playing with the top 1-2.
+- The key: the founder creates it and sets the cap in the Anthropic Console; agents never create, read aloud, log or commit it. It goes in the gitignored `.env.local` at the repo root as `AI_PLAYER_ANTHROPIC_API_KEY=...`, which the adapter loads. Not `ANTHROPIC_API_KEY`: that name would switch Claude Code (and the runner's sessions) to API billing, and the runner strips it from sessions anyway. Until the file exists, use the mock/keyword fallback and don't block on it.
+- Next session: remove the answered `[decision]` line in STATUS and do S2 T2 with this.
+
 ## Founder instruction: runner model (2026-11-26)
 "change it to use opus 5.5 high every time": runner sessions are pinned to `--model claude-opus-5-5 --effort high` (`scripts/agent/runner.ts`), not the CLI default. Change only on founder say-so.
 
