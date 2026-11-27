@@ -1,0 +1,361 @@
+{
+  "run": "2026-11-27T21-38-30-116Z-uncommon",
+  "set": "uncommon",
+  "commit": "51d31a2",
+  "dirty": true,
+  "provider": "anthropic:claude-opus-5-5",
+  "passed": 0,
+  "total": 1,
+  "spentUsd": 0.03285,
+  "results": [
+    {
+      "id": "splash_slowness_pig",
+      "line": "chuck the slowness potion at the pig by the hay bale",
+      "pass": false,
+      "outputTokens": 328,
+      "inputTokens": 6573,
+      "modelCalls": 1,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [
+        "splash pig by hay bale"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 9.1,
+      "target": true,
+      "other": "Found no elements matching active_effects",
+      "sol": "ollowing entity data: [{duration: 200, show_icon: 1b, id: \"minecraft:slowness\"}]",
+      "swiftnessKept": true,
+      "slownessGone": true,
+      "splash": [
+        {
+          "burst": [
+            3037,
+            141,
+            3105
+          ],
+          "sol": [
+            3035.5,
+            141,
+            3108.9
+          ],
+          "pitch": -5.9
+        }
+      ],
+      "planMs": 2688,
+      "perceiveMs": 16.6,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "splash_potion",
+                  "to": "hand"
+                },
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 86970
+                  },
+                  "distance": 5.5
+                },
+                {
+                  "op": "look",
+                  "at": {
+                    "entity": 86970
+                  }
+                },
+                {
+                  "op": "wait",
+                  "ticks": 5
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 1,
+                      "keys": [],
+                      "look": {
+                        "entity": 86970
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 2,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    }
+                  ]
+                }
+              ],
+              "maxTicks": 400,
+              "check": {
+                "test": "has",
+                "item": "splash_potion",
+                "count": 1
+              }
+            },
+            "label": "splash pig by hay bale"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run splash pig by hay bale:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 86957,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 86968,
+            "type": "item",
+            "pos": [
+              3038.6,
+              141,
+              3104.9
+            ],
+            "dist": 9.8,
+            "name": "porkchop"
+          },
+          {
+            "id": 86970,
+            "type": "pig",
+            "pos": [
+              3038.5,
+              141,
+              3104.5
+            ],
+            "dist": 10
+          },
+          {
+            "id": 86969,
+            "type": "item",
+            "pos": [
+              3025.6,
+              141,
+              3104.8
+            ],
+            "dist": 10.4,
+            "name": "porkchop"
+          },
+          {
+            "id": 86971,
+            "type": "pig",
+            "pos": [
+              3025.5,
+              141,
+              3104.5
+            ],
+            "dist": 10.6
+          }
+        ],
+        "blocks": [
+          {
+            "block": "hay_block",
+            "pos": [
+              3039,
+              141,
+              3104
+            ],
+            "dist": 10.7
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    }
+  ],
+  "events": [
+    {
+      "t": 1795815510262,
+      "event": "spawn",
+      "pos": [
+        3034,
+        141,
+        3110
+      ],
+      "locomotion": "ours"
+    },
+    {
+      "t": 1795815510262,
+      "event": "say",
+      "message": "hi, I'm Sol_Ask, an AI player"
+    },
+    {
+      "t": 1795815512959,
+      "event": "chat",
+      "from": "Tester",
+      "message": "chuck the slowness potion at the pig by the hay bale"
+    },
+    {
+      "t": 1795815515652,
+      "event": "model_call",
+      "provider": "anthropic:claude-opus-5-5",
+      "purpose": "chat",
+      "ms": 2681,
+      "inputTokens": 6573,
+      "cachedInputTokens": 0,
+      "outputTokens": 328,
+      "spentUsd": 0.03285,
+      "calls": 1
+    },
+    {
+      "t": 1795815515656,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "model",
+      "ms": 2688,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "splash_potion",
+                  "to": "hand"
+                },
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 86970
+                  },
+                  "distance": 5.5
+                },
+                {
+                  "op": "look",
+                  "at": {
+                    "entity": 86970
+                  }
+                },
+                {
+                  "op": "wait",
+                  "ticks": 5
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 1,
+                      "keys": [],
+                      "look": {
+                        "entity": 86970
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 2,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    }
+                  ]
+                }
+              ],
+              "maxTicks": 400,
+              "check": {
+                "test": "has",
+                "item": "splash_potion",
+                "count": 1
+              }
+            },
+            "label": "splash pig by hay bale"
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795815515657,
+      "event": "say",
+      "message": "on it"
+    },
+    {
+      "t": 1795815515703,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Ask:1",
+      "source": "player",
+      "goal": "run splash pig by hay bale"
+    },
+    {
+      "t": 1795815516821,
+      "event": "arrived",
+      "pos": [
+        3035,
+        141,
+        3109
+      ]
+    },
+    {
+      "t": 1795815518043,
+      "event": "task",
+      "type": "done",
+      "id": "Sol_Ask:1",
+      "source": "player",
+      "goal": "run splash pig by hay bale",
+      "reason": "skill_done"
+    },
+    {
+      "t": 1795815518043,
+      "event": "skill_learned",
+      "agent": "Sol_Ask",
+      "name": "splash pig by hay bale",
+      "version": 1,
+      "replaced": null
+    },
+    {
+      "t": 1795815518043,
+      "event": "say",
+      "message": "done"
+    },
+    {
+      "t": 1795815521998,
+      "event": "end",
+      "reason": "disconnect.quitting"
+    }
+  ]
+}

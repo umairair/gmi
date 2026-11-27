@@ -431,6 +431,7 @@ export class BotHands implements ProgramEnv {
         return;
       }
       case 'use': {
+        if (!p.offhand) this.splashCheck();
         bot.activateItem(p.offhand);
         if (p.ticks > 0) { this.using = true; await wait(p.ticks); if (this.using) { bot.deactivateItem(); this.using = false; } }
         return;
@@ -978,19 +979,36 @@ export class BotHands implements ProgramEnv {
     return this.entity(t)?.position ?? null;
   }
 
+  /** the point a look at `t` is for: a block's middle; an entity's head, or its body for something shot or thrown (clear of what it stands on) */
+  private targetPoint(t: Target): Vec3 | null {
+    if ('pos' in t) return new Vec3(t.pos[0] + 0.5, t.pos[1] + 0.5, t.pos[2] + 0.5);
+    const e = this.entity(t);
+    const h = (e as unknown as { height?: number } | null)?.height ?? 1.8;
+    return e ? e.position.offset(0, h * (this.flight() ? 0.6 : 0.85), 0) : null;
+  }
+
   private aimPoint(t: Target): Vec3 | null {
-    const at = 'pos' in t ? new Vec3(t.pos[0] + 0.5, t.pos[1] + 0.5, t.pos[2] + 0.5) : (() => {
-      const e = this.entity(t);
-      // something we shoot or throw goes for the body (clear of what it stands on); a look, for the head
-      const h = (e as unknown as { height?: number } | null)?.height ?? 1.8;
-      return e ? e.position.offset(0, h * (this.flight() ? 0.6 : 0.85), 0) : null;
-    })();
+    const at = this.targetPoint(t);
     const f = this.flight();
     if (!at || !f) return at;
     // over a far target, as a player aims: a point on the arc's opening line, 4 blocks out
     const eye = eyeOf(this.bot), flat = Math.hypot(at.x - eye.x, at.z - eye.z);
     const pitch = flat > 1 ? launchPitch(flat, at.y - eye.y, f) : null;
     return pitch === null ? at : eye.offset(((at.x - eye.x) / flat) * 4, Math.tan(pitch) * 4, ((at.z - eye.z) / flat) * 4);
+  }
+
+  /**
+   * A splash or lingering potion breaks on what it hits and reaches everything within 4 blocks, the
+   * thrower too: one thrown under this look that comes down near (not at) our feet is refused, as a
+   * player would not throw it (it hits the near side of what it is thrown at, so 5 blocks is the least).
+   */
+  private splashCheck(): void {
+    const bot = this.bot, f = this.flight();
+    if (!f || !/^(splash|lingering)_potion$/.test(bot.heldItem?.name ?? '')) return;
+    const a = bot.entity.pitch + ((f.up ?? 0) * Math.PI) / 180;
+    let x = 0, y = eyeOf(bot).y - bot.entity.position.y, vx = f.speed * Math.cos(a), vy = f.speed * Math.sin(a);
+    for (let t = 0; t < 200 && y > 0; t++) { x += vx; y += vy; vx *= 0.99; vy = vy * 0.99 - f.gravity; }
+    if (x > 1.5 && x < 5.3) fail(`too close to throw it, it comes down ${x.toFixed(1)} blocks away: it splashes all within 4, so throw from about 6 blocks off (approach it to distance 6)`);
   }
 
   /** how what is in hand flies when shot or thrown, if it does */
@@ -1189,9 +1207,15 @@ export class BotHands implements ProgramEnv {
           aim = () => { const q = this.aimPoint(t); if (q) { off = q.minus(eyeOf(bot)); return q; } return eyeOf(bot).plus(off); };
         }
         else if (f.turn) aim = ahead(f.turn.yaw, f.turn.pitch);
+        // a splash or lingering potion carries about 6 blocks
+        if (f.use && !held && f.look && /^(splash|lingering)_potion$/.test(bot.heldItem?.name ?? '')) {
+          const q = this.targetPoint(f.look), d = q ? Math.hypot(q.x - bot.entity.position.x, q.z - bot.entity.position.z) : 0;
+          if (d > 6.5) fail(`too far to throw it, ${d.toFixed(1)} blocks: it carries about 6, so throw from about 6 blocks off (approach it to distance 6)`);
+        }
         // a click (or letting go of a drawn bow or a trident) under a new look goes where the camera
         // got to, so it waits for the camera to get there first, as a player aims and then clicks
-        const settle = () => (f.look || f.turn ? this.aim(aim, stopped, 12, SETTLE) : Promise.resolve());
+        // in the air (a jump, a fall, a glide) there is no time to wait: a rocket after the jump would go off on landing
+        const settle = () => (f.look || f.turn ? this.aim(aim, stopped, bot.entity.onGround ? 12 : 1, SETTLE) : Promise.resolve());
         if (!f.use) { if (held) await settle(); letGo(); }
         for (let i = 0; i < f.ticks && !stopped(); i++) {
           if (f.until && this.test(f.until)) break;
@@ -1205,7 +1229,7 @@ export class BotHands implements ProgramEnv {
             if (ent?.type === 'player') fail('wont_attack_players');
             if (ent && this.entityDist(ent) <= ENTITY_REACH) bot.attack(ent); else bot.swingArm('right');
           }
-          if (f.use) this.useTick(f.offhand, f.keys.includes('sneak'), i, () => { if (!held) { bot.activateItem(f.offhand); held = 'item'; this.using = true; } });
+          if (f.use) this.useTick(f.offhand, f.keys.includes('sneak'), i, () => { if (!held) { if (!f.offhand) this.splashCheck(); bot.activateItem(f.offhand); held = 'item'; this.using = true; } });
           await this.ticksPass(1);
         }
       }

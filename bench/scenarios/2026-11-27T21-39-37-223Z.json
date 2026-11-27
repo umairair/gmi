@@ -1,0 +1,109 @@
+{
+  "run": "2026-11-27T21-39-37-223Z",
+  "commit": "51d31a2",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "input_crit",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "cowHealth": 4,
+      "critical": true,
+      "hit": true,
+      "hpLoss": 0,
+      "timeS": 2.75,
+      "tickIntervalP95Ms": 51.1
+    },
+    {
+      "scenario": "input_crit",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:skill_done",
+      "cowHealth": 4,
+      "critical": true,
+      "hit": true,
+      "hpLoss": 0,
+      "timeS": 2.75,
+      "tickIntervalP95Ms": 51.1
+    },
+    {
+      "scenario": "input_bow_strafe",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "movedWhileDrawing": 2.76,
+      "arrows": 3,
+      "cowHealth": 2,
+      "hpLoss": 0,
+      "timeS": 4.55,
+      "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "input_bow_strafe",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:skill_done",
+      "movedWhileDrawing": 2.74,
+      "arrows": 3,
+      "cowHealth": 2,
+      "hpLoss": 0,
+      "timeS": 4.55,
+      "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "input_bridge",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "blocksLaid": 5,
+      "fell": false,
+      "blocksOut": 4.8,
+      "cobbleLeft": 11,
+      "hpLoss": 0,
+      "timeS": 8.4,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "input_bridge",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:skill_done",
+      "blocksLaid": 4,
+      "fell": false,
+      "blocksOut": 4.6,
+      "cobbleLeft": 12,
+      "hpLoss": 0,
+      "timeS": 8.35,
+      "tickIntervalP95Ms": 51.1
+    },
+    {
+      "scenario": "elytra_glide",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "flew": true,
+      "glidedOut": 31.2,
+      "health": 20,
+      "hpLoss": 0,
+      "timeS": 4.95,
+      "tickIntervalP95Ms": 51.6
+    },
+    {
+      "scenario": "elytra_glide",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:skill_done",
+      "flew": true,
+      "glidedOut": 31.2,
+      "health": 20,
+      "hpLoss": 0,
+      "timeS": 4.95,
+      "tickIntervalP95Ms": 51.3
+    }
+  ]
+}

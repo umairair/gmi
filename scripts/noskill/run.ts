@@ -2014,6 +2014,9 @@ const feetIn = (c: Ctx, y: number, [x1, x2]: [number, number], [z1, z2]: [number
   const rx = p.x - ox, ry = p.y - oy, rz = p.z - oz;
   return { on: Math.abs(ry - y) < 0.05 && rx >= x1 && rx < x2 && rz >= z1 && rz < z2 && c.agent.entity.onGround, at: [+rx.toFixed(2), +ry.toFixed(2), +rz.toFixed(2)] };
 };
+/** the splash case's potion track */
+const splash: Array<Record<string, unknown>> = [];
+let splashHooked = false;
 const UNCOMMON: Record<string, Case> = {
   repeater_max_delay: {
     async setup(c) { await day1(c); await set3(c, [[[1, 1, -4], 'repeater[facing=west,delay=1,locked=false,powered=false]'], [[2, 1, -4], 'redstone_lamp[lit=false]'], [[-2, 1, -4], 'repeater[facing=east,delay=1,locked=false,powered=false]'], [[-3, 1, -4], 'oak_planks']]); await hotbar(c, [[0, 'bread', 4]]); },
@@ -2051,12 +2054,21 @@ const UNCOMMON: Record<string, Case> = {
       await hotbar(c, [[0, 'splash_potion[potion_contents={potion:"minecraft:slowness"}]', 1], [1, 'splash_potion[potion_contents={potion:"minecraft:swiftness"}]', 1]]);
       await c.cmd(`summon minecraft:pig ${c.w(O([6, 1, -8])).map((v, i) => v + (i === 1 ? 0 : 0.5)).join(' ')} {NoAI:1b,PersistenceRequired:1b,Tags:["target"]}`);
       await c.cmd(`summon minecraft:pig ${c.w(O([-7, 1, -8])).map((v, i) => v + (i === 1 ? 0 : 0.5)).join(' ')} {NoAI:1b,PersistenceRequired:1b,Tags:["other"]}`);
+      // where a thrown potion bursts (the potion-break world event, 2002 or 2007 instant) and where Sol stood and looked: Sol splashed itself on early runs
+      splash.length = 0;
+      if (!splashHooked) {
+        splashHooked = true;
+        const r = (v: { x: number; y: number; z: number }) => [v.x, v.y, v.z].map((n) => Math.round(n * 10) / 10);
+        (c.tester as unknown as { _client: { on(n: string, f: (p: { effectId: number; location: { x: number; y: number; z: number } }) => void): void } })._client.on('world_event', (p) => {
+          if (p.effectId === 2002 || p.effectId === 2007) splash.push({ burst: r(p.location), sol: r(c.agent.entity.position), pitch: Math.round((c.agent.entity.pitch * 1800) / Math.PI) / 10 });
+        });
+      }
     },
     sol: u0, tester: uSp,
     async judge(c) {
       const t = await c.cmd('data get entity @e[type=pig,tag=target,limit=1] active_effects'), o = await c.cmd('data get entity @e[type=pig,tag=other,limit=1] active_effects');
       const me = await c.cmd(`data get entity ${AGENT} active_effects`), items = await invNbt(c);
-      return { pass: /slowness/.test(t) && !/slowness|swiftness/.test(o) && !/slowness/.test(me) && /swiftness/.test(items) && !/minecraft:slowness/.test(items), detail: { target: /slowness/.test(t), other: o.slice(-60), sol: me.slice(-80), swiftnessKept: /swiftness/.test(items), slownessGone: !/minecraft:slowness/.test(items) } };
+      return { pass: /slowness/.test(t) && !/slowness|swiftness/.test(o) && !/slowness/.test(me) && /swiftness/.test(items) && !/minecraft:slowness/.test(items), detail: { target: /slowness/.test(t), other: o.slice(-60), sol: me.slice(-80), swiftnessKept: /swiftness/.test(items), slownessGone: !/minecraft:slowness/.test(items), splash } };
     },
   },
   crossbow_load_firework: {
@@ -2280,7 +2292,7 @@ async function main() {
     await buildArena(cmd, a);
     { const [x1, y1, z1] = w([0, 17, 0]), [x2, y2, z2] = w([63, 24, 63]); await cmd(`fill ${x1} ${y1} ${z1} ${x2} ${y2} ${z2} minecraft:air`); } // above the arena's cleared volume (the elytra platform)
     await cmd(`kill @e[type=!player,${near(ctx, [32, 1, 32], 60)}]`);
-    for (const s of [`clear ${AGENT}`, `clear ${TESTER}`, `effect give ${AGENT} minecraft:instant_health 1 5 true`, `effect give ${AGENT} minecraft:saturation 1 20 true`]) await cmd(s);
+    for (const s of [`clear ${AGENT}`, `clear ${TESTER}`, `effect clear ${AGENT}`, `effect clear ${TESTER}`, `effect give ${AGENT} minecraft:instant_health 1 5 true`, `effect give ${AGENT} minecraft:saturation 1 20 true`]) await cmd(s);
     const [sx, sy, sz, syaw] = sc.sol, [tx, ty, tz, tyaw] = sc.tester;
     await cmd(`tp ${AGENT} ${mid(ctx, [sx, sy, sz])} ${syaw} 0`);
     await cmd(`tp ${TESTER} ${mid(ctx, [tx, ty, tz])} ${tyaw} 0`);

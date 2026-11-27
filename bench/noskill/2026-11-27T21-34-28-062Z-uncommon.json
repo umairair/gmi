@@ -1,0 +1,337 @@
+{
+  "run": "2026-11-27T21-34-28-062Z-uncommon",
+  "set": "uncommon",
+  "commit": "51d31a2",
+  "dirty": true,
+  "provider": "anthropic:claude-opus-5-5",
+  "passed": 0,
+  "total": 1,
+  "spentUsd": 0.01239,
+  "results": [
+    {
+      "id": "splash_slowness_pig",
+      "line": "chuck the slowness potion at the pig by the hay bale",
+      "pass": false,
+      "outputTokens": 415,
+      "inputTokens": 6280,
+      "modelCalls": 1,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [
+        "throw slowness potion at pig"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 10.1,
+      "target": true,
+      "other": "Found no elements matching active_effects",
+      "sol": "ollowing entity data: [{duration: 883, show_icon: 1b, id: \"minecraft:slowness\"}]",
+      "swiftnessKept": true,
+      "slownessGone": true,
+      "splash": [
+        {
+          "burst": [
+            3037,
+            141,
+            3105
+          ],
+          "sol": [
+            3036.3,
+            141,
+            3107.3
+          ],
+          "pitch": -16.5
+        }
+      ],
+      "planMs": 3924,
+      "perceiveMs": 18.4,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "splash_potion",
+                  "to": "hand"
+                },
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 86858
+                  },
+                  "distance": 4
+                },
+                {
+                  "op": "look",
+                  "at": {
+                    "entity": 86858
+                  }
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 1,
+                      "keys": [],
+                      "look": {
+                        "entity": 86858
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 2,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    }
+                  ]
+                }
+              ],
+              "maxTicks": 400,
+              "check": {
+                "test": "not",
+                "of": {
+                  "test": "has",
+                  "item": "splash_potion",
+                  "count": 2
+                }
+              }
+            },
+            "label": "throw slowness potion at pig"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run throw slowness potion at pig:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 86831,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 86858,
+            "type": "pig",
+            "pos": [
+              3038.5,
+              141,
+              3104.5
+            ],
+            "dist": 10
+          },
+          {
+            "id": 86859,
+            "type": "pig",
+            "pos": [
+              3025.5,
+              141,
+              3104.5
+            ],
+            "dist": 10.6
+          }
+        ],
+        "blocks": [
+          {
+            "block": "hay_block",
+            "pos": [
+              3039,
+              141,
+              3104
+            ],
+            "dist": 10.7
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    }
+  ],
+  "events": [
+    {
+      "t": 1795815268263,
+      "event": "spawn",
+      "pos": [
+        70,
+        87,
+        -8
+      ],
+      "locomotion": "ours"
+    },
+    {
+      "t": 1795815268263,
+      "event": "say",
+      "message": "hi, I'm Sol_Ask, an AI player"
+    },
+    {
+      "t": 1795815270900,
+      "event": "chat",
+      "from": "Tester",
+      "message": "chuck the slowness potion at the pig by the hay bale"
+    },
+    {
+      "t": 1795815274828,
+      "event": "model_call",
+      "provider": "anthropic:claude-opus-5-5",
+      "purpose": "chat",
+      "ms": 3915,
+      "inputTokens": 6280,
+      "cachedInputTokens": 5842,
+      "outputTokens": 415,
+      "spentUsd": 0.01239,
+      "calls": 1
+    },
+    {
+      "t": 1795815274833,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "model",
+      "ms": 3924,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "splash_potion",
+                  "to": "hand"
+                },
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 86858
+                  },
+                  "distance": 4
+                },
+                {
+                  "op": "look",
+                  "at": {
+                    "entity": 86858
+                  }
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 1,
+                      "keys": [],
+                      "look": {
+                        "entity": 86858
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 2,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    }
+                  ]
+                }
+              ],
+              "maxTicks": 400,
+              "check": {
+                "test": "not",
+                "of": {
+                  "test": "has",
+                  "item": "splash_potion",
+                  "count": 2
+                }
+              }
+            },
+            "label": "throw slowness potion at pig"
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795815274834,
+      "event": "say",
+      "message": "on it"
+    },
+    {
+      "t": 1795815274847,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Ask:1",
+      "source": "player",
+      "goal": "run throw slowness potion at pig"
+    },
+    {
+      "t": 1795815276161,
+      "event": "arrived",
+      "pos": [
+        3036,
+        141,
+        3108
+      ]
+    },
+    {
+      "t": 1795815277076,
+      "event": "task",
+      "type": "done",
+      "id": "Sol_Ask:1",
+      "source": "player",
+      "goal": "run throw slowness potion at pig",
+      "reason": "skill_done"
+    },
+    {
+      "t": 1795815277076,
+      "event": "skill_learned",
+      "agent": "Sol_Ask",
+      "name": "throw slowness potion at pig",
+      "version": 1,
+      "replaced": null
+    },
+    {
+      "t": 1795815277077,
+      "event": "say",
+      "message": "done"
+    },
+    {
+      "t": 1795815280949,
+      "event": "end",
+      "reason": "disconnect.quitting"
+    }
+  ]
+}

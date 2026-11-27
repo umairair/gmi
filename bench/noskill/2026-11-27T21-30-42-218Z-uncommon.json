@@ -1,0 +1,1159 @@
+{
+  "run": "2026-11-27T21-30-42-218Z-uncommon",
+  "set": "uncommon",
+  "commit": "51d31a2",
+  "dirty": true,
+  "provider": "anthropic:claude-opus-5-5",
+  "passed": 0,
+  "total": 2,
+  "spentUsd": 0.08765,
+  "results": [
+    {
+      "id": "splash_slowness_pig",
+      "line": "chuck the slowness potion at the pig by the hay bale",
+      "pass": false,
+      "outputTokens": 423,
+      "inputTokens": 6291,
+      "modelCalls": 1,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [
+        "throw slowness at pig"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 9.1,
+      "target": true,
+      "other": "Found no elements matching active_effects",
+      "sol": "ollowing entity data: [{duration: 507, show_icon: 1b, id: \"minecraft:slowness\"}]",
+      "swiftnessKept": true,
+      "slownessGone": true,
+      "splash": [
+        {
+          "what": "spawn",
+          "at": [
+            3036.1,
+            142.5,
+            3108.5
+          ],
+          "sol": [
+            3036.1,
+            141,
+            3108.5
+          ],
+          "pitch": -9.8
+        },
+        {
+          "what": "moved",
+          "at": [
+            3036.1,
+            142.5,
+            3108.5
+          ],
+          "sol": [
+            3036.1,
+            141,
+            3108.5
+          ],
+          "pitch": -9.8
+        },
+        {
+          "what": "gone",
+          "at": [
+            3036.1,
+            142.5,
+            3108.5
+          ],
+          "sol": [
+            3036.1,
+            141,
+            3108.5
+          ],
+          "pitch": -9.6
+        }
+      ],
+      "planMs": 4059,
+      "perceiveMs": 20.8,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 86684
+                  },
+                  "distance": 5
+                },
+                {
+                  "op": "equip",
+                  "item": "splash_potion",
+                  "to": "hand"
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 5,
+                      "keys": [],
+                      "look": {
+                        "entity": 86684
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 2,
+                      "keys": [],
+                      "look": {
+                        "entity": 86684
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 2,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    }
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "not",
+                "of": {
+                  "test": "has",
+                  "item": "splash_potion",
+                  "count": 2
+                }
+              }
+            },
+            "label": "throw slowness at pig"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run throw slowness at pig:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 86655,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 86684,
+            "type": "pig",
+            "pos": [
+              3038.5,
+              141,
+              3104.5
+            ],
+            "dist": 10
+          },
+          {
+            "id": 86685,
+            "type": "pig",
+            "pos": [
+              3025.5,
+              141,
+              3104.5
+            ],
+            "dist": 10.6
+          }
+        ],
+        "blocks": [
+          {
+            "block": "hay_block",
+            "pos": [
+              3039,
+              141,
+              3104
+            ],
+            "dist": 10.7
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "elytra_rocket_platform",
+      "line": "put the elytra on and rocket over to that gold platform up there",
+      "pass": false,
+      "outputTokens": 1644,
+      "inputTokens": 21060,
+      "modelCalls": 3,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [
+        "elytra rocket up to gold platform"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [
+        "asked \"put the elytra on and rocket over to that gold platform up there\": run elytra rocket to gold platform failed: cant_get_there at its goto step (3032 159 3100), just now"
+      ],
+      "reason": "idle_unmet",
+      "timeS": 29.1,
+      "at": [
+        -2962.5,
+        -53,
+        -3120.5
+      ],
+      "wearing": false,
+      "rockets": 0,
+      "intact": true,
+      "planMs": 9374,
+      "perceiveMs": 20,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "elytra",
+                  "to": "torso"
+                },
+                {
+                  "op": "equip",
+                  "item": "firework_rocket",
+                  "to": "hand"
+                },
+                {
+                  "op": "look",
+                  "at": {
+                    "pos": [
+                      3032,
+                      161,
+                      3100
+                    ]
+                  }
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 1,
+                      "keys": [
+                        "jump"
+                      ],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 10,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": {
+                        "test": "falling"
+                      }
+                    },
+                    {
+                      "ticks": 1,
+                      "keys": [
+                        "jump"
+                      ],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 2,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          161,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 1,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          161,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 30,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          160,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 40,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          159,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": {
+                        "test": "on_ground"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3032,
+                    159,
+                    3100
+                  ],
+                  "range": 0.5
+                }
+              ],
+              "maxTicks": 600,
+              "check": {
+                "test": "near",
+                "target": {
+                  "pos": [
+                    3032,
+                    159,
+                    3100
+                  ]
+                },
+                "within": 2
+              }
+            },
+            "label": "elytra rocket to gold platform"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run elytra rocket to gold platform:cant_get_there",
+        "done:run elytra rocket up to gold platform:skill_done"
+      ],
+      "replans": [
+        "cant_get_there"
+      ],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done",
+        "ugh, I died (my stuff's at 3030 159 3100)"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 86703,
+            "type": "item",
+            "pos": [
+              3025.9,
+              141,
+              3104.3
+            ],
+            "dist": 21.7,
+            "name": "porkchop"
+          },
+          {
+            "id": 86702,
+            "type": "item",
+            "pos": [
+              3037.8,
+              141,
+              3103.9
+            ],
+            "dist": 21.8,
+            "name": "porkchop"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 150,
+          "mostly": "stone",
+          "other": [
+            {
+              "block": "deep_hole",
+              "y": 144,
+              "at": [
+                [
+                  3030,
+                  144,
+                  3122
+                ],
+                [
+                  3032,
+                  144,
+                  3120
+                ],
+                [
+                  3032,
+                  144,
+                  3124
+                ],
+                [
+                  3034,
+                  144,
+                  3122
+                ],
+                [
+                  3030,
+                  144,
+                  3121
+                ],
+                [
+                  3030,
+                  144,
+                  3123
+                ],
+                [
+                  3031,
+                  144,
+                  3120
+                ],
+                [
+                  3031,
+                  144,
+                  3124
+                ],
+                [
+                  3033,
+                  144,
+                  3120
+                ],
+                [
+                  3033,
+                  144,
+                  3124
+                ],
+                [
+                  3034,
+                  144,
+                  3121
+                ],
+                [
+                  3034,
+                  144,
+                  3123
+                ]
+              ],
+              "count": 308,
+              "x_range": [
+                3022,
+                3042
+              ],
+              "z_range": [
+                3112,
+                3132
+              ],
+              "depth": 6
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "events": [
+    {
+      "t": 1795815042466,
+      "event": "spawn",
+      "pos": [
+        67,
+        76,
+        1
+      ],
+      "locomotion": "ours"
+    },
+    {
+      "t": 1795815042467,
+      "event": "say",
+      "message": "hi, I'm Sol_Ask, an AI player"
+    },
+    {
+      "t": 1795815045201,
+      "event": "chat",
+      "from": "Tester",
+      "message": "chuck the slowness potion at the pig by the hay bale"
+    },
+    {
+      "t": 1795815049266,
+      "event": "model_call",
+      "provider": "anthropic:claude-opus-5-5",
+      "purpose": "chat",
+      "ms": 4052,
+      "inputTokens": 6291,
+      "cachedInputTokens": 0,
+      "outputTokens": 423,
+      "spentUsd": 0.03362,
+      "calls": 1
+    },
+    {
+      "t": 1795815049270,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "model",
+      "ms": 4059,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 86684
+                  },
+                  "distance": 5
+                },
+                {
+                  "op": "equip",
+                  "item": "splash_potion",
+                  "to": "hand"
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 5,
+                      "keys": [],
+                      "look": {
+                        "entity": 86684
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 2,
+                      "keys": [],
+                      "look": {
+                        "entity": 86684
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 2,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    }
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "not",
+                "of": {
+                  "test": "has",
+                  "item": "splash_potion",
+                  "count": 2
+                }
+              }
+            },
+            "label": "throw slowness at pig"
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795815049271,
+      "event": "say",
+      "message": "on it"
+    },
+    {
+      "t": 1795815049307,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Ask:1",
+      "source": "player",
+      "goal": "run throw slowness at pig"
+    },
+    {
+      "t": 1795815050680,
+      "event": "arrived",
+      "pos": [
+        3036,
+        141,
+        3109
+      ]
+    },
+    {
+      "t": 1795815051137,
+      "event": "task",
+      "type": "done",
+      "id": "Sol_Ask:1",
+      "source": "player",
+      "goal": "run throw slowness at pig",
+      "reason": "skill_done"
+    },
+    {
+      "t": 1795815051138,
+      "event": "skill_learned",
+      "agent": "Sol_Ask",
+      "name": "throw slowness at pig",
+      "version": 1,
+      "replaced": null
+    },
+    {
+      "t": 1795815051138,
+      "event": "say",
+      "message": "done"
+    },
+    {
+      "t": 1795815056917,
+      "event": "chat",
+      "from": "Tester",
+      "message": "put the elytra on and rocket over to that gold platform up there"
+    },
+    {
+      "t": 1795815058923,
+      "event": "model_call",
+      "provider": "anthropic:claude-opus-5-5",
+      "purpose": "chat",
+      "ms": 1993,
+      "inputTokens": 6577,
+      "cachedInputTokens": 5842,
+      "outputTokens": 136,
+      "spentUsd": 0.04162,
+      "calls": 1
+    },
+    {
+      "t": 1795815058925,
+      "event": "inspect",
+      "q": {
+        "at": null,
+        "entity": null,
+        "kind": "gold_block"
+      },
+      "bytes": 319
+    },
+    {
+      "t": 1795815066302,
+      "event": "model_call",
+      "provider": "anthropic:claude-opus-5-5",
+      "purpose": "inspect",
+      "ms": 7377,
+      "inputTokens": 6801,
+      "cachedInputTokens": 5842,
+      "outputTokens": 768,
+      "spentUsd": 0.06315,
+      "calls": 1
+    },
+    {
+      "t": 1795815066303,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "model",
+      "ms": 9374,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "elytra",
+                  "to": "torso"
+                },
+                {
+                  "op": "equip",
+                  "item": "firework_rocket",
+                  "to": "hand"
+                },
+                {
+                  "op": "look",
+                  "at": {
+                    "pos": [
+                      3032,
+                      161,
+                      3100
+                    ]
+                  }
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 1,
+                      "keys": [
+                        "jump"
+                      ],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 10,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": {
+                        "test": "falling"
+                      }
+                    },
+                    {
+                      "ticks": 1,
+                      "keys": [
+                        "jump"
+                      ],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 2,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          161,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 1,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          161,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 30,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          160,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 40,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          159,
+                          3100
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": {
+                        "test": "on_ground"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3032,
+                    159,
+                    3100
+                  ],
+                  "range": 0.5
+                }
+              ],
+              "maxTicks": 600,
+              "check": {
+                "test": "near",
+                "target": {
+                  "pos": [
+                    3032,
+                    159,
+                    3100
+                  ]
+                },
+                "within": 2
+              }
+            },
+            "label": "elytra rocket to gold platform"
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795815066304,
+      "event": "say",
+      "message": "on it"
+    },
+    {
+      "t": 1795815066354,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Ask:2",
+      "source": "player",
+      "goal": "run elytra rocket to gold platform"
+    },
+    {
+      "t": 1795815071820,
+      "event": "task",
+      "type": "failed",
+      "id": "Sol_Ask:2",
+      "source": "player",
+      "goal": "run elytra rocket to gold platform",
+      "reason": "cant_get_there"
+    },
+    {
+      "t": 1795815071820,
+      "event": "lesson_learned",
+      "agent": "Sol_Ask",
+      "situation": "put the elytra on and rocket over to that gold platform up there",
+      "tried": "run elytra rocket to gold platform",
+      "failed": "cant_get_there at its goto step (3032 159 3100)"
+    },
+    {
+      "t": 1795815071821,
+      "event": "replan",
+      "from": "Tester",
+      "reason": "cant_get_there",
+      "step": {
+        "op": "goto",
+        "pos": [
+          3032,
+          159,
+          3100
+        ],
+        "range": 0.5
+      }
+    },
+    {
+      "t": 1795815071821,
+      "event": "lessons_offered",
+      "lessons": [
+        "asked \"put the elytra on and rocket over to that gold platform up there\": run elytra rocket to gold platform failed: cant_get_there at its goto step (3032 159 3100), just now"
+      ]
+    },
+    {
+      "t": 1795815078377,
+      "event": "model_call",
+      "provider": "anthropic:claude-opus-5-5",
+      "purpose": "replan",
+      "ms": 6537,
+      "inputTokens": 7682,
+      "cachedInputTokens": 5842,
+      "outputTokens": 740,
+      "spentUsd": 0.08765,
+      "calls": 1
+    },
+    {
+      "t": 1795815078378,
+      "event": "chat_plan",
+      "from": "Tester",
+      "source": "replan",
+      "ms": 6538,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "elytra",
+                  "to": "torso"
+                },
+                {
+                  "op": "equip",
+                  "item": "firework_rocket",
+                  "to": "hand"
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 1,
+                      "keys": [
+                        "jump"
+                      ],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 10,
+                      "keys": [],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": {
+                        "test": "falling"
+                      }
+                    },
+                    {
+                      "ticks": 1,
+                      "keys": [
+                        "jump"
+                      ],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 2,
+                      "keys": [],
+                      "look": null,
+                      "turn": {
+                        "yaw": 180,
+                        "pitch": -80
+                      },
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 1,
+                      "keys": [],
+                      "look": null,
+                      "turn": {
+                        "yaw": 180,
+                        "pitch": -80
+                      },
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 14,
+                      "keys": [],
+                      "look": null,
+                      "turn": {
+                        "yaw": 180,
+                        "pitch": -80
+                      },
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 60,
+                      "keys": [],
+                      "look": {
+                        "pos": [
+                          3032,
+                          159,
+                          3098
+                        ]
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": {
+                        "test": "on_ground"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "maxTicks": 600,
+              "check": {
+                "test": "near",
+                "target": {
+                  "pos": [
+                    3032,
+                    159,
+                    3098
+                  ]
+                },
+                "within": 3
+              }
+            },
+            "label": "elytra rocket up to gold platform"
+          }
+        }
+      ],
+      "rejected": 0
+    },
+    {
+      "t": 1795815078405,
+      "event": "task",
+      "type": "started",
+      "id": "Sol_Ask:3",
+      "source": "player",
+      "goal": "run elytra rocket up to gold platform"
+    },
+    {
+      "t": 1795815082530,
+      "event": "task",
+      "type": "done",
+      "id": "Sol_Ask:3",
+      "source": "player",
+      "goal": "run elytra rocket up to gold platform",
+      "reason": "skill_done"
+    },
+    {
+      "t": 1795815082531,
+      "event": "skill_learned",
+      "agent": "Sol_Ask",
+      "name": "elytra rocket up to gold platform",
+      "version": 1,
+      "replaced": null
+    },
+    {
+      "t": 1795815082531,
+      "event": "say",
+      "message": "done"
+    },
+    {
+      "t": 1795815082557,
+      "event": "died",
+      "cause": null,
+      "pos": [
+        3030,
+        159,
+        3100
+      ]
+    },
+    {
+      "t": 1795815085073,
+      "event": "respawned",
+      "cause": null,
+      "pos": [
+        3030,
+        159,
+        3100
+      ],
+      "resumed": [],
+      "abandoned": []
+    },
+    {
+      "t": 1795815085074,
+      "event": "say",
+      "message": "ugh, I died (my stuff's at 3030 159 3100)"
+    },
+    {
+      "t": 1795815085947,
+      "event": "end",
+      "reason": "disconnect.quitting"
+    }
+  ]
+}
