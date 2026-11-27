@@ -231,6 +231,24 @@ async function main() {
   const closer = followDist?.kind === 'follow' && followDist.distance === 2;
   checks.push({ name: 'role_persists', pass: kept && reverted && closer, ms: Date.now() - t0, detail: { kept, reverted, bodyguardFollowDistance: followDist?.kind === 'follow' ? followDist.distance : null, roleLog } });
 
+  // A gathering request in chat, end to end: two logs put down in sight, "get me 2 logs" -> it
+  // chops them, picks them up and says it has them.
+  {
+    tester.chat('stop');
+    await sleep(1200);
+    const a = agent.entity.position.floored();
+    await cmd(`fill ${a.x + 2} ${a.y} ${a.z - 1} ${a.x + 4} ${a.y + 2} ${a.z + 1} minecraft:air`);
+    await cmd(`setblock ${a.x + 3} ${a.y - 1} ${a.z} minecraft:dirt`);
+    await cmd(`fill ${a.x + 3} ${a.y} ${a.z} ${a.x + 3} ${a.y + 1} ${a.z} minecraft:oak_log`);
+    await sleep(500);
+    const logs = () => agent.inventory.items().filter((i) => i.name.endsWith('_log')).reduce((n, i) => n + i.count, 0);
+    const before = logs(), n0 = said.length;
+    t0 = Date.now();
+    tester.chat('get me 2 logs');
+    const got = await waitFor(() => logs() >= before + 2 && said.slice(n0).some((x) => x.m.startsWith('got it')), 30000);
+    checks.push({ name: 'chat_get', pass: got !== null, ms: Date.now() - t0, detail: { logs: logs() - before, said: said.slice(n0).map((x) => x.m) } });
+  }
+
   if (process.argv.includes('--live')) {
     // Live model, end to end: paraphrases (not the fast path) from 10 blocks away; time from the
     // line to the first visible movement, and the goal kinds that started.
