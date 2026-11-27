@@ -1,0 +1,316 @@
+{
+  "run": "2026-11-27T18:09:09.265Z",
+  "commit": "975b739",
+  "provider": "anthropic:claude-sonnet-5-5",
+  "durationS": 122,
+  "decisions": 14,
+  "outcomes": {
+    "acted": 5,
+    "said": 1,
+    "nothing": 8
+  },
+  "wakeToFirstActionMsP50": 1872,
+  "wakeToFirstActionMsMax": 2858,
+  "wakeToDecisionMsP50All": 1825,
+  "ownTaskBeforeCome": {
+    "kind": "have",
+    "item": "birch_log",
+    "count": 6
+  },
+  "ownTaskKeptDuringCome": true,
+  "cameMs": 802,
+  "mindDeferredDuringCome": false,
+  "modelCalls": 15,
+  "spentUsd": 0.08827,
+  "inputTokensP50": 6142,
+  "modelMsP50": 1723,
+  "said": [
+    "hi, I'm Sol_Mind, an AI player",
+    "hey",
+    "on my way",
+    "ok, stopping"
+  ],
+  "wakeKinds": {
+    "inventory": 2,
+    "start": 1,
+    "sees": 2,
+    "task_done": 3,
+    "hurt": 1,
+    "time": 2,
+    "task_failed": 2,
+    "idle": 1
+  },
+  "decidedOn": [
+    "inventory",
+    "start",
+    "sees",
+    "task_done",
+    "hurt",
+    "time",
+    "task_failed",
+    "idle",
+    "timer"
+  ],
+  "decisionLog": [
+    {
+      "atS": 5.2,
+      "woke": [
+        "inventory"
+      ],
+      "wakeMs": 2858,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "birch_log",
+            "count": 6
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "get wooden tools and build a shelter"
+    },
+    {
+      "atS": 6.7,
+      "woke": [
+        "start"
+      ],
+      "wakeMs": 3424,
+      "outcome": "nothing",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "birch_log",
+            "count": 6
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "get wooden tools and build a shelter"
+    },
+    {
+      "atS": 24.1,
+      "woke": [
+        "sees"
+      ],
+      "wakeMs": 2757,
+      "outcome": "said",
+      "actions": [],
+      "reply": "hey",
+      "goal": "get wooden tools and build a shelter"
+    },
+    {
+      "atS": 29.8,
+      "woke": [
+        "task_done"
+      ],
+      "wakeMs": 1632,
+      "outcome": "nothing",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "birch_log",
+            "count": 6
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "get wooden tools and build a shelter"
+    },
+    {
+      "atS": 33.8,
+      "woke": [
+        "sees"
+      ],
+      "wakeMs": 1477,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "get wooden tools and build a shelter"
+    },
+    {
+      "atS": 35.6,
+      "woke": [
+        "hurt"
+      ],
+      "wakeMs": 1640,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "get wooden tools and build a shelter"
+    },
+    {
+      "atS": 42.3,
+      "woke": [
+        "task_done"
+      ],
+      "wakeMs": 1836,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "wooden_pickaxe",
+            "count": 1
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "get wooden tools and build a shelter"
+    },
+    {
+      "atS": 44.1,
+      "woke": [
+        "time"
+      ],
+      "wakeMs": 1790,
+      "outcome": "nothing",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "wooden_pickaxe",
+            "count": 1
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "get wooden tools and build a shelter"
+    },
+    {
+      "atS": 47.3,
+      "woke": [
+        "task_done"
+      ],
+      "wakeMs": 1872,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "enclose",
+                  "item": null
+                }
+              ],
+              "maxTicks": 100,
+              "check": {
+                "test": "night"
+              }
+            },
+            "label": "night shelter"
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "get wooden tools and build a shelter"
+    },
+    {
+      "atS": 52.5,
+      "woke": [
+        "task_failed"
+      ],
+      "wakeMs": 1825,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "oak_log",
+            "count": 6
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "get wooden tools and build a shelter"
+    },
+    {
+      "atS": 54,
+      "woke": [
+        "inventory"
+      ],
+      "wakeMs": 2144,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "get wooden tools and build a shelter"
+    },
+    {
+      "atS": 78.3,
+      "woke": [
+        "idle"
+      ],
+      "wakeMs": 1893,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "birch_log",
+            "count": 8
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "get wooden tools and build a shelter"
+    },
+    {
+      "atS": 79.9,
+      "woke": [
+        "task_failed"
+      ],
+      "wakeMs": 1645,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "get wooden tools and build a shelter"
+    },
+    {
+      "atS": 111.8,
+      "woke": [
+        "timer"
+      ],
+      "wakeMs": 1815,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "get wooden tools and build a shelter"
+    }
+  ],
+  "ownTasksStarted": [
+    "have 6 birch_log",
+    "have 1 wooden_pickaxe",
+    "run night shelter",
+    "have 6 oak_log"
+  ],
+  "experience": {
+    "file": "artifacts/mind/agent-2026-11-27T18-09-09-265Z/experience.jsonl",
+    "mindDecisionsLogged": 14,
+    "mindDecisions": 14,
+    "withObservation": 14,
+    "tasksStarted": 5,
+    "outcomesJoined": 5,
+    "chatDecisionsLogged": 0,
+    "lessons": [
+      {
+        "situation": "get wooden tools and build a shelter",
+        "tried": "run night shelter",
+        "failed": "not_enclosed: north feet (no birch_log left); east head (no birch_log left); west head (no birch_log left); south head (no birch_log left); ",
+        "at": "2026-11-27T18:09:59.944Z",
+        "count": 1
+      },
+      {
+        "situation": "get wooden tools and build a shelter",
+        "tried": "have 8 birch_log",
+        "failed": "no_source",
+        "at": "2026-11-27T18:10:27.555Z",
+        "count": 1
+      }
+    ]
+  }
+}

@@ -63,7 +63,7 @@ async function main() {
     stateDir: `artifacts/mind/session-${runId}`, sightDir: `artifacts/mind/session-${runId}/views`,
     log: (event, data) => {
       events.push({ t: Date.now(), event, ...data });
-      if (['mind_decision', 'say', 'task', 'look', 'death', 'chat_plan'].includes(event)) console.log(`[${(at() / 1000).toFixed(0)} s] ${event} ${JSON.stringify(data).slice(0, 300)}`);
+      if (['mind_decision', 'say', 'task', 'look', 'death', 'chat_plan', 'goal'].includes(event)) console.log(`[${(at() / 1000).toFixed(0)} s] ${event} ${JSON.stringify(data).slice(0, 300)}`);
     },
   });
   await spawned(agent);
@@ -118,6 +118,8 @@ async function main() {
     looks: events.filter((e) => e.event === 'look').length,
     deaths: events.filter((e) => e.event === 'death' || (e.event === 'task' && e.reason === 'died')).length,
     ownTasks: events.filter((e) => e.event === 'task' && e.type === 'started' && e.source === 'self').map((e) => e.goal),
+    // its own goals (A8): every choice and end, with the reason it gave
+    goals: events.filter((e) => e.event === 'goal').map((e) => ({ atS: Math.round((e.t - t0) / 1000), type: e.type, goal: e.goal, reason: e.reason })),
     said: events.filter((e) => e.event === 'say').map((e) => e.message),
   };
   console.log(JSON.stringify(result, null, 2));

@@ -1,0 +1,94 @@
+{
+  "run": "2026-11-27T18-05-52-929Z",
+  "commit": "975b739",
+  "dirty": false,
+  "provider": "anthropic:claude-haiku-5-5",
+  "durationS": 50,
+  "pass": true,
+  "checks": {
+    "choseGoalAlone": true,
+    "everyChoiceHasReason": true,
+    "saidGoalWhenAsked": true,
+    "saidWhyWhenAsked": true,
+    "requestWentFirst": true,
+    "requestDone": true,
+    "backToItsGoal": true,
+    "remindedOfGoal": true,
+    "goalCarriedAcrossRestart": true,
+    "workedOnItAfterRestart": true
+  },
+  "firstGoal": {
+    "text": "gather wood and build basic tools",
+    "why": "no tools or materials yet, wood is the first need",
+    "since": "2026-11-27T18:05:56.789Z",
+    "agent": "Sol_Goals"
+  },
+  "choseMs": 3633,
+  "upTo": "hey tester. i'm gathering wood to make basic tools, got 3 birch logs so far and there's more oak and birch nearby.",
+  "why": "no tools or materials yet, and every basic tool starts with wood. planks, sticks, then a pickaxe, so wood comes first.",
+  "goalAtAsk": "gather wood and build basic tools",
+  "request": {
+    "startedMs": 1213,
+    "endedMs": 4340,
+    "result": "done",
+    "reason": "skill_done",
+    "testerLogs": 2,
+    "ownBefore": "Sol_Goals:1",
+    "ownStateWhileRequest": "suspended"
+  },
+  "back": {
+    "ms": 0,
+    "ownTask": {
+      "id": "Sol_Goals:1",
+      "state": "running",
+      "sameAsBefore": true
+    },
+    "goalBefore": "gather wood and build basic tools",
+    "goalAfter": "gather wood and build basic tools",
+    "wake": "Tester's request \"give 2 birch log to Tester\" is done; back to your own goal \"gather wood and build basic tools\""
+  },
+  "restart": {
+    "goalBefore": "gather wood and build basic tools",
+    "startWake": "you just joined the world; your own goal from before: \"gather wood and build basic tools\" (chosen 1 min ago, because no tools or materials yet, wood is the first need)",
+    "firstDecisionMs": 4339,
+    "firstDecisionGoal": "gather wood and build basic tools",
+    "firstDecisionChange": null,
+    "ownTaskMs": 0,
+    "goalAfter": "gather wood and build basic tools"
+  },
+  "goalLog": [
+    {
+      "type": "chosen",
+      "agent": "Sol_Goals",
+      "at": "2026-11-27T18:05:56.790Z",
+      "goal": "gather wood and build basic tools",
+      "reason": "no tools or materials yet, wood is the first need"
+    },
+    {
+      "type": "resumed",
+      "agent": "Sol_Goals",
+      "at": "2026-11-27T18:06:33.216Z",
+      "goal": "gather wood and build basic tools",
+      "reason": "no tools or materials yet, wood is the first need"
+    }
+  ],
+  "mindDecisions": 5,
+  "wakeToFirstActionMsP50": 1459,
+  "wakeToFirstActionMsMax": 1519,
+  "modelCalls": 8,
+  "spentUsd": 0.0027,
+  "said": [
+    "1: hi, I'm Sol_Goals, an AI player",
+    "1: hey tester, i'm gathering birch logs here.",
+    "1: hey tester. i'm gathering wood to make basic tools, got 3 birch logs so far and there's more oak and birch nearby.",
+    "1: no tools or materials yet, and every basic tool starts with wood. planks, sticks, then a pickaxe, so wood comes first.",
+    "1: sure, sending you 2 birch logs now.",
+    "1: here you go",
+    "2: hi, I'm Sol_Goals, an AI player"
+  ],
+  "ownTasks": [
+    "1: have 6 birch_log",
+    "1: have 8 log",
+    "2: have 8 oak_log"
+  ]
+}

@@ -1,0 +1,263 @@
+{
+  "run": "2026-11-27T18:06:50.030Z",
+  "commit": "975b739",
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 120,
+  "decisions": 9,
+  "outcomes": {
+    "acted": 3,
+    "said": 1,
+    "nothing": 5
+  },
+  "wakeToFirstActionMsP50": 2314,
+  "wakeToFirstActionMsMax": 3003,
+  "wakeToDecisionMsP50All": 2314,
+  "ownTaskBeforeCome": {
+    "kind": "sequence",
+    "steps": [
+      {
+        "kind": "program",
+        "program": {
+          "body": [
+            {
+              "op": "collect",
+              "item": "birch_log",
+              "within": 16
+            },
+            {
+              "op": "collect",
+              "item": "oak_log",
+              "within": 16
+            }
+          ],
+          "maxTicks": 2400,
+          "check": {
+            "test": "has",
+            "item": "birch_log",
+            "count": 1
+          }
+        },
+        "label": "run pick up dropped logs",
+        "learn": {
+          "line": "get stone tools",
+          "skill": null,
+          "entities": {}
+        }
+      },
+      {
+        "kind": "have",
+        "item": "log",
+        "count": 10
+      }
+    ]
+  },
+  "ownTaskKeptDuringCome": true,
+  "cameMs": 808,
+  "mindDeferredDuringCome": false,
+  "modelCalls": 10,
+  "spentUsd": 0.12259,
+  "inputTokensP50": 5990,
+  "modelMsP50": 1820,
+  "said": [
+    "hi, I'm Sol_Mind, an AI player",
+    "hey Tester",
+    "on my way",
+    "ok, stopping"
+  ],
+  "wakeKinds": {
+    "inventory": 2,
+    "start": 1,
+    "sees": 1,
+    "task_done": 2,
+    "hurt": 1,
+    "time": 2,
+    "idle": 1,
+    "task_failed": 1
+  },
+  "decidedOn": [
+    "inventory",
+    "start",
+    "sees",
+    "task_done",
+    "hurt",
+    "time",
+    "idle",
+    "timer",
+    "task_failed"
+  ],
+  "decisionLog": [
+    {
+      "atS": 5.3,
+      "woke": [
+        "inventory"
+      ],
+      "wakeMs": 3003,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "collect",
+                  "item": "birch_log",
+                  "within": 16
+                },
+                {
+                  "op": "collect",
+                  "item": "oak_log",
+                  "within": 16
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "birch_log",
+                "count": 1
+              }
+            },
+            "label": "pick up dropped logs"
+          }
+        },
+        {
+          "tool": "get",
+          "args": {
+            "item": "log",
+            "count": 10
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "get stone tools"
+    },
+    {
+      "atS": 6.8,
+      "woke": [
+        "start"
+      ],
+      "wakeMs": 3424,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "get stone tools"
+    },
+    {
+      "atS": 22.8,
+      "woke": [
+        "sees"
+      ],
+      "wakeMs": 1473,
+      "outcome": "said",
+      "actions": [],
+      "reply": "hey Tester",
+      "goal": "get stone tools"
+    },
+    {
+      "atS": 28.7,
+      "woke": [
+        "task_done"
+      ],
+      "wakeMs": 1882,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "get stone tools"
+    },
+    {
+      "atS": 34.1,
+      "woke": [
+        "hurt"
+      ],
+      "wakeMs": 1465,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "get stone tools"
+    },
+    {
+      "atS": 43.3,
+      "woke": [
+        "time"
+      ],
+      "wakeMs": 1939,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "get stone tools"
+    },
+    {
+      "atS": 78.5,
+      "woke": [
+        "idle"
+      ],
+      "wakeMs": 3086,
+      "outcome": "nothing",
+      "actions": [],
+      "reply": null,
+      "goal": "get stone tools"
+    },
+    {
+      "atS": 110.8,
+      "woke": [
+        "timer"
+      ],
+      "wakeMs": 2314,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "stone_pickaxe",
+            "count": 1
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "get stone tools"
+    },
+    {
+      "atS": 113.8,
+      "woke": [
+        "task_failed"
+      ],
+      "wakeMs": 2932,
+      "outcome": "acted",
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "wooden_pickaxe",
+            "count": 1
+          }
+        }
+      ],
+      "reply": null,
+      "goal": "get stone tools"
+    }
+  ],
+  "ownTasksStarted": [
+    "run pick up dropped logs, then have 10 log",
+    "run pick up dropped logs",
+    "have 10 log",
+    "have 1 wooden_pickaxe"
+  ],
+  "experience": {
+    "file": "artifacts/mind/agent-2026-11-27T18-06-50-030Z/experience.jsonl",
+    "mindDecisionsLogged": 9,
+    "mindDecisions": 9,
+    "withObservation": 9,
+    "tasksStarted": 3,
+    "outcomesJoined": 3,
+    "chatDecisionsLogged": 0,
+    "lessons": [
+      {
+        "situation": "get stone tools",
+        "tried": "have 1 stone_pickaxe",
+        "failed": "no_source",
+        "at": "2026-11-27T18:08:40.868Z",
+        "count": 1
+      }
+    ]
+  }
+}

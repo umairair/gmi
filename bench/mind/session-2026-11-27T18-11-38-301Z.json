@@ -1,0 +1,86 @@
+{
+  "run": "2026-11-27T18-11-38-301Z",
+  "commit": "975b739",
+  "dirty": true,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.51208,
+  "usdPerPlayHour": 3.0725,
+  "mindUsdPerPlayHour": 2.7625,
+  "modelCalls": 39,
+  "callsPerMinute": 3.9,
+  "byPurpose": {
+    "mind": {
+      "calls": 35,
+      "usd": 0.46042,
+      "inputTokens": 220744,
+      "cachedInputTokens": 166328,
+      "outputTokens": 8811
+    },
+    "chat": {
+      "calls": 4,
+      "usd": 0.05167,
+      "inputTokens": 23800,
+      "cachedInputTokens": 14415,
+      "outputTokens": 418
+    }
+  },
+  "mindDecisions": 34,
+  "outcomes": {
+    "acted": 12,
+    "said": 1,
+    "nothing": 21,
+    "skipped": 0
+  },
+  "looks": 0,
+  "deaths": 1,
+  "ownTasks": [
+    "have 8 log",
+    "have 1 stone_pickaxe",
+    "have 1 stone_axe",
+    "have 1 stone_sword, then have 24 cobblestone",
+    "have 1 stone_sword",
+    "have 24 cobblestone",
+    "have 1 furnace, then have 3 raw_iron",
+    "have 1 furnace",
+    "have 3 raw_iron",
+    "have 10 raw_iron",
+    "run grab dropped iron and mine ore",
+    "run pick up dropped iron, then have 6 log",
+    "run pick up dropped iron",
+    "run fight off zombies and shelter",
+    "run wall in now",
+    "run dig sand and wall in",
+    "run more sand and wall in"
+  ],
+  "goals": [
+    {
+      "atS": 5,
+      "type": "chosen",
+      "goal": "get stone tools",
+      "reason": "inventory is empty, trees nearby"
+    },
+    {
+      "atS": 87,
+      "type": "done",
+      "goal": "get stone tools",
+      "reason": "stone tools done, iron is next"
+    },
+    {
+      "atS": 87,
+      "type": "chosen",
+      "goal": "get iron tools",
+      "reason": "stone tools done, iron is next"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player",
+    "right now: getting 24 cobblestone, for my goal: get iron tools",
+    "sure, here you go",
+    "here you go",
+    "np!",
+    "watch out, spider right next to us",
+    "yeah, rough night, i'm on 3 hp with zombies on us so i'm backing off",
+    "ugh, died to a zombie (my stuff's at 3032 141 4070)"
+  ]
+}

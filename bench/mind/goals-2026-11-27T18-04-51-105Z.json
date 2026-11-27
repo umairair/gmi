@@ -1,0 +1,93 @@
+{
+  "run": "2026-11-27T18-04-51-105Z",
+  "commit": "975b739",
+  "dirty": false,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 51,
+  "pass": true,
+  "checks": {
+    "choseGoalAlone": true,
+    "everyChoiceHasReason": true,
+    "saidGoalWhenAsked": true,
+    "saidWhyWhenAsked": true,
+    "requestWentFirst": true,
+    "requestDone": true,
+    "backToItsGoal": true,
+    "remindedOfGoal": true,
+    "goalCarriedAcrossRestart": true,
+    "workedOnItAfterRestart": true
+  },
+  "firstGoal": {
+    "text": "get stone tools",
+    "why": "empty inventory, trees nearby",
+    "since": "2026-11-27T18:04:55.665Z",
+    "agent": "Sol_Goals"
+  },
+  "choseMs": 4336,
+  "upTo": "right now: getting 8 log, for my goal: get stone tools",
+  "why": "my inventory was empty and there are trees right here, so stone tools seemed like the best first step",
+  "goalAtAsk": "get stone tools",
+  "request": {
+    "startedMs": 1308,
+    "endedMs": 3634,
+    "result": "done",
+    "reason": "skill_done",
+    "testerLogs": 2,
+    "ownBefore": "Sol_Goals:1",
+    "ownStateWhileRequest": "suspended"
+  },
+  "back": {
+    "ms": 101,
+    "ownTask": {
+      "id": "Sol_Goals:1",
+      "state": "running",
+      "sameAsBefore": true
+    },
+    "goalBefore": "get stone tools",
+    "goalAfter": "get stone tools",
+    "wake": "Tester's request \"give 2 birch log to Tester\" is done; back to your own goal \"get stone tools\""
+  },
+  "restart": {
+    "goalBefore": "get stone tools",
+    "startWake": "you just joined the world; your own goal from before: \"get stone tools\" (chosen 1 min ago, because empty inventory, trees nearby)",
+    "firstDecisionMs": 5348,
+    "firstDecisionGoal": "get stone tools",
+    "firstDecisionChange": null,
+    "ownTaskMs": 0,
+    "goalAfter": "get stone tools"
+  },
+  "goalLog": [
+    {
+      "type": "chosen",
+      "agent": "Sol_Goals",
+      "at": "2026-11-27T18:04:55.665Z",
+      "goal": "get stone tools",
+      "reason": "empty inventory, trees nearby"
+    },
+    {
+      "type": "resumed",
+      "agent": "Sol_Goals",
+      "at": "2026-11-27T18:05:31.659Z",
+      "goal": "get stone tools",
+      "reason": "empty inventory, trees nearby"
+    }
+  ],
+  "mindDecisions": 5,
+  "wakeToFirstActionMsP50": 2243,
+  "wakeToFirstActionMsMax": 2309,
+  "modelCalls": 8,
+  "spentUsd": 0.0658,
+  "said": [
+    "1: hi, I'm Sol_Goals, an AI player",
+    "1: hey Tester",
+    "1: right now: getting 8 log, for my goal: get stone tools",
+    "1: my inventory was empty and there are trees right here, so stone tools seemed like the best first step",
+    "1: sure, coming",
+    "1: here you go",
+    "2: hi, I'm Sol_Goals, an AI player"
+  ],
+  "ownTasks": [
+    "1: have 8 log",
+    "2: have 9 log"
+  ]
+}
