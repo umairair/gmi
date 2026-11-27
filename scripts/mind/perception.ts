@@ -52,6 +52,7 @@ const ROWS: Array<[string, RegExp]> = [
   ['a player breaking a block in sight', /Tester broke oak_planks/],
   ['a mob hurt in sight', /the zombie got hurt/],
   ['a mob dying in sight', /the zombie died/],
+  ['inspect: what passed between it and a player', /\[you inspected [^\]]*\] .*"between_you":\[\{"what":"asked you to/],
   ['inspect: a remembered ore with its age', /\[you inspected [^\]]*\] .*"remembered":\[\{"block":"iron_ore"[^}]*"seen":"\d+ (s|min) ago"/],
 ];
 
@@ -80,6 +81,7 @@ async function main() {
     log: (event, data) => { log.push({ t: Date.now(), event, ...data }); if (/^(say|inspect|look|task|chat_rejected)$/.test(event)) console.log(`  ${event} ${JSON.stringify(data).slice(0, 300)}`); },
   });
   await spawned(agent);
+  agent.tasks.on('work', (w: { kind: string }) => log.push({ t: Date.now(), event: 'work', ...w }));
   const [cx, cy, cz] = world(a, 32, 1, 32);
   const at = (dx: number, dy: number, dz: number) => `${cx + dx} ${cy + dy} ${cz + dz}`;
   await cmd(`clear ${AGENT}`);
@@ -164,6 +166,19 @@ async function main() {
   const ironInSight = perceive(agent).blocks.some((b) => b.block === 'iron_ore');
   answers.iron = await ask('Sol, where did you see iron?', 30_000);
 
+  stage('asked for raw iron with none in sight: it goes back to the ore it remembers');
+  const nGet = log.length;
+  answers.get = await ask('Sol, get me 1 raw iron');
+  const gotIron = await waitFor(() => (agent.inventory.items().find((i) => i.name === 'raw_iron')?.count ?? 0) >= 1, 60_000);
+  const revisits = log.slice(nGet).filter((e) => e.event === 'work' && (e as { kind?: string }).kind === 'revisit');
+  await sleep(1000);
+
+  stage('the player asks for something, then what it remembers of them');
+  answers.come = await ask('Sol, come here');
+  await waitFor(() => log.some((e) => e.event === 'task' && e.type === 'done' && e.source === 'player'), 15_000);
+  await sleep(1000);
+  answers.player = await ask('Sol, inspect what you remember about me: what have I asked you so far, and did it work out?', 30_000);
+
   agent.quit(); tester.quit();
   await sleep(500);
   await buildArena(cmd, a); // put the field back as it was
@@ -180,6 +195,8 @@ async function main() {
     model: process.env.AI_PLAYER_CHAT_MODEL, durationS: Math.round((Date.now() - t0) / 1000),
     rowsReached: `${rows.filter((r) => r.reachedModel).length}/${rows.length}`, rows,
     boundary: { diamondOreBehindWallOutOfSight: boundaryOk, ironOutOfSightAfterWalkingAway: !ironInSight },
+    // A9 "Remembers what it saw": a resource seen once is found again after walking out of sight of it
+    foundAgain: { gotRawIron: gotIron, revisits: revisits.map(({ t: _t, event: _e, ...r }) => r) },
     inspectCalls: log.filter((e) => e.event === 'inspect').map((e) => e.q), answers, snapshot,
     modelCalls: calls.length, byPurpose: Object.fromEntries([...new Set(calls.map((c) => c.purpose))].map((p) => [p, calls.filter((c) => c.purpose === p).length])), spentUsd: calls.at(-1)?.spentUsd ?? 0,
   };

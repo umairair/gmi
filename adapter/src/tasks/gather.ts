@@ -15,6 +15,7 @@
 import type { Bot } from 'mineflayer';
 import type { Block } from 'prismarine-block';
 import { Vec3 } from 'vec3';
+import type { WorldMemory } from '../act/memory.ts';
 import { Acquirer, countOf, FAMILIES, type AcquireWorld, type Registry, type Step } from './acquire.ts';
 import type { Channel, Skill, SkillCtl } from './arbiter.ts';
 import { aimAt, blocksWithin, syncInventory, walkTo, type WorkMover } from '../act/body.ts';
@@ -27,6 +28,7 @@ export type WorkLog =
   | { kind: 'placed'; block: string; pos: [number, number, number] }
   | { kind: 'smelted'; item: string; count: number; fuel: string[]; ms: number }
   | { kind: 'explore'; from: [number, number, number]; dir: [number, number]; dug: number; found: boolean; stop: string }
+  | { kind: 'revisit'; block: string; pos: [number, number, number]; seen: string; arrived: boolean }
   | { kind: 'plan'; steps: number; first: string; inv: Record<string, number> };
 
 const REACH = 4.3; // vanilla block interaction range is 4.5 from the eyes; keep a margin
@@ -78,6 +80,8 @@ export class GatherSkill implements Skill {
   private branches = 0;
   /** places the server refused a block at */
   private badSpots = new Set<string>();
+  /** remembered ores we already walked back to this run */
+  private revisited = new Set<string>();
 
   constructor(private bot: Bot, private loco: WorkMover, private item: string, private count: number, private onWork?: (w: WorkLog) => void) {}
 
@@ -116,6 +120,8 @@ export class GatherSkill implements Skill {
           const tp = acq.plan(tools[0]!, 1, inventory(this.bot), world);
           if (tp.ok) plan = tp;
         } else if (ores.length) {
+          // one it saw before (act/memory.ts): go back to it before digging blind; gone, it is forgotten and the next is tried
+          if (await this.revisit(ctl, ores)) { idle = 0; continue; }
           let dug = false;
           while (!dug && this.explored < EXPLORE_DIG_BUDGET && this.explores < EXPLORE_TRIES) dug = await this.explore(ctl, ores);
           if (dug) { idle = 0; continue; }
@@ -509,6 +515,21 @@ export class GatherSkill implements Skill {
   // ---- helpers --------------------------------------------------------------------------------
 
   private syncInventory(): Promise<void> { return syncInventory(this.bot); }
+
+  /** Walk back to the nearest ore of these kinds it remembers seeing (within 96 blocks, at most 3 a run); false: none left to try. */
+  private async revisit(ctl: SkillCtl, ores: string[]): Promise<boolean> {
+    const memory = (this.bot as Bot & { memory?: WorldMemory }).memory;
+    if (!memory || this.revisited.size >= 3) return false;
+    const dim = String(this.bot.game?.dimension ?? 'overworld').replace('minecraft:', '');
+    const here = this.bot.entity.position;
+    const s = ores.flatMap((o) => memory.recall(o, here, dim, 4)).filter((x) => ores.includes(x.block) && x.dist <= 96 && !this.revisited.has(x.pos.join())).sort((a, b) => a.dist - b.dist)[0];
+    if (!s) return false;
+    this.revisited.add(s.pos.join());
+    const arrived = await this.walk(ctl, new Vec3(...s.pos), 3, false, 1600);
+    memory.update(this.bot, true);
+    this.onWork?.({ kind: 'revisit', block: s.block, pos: s.pos, seen: memory.ago(s.last), arrived });
+    return true;
+  }
 
   /** Walk until locomotion arrives (true), fails (false) or `maxTicks` pass. */
   private async walk(ctl: SkillCtl, to: Vec3, range: number, xz: boolean, maxTicks = 600): Promise<boolean> {
