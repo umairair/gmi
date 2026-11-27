@@ -144,6 +144,7 @@ Agent-specific integration stays small and contains no project rules:
 - `docs/VISION.md`: experience, scope and scenarios.
 - `docs/ROADMAP.md`: release gates, milestones, acceptance criteria, definition of done.
 - `docs/STATUS.md`: current state, active mission, next action, blockers, open branches (the handoff). `docs/archive/`: past mission logs, on demand.
+- `docs/PLAYTESTS.md`: the founder playtest scripts that STATUS `[playtest]` lines point to.
 - `docs/ARCHITECTURE.md`: runtime, boundaries and performance evaluation.
 - `docs/DECISIONS.md`: technical decision record.
 - `docs/TASTE.md`: founder feedback and experiential standards.
