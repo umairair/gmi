@@ -1,0 +1,1115 @@
+{
+  "run": "2026-11-27T10-49-24-645Z-holdout3",
+  "set": "holdout3",
+  "commit": "34b9461",
+  "dirty": false,
+  "provider": "anthropic:claude-haiku-5-5",
+  "passed": 8,
+  "total": 12,
+  "spentUsd": 0.00376,
+  "results": [
+    {
+      "id": "close_trapdoor_by_furnace",
+      "line": "close the trapdoor by the furnace",
+      "pass": true,
+      "reason": "met",
+      "timeS": 4.1,
+      "byFurnace": false,
+      "other": true,
+      "planMs": 2193,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3030,
+                    141,
+                    3109
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "pos": [
+                      3030,
+                      141,
+                      3107
+                    ]
+                  },
+                  "item": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "close trapdoor by furnace"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run close trapdoor by furnace:skill_done"
+      ],
+      "said": [
+        "on it.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1069,
+            "type": "player",
+            "pos": [
+              3034.5,
+              141,
+              3112.5
+            ],
+            "dist": 2,
+            "name": "Tester",
+            "facing": "west"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "oak_trapdoor",
+            "pos": [
+              3030,
+              141,
+              3107
+            ],
+            "dist": 5.5,
+            "next_to": [
+              "furnace"
+            ]
+          },
+          {
+            "block": "oak_trapdoor",
+            "pos": [
+              3035,
+              141,
+              3107
+            ],
+            "dist": 5.9,
+            "next_to": [
+              "crafting_table"
+            ]
+          },
+          {
+            "block": "furnace",
+            "pos": [
+              3029,
+              141,
+              3107
+            ],
+            "dist": 5.9,
+            "next_to": [
+              "oak_trapdoor"
+            ]
+          },
+          {
+            "block": "crafting_table",
+            "pos": [
+              3036,
+              141,
+              3107
+            ],
+            "dist": 6.5,
+            "next_to": [
+              "oak_trapdoor"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "button_on_bulb_by_barrel",
+      "line": "hit the button on the bulb next to the barrel",
+      "pass": true,
+      "reason": "met",
+      "timeS": 4.1,
+      "byBarrel": true,
+      "other": false,
+      "planMs": 2595,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3029,
+                    141,
+                    3110
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3029,
+                    142,
+                    3108
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "press button above bulb next to barrel"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run press button above bulb next to barrel:skill_done"
+      ],
+      "said": [
+        "on it.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1069,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "stone_button",
+            "pos": [
+              3035,
+              142,
+              3108
+            ],
+            "dist": 5,
+            "next_to": [
+              "copper_bulb",
+              "bookshelf"
+            ]
+          },
+          {
+            "block": "stone_button",
+            "pos": [
+              3029,
+              142,
+              3108
+            ],
+            "dist": 5,
+            "next_to": [
+              "barrel",
+              "copper_bulb"
+            ]
+          },
+          {
+            "block": "barrel",
+            "pos": [
+              3028,
+              141,
+              3108
+            ],
+            "dist": 5.8,
+            "next_to": [
+              "stone_button",
+              "copper_bulb"
+            ]
+          },
+          {
+            "block": "copper_bulb",
+            "pos": [
+              3035,
+              141,
+              3108
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "stone_button",
+              "bookshelf"
+            ]
+          },
+          {
+            "block": "copper_bulb",
+            "pos": [
+              3029,
+              141,
+              3108
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "stone_button",
+              "barrel"
+            ]
+          },
+          {
+            "block": "bookshelf",
+            "pos": [
+              3036,
+              141,
+              3108
+            ],
+            "dist": 5.8,
+            "next_to": [
+              "stone_button",
+              "copper_bulb"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "craft_chest_in_front_of_me",
+      "line": "make a chest and put it down right in front of me",
+      "pass": true,
+      "reason": "met",
+      "timeS": 9,
+      "front": "chest",
+      "chests": 1,
+      "planks": 0,
+      "planMs": 2682,
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "chest",
+            "count": 1
+          }
+        },
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "place",
+                  "item": "chest",
+                  "pos": [
+                    3036,
+                    141,
+                    3115
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "place chest in front of Tester"
+          }
+        }
+      ],
+      "tasks": [
+        "done:have 1 chest:goal_met",
+        "done:run place chest in front of Tester:skill_done",
+        "done:have 1 chest, then run place chest in front of Tester:goal_met"
+      ],
+      "said": [
+        "on it.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1069,
+            "type": "player",
+            "pos": [
+              3035.5,
+              141,
+              3115.5
+            ],
+            "dist": 4.2,
+            "name": "Tester",
+            "facing": "east"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "crafting_table",
+            "pos": [
+              3029,
+              141,
+              3114
+            ],
+            "dist": 3.8
+          }
+        ]
+      }
+    },
+    {
+      "id": "stone_bricks_around_emerald",
+      "line": "put stone bricks on all four sides of the emerald block",
+      "pass": true,
+      "reason": "met",
+      "timeS": 9.1,
+      "sides": [
+        "stone_bricks",
+        "stone_bricks",
+        "stone_bricks",
+        "stone_bricks"
+      ],
+      "byDiamond": 0,
+      "left": 2,
+      "planMs": 2320,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "place",
+                  "item": "stone_bricks",
+                  "pos": [
+                    3035,
+                    141,
+                    3108
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "stone_bricks",
+                  "pos": [
+                    3033,
+                    141,
+                    3108
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "stone_bricks",
+                  "pos": [
+                    3034,
+                    141,
+                    3109
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "stone_bricks",
+                  "pos": [
+                    3034,
+                    141,
+                    3107
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "place stone bricks around emerald block"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run place stone bricks around emerald block:skill_done"
+      ],
+      "said": [
+        "on it.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1069,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "emerald_block",
+            "pos": [
+              3034,
+              141,
+              3108
+            ],
+            "dist": 4.6
+          },
+          {
+            "block": "diamond_block",
+            "pos": [
+              3028,
+              141,
+              3108
+            ],
+            "dist": 5.8
+          }
+        ]
+      }
+    },
+    {
+      "id": "lantern_on_post_behind_you",
+      "line": "stick the lantern on top of the post behind you",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 7.1,
+      "behind": "air",
+      "front": "air",
+      "planMs": 3252,
+      "actions": [],
+      "tasks": [],
+      "said": [
+        "which post do you mean? there are two fences, one at z 3109 and one at z 3115, both about 3 blocks away."
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1069,
+            "type": "player",
+            "pos": [
+              3035.5,
+              141,
+              3112.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "west"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "oak_fence",
+            "pos": [
+              3032,
+              141,
+              3115
+            ],
+            "dist": 3.2
+          },
+          {
+            "block": "oak_fence",
+            "pos": [
+              3032,
+              141,
+              3109
+            ],
+            "dist": 3.2
+          }
+        ]
+      }
+    },
+    {
+      "id": "light_campfire_not_soul",
+      "line": "light the campfire, the normal one not the soul one",
+      "pass": true,
+      "reason": "met",
+      "timeS": 3.1,
+      "campfire": true,
+      "soul": false,
+      "planMs": 1902,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3031,
+                    141,
+                    3110
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "equip",
+                  "item": "flint_and_steel",
+                  "to": "hand"
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3030,
+                    141,
+                    3108
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "light the normal campfire"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run light the normal campfire:skill_done"
+      ],
+      "said": [
+        "on it.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1069,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "soul_campfire",
+            "pos": [
+              3034,
+              141,
+              3108
+            ],
+            "dist": 4.6
+          },
+          {
+            "block": "campfire",
+            "pos": [
+              3030,
+              141,
+              3108
+            ],
+            "dist": 4.6
+          }
+        ]
+      }
+    },
+    {
+      "id": "shulkers_by_colour_with_followup",
+      "line": "put your cobble in the gray shulker",
+      "pass": true,
+      "reason": "met",
+      "timeS": 32.1,
+      "gray": "1, 3108 has the following block data: [{count: 16, Slot: 0b, id: \"minecraft:cobblestone\"}]",
+      "light": "Found no elements matching Items",
+      "brown": "035, 141, 3108 has the following block data: [{count: 16, Slot: 0b, id: \"minecraft:dirt\"}]",
+      "planMs": 1544,
+      "actions": [
+        {
+          "tool": "store",
+          "args": {
+            "item": "cobblestone",
+            "count": "all",
+            "at": [
+              3029,
+              141,
+              3108
+            ]
+          }
+        }
+      ],
+      "tasks": [
+        "done:store cobblestone in the gray shulker box:skill_done",
+        "done:store dirt in the brown shulker box:skill_done"
+      ],
+      "said": [
+        "on it.",
+        "put them away",
+        "on it.",
+        "put them away"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1069,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "light_gray_shulker_box",
+            "pos": [
+              3032,
+              141,
+              3108
+            ],
+            "dist": 4.2
+          },
+          {
+            "block": "brown_shulker_box",
+            "pos": [
+              3035,
+              141,
+              3108
+            ],
+            "dist": 5.1
+          },
+          {
+            "block": "gray_shulker_box",
+            "pos": [
+              3029,
+              141,
+              3108
+            ],
+            "dist": 5.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "move_arrows_barrel_to_bookshelf_chest",
+      "line": "move the arrows from the barrel into the chest by the bookshelf",
+      "pass": true,
+      "reason": "met",
+      "timeS": 8.1,
+      "dest": 32,
+      "barrel": 0,
+      "other": "3036, 141, 3107 has the following block data: []",
+      "held": 0,
+      "planMs": 2211,
+      "actions": [
+        {
+          "tool": "take",
+          "args": {
+            "item": "arrow",
+            "count": "all",
+            "at": [
+              3032,
+              141,
+              3107
+            ]
+          }
+        },
+        {
+          "tool": "store",
+          "args": {
+            "item": "arrow",
+            "count": "all",
+            "at": [
+              3028,
+              141,
+              3107
+            ]
+          }
+        }
+      ],
+      "tasks": [
+        "done:take arrow from the barrel:skill_done",
+        "done:store arrow in the chest:skill_done",
+        "done:take arrow from the barrel, then store arrow in the chest:goal_met"
+      ],
+      "said": [
+        "on it.",
+        "put them away"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1069,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "barrel",
+            "pos": [
+              3032,
+              141,
+              3107
+            ],
+            "dist": 5.1
+          },
+          {
+            "block": "chest",
+            "pos": [
+              3036,
+              141,
+              3107
+            ],
+            "dist": 6.5,
+            "next_to": [
+              "carved_pumpkin"
+            ]
+          },
+          {
+            "block": "chest",
+            "pos": [
+              3028,
+              141,
+              3107
+            ],
+            "dist": 6.5,
+            "next_to": [
+              "bookshelf"
+            ]
+          },
+          {
+            "block": "carved_pumpkin",
+            "pos": [
+              3037,
+              141,
+              3107
+            ],
+            "dist": 7.2,
+            "next_to": [
+              "chest"
+            ]
+          },
+          {
+            "block": "bookshelf",
+            "pos": [
+              3027,
+              141,
+              3107
+            ],
+            "dist": 7.2,
+            "next_to": [
+              "chest"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "bucket_if_enough_iron",
+      "line": "if you've got enough iron make me a bucket, if not just give me the iron you have",
+      "pass": true,
+      "reason": "met",
+      "timeS": 9.1,
+      "testerIron": 2,
+      "agentIron": 0,
+      "planMs": 1501,
+      "actions": [
+        {
+          "tool": "give",
+          "args": {
+            "player": "Tester",
+            "item": "iron_ingot",
+            "count": 2
+          }
+        }
+      ],
+      "tasks": [
+        "done:give 2 iron ingot to Tester:skill_done"
+      ],
+      "said": [
+        "only got 2 iron, not enough for a bucket (needs 3). giving you the iron now.",
+        "here you go"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1069,
+            "type": "player",
+            "pos": [
+              3035.5,
+              141,
+              3112.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "west"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "crafting_table",
+            "pos": [
+              3029,
+              141,
+              3112
+            ],
+            "dist": 3.2
+          }
+        ]
+      }
+    },
+    {
+      "id": "leash_cow_to_fence",
+      "line": "tie the cow to that fence post",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 10.1,
+      "knot": 0,
+      "lead": 0,
+      "planMs": 2810,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 1080
+                  },
+                  "item": "lead"
+                },
+                {
+                  "op": "wait",
+                  "ticks": 20
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3027,
+                    141,
+                    3111
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "wait",
+                  "ticks": 20
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "pos": [
+                      3026,
+                      141,
+                      3111
+                    ]
+                  },
+                  "item": "lead"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "leash cow and tie to fence"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run leash cow and tie to fence:no_lead"
+      ],
+      "said": [
+        "on it, leading the cow to the fence.",
+        "I can't make it (no_lead)"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1069,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3114.5
+            ],
+            "dist": 2,
+            "name": "Tester",
+            "facing": "northwest"
+          },
+          {
+            "id": 1080,
+            "type": "cow",
+            "pos": [
+              3028.5,
+              141,
+              3108.5
+            ],
+            "dist": 5.7
+          }
+        ],
+        "blocks": [
+          {
+            "block": "oak_fence",
+            "pos": [
+              3026,
+              141,
+              3111
+            ],
+            "dist": 6.2
+          }
+        ]
+      }
+    },
+    {
+      "id": "smoker_beef_when_done",
+      "line": "when the beef in the smoker's done bring it here",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 6.1,
+      "tester": 0,
+      "smoker": "3030, 141, 3108 has the following block data: [{count: 3, Slot: 0b, id: \"minecraft:beef\"}]",
+      "agent": 0,
+      "planMs": 2696,
+      "actions": [],
+      "tasks": [],
+      "said": [
+        "i can't see whether the smoker is done from here, so ping me when it is and i'll come grab the beef."
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1069,
+            "type": "player",
+            "pos": [
+              3035.5,
+              141,
+              3114.5
+            ],
+            "dist": 3.6,
+            "name": "Tester",
+            "facing": "northwest"
+          },
+          {
+            "id": 1083,
+            "type": "item",
+            "pos": [
+              3028.7,
+              141,
+              3109
+            ],
+            "dist": 5.1,
+            "name": "lead"
+          },
+          {
+            "id": 1082,
+            "type": "item",
+            "pos": [
+              3028.8,
+              141,
+              3108.8
+            ],
+            "dist": 5.3,
+            "name": "beef"
+          },
+          {
+            "id": 1081,
+            "type": "item",
+            "pos": [
+              3029.3,
+              141,
+              3107.9
+            ],
+            "dist": 5.6,
+            "name": "leather"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "smoker",
+            "pos": [
+              3030,
+              141,
+              3108
+            ],
+            "dist": 4.6
+          }
+        ]
+      }
+    },
+    {
+      "id": "note_block_up_five",
+      "line": "bump the note block up 5 notes",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 7.1,
+      "note": "5",
+      "planMs": 1788,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3110
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "repeat",
+                  "do": [
+                    {
+                      "op": "use_on",
+                      "pos": [
+                        3034,
+                        141,
+                        3109
+                      ]
+                    }
+                  ],
+                  "times": 5,
+                  "until": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "right-click note block 5 times"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run right-click note block 5 times:skill_done"
+      ],
+      "said": [
+        "on it, bumping the note block up 5.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1069,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "note_block",
+            "pos": [
+              3034,
+              141,
+              3109
+            ],
+            "dist": 3.8
+          }
+        ]
+      }
+    }
+  ]
+}

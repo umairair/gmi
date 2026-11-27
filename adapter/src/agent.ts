@@ -24,7 +24,7 @@ import { acquirerFor, inventory } from './tasks/gather.ts';
 import type { StyleName } from './playstyle.ts';
 import { chestProgram, giveProgram } from './act/builtins.ts';
 import { describeProgram } from './act/program.ts';
-import { CONTAINER, perceive, visibleBlocks } from './act/perceive.ts';
+import { CONTAINER, facingOf, perceive, visibleBlocks } from './act/perceive.ts';
 import { startMind, type Mind } from './mind/wire.ts';
 import type { MindLoopOptions } from './mind/loop.ts';
 
@@ -317,7 +317,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     const plan = await gateway.interpret(message, {
       self: bot.username, speaker: username,
       players: others, item: (raw) => acquirerFor(bot).canonical(raw),
-      pos: bot.entity.position.toArray() as [number, number, number], health: bot.health, food: bot.food,
+      pos: bot.entity.position.toArray() as [number, number, number], facing: facingOf(bot.entity.yaw), health: bot.health, food: bot.food,
       inventory: inv, task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot),
       inConversation,
     }).finally(() => { chatBusy--; });

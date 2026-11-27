@@ -81,6 +81,8 @@ export type Pred =
   /** an entity of this type (zombie, cow, item, boat, player...) in sight within `within` blocks */
   | { test: 'sees'; type: string; within: number }
   | { test: 'container_open' }
+  /** the open container (a chest, a furnace's output) holds at least `count` of `item` */
+  | { test: 'contains'; item: string; count: number }
   | { test: 'not'; of: Pred }
   | { test: 'all'; of: Pred[] }
   | { test: 'any'; of: Pred[] };
@@ -313,7 +315,7 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
 
 const PRED_FIELDS: Record<Pred['test'], readonly string[]> = {
   has: ['item', 'count'], near: ['target', 'within'], block: ['pos', 'is'], health_below: ['value'], food_below: ['value'], holding: ['item'],
-  night: [], in_water: [], on_ground: [], sees: ['type', 'within'], container_open: [], not: ['of'], all: ['of'], any: ['of'],
+  night: [], in_water: [], on_ground: [], sees: ['type', 'within'], container_open: [], contains: ['item', 'count'], not: ['of'], all: ['of'], any: ['of'],
 };
 
 function pred(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: number }, depth: number): Pred {
@@ -324,6 +326,7 @@ function pred(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
   const w = `condition ${t}`;
   const o = obj(v, w, ['test', ...PRED_FIELDS[t as Pred['test']]]);
   switch (t as Pred['test']) {
+    case 'contains': return { test: 'contains', item: itemName(o.item, ctx, `${w}.item`), count: o.count === undefined || o.count === null ? 1 : int(o.count, 0, LIMITS.count, `${w}.count`) };
     case 'has': return { test: 'has', item: itemName(o.item, ctx, `${w}.item`), count: o.count === undefined || o.count === null ? 1 : int(o.count, 0, LIMITS.count, `${w}.count`) };
     case 'near': return { test: 'near', target: target(o.target, ctx, `${w}.target`), within: num(o.within, 0.5, LIMITS.distance, `${w}.within`) };
     case 'block': return { test: 'block', pos: vec(o.pos, `${w}.pos`), is: kind(o.is, `${w}.is`) };

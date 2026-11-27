@@ -15,7 +15,7 @@ import type { TaskEvent, TaskRecord } from '../tasks/arbiter.ts';
 import type { TaskRuntime, RespawnEvent } from '../tasks/runtime.ts';
 import { describeGoal } from '../tasks/goals.ts';
 import { acquirerFor, inventory } from '../tasks/gather.ts';
-import { perceive } from '../act/perceive.ts';
+import { facingOf, perceive } from '../act/perceive.ts';
 import { MindLoop, type MindEvent, type MindLoopOptions, type Outcome } from './loop.ts';
 
 export interface MindDeps {
@@ -147,7 +147,7 @@ export function startMind(d: MindDeps): Mind {
       earlier: recent.filter((e) => !woke.includes(e)).map((e) => ({ ago_s: Math.round((t0 - e.at) / 1000), what: e.text })),
       time: isNight(bot) ? 'night' : 'day',
       you: {
-        name: bot.username, pos: [Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)], health: Math.round(bot.health), food: bot.food,
+        name: bot.username, pos: [Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)], facing: facingOf(bot.entity.yaw), health: Math.round(bot.health), food: bot.food,
         role: bot.role, mode: bot.tasks.playStyle, goal,
         task: top ? d.describeTask(top) : null, task_for: top ? (top.source === 'player' ? top.requester ?? 'a player' : 'you') : null,
         inventory: inventory(bot),

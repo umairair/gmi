@@ -35,6 +35,8 @@ export class ScriptedProvider implements ModelProvider {
 /** What the agent knows about itself and the server when a line arrives (only legitimately perceived state). */
 export interface ChatContext extends ToolContext {
   pos: [number, number, number];
+  /** which way we face (north, southeast...) */
+  facing?: string;
   health: number;
   food: number;
   inventory: Record<string, number>;
@@ -233,7 +235,7 @@ export class ChatGateway {
 
   private buildRequest(line: string, ctx: ChatContext, signal: AbortSignal): ModelRequest {
     const state = {
-      you: { name: ctx.self, pos: ctx.pos.map(Math.floor), health: Math.round(ctx.health), food: ctx.food, role: ctx.role, mode: ctx.mode ?? 'human', task: ctx.task, inventory: ctx.inventory },
+      you: { name: ctx.self, pos: ctx.pos.map(Math.floor), ...(ctx.facing ? { facing: ctx.facing } : {}), health: Math.round(ctx.health), food: ctx.food, role: ctx.role, mode: ctx.mode ?? 'human', task: ctx.task, inventory: ctx.inventory },
       players_online: ctx.players, speaker: ctx.speaker, ...(ctx.seen ? { in_sight: ctx.seen } : {}),
     };
     const messages: ModelMessage[] = [...this.history, { role: 'user', content: `[game state] ${JSON.stringify(state)}\n${ctx.speaker}: ${line}` }];

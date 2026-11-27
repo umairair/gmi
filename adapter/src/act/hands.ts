@@ -105,6 +105,7 @@ export class BotHands implements ProgramEnv {
       case 'on_ground': return bot.entity.onGround;
       case 'sees': return this.seen(p.type, p.within) !== null;
       case 'container_open': return this.window !== null;
+      case 'contains': return (this.window?.containerItems() ?? []).filter((i) => matches(i.name, p.item)).reduce((n, i) => n + i.count, 0) >= p.count;
       case 'not': return !this.test(p.of);
       case 'all': return p.of.every((q) => this.test(q));
       case 'any': return p.of.some((q) => this.test(q));
@@ -219,7 +220,8 @@ export class BotHands implements ProgramEnv {
         return;
       }
       case 'interact': {
-        if (p.item) { const it = this.item(p.item) ?? fail(`no_${p.item}`); if (bot.heldItem?.type !== it.type) await bot.equip(it, 'hand'); }
+        // hold it if we have it; a lead already on an animal has left the inventory, and right-clicking the fence is what ties it
+        if (p.item) { const it = this.item(p.item); if (it && bot.heldItem?.type !== it.type) await bot.equip(it, 'hand'); }
         // right-clicking a block (a lever, a door, a bed) is the same input as on an entity
         if ('pos' in p.target) { await bot.activateBlock(await this.reachBlock(p.target.pos, stopped)); return; }
         const ent = this.entity(p.target) ?? fail('target_not_seen');

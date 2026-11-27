@@ -446,7 +446,7 @@ const HOLDOUT3: Record<string, Case> = {
   note_block_up_five: {
     setup: (c) => set3(c, [[[2, 1, -3], 'note_block[instrument=harp,note=0,powered=false]']]),
     sol: stand(0, 0, 180), tester: stand(0, 3, 180), final: true,
-    judge: (c) => ({ pass: pr3(c, [2, 1, -3], 'note') === 5 && pr3(c, [2, 1, -3], 'instrument') === 'harp', detail: { note: pr3(c, [2, 1, -3], 'note') } }),
+    judge: (c) => ({ pass: Number(pr3(c, [2, 1, -3], 'note')) === 5 && pr3(c, [2, 1, -3], 'instrument') === 'harp', detail: { note: pr3(c, [2, 1, -3], 'note') } }),
   },
 };
 const SETS: Record<string, Record<string, Case>> = { requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3 };
