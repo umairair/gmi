@@ -6,7 +6,11 @@
  * spend into USD per play-hour. Not event-dense like `mind:probe`: nothing is staged beyond the
  * player's lines. Use the second server while anyone is on the main one (DEVELOPMENT.md).
  *
- *   npm run mind:session -- [--minutes 10] [--save]     (needs AI_PLAYER_ANTHROPIC_API_KEY; about a cent)
+ *   npm run mind:session -- [--minutes 10] [--save] [--continue <state dir>]     (needs AI_PLAYER_ANTHROPIC_API_KEY)
+ *
+ * --continue: carry on from an earlier session (ROADMAP A8 "30-minute unattended run", three back to
+ * back): the same agent state directory (goals, skills, lessons), and the world, inventory and
+ * position as that session left them (no arena rebuild, no reset).
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,7 +25,7 @@ import { assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11', PORT = Number(process.env.MC_PORT ?? 25565);
 const AGENT = 'Sol_Play', TESTER = 'Tester';
-const { values: args } = parseArgs({ options: { minutes: { type: 'string', default: '10' }, save: { type: 'boolean', default: false } } });
+const { values: args } = parseArgs({ options: { minutes: { type: 'string', default: '10' }, save: { type: 'boolean', default: false }, continue: { type: 'string', default: '' } } });
 type Ev = { t: number; event: string; [k: string]: unknown };
 const spawned = (b: Bot) => new Promise<void>((res, rej) => { b.once('spawn', () => res()); b.once('kicked', (r) => rej(new Error(`kicked: ${String(r)}`))); b.once('error', rej); });
 
@@ -46,7 +50,7 @@ async function main() {
   const cmd = (c: string) => rcon.send(c);
   await assertServerFree(cmd, [AGENT, TESTER]);
   const a = ARENAS.grove!;
-  await buildArena(cmd, a);
+  if (!args.continue) await buildArena(cmd, a);
   // ordinary survival: the day goes on (noon to midnight in 10 minutes), mobs spawn
   for (const c of ['time set 6000', 'gamerule advance_time true', 'gamerule spawn_mobs true', 'gamerule advance_weather false', 'weather clear', 'difficulty easy']) await cmd(c);
 
@@ -60,7 +64,7 @@ async function main() {
   const agent = createAgent({
     host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION,
     chatProvider: conf.provider, chatSecrets: conf.secrets, chatBudgetUsd: 5, mind: true,
-    stateDir: `artifacts/mind/session-${runId}`, sightDir: `artifacts/mind/session-${runId}/views`,
+    stateDir: args.continue || `artifacts/mind/session-${runId}`, sightDir: `artifacts/mind/session-${runId}/views`,
     log: (event, data) => {
       events.push({ t: Date.now(), event, ...data });
       if (['mind_decision', 'say', 'task', 'look', 'death', 'chat_plan', 'goal'].includes(event)) console.log(`[${(at() / 1000).toFixed(0)} s] ${event} ${JSON.stringify(data).slice(0, 300)}`);
@@ -68,8 +72,11 @@ async function main() {
   });
   await spawned(agent);
   const [sx, sy, sz] = world(a, a.start[0] + 0.5, a.start[1], a.start[2] + 0.5);
-  for (const c of [`clear ${AGENT}`, `effect give ${AGENT} minecraft:instant_health 1 5 true`, `effect give ${AGENT} minecraft:saturation 1 20 true`, `tp ${AGENT} ${sx} ${sy} ${sz}`]) await cmd(c);
+  if (!args.continue) for (const c of [`clear ${AGENT}`, `effect give ${AGENT} minecraft:instant_health 1 5 true`, `effect give ${AGENT} minecraft:saturation 1 20 true`, `tp ${AGENT} ${sx} ${sy} ${sz}`]) await cmd(c);
 
+  const held = () => agent.inventory.items().reduce<Record<string, number>>((m, it) => ((m[it.name] = (m[it.name] ?? 0) + it.count), m), {});
+  await sleep(1000);
+  const inventoryStart = held();
   let tester: Bot | null = null;
   const total = minutes * 60_000;
   for (const step of SCRIPT) {
@@ -93,6 +100,7 @@ async function main() {
   const rest = total - at();
   if (rest > 0) await sleep(rest);
   const durationS = at() / 1000;
+  const inventoryEnd = held(), healthEnd = agent.health;
   agent.quit(); tester?.quit();
   await cmd('gamerule advance_time false');
   await rcon.end();
@@ -110,7 +118,8 @@ async function main() {
   const perHour = (usd: number) => +((usd * 3600) / durationS).toFixed(4);
   const decisions = events.filter((e) => e.event === 'mind_decision') as Array<Ev & { outcome: string }>;
   const result = {
-    run: runId, commit, dirty,
+    run: runId, commit, dirty, stateDir: args.continue || `artifacts/mind/session-${runId}`, continued: Boolean(args.continue),
+    inventoryStart, inventoryEnd, healthEnd,
     provider: conf.provider.name, durationS: Math.round(durationS),
     spentUsd: spent, usdPerPlayHour: perHour(spent), mindUsdPerPlayHour: perHour(byPurpose.mind?.usd ?? 0),
     modelCalls: calls.length, callsPerMinute: +((calls.length * 60) / durationS).toFixed(2), byPurpose,
