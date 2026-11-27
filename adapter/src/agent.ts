@@ -35,6 +35,8 @@ const FAIL_LINES: Record<string, string> = {
   target_lost: 'I lost sight of you',
   died: 'ugh, I died',
   internal_error: 'something went wrong with my movement, stopping',
+  goal_unmet: "I keep missing you, I'll stop here",
+  no_skill: "I don't know how to do that yet",
 };
 
 export function createAgent(opts: AgentOptions): AgentBot {
