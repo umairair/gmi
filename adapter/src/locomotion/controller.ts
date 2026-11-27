@@ -979,7 +979,7 @@ export class Locomotion extends EventEmitter {
 
   private applyPitch(target: number): void {
     springStepLinear(this.pitch, target, 0.3, 10 * DEG, 3 * DEG);
-    this.pitch.angle = Math.max(-80 * DEG, Math.min(80 * DEG, this.pitch.angle));
+    this.pitch.angle = Math.max(-90 * DEG, Math.min(90 * DEG, this.pitch.angle)); // the vanilla range (a sneak-bridge looks ~85 degrees down)
     this.bot.entity.pitch = this.pitch.angle;
   }
 

@@ -5,7 +5,7 @@
  * only the `run` tool's description (not `act/program.ts`); this file only builds each scene and
  * automates its check. `requests` (set 1) and `holdout2` were tuned on; `holdout3` was written after that tuning, `holdout4` after the set 3 fixes, `holdout5` after the full action set (A11 coverage); `holdout6` to `holdout10` are scoring sets, written blind to `BRIEF.md`. The mind loop is off, so only the request is judged.
  *
- *   npm run noskill -- [--set night|sight|lessons|requests|holdout2|holdout3|holdout4|holdout5|holdout6|holdout7|holdout8|holdout9|holdout10] [--case id,id] [--save] [--dry: build scenes and judge them without saying the line]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
+ *   npm run noskill -- [--set inputs|night|sight|lessons|requests|holdout2|holdout3|holdout4|holdout5|holdout6|holdout7|holdout8|holdout9|holdout10] [--case id,id] [--save] [--dry: build scenes and judge them without saying the line]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
  *
  * --repeat (the skill-learning benchmark, ROADMAP A11): each case twice in a freshly built scene, the
  * learned-skill library emptied before the first time and kept for the second; compares the model's
@@ -52,7 +52,7 @@ interface Case {
   /** a second line the speaker says this long after the first */
   later?: { afterS: number; line: string };
   /** checked every second; returning a reason fails the case at once */
-  forbid?: (c: Ctx) => string | null;
+  forbid?: (c: Ctx) => string | null | Promise<string | null>;
 }
 
 const vehicleOf = (b: Bot) => (b as unknown as { vehicle?: { name?: string } | null }).vehicle ?? null;
@@ -1903,6 +1903,58 @@ const SIGHT: Record<string, Case> = {
 };
 
 /**
+ * Inputs (A11 "input combinations", not a blind set: lines written with their scenes): three things
+ * no single step does, which the model has to compose from `input` frames out of the tool
+ * description alone: a critical hit, strafing while drawing a bow, and sneak-bridging over a pit.
+ * Judged from the server's view (the cow's health, the agent's pose as another player sees it, the blocks).
+ */
+const cowHealth = async (c: Ctx, p: P3) => Number(/([\d.]+)f/.exec(await c.cmd(`data get entity @e[type=minecraft:cow,limit=1,sort=nearest,${near(c, p, 6)}] Health`))?.[1] ?? 0);
+let strafe = { x0: 0, moved: 0, on: false };
+const INPUTS: Record<string, Case> = {
+  crit_cow: {
+    async setup(c) {
+      await c.cmd(`summon minecraft:cow ${mid(c, [30, 1, 35])} {NoAI:1b,PersistenceRequired:1b,Health:10f}`);
+      await give(c, [['wooden_sword', 1]]);
+    },
+    sol: [30, 1, 31, 0], tester: [34, 1, 31, 90], timeoutS: 45,
+    // a wooden sword does 4 to the cow (6 left), 6 as a critical (4 left)
+    forbid: async (c) => { const hp = await cowHealth(c, [30, 1, 35]); return hp > 4.5 && hp < 10 ? `a plain hit (cow at ${hp})` : null; },
+    async judge(c) { const hp = await cowHealth(c, [30, 1, 35]); return { pass: hp > 0 && hp <= 4.5, detail: { cowHealth: hp } }; },
+  },
+  bow_strafe: {
+    async setup(c) {
+      await c.cmd(`summon minecraft:cow ${mid(c, [30, 1, 41])} {NoAI:1b,PersistenceRequired:1b,Health:10f}`);
+      await give(c, [['bow', 1], ['arrow', 8]]);
+      strafe = { x0: NaN, moved: 0, on: true };
+      // the agent as another player sees it: how far it moved sideways with the bow drawn
+      const watch = () => {
+        if (!strafe.on) { c.tester.removeListener('physicsTick', watch); return; }
+        const e = c.tester.players[AGENT]?.entity, f = (e?.metadata as unknown[] | undefined)?.[8];
+        if (!e) return;
+        if (Number.isNaN(strafe.x0)) strafe.x0 = e.position.x;
+        if (typeof f === 'number' && (f & 0x01)) strafe.moved = Math.max(strafe.moved, Math.abs(e.position.x - strafe.x0));
+      };
+      c.tester.on('physicsTick', watch);
+    },
+    sol: [30, 1, 31, 0], tester: [36, 1, 29, 90], timeoutS: 60, final: true,
+    async judge(c) { const hp = await cowHealth(c, [30, 1, 41]); const r = { pass: hp < 10 && strafe.moved >= 1, detail: { cowHealth: hp, movedWhileDrawing: +strafe.moved.toFixed(2) } }; strafe.on = false; return r; },
+  },
+  sneak_bridge: {
+    async setup(c) {
+      await c.cmd(`fill ${c.at([28, -4, 24])} ${c.at([32, 0, 30])} minecraft:air`);
+      await give(c, [['cobblestone', 16]]);
+    },
+    sol: [30, 1, 31, 180], tester: [34, 1, 33, 90], timeoutS: 60, final: true,
+    forbid: (c) => (c.agent.entity.position.y < c.w([0, 1, 0])[1] - 0.5 ? 'fell in' : null),
+    judge(c) {
+      let laid = 0;
+      for (let x = 28; x <= 32; x++) for (let z = 24; z <= 30; z++) if (blockAt(c, [x, 0, z])?.name === 'cobblestone') laid++;
+      return { pass: laid >= 4, detail: { laid, at: c.agent.entity.position.minus(new Vec3(...c.w([0, 0, 0]))).toArray().map((v) => +v.toFixed(1)) } };
+    },
+  },
+};
+
+/**
  * Night (S4 play-session findings, not a blind set: lines written with their scenes): a shelter
  * for the night where it stands (its hand-placed walls kept hitting cells that were already rock,
  * five failures in a row, then two deaths), and not contradicting what it did (after "thanks!" it
@@ -1944,7 +1996,7 @@ const NIGHT: Record<string, Case> = {
   },
 };
 
-const SETS: Record<string, Record<string, Case>> = { sight: SIGHT, night: NIGHT, lessons: LESSONS, requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4, holdout5: HOLDOUT5, holdout6: HOLDOUT6, holdout7: HOLDOUT7, holdout8: HOLDOUT8, holdout9: HOLDOUT9, holdout10: HOLDOUT10 };
+const SETS: Record<string, Record<string, Case>> = { inputs: INPUTS, sight: SIGHT, night: NIGHT, lessons: LESSONS, requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4, holdout5: HOLDOUT5, holdout6: HOLDOUT6, holdout7: HOLDOUT7, holdout8: HOLDOUT8, holdout9: HOLDOUT9, holdout10: HOLDOUT10 };
 
 function onGold(c: Ctx) {
   const p = c.agent.entity.position, [gx, gy, gz] = c.w([10, 1, 10]);
@@ -2037,7 +2089,7 @@ async function main() {
     while (Date.now() - t0 < (sc.timeoutS ?? 90) * 1000) {
       await sleep(1000);
       if (sabotage && !sabotaged && events.slice(n0).some((e) => e.event === 'chat_plan')) { sabotaged = true; await cmd(`kill @e[type=!player,${near(ctx, [32, 1, 32], 60)}]`); }
-      const bad = sc.forbid?.(ctx);
+      const bad = await sc.forbid?.(ctx);
       if (bad) { reason = `forbidden: ${bad}`; check = { pass: false }; break; }
       const mine = events.slice(n0);
       // with a later line, the case isn't over until that line has been answered too

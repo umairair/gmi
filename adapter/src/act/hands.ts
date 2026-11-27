@@ -20,10 +20,10 @@ import { equipFor, GatherSkill, inventory, lineOfSight } from '../tasks/gather.t
 import type { SkillCtl } from '../tasks/arbiter.ts';
 import { CombatSkill, type CombatMover } from '../tasks/combat.ts';
 import { DEG, pitchTo, yawTo } from '../locomotion/motion.ts';
-import { aimAt, blocksWithin, eyeOf, syncInventory, walkTo, type WorkMover } from './body.ts';
+import { aimAt, blocksWithin, EYE, eyeOf, syncInventory, walkTo, type WorkMover } from './body.ts';
 import { rememberContents } from './perceive.ts';
 import { ProgramFailure, type ProgramEnv } from './interpreter.ts';
-import type { EventSpec, Pred, Prim, Target } from './program.ts';
+import type { EventSpec, Frame, Pred, Prim, Target } from './program.ts';
 import type { WorkLog } from '../tasks/gather.ts';
 
 export const BLOCK_REACH = 4.5;
@@ -88,6 +88,13 @@ const CLICK: Record<string, [number, number]> = { left: [0, 0], right: [1, 0], s
 const vehicleOf = (bot: Bot): Entity | null => (bot as unknown as { vehicle?: Entity | null }).vehicle ?? null;
 
 const fail = (reason: string): never => { throw new ProgramFailure(reason); };
+/** mineflayer's face numbers (0 down, 1 up, 2 north, 3 south, 4 west, 5 east) as offsets */
+const FACES = [new Vec3(0, -1, 0), new Vec3(0, 1, 0), new Vec3(0, 0, -1), new Vec3(0, 0, 1), new Vec3(-1, 0, 0), new Vec3(1, 0, 0)];
+/** the unit vector the camera points along at Minecraft's angles in degrees (yaw 0 south, 90 west; pitch 90 down) */
+function facing(yawDeg: number, pitchDeg: number): Vec3 {
+  const yaw = Math.PI - yawDeg * DEG, pitch = -pitchDeg * DEG; // -> mineflayer radians
+  return new Vec3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+}
 
 /** what an open window's own slots hold ("stonecutter: 0 stone_bricks x4, 1 stone_brick_stairs x4"), for a failure the replan reads */
 type SlotView = { slots: Array<{ name: string; count: number } | null>; inventoryStart?: number };
@@ -161,7 +168,9 @@ export class BotHands implements ProgramEnv {
   private combat: CombatSkill | null = null;
   /** resolved at the next tick */
   private waiters: Array<() => void> = [];
-  private onTick = () => { this.ticks++; const w = this.waiters; this.waiters = []; for (const f of w) f(); };
+  /** our feet's height at the last two physics ticks (`falling`: the last move went down) */
+  private ys: [number, number] = [0, 0];
+  private onTick = () => { this.ticks++; this.ys = [this.ys[1], this.bot.entity.position.y]; const w = this.waiters; this.waiters = []; for (const f of w) f(); };
   /**
    * mineflayer stops its physics tick while we ride (a boat, a minecart, a horse): the game still
    * runs at 20 Hz, so a timer keeps the program's clock going then (else every wait after a mount
@@ -234,6 +243,8 @@ export class BotHands implements ProgramEnv {
       case 'night': { const t = bot.time?.timeOfDay ?? 0; return t >= 13_000 && t < 23_000; }
       case 'in_water': return Boolean((bot.entity as unknown as { isInWater?: boolean }).isInWater);
       case 'on_ground': return bot.entity.onGround;
+      // the server counts a fall (what makes a hit critical) from the positions we send: the last move must have gone down, not only the velocity
+      case 'falling': return !bot.entity.onGround && this.ys[1] < this.ys[0] - 0.01;
       case 'sees': return this.seen(p.type, p.within) !== null;
       case 'container_open': return this.window !== null;
       case 'contains': return (this.window?.containerItems() ?? []).filter((i) => matches(i.name, p.item)).reduce((n, i) => n + i.count, 0) >= p.count;
@@ -284,12 +295,8 @@ export class BotHands implements ProgramEnv {
         await this.aim(at, stopped, 30);
         return;
       }
-      case 'turn': {
-        const yaw = Math.PI - p.yaw * DEG, pitch = -p.pitch * DEG; // Minecraft degrees -> mineflayer radians
-        const dir = new Vec3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-        await this.aim(eyeOf(bot).plus(dir.scaled(8)), stopped, 30);
-        return;
-      }
+      case 'turn': await this.aim(eyeOf(bot).plus(facing(p.yaw, p.pitch).scaled(8)), stopped, 30); return;
+      case 'input': return this.input(p.frames, stopped);
       case 'keys': {
         if (!loco.drive) fail('unsupported');
         if (vehicleOf(bot)) {
@@ -1104,6 +1111,72 @@ export class BotHands implements ProgramEnv {
       await placeOn(sup!);
     }
     this.o.onWork?.({ kind: 'placed', block: it.name, pos: [pos.x, pos.y, pos.z] });
+  }
+
+  /**
+   * Raw input, frame by frame (A11 "input combinations"): each frame holds its movement keys,
+   * points the camera (tracking an entity), clicks attack on its first tick and holds use, for its
+   * ticks or until its condition. Keys go through locomotion's `drive` (the fall guard stays on),
+   * the camera through its spring, as for every other step. Riding: the `keys` step steers.
+   */
+  private async input(frames: Frame[], stopped: () => boolean): Promise<void> {
+    const bot = this.bot, loco = this.loco;
+    if (!loco.drive || vehicleOf(bot)) fail('unsupported');
+    // the camera: a point a frame's look or turn names, else where the last frame (or we) faced
+    const ahead = (yaw: number, pitch: number) => () => eyeOf(bot).plus(facing(yaw, pitch).scaled(8));
+    let aim: () => Vec3 = ahead(180 - (bot.entity.yaw * 180) / Math.PI, (-bot.entity.pitch * 180) / Math.PI);
+    let held: 'item' | null = null; // the right button held on an item (a bow, a shield, food)
+    const letGo = () => { if (held) { try { bot.deactivateItem(); } catch { /* not using */ } held = null; this.using = false; } };
+    try {
+      for (const f of frames) {
+        if (stopped()) return;
+        loco.drive!(Object.fromEntries(f.keys.map((k) => [k, true])));
+        if (f.look) {
+          // not seen as its frame starts: fail; gone later (the arrow killed it): the camera stays where it was
+          const t = f.look;
+          let off = (this.aimPoint(t) ?? fail('target_not_seen')).minus(eyeOf(bot));
+          aim = () => { const q = this.aimPoint(t); if (q) { off = q.minus(eyeOf(bot)); return q; } return eyeOf(bot).plus(off); };
+        }
+        else if (f.turn) aim = ahead(f.turn.yaw, f.turn.pitch);
+        if (!f.use) letGo();
+        for (let i = 0; i < f.ticks && !stopped(); i++) {
+          if (f.until && this.test(f.until)) break;
+          loco.lookAt?.(aim());
+          if (i === 0 && f.attack) {
+            const looked = f.look && !('pos' in f.look) ? this.entity(f.look) : null;
+            const ent = looked ?? bot.entityAtCursor(ENTITY_REACH);
+            if (ent?.type === 'player') fail('wont_attack_players');
+            if (ent && this.entityDist(ent) <= ENTITY_REACH) bot.attack(ent); else bot.swingArm('right');
+          }
+          if (f.use) this.useTick(f.offhand, f.keys.includes('sneak'), i, () => { if (!held) { bot.activateItem(f.offhand); held = 'item'; this.using = true; } });
+          await this.ticksPass(1);
+        }
+      }
+    } finally { letGo(); loco.drive!(null); }
+  }
+
+  /**
+   * One tick of a held right button: a block in hand goes against the block face under the
+   * crosshair every 4 ticks (the vanilla repeat), when the cell beside that face is free and not
+   * where we stand; anything else is used (`useItem`, once while held).
+   */
+  private useTick(offhand: boolean, sneaking: boolean, i: number, useItem: () => void): void {
+    const bot = this.bot;
+    const it = offhand ? bot.inventory.slots[45] : bot.heldItem;
+    if (!it || !bot.registry.blocksByName[it.name]) { useItem(); return; }
+    if (i % 4 !== 0) return;
+    // the crosshair from the eye: 1.27 up crouched (mineflayer's cursor keeps 1.62; the fall guard can let go of the key for a tick at an edge)
+    const eye = bot.entity.position.offset(0, sneaking ? 1.27 : EYE, 0);
+    const dir = facing(180 - (bot.entity.yaw * 180) / Math.PI, (-bot.entity.pitch * 180) / Math.PI);
+    const ref = (bot.world as unknown as { raycast(from: Vec3, dir: Vec3, range: number): (Block & { face?: number }) | null }).raycast(eye, dir, 4.5);
+    if (!ref || ref.face === undefined) return;
+    const face = FACES[ref.face]!, cell = ref.position.plus(face), there = bot.blockAt(cell);
+    if (there && there.boundingBox !== 'empty') return;
+    // not into our own body (0.6 wide, 1.8 tall): the server refuses it
+    const me = bot.entity.position;
+    if (me.x + 0.3 > cell.x && me.x - 0.3 < cell.x + 1 && me.z + 0.3 > cell.z && me.z - 0.3 < cell.z + 1 && me.y + 1.8 > cell.y && me.y < cell.y + 1) return;
+    const name = it.name;
+    void this.placeOn(ref, face).then(() => this.o.onWork?.({ kind: 'placed', block: name, pos: [cell.x, cell.y, cell.z] }), () => { /* refused: the next repeat tries again */ });
   }
 
   private placeOn(ref: Block, face: Vec3): Promise<void> {

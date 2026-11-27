@@ -36,6 +36,8 @@ export type Prim =
   | { op: 'turn'; yaw: number; pitch: number }
   /** hold these movement keys (relative to where we face) for `ticks`; the fall guard still applies */
   | { op: 'keys'; keys: Key[]; ticks: number }
+  /** raw input frame by frame (keys, camera, attack and use together, as a player's hands do): see `Frame` */
+  | { op: 'input'; frames: Frame[] }
   | { op: 'goto'; pos: Vec; range: number }
   | { op: 'approach'; target: Target; distance: number }
   | { op: 'hotbar'; slot: number }
@@ -106,6 +108,17 @@ export type Prim =
   /** a skill as one step: gather/mine/craft until we hold `count` of `item` (the `get` skill) */
   | { op: 'get'; item: string; count: number };
 
+/**
+ * One frame of an `input` step: held for `ticks` ticks, or until `until` holds (then `ticks` is the
+ * cap). keys: movement keys held (the fall guard still applies). look/turn: where the camera points
+ * (an entity is tracked as it moves). attack: a left click on the frame's first tick (the entity
+ * looked at or under the crosshair, in reach; never a player). use: right button held through the
+ * frame: a held block is placed against the block face under the crosshair (every 4 ticks, as the
+ * vanilla client repeats), any other item is used (drawn, raised, eaten) and let go when a frame
+ * without use comes or the step ends.
+ */
+export interface Frame { ticks: number; keys: Key[]; look: Target | null; turn: { yaw: number; pitch: number } | null; attack: boolean; use: boolean; offhand: boolean; until: Pred | null }
+
 export type Pred =
   | { test: 'has'; item: string; count: number }
   | { test: 'near'; target: Target; within: number }
@@ -117,6 +130,8 @@ export type Pred =
   | { test: 'night' }
   | { test: 'in_water' }
   | { test: 'on_ground' }
+  /** in the air and moving down (the moment a hit is a critical) */
+  | { test: 'falling' }
   /** an entity of this type (zombie, cow, item, boat, player...) in sight within `within` blocks */
   | { test: 'sees'; type: string; within: number }
   | { test: 'container_open' }
@@ -152,7 +167,7 @@ export interface Program {
 
 export const LIMITS = {
   nodes: 64, depth: 6, repeat: 200, waitTicks: 12_000, holdTicks: 200, maxTicks: 12_000, defaultTicks: 2400,
-  text: 100, reason: 40, distance: 64, count: 2304, preds: 16,
+  text: 100, reason: 40, distance: 64, count: 2304, preds: 16, frames: 32, inputTicks: 400,
 } as const;
 
 /** what may be written on an anvil name or a sign */
@@ -277,7 +292,7 @@ function target(v: unknown, ctx: ProgramContext, what: string): Target {
 }
 
 const PRIM_FIELDS: Record<Prim['op'], readonly string[]> = {
-  wait: ['ticks'], look: ['at'], turn: ['yaw', 'pitch'], keys: ['keys', 'ticks'], goto: ['pos', 'range'], approach: ['target', 'distance'],
+  wait: ['ticks'], look: ['at'], turn: ['yaw', 'pitch'], keys: ['keys', 'ticks'], input: ['frames'], goto: ['pos', 'range'], approach: ['target', 'distance'],
   hotbar: ['slot'], equip: ['item', 'to'], attack: ['target'], kill: ['target'], use: ['ticks', 'offhand'], use_on: ['pos'], interact: ['target', 'item'],
   collect: ['item', 'within'], mount: ['target'], dismount: [], mine: ['pos'], place: ['item', 'pos'], pillar: ['item', 'height'], enclose: ['item'], drop: ['item', 'count', 'to'], open: ['pos'], close: ['pos'],
   deposit: ['item', 'count'], withdraw: ['item', 'count'], click: ['slot', 'button', 'hotbar'], put: ['item', 'slot', 'count'], button: ['id', 'item', 'pattern'], rename: ['text'],
@@ -304,6 +319,23 @@ function nodes(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numb
   return (v as unknown[]).map((n, i) => node(n, ctx, st, depth, `${what}[${i}]`));
 }
 
+function frame(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: number }, what: string): Frame {
+  const o = obj(v, what, ['ticks', 'keys', 'look', 'turn', 'attack', 'use', 'offhand', 'until']);
+  const flag = (k: string) => (o[k] === undefined || o[k] === null ? false : typeof o[k] === 'boolean' ? o[k] as boolean : bad(`${what}.${k}: true or false`));
+  if (o.keys !== undefined && o.keys !== null && (!Array.isArray(o.keys) || o.keys.length > KEYS.length)) bad(`${what}.keys: a list of ${KEYS.join(', ')}`);
+  const keys = [...new Set(((o.keys ?? []) as unknown[]).map((k) => oneOf(k, KEYS, `${what}.keys`)))];
+  const has = (k: string) => o[k] !== undefined && o[k] !== null;
+  if (has('look') && has('turn')) bad(`${what}: look or turn, not both`);
+  const t = has('turn') ? obj(o.turn, `${what}.turn`, ['yaw', 'pitch']) : null;
+  return {
+    ticks: int(o.ticks, 1, LIMITS.holdTicks, `${what}.ticks`), keys,
+    look: has('look') ? target(o.look, ctx, `${what}.look`) : null,
+    turn: t ? { yaw: num(t.yaw, -360, 360, `${what}.turn.yaw`), pitch: num(t.pitch, -90, 90, `${what}.turn.pitch`) } : null,
+    attack: flag('attack'), use: flag('use'), offhand: flag('offhand'),
+    until: has('until') ? pred(o.until, ctx, st, 1) : null,
+  };
+}
+
 function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: number }, depth: number, what: string): Node {
   if (++st.nodes > LIMITS.nodes) bad(`program: more than ${LIMITS.nodes} steps`);
   // the chat skills' names for the same container steps ("take" after "open")
@@ -321,6 +353,12 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
       if (!Array.isArray(o.keys) || o.keys.length > KEYS.length) bad(`${w}.keys: a list of ${KEYS.join(', ')}`);
       const keys = [...new Set((o.keys as unknown[]).map((k) => oneOf(k, KEYS, `${w}.keys`)))];
       return { op: 'keys', keys, ticks: int(o.ticks, 1, LIMITS.holdTicks, `${w}.ticks`) };
+    }
+    case 'input': {
+      if (!Array.isArray(o.frames) || !o.frames.length || o.frames.length > LIMITS.frames) bad(`${w}.frames: a list of 1..${LIMITS.frames} frames`);
+      const frames = (o.frames as unknown[]).map((f, i) => frame(f, ctx, st, `${w}.frames[${i}]`));
+      if (frames.reduce((n, f) => n + f.ticks, 0) > LIMITS.inputTicks) bad(`${w}.frames: more than ${LIMITS.inputTicks} ticks in all (repeat the step for longer)`);
+      return { op: 'input', frames };
     }
     case 'goto': return { op: 'goto', pos: vec(o.pos, `${w}.pos`), range: opt('range', 1, (x) => Math.max(0.5, num(x, 0, 16, `${w}.range`))) };
     case 'collect': return { op: 'collect', item: opt('item', null as string | null, (x) => ctx.item(str(x, 48, `${w}.item`)) ?? kind(x, `${w}.item`)), within: opt('within', 8, (x) => num(x, 1, 16, `${w}.within`)) };
@@ -421,7 +459,7 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
 
 const PRED_FIELDS: Record<Pred['test'], readonly string[]> = {
   has: ['item', 'count'], near: ['target', 'within'], block: ['pos', 'is'], health_below: ['value'], food_below: ['value'], holding: ['item'],
-  night: [], in_water: [], on_ground: [], sees: ['type', 'within'], container_open: [], contains: ['item', 'count'], not: ['of'], all: ['of'], any: ['of'],
+  night: [], in_water: [], on_ground: [], falling: [], sees: ['type', 'within'], container_open: [], contains: ['item', 'count'], not: ['of'], all: ['of'], any: ['of'],
 };
 
 function pred(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: number }, depth: number): Pred {
@@ -442,6 +480,7 @@ function pred(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
     case 'night':
     case 'in_water':
     case 'on_ground':
+    case 'falling':
     case 'container_open': return { test: t as 'night' };
     case 'sees': return { test: 'sees', type: kind(o.type, `${w}.type`), within: o.within === undefined || o.within === null ? 16 : num(o.within, 1, LIMITS.distance, `${w}.within`) };
     case 'not': return { test: 'not', of: pred(o.of, ctx, st, depth + 1) };

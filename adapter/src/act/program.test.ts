@@ -219,3 +219,24 @@ test('a loom pattern is named, not numbered: button{pattern} becomes its menu in
   assert.deepEqual(ok({ body: [{ op: 'button', pattern: 'Stripe Center' }] }).body[0], { op: 'button', id: 8, item: null, pattern: 'stripe_center' });
   rejected({ body: [{ op: 'button', pattern: 'red_stripe' }] }, /not a loom pattern/);
 });
+
+test('validator: input frames combine keys, camera, attack and use, bounded', () => {
+  // a sprint-jump critical hit: jump at a run, let go of sprint, hit on the way down
+  const crit = ok({ body: [{ op: 'input', frames: [
+    { ticks: 1, keys: ['forward', 'sprint', 'jump'], look: { entity: 7 } },
+    { ticks: 12, keys: ['forward'], until: { test: 'falling' } },
+    { ticks: 1, look: { entity: 7 }, attack: true },
+  ] }] });
+  assert.deepEqual((crit.body[0] as Extract<Prim, { op: 'input' }>).frames[1], { ticks: 12, keys: ['forward'], look: null, turn: null, attack: false, use: false, offhand: false, until: { test: 'falling' } });
+  // strafe while drawing a bow, then loose it
+  ok({ body: [{ op: 'input', frames: [{ ticks: 15, keys: ['left'], look: { entity: 7 }, use: true }, { ticks: 15, keys: ['right'], use: true }, { ticks: 1 }] }] });
+  // sneak backwards placing the held block on the face looked at
+  ok({ body: [{ op: 'input', frames: [{ ticks: 10, turn: { yaw: 0, pitch: 80 } }, { ticks: 60, keys: ['back', 'sneak'], use: true }] }] });
+  rejected({ body: [{ op: 'input', frames: [] }] }, /frames/);
+  rejected({ body: [{ op: 'input', frames: [{ ticks: 1, look: { entity: 1 }, turn: { yaw: 0, pitch: 0 } }] }] }, /look or turn/);
+  rejected({ body: [{ op: 'input', frames: [{ ticks: 1, keys: ['fly'] }] }] });
+  rejected({ body: [{ op: 'input', frames: [{ ticks: 1, attack: 'yes' }] }] }, /true or false/);
+  rejected({ body: [{ op: 'input', frames: [{ ticks: 1, chat: 'hi' }] }] }, /unknown field/);
+  rejected({ body: [{ op: 'input', frames: Array.from({ length: 3 }, () => ({ ticks: 200 })) }] }, /ticks in all/);
+  rejected({ body: [{ op: 'input', frames: Array.from({ length: LIMITS.frames + 1 }, () => ({ ticks: 1 })) }] }, /frames/);
+});

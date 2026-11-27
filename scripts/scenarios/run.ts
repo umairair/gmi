@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,iron_pickaxe,give_items,chest_store,chest_take,program_basics,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,iron_pickaxe,give_items,chest_store,chest_take,program_basics,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -600,6 +600,9 @@ const inv = (b: Bot, item: string) => b.inventory.items().filter((i) => i.name =
 /** how many of an item a `data get block ... Items` answer lists (summed over slots) */
 const countIn = (items: string, id: string) => items.split('}').filter((seg) => seg.includes(`minecraft:${id}"`)).reduce((n, seg) => n + Number(/count:\s*(\d+)/.exec(seg)?.[1] ?? 0), 0);
 
+/** a program as a model writes it (optional fields left out): the scenario validates it before it runs */
+const asModel = (p: unknown) => p as Program;
+
 /** Submit a program goal; the run ends when the task ends (plus `settleTicks`), and `judge` decides. */
 function programScenario(name: string, timeoutS: number, o: {
   setup: (c: Ctx, a: Arena) => Promise<void>;
@@ -1004,6 +1007,73 @@ const PROGRAM_SCENARIOS: Scenario[] = [
     },
   }),
   // step off a 16-block tower wearing an elytra and glide down (the other player sees the flying flag)
+  // A11 "input combinations": three things no single step does, composed from `input` frames and judged from the server's view
+  // a sprint-jump critical hit: a wooden sword does 4 to a cow, 6 as a critical (10 hp, NoAI so it stays put)
+  programScenario('input_crit', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      await place(c, c.tester, v(a, [16, 1, 8]), v(a, [10, 1, 10]));
+      await setInventory(c, [['wooden_sword', 1]], 'wooden_sword');
+      await c.cmd('kill @e[type=minecraft:cow]'); await c.agent.waitForTicks(5); // the last rep's cow must not be taken for this one
+      cowId = await summon(c, 'cow', v(a, [10, 1, 14]), '{NoAI:1b,PersistenceRequired:1b,Health:10f}');
+      await c.agent.waitForTicks(20); // full attack strength
+    },
+    program: () => { const T = { entity: cowId }; return asModel({ maxTicks: 200, check: null, body: [{ op: 'input', frames: [
+      { ticks: 8, look: T }, { ticks: 1, keys: ['forward', 'sprint', 'jump'], look: T }, { ticks: 14, keys: ['forward'], look: T, until: { test: 'falling' } }, { ticks: 1, look: T, attack: true }, { ticks: 10 },
+    ] }] }); },
+    judge: async (c, a, end) => {
+      const [x, y, z] = world(a, 10, 1, 14);
+      const hp = Number(/([\d.]+)f/.exec(await c.cmd(`data get entity @e[type=minecraft:cow,limit=1,sort=nearest,x=${x},y=${y},z=${z}] Health`))?.[1] ?? NaN);
+      // 4 left is a critical (6 damage); 6 left a plain hit; 10 a miss
+      return { pass: end?.type === 'done' && hp <= 4.5, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { cowHealth: hp, critical: hp <= 4.5, hit: hp < 10 } };
+    },
+  }),
+  // strafe sideways while drawing a bow at a cow 8 blocks off, loose it: the server sees the bow drawn while we move, and the cow hurt
+  programScenario('input_bow_strafe', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      await place(c, c.tester, v(a, [16, 1, 8]), v(a, [10, 1, 10]));
+      await setInventory(c, [['bow', 1], ['arrow', 4]], 'bow');
+      await c.cmd('kill @e[type=minecraft:cow]'); await c.agent.waitForTicks(5);
+      cowId = await summon(c, 'cow', v(a, [10, 1, 18]), '{NoAI:1b,PersistenceRequired:1b,Health:10f}');
+      strafeX0 = c.agent.entity.position.x; strafedDrawing = 0;
+    },
+    program: () => { const T = { entity: cowId }; return asModel({ maxTicks: 300, check: null, body: [{ op: 'input', frames: [
+      { ticks: 8, look: T }, { ticks: 14, keys: ['left'], look: T, use: true }, { ticks: 14, keys: ['right'], look: T, use: true }, { ticks: 8, look: T, use: true }, { ticks: 20, look: T },
+    ] }] }); },
+    onTick: (c) => {
+      const e = c.tester.players[c.agent.username]?.entity, f = (e?.metadata as unknown[] | undefined)?.[8];
+      if (e && typeof f === 'number' && (f & 0x01)) strafedDrawing = Math.max(strafedDrawing, Math.abs(e.position.x - strafeX0));
+    },
+    judge: async (c, a, end) => {
+      const [x, y, z] = world(a, 10, 1, 18);
+      const hp = Number(/([\d.]+)f/.exec(await c.cmd(`data get entity @e[type=minecraft:cow,limit=1,sort=nearest,x=${x},y=${y},z=${z}] Health`))?.[1] ?? 0); // no cow: the arrow killed it (a full-draw critical does up to 10)
+      const arrows = inv(c.agent, 'arrow'), moved = +strafedDrawing.toFixed(2);
+      return { pass: end?.type === 'done' && moved >= 1 && arrows === 3 && hp < 10, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { movedWhileDrawing: moved, arrows, cowHealth: hp } };
+    },
+  }),
+  // sneak backwards off the end of the ground over a pit, placing cobblestone on the face looked at: a bridge, never falling in
+  programScenario('input_bridge', 60, {
+    async setup(c, a) {
+      const [x0, , z0] = world(a, 8, 0, 3), [x1, , z1] = world(a, 12, 0, 9), [, y1] = world(a, 0, 0, 0);
+      await c.cmd(`fill ${x0} ${y1 - 5} ${z0} ${x1} ${y1} ${z1} minecraft:air`);
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      await place(c, c.tester, v(a, [16, 1, 12]), v(a, [10, 1, 10]));
+      await setInventory(c, [['cobblestone', 16]], 'cobblestone');
+      bridgeLowest = Infinity;
+    },
+    program: () => asModel({ maxTicks: 300, check: null, body: [{ op: 'input', frames: [
+      { ticks: 15, turn: { yaw: 0, pitch: 85 } }, { ticks: 110, keys: ['back', 'sneak'], use: true }, { ticks: 5 },
+    ] }] }),
+    onTick: (c) => { bridgeLowest = Math.min(bridgeLowest, c.agent.entity.position.y); },
+    judge: async (c, a, end) => {
+      let laid = 0;
+      for (let dz = 9; dz >= 3; dz--) { const [x, y, z] = world(a, 10, 0, dz); if (/passed/.test(await c.cmd(`execute if block ${x} ${y} ${z} minecraft:cobblestone`))) laid++; else break; }
+      const [, floorY] = world(a, 0, 1, 0), fell = bridgeLowest < floorY - 0.5;
+      const out = +(world(a, 0, 0, 10)[2] + 0.5 - c.agent.entity.position.z).toFixed(1);
+      return { pass: end?.type === 'done' && laid >= 4 && !fell, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { blocksLaid: laid, fell, blocksOut: out, cobbleLeft: inv(c.agent, 'cobblestone') } };
+    },
+  }),
   programScenario('elytra_glide', 60, {
     async setup(c, a) {
       const [x, y, z] = world(a, 10, 0, 6);
@@ -1074,6 +1144,7 @@ const PROGRAM_SCENARIOS: Scenario[] = [
 ];
 let slept = false;
 let seenFlags = 0, foodBefore = 20, seenHands = 0, boatId = 0, boatZ0 = 0, cowId = 0, pigId = 0, horseId = 0, horseZ0 = 0, cartId = 0, cartZ0 = 0;
+let strafeX0 = 0, strafedDrawing = 0, bridgeLowest = Infinity;
 
 const SCENARIOS: Scenario[] = [
   ...PROGRAM_SCENARIOS,
