@@ -17,7 +17,7 @@ import type { Entity } from 'prismarine-entity';
 import { Vec3 } from 'vec3';
 import { DEG, distToSegmentXZ, keysFor, pitchTo, springStepLinear, wrap, yawTo, canSprintWithFood, type Spring } from './motion.ts';
 import { Planner, fallSpeedAfter, goals, isHandOpenable, type PathNode, type PlanResult } from './planner.ts';
-import { applyCoast, applyDrive, applySwim, Simulator, STAND_EYE, stateWorld, type Body, type Drive, type JumpMode, type World, type BlockLike, type SwimDrive } from './sim.ts';
+import { applyCoast, applyDrive, applySwim, majorCollision, Simulator, STAND_EYE, stateWorld, type Body, type Drive, type JumpMode, type World, type BlockLike, type SwimDrive } from './sim.ts';
 import { fixSprintPacket, isWaterAt, patchSwimming } from './physics-fix.ts';
 import { Breath, type BreathStatus } from './breath.ts';
 
@@ -824,8 +824,8 @@ export class Locomotion extends EventEmitter {
       // unverified drop: once over the landing block, stop pushing so momentum doesn't carry us past it
       applyCoast(body, this.cam, null);
     } else applyDrive(body, this.cam, dec.drive, this.sim.world, this.bot.food);
-    // vanilla stops sprinting on a real horizontal collision
-    if (this.ent.isCollidedHorizontally && !body.isInWater) body.control.sprint = false;
+    // vanilla stops sprinting on a major horizontal collision (grazing a wall keeps it)
+    if (this.ent.isCollidedHorizontally && !body.isInWater && majorCollision(body.yaw, body.control, e.velocity, e.onGround)) body.control.sprint = false;
     this.fallGuard(body, dec);
     this.applyBody(body);
     this.applyPitch(this.travelPitch(plan, goal));
@@ -1116,7 +1116,8 @@ export class Locomotion extends EventEmitter {
     const dec: Decision = { drive: this.directDrive(target, d), targetIndex: 0, predicted: [], madeAtTick: this.tick };
     const body = this.liveBody();
     applyDrive(body, this.cam, dec.drive, this.sim.world, this.bot.food);
-    if (this.ent.isCollidedHorizontally && !body.isInWater) body.control.sprint = false;
+    const e = this.bot.entity;
+    if (this.ent.isCollidedHorizontally && !body.isInWater && majorCollision(body.yaw, body.control, e.velocity, e.onGround)) body.control.sprint = false;
     this.fallGuard(body, dec);
     this.applyBody(body);
     this.applyPitch(d < 8 ? (this.facePitch(target) ?? 0) * 0.6 : -8 * DEG);
@@ -1196,6 +1197,7 @@ export class Locomotion extends EventEmitter {
     for (let t = 1; t <= maxTicks + 12; t++) {
       if (reachedAt >= 0 && next) applyDrive(body, cam, { ...drive, aimX: next.cx, aimZ: next.cz }, world, food);
       else applyDrive(body, cam, drive, world, food);
+      const v0 = { x: body.vel.x, z: body.vel.z }, ground0 = body.onGround;
       this.sim.step(body);
       predicted.push(body.pos.clone());
       if (body.isInLava) return this.simFail('lava', t);
@@ -1204,9 +1206,10 @@ export class Locomotion extends EventEmitter {
       if (this.touchesHazard(world, body.pos, drive.sprint ? 0.55 : 0.45)) return this.simFail('hazard_contact', t);
       if (!body.onGround && !body.isInWater) peakY = Math.max(peakY, body.pos.y);
       else { if (body.onGround && peakY - body.pos.y > 3.0) return this.simFail('fall_damage', t); peakY = body.pos.y; }
-      // a stall against a wall fails; a walk sliding along one (round a corner in a 1-wide
-      // tunnel) doesn't. Sprints stay strict: vanilla drops sprint on contact, the sim doesn't.
-      if (body.isCollidedHorizontally && !body.isInWater && (drive.sprint || Math.hypot(body.vel.x, body.vel.z) < 0.1)) { collisions++; if (collisions > 1) return this.simFail('collide', t); }
+      // a stall against a wall fails; sliding along one (round a corner, down a 1-wide tunnel)
+      // doesn't. A sprint fails on a collision that would cancel it in vanilla (a major one:
+      // the sim keeps sprinting, reality wouldn't); grazing a wall keeps a sprint.
+      if (body.isCollidedHorizontally && !body.isInWater && ((body.control.sprint && majorCollision(body.yaw, body.control, v0, ground0)) || Math.hypot(body.vel.x, body.vel.z) < 0.1)) { collisions++; if (collisions > 1) return this.simFail('collide', t); }
       // falls are judged by landing height (fall_damage) and landing below the path, not speed
       if (body.pos.y < minY - 0.3 && body.onGround) return this.simFail('below', t); // landed below the path
       if (segDist(body.pos.x, body.pos.z) > corridor) return this.simFail('corridor', t);

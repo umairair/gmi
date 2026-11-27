@@ -106,6 +106,27 @@ export function stepAhead(world: World, pos: Vec3, yaw: number, speed = 0.22): b
   return false;
 }
 
+/**
+ * Vanilla (LocalPlayer, 1.17+) stops a sprint only on a "major" horizontal collision: one where
+ * the attempted movement is more than 8 degrees off the direction the keys push. Grazing a wall
+ * while running along it (a 1-wide tunnel) keeps the sprint. `vel` is the velocity at the start
+ * of the tick (before input acceleration); the attempted movement is approximated as that plus
+ * this tick's input acceleration.
+ */
+export function majorCollision(yaw: number, c: Controls, vel: { x: number; z: number }, onGround: boolean): boolean {
+  const fwd = (c.forward ? 1 : 0) - (c.back ? 1 : 0), strafe = (c.left ? 1 : 0) - (c.right ? 1 : 0);
+  if (!fwd && !strafe) return true;
+  // input direction in world space (yaw 0 faces -z; left is -x at yaw 0)
+  const s = Math.sin(yaw), co = Math.cos(yaw);
+  let ix = -s * fwd - co * strafe, iz = -co * fwd + s * strafe;
+  const il = Math.hypot(ix, iz); ix /= il; iz /= il;
+  const acc = onGround ? (c.sprint ? 0.17 : 0.13) : 0.026;
+  const mx = vel.x + ix * acc, mz = vel.z + iz * acc;
+  const ml = Math.hypot(mx, mz);
+  if (ml < 3e-3) return true;
+  return Math.acos(Math.max(-1, Math.min(1, (mx * ix + mz * iz) / ml))) >= 8 * DEG;
+}
+
 /** Applies a drive to a body for one tick of input (camera spring + keys). Mutates body and spring. */
 /** Heading error beyond which travel stops holding plain W (see applyDrive). */
 const SHARP_TURN = 75 * DEG;
