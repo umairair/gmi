@@ -189,6 +189,13 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
         seenKeys.add(k);
         if (bot.blockAt(r)?.name === kind) { queue.push(r); joined++; }
       }
+      // across one empty cell in a line: a wall with a doorway-wide hole through it is still one wall
+      for (const [dx, dy, dz] of [[2, 0, 0], [-2, 0, 0], [0, 2, 0], [0, -2, 0], [0, 0, 2], [0, 0, -2]] as const) {
+        const r = q.offset(dx, dy, dz), k = r.toString();
+        if (seenKeys.has(k) || r.y < Math.floor(me.y) - 1 || r.distanceTo(eye) > 16) continue;
+        if (bot.blockAt(r)?.name !== kind || bot.blockAt(q.offset(dx / 2, dy / 2, dz / 2))?.boundingBox !== 'empty') continue;
+        seenKeys.add(k); queue.push(r); joined++;
+      }
     }
     if (all.length <= n) continue;
     const span = (k: 'x' | 'y' | 'z'): [number, number] => [Math.min(...all.map((q) => q[k])), Math.max(...all.map((q) => q[k]))];

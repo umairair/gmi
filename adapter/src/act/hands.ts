@@ -84,6 +84,18 @@ const vehicleOf = (bot: Bot): Entity | null => (bot as unknown as { vehicle?: En
 
 const fail = (reason: string): never => { throw new ProgramFailure(reason); };
 
+/** what an open window's own slots hold ("stonecutter: 0 stone_bricks x4, 1 stone_brick_stairs x4"), for a failure the replan reads */
+function windowContents(w: { slots: Array<{ name: string; count: number } | null>; inventoryStart?: number }, name: string | null): string {
+  const end = w.inventoryStart ?? 0, held: string[] = [];
+  for (let i = 0; i < end; i++) { const s = w.slots[i]; if (s) held.push(`${i} ${s.name} x${s.count}`); }
+  return end ? `${name ?? 'the window'}: ${held.join(', ') || 'empty'}` : 'nothing is open';
+}
+
+/** the block an item places when its name differs (crops, wire, string) */
+const PLACES: Record<string, string> = { wheat_seeds: 'wheat', beetroot_seeds: 'beetroots', carrot: 'carrots', potato: 'potatoes', melon_seeds: 'melon_stem', pumpkin_seeds: 'pumpkin_stem', torchflower_seeds: 'torchflower_crop', pitcher_pod: 'pitcher_crop', redstone: 'redstone_wire', string: 'tripwire', sweet_berries: 'sweet_berry_bush', glow_berries: 'cave_vines', cocoa_beans: 'cocoa' };
+/** whether the block an item places has a collision box (vanilla refuses only those inside a player: seeds, saplings, torches and rails go anywhere) */
+const placesSolid = (bot: Bot, item: string) => { const b = bot.registry.blocksByName[PLACES[item] ?? item]; return !b || b.boundingBox !== 'empty'; };
+
 /**
  * Why a craft can't be made, for the model's replan and lessons: what the closest recipe still
  * needs, and what of the same kind it holds instead ("oak_planks needs 1 oak_log; you have
@@ -137,7 +149,13 @@ export class BotHands implements ProgramEnv {
    * runs at 20 Hz, so a timer keeps the program's clock going then (else every wait after a mount
    * would hang and the tick limit would never run out)
    */
-  private rideClock = setInterval(() => { if (vehicleOf(this.bot)) this.onTick(); }, 50);
+  private rideClock = setInterval(() => {
+    const v = vehicleOf(this.bot);
+    if (!v) return;
+    // in a minecart the server moves it and never sends our own position: we sit on the cart (boats and mounts set it as they steer)
+    if (/minecart$/.test(v.name ?? '')) this.bot.entity.position.set(v.position.x, v.position.y + 0.4, v.position.z);
+    this.onTick();
+  }, 50);
   /** entities we saw die lately (a `kill` of one is already done) */
   private readonly died = new Set<number>();
   private onDied = (e: Entity) => { this.died.add(e.id); if (this.died.size > 256) this.died.delete(this.died.values().next().value!); };
@@ -279,9 +297,9 @@ export class BotHands implements ProgramEnv {
             const d = boat.position.distanceTo(to);
             if (d <= range) break;
             if (d < best - 0.05) { best = d; still = 0; } else if (++still > 60) break; // the track ends or turns away
-            await bot.lookAt(to.offset(0, 1.6, 0), true);
             bot.moveVehicle(0, 1);
-            await this.ticksPass(1);
+            await this.aim(to.offset(0, 1.6, 0), stopped); // tells the server where we face (mineflayer's lookAt doesn't while riding); one tick
+
           }
           bot.moveVehicle(0, 0);
           if (boat.position.distanceTo(to) > range + 1 && !stopped()) fail('cant_get_there');
@@ -356,8 +374,11 @@ export class BotHands implements ProgramEnv {
         // a container on wheels or in a boat opens a window, as a chest does: deposit/withdraw use it
         if (ENTITY_CONTAINER.test(ent.name ?? '')) { this.shut(); this.opened = ent.name!; this.window = await bot.openContainer(ent); return; }
         // as the vanilla client does: interact-at a point on it (what an armour stand answers), then interact (everything else)
+        const shearing = bot.heldItem?.name === 'shears';
         await bot.activateEntityAt(ent, ent.position.offset(0, ((ent as unknown as { height?: number }).height ?? 1.8) * 0.85, 0));
         await bot.activateEntity(ent);
+        // a player picks up what the shears cut off (wool, a mooshroom's mushrooms), as after mining
+        if (shearing) { await wait(8); const at = ent.position.clone(); await this.collectDrops(() => at, 4, () => true, stopped); }
         return;
       }
       case 'mount': {
@@ -453,15 +474,16 @@ export class BotHands implements ProgramEnv {
         const from = p.op === 'deposit' ? bot.inventory.items() : w.containerItems();
         const byType = new Map<number, number>();
         for (const it of from) if (matches(it.name, p.item)) byType.set(it.type, (byType.get(it.type) ?? 0) + it.count);
-        if (!byType.size) fail(p.op === 'deposit' ? `no_${p.item}` : `none_in_container`);
+        if (!byType.size) fail(p.op === 'deposit' ? `no_${p.item}` : `none_in_container: no ${p.item}; ${windowContents(w, this.opened)}`);
         let left = p.count === 'all' ? Infinity : p.count;
         for (const [type, have] of byType) {
           if (left <= 0 || stopped()) break;
           const n = Math.min(left, have);
           const f = 'putFuel' in w ? w : null;
-          // a furnace has slots, not a grid: fuel goes under the fire, anything else on top, and what we take is the output
+          // a furnace has slots, not a grid: fuel goes under the fire, anything else on top; we take from the slot that holds it
+          const slotOf = () => [2, 0, 1].find((i) => w.slots[i]?.type === type);
           const move = f
-            ? (p.op === 'deposit' ? (FUEL.test(bot.registry.items[type]?.name ?? '') ? f.putFuel(type, null, n) : f.putInput(type, null, n)) : f.takeOutput())
+            ? (p.op === 'deposit' ? (FUEL.test(bot.registry.items[type]?.name ?? '') ? f.putFuel(type, null, n) : f.putInput(type, null, n)) : (slotOf() === 0 ? f.takeInput() : slotOf() === 1 ? f.takeFuel() : f.takeOutput()))
             : (p.op === 'deposit' ? (w as Window).deposit(type, null, n) : (w as Window).withdraw(type, null, n));
           try { await move; } catch (err) { fail(/full/i.test((err as Error).message) ? (p.op === 'deposit' ? 'container_full' : 'inventory_full') : `${p.op}_failed`); }
           left -= n;
@@ -472,7 +494,7 @@ export class BotHands implements ProgramEnv {
         const w = this.window ?? bot.inventory;
         if (p.slot >= w.slots.length) fail('no_such_slot');
         // a click on an empty slot with nothing held does nothing (an output that shows nothing: no recipe or pattern picked)
-        if (!w.slots[p.slot] && !w.selectedItem && p.button !== 'swap') fail('slot_empty');
+        if (!w.slots[p.slot] && !w.selectedItem && p.button !== 'swap') fail(`slot_empty: slot ${p.slot} is empty; ${windowContents(w, this.window ? this.opened : 'inventory')}`);
         const [button, mode] = p.button === 'swap' ? [p.hotbar!, 2] : CLICK[p.button]!;
         await bot.clickWindow(p.slot, button, mode);
         await this.ticksPass(2); // the server answers with the slots it changed
@@ -964,7 +986,8 @@ export class BotHands implements ProgramEnv {
     if (!/^(air|cave_air|water|lava|short_grass|tall_grass|fern|snow|vine|dead_bush)$/.test(here.name)) fail('occupied');
     await this.walkInReach(pos, stopped);
     // not inside our own body (feet and head cells): a player steps out of the way first
-    const inSelf = () => { const me = bot.entity.position; return Math.abs(pos.x + 0.5 - me.x) < 0.8 && Math.abs(pos.z + 0.5 - me.z) < 0.8 && pos.y + 1 > me.y && pos.y < me.y + 1.8; };
+    const solid = placesSolid(bot, it.name);
+    const inSelf = () => { const me = bot.entity.position; return solid && Math.abs(pos.x + 0.5 - me.x) < 0.8 && Math.abs(pos.z + 0.5 - me.z) < 0.8 && pos.y + 1 > me.y && pos.y < me.y + 1.8; };
     if (inSelf()) await this.stepAside(pos, stopped);
     let eye = eyeOf(bot);
     if (inSelf()) fail('would_place_in_self');

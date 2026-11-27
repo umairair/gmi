@@ -25,6 +25,8 @@ import type { StyleName } from './playstyle.ts';
 import { chestProgram, giveProgram } from './act/builtins.ts';
 import { describeProgram } from './act/program.ts';
 import { CONTAINER, facingOf, perceive, visibleBlocks, watchVariants } from './act/perceive.ts';
+/** what store/take reach when the model names it (`at`); the nearest one by default is only ever a CONTAINER (wheat never goes in a furnace unasked) */
+const NAMED_CONTAINER = new RegExp(`${CONTAINER.source.slice(0, -2)}|furnace|smoker|blast_furnace)$`);
 import { isNight, startMind, type Mind } from './mind/wire.ts';
 import type { MindLoopOptions } from './mind/loop.ts';
 import { entityIds, firstPos, instantiate, SkillLibrary } from './learn/library.ts';
@@ -287,11 +289,11 @@ export function createAgent(opts: AgentOptions): AgentBot {
         case 'take': {
           // the one they meant (in sight), or the nearest
           const at = a.args.at;
-          const chest = at ? visibleBlocks(bot, CONTAINER, 16, 20).find((b) => b.position.x === at[0] && b.position.y === at[1] && b.position.z === at[2]) : visibleBlocks(bot, CONTAINER, 16, 1)[0];
+          const chest = at ? visibleBlocks(bot, NAMED_CONTAINER, 16, 20).find((b) => b.position.x === at[0] && b.position.y === at[1] && b.position.z === at[2]) : visibleBlocks(bot, CONTAINER, 16, 1)[0];
           if (!chest) {
             // a block that isn't a container (a chiseled bookshelf, a lectern): the model may know another way, so it gets the one replan
             const there = at ? bot.blockAt(new Vec3(at[0], at[1], at[2]))?.name : undefined;
-            refusal = { call: a, reason: there && there !== 'air' ? `not_a_container: ${there} at ${at!.join(' ')} (store/take reach chests, barrels, shulker boxes, hoppers, dispensers and droppers)` : 'no_container_in_sight' };
+            refusal = { call: a, reason: there && there !== 'air' ? `not_a_container: ${there} at ${at!.join(' ')} (store/take reach chests, barrels, shulker boxes, hoppers, dispensers, droppers, and a furnace, smoker or blast furnace named by at)` : 'no_container_in_sight' };
             lines.push("I can't see a chest around here"); break;
           }
           const { item, count } = a.args;

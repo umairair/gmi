@@ -1150,7 +1150,7 @@ const HOLDOUT7: Record<string, Case> = {
     },
   },
 };
-/** set 8 (third scoring set): scenes and checks from the writer's lines (an air block the field already has is not set again) */
+/** set 8 (third scoring set): scenes and checks from the writer's lines (an air block the field already has is not set again; the gravel got stone under it after the first run: the field is one grass layer over air, so it fell) */
 const at8 = stand(0, 0, 180);
 /** items of `id` in the innermost compounds of an NBT dump (loose stacks and container contents alike) */
 const innerCount = (s: string, id: string) => slotItems(s).filter((i) => i.id === id).reduce((n, i) => n + i.count, 0);
@@ -1247,7 +1247,7 @@ const HOLDOUT8: Record<string, Case> = {
     },
   },
   spruce_floor_over_dirt_patch: {
-    async setup(c) { await day7(c); await set3(c, [...box(-1, 1, 0, 0, -5, -3).map((p): [P3, string] => [p, 'coarse_dirt']), [[4, 0, -4], 'gravel'], [[5, 0, -4], 'gravel']]); await hotbar(c, [[0, 'spruce_planks', 12]]); },
+    async setup(c) { await day7(c); await set3(c, [...box(-1, 1, 0, 0, -5, -3).map((p): [P3, string] => [p, 'coarse_dirt']), [[4, -1, -4], 'stone'], [[5, -1, -4], 'stone'], [[4, 0, -4], 'gravel'], [[5, 0, -4], 'gravel']]); await hotbar(c, [[0, 'spruce_planks', 12]]); },
     sol: at8, tester: stand(1, 1, 180), final: true,
     judge: (c) => {
       const floor = named(c, box(-1, 1, 1, 1, -5, -3), 'spruce_planks'), all = countBlocks(c, ['spruce_planks'], [-20, -1, -20], FIELD_HI);
