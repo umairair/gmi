@@ -27,8 +27,8 @@ export type Action =
   | { tool: 'set_mode'; args: { mode: StyleName } }
   | { tool: 'get'; args: { item: string; count: number } }
   | { tool: 'give'; args: { player: string; item: string; count: Count } }
-  | { tool: 'store'; args: { item: string; count: Count } }
-  | { tool: 'take'; args: { item: string; count: Count } }
+  | { tool: 'store'; args: { item: string; count: Count; at: [number, number, number] | null } }
+  | { tool: 'take'; args: { item: string; count: Count; at: [number, number, number] | null } }
   | { tool: 'run'; args: { program: Program; label: string | null } };
 export type ToolName = Action['tool'];
 
@@ -61,6 +61,7 @@ export interface ModelTool { name: string; description: string; parameters: { ty
 export interface ToolDef extends ModelTool { name: ToolName }
 
 const player = { type: 'string', description: "a player's exact username; the speaker's own name for 'me'" };
+const at = { type: ['array', 'null'], items: { type: 'integer' }, description: 'block position [x, y, z]' };
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object' as const, properties, required, additionalProperties: false as const });
 
 export const TOOL_DEFS: readonly ToolDef[] = [
@@ -79,8 +80,8 @@ export const TOOL_DEFS: readonly ToolDef[] = [
     parameters: obj({ item: { type: 'string' }, count: { type: ['integer', 'null'] } }, ['item', 'count']),
   },
   { name: 'give', description: "Hand items to a player (walk up and throw them over). count: how many, or null for all you have.", parameters: obj({ player, item: { type: 'string' }, count: { type: ['integer', 'null'] } }, ['player', 'item', 'count']) },
-  { name: 'store', description: 'Put items into the nearest chest or barrel you can see. count: how many, or null for all.', parameters: obj({ item: { type: 'string' }, count: { type: ['integer', 'null'] } }, ['item', 'count']) },
-  { name: 'take', description: 'Take items out of the nearest chest or barrel you can see. count: how many, or null for all.', parameters: obj({ item: { type: 'string' }, count: { type: ['integer', 'null'] } }, ['item', 'count']) },
+  { name: 'store', description: 'Put items into a chest or barrel you can see. count: how many, or null for all. at: that container\'s [x,y,z] from in_sight when they mean a particular one, or null for the nearest.', parameters: obj({ item: { type: 'string' }, count: { type: ['integer', 'null'] }, at }, ['item', 'count', 'at']) },
+  { name: 'take', description: 'Take items out of a chest or barrel you can see. count: how many, or null for all. at: that container\'s [x,y,z] from in_sight when they mean a particular one, or null for the nearest.', parameters: obj({ item: { type: 'string' }, count: { type: ['integer', 'null'] }, at }, ['item', 'count', 'at']) },
   {
     name: 'run',
     description: [
@@ -236,7 +237,15 @@ export function validateCall(call: ToolCall, ctx: ToolContext): Validation {
       if (!item) return fail('unknown item');
       const n: Count | undefined = args.count === null || args.count === undefined ? 'all' : coord(args.count, 1, MAX_GET * 9);
       if (n === undefined) return fail('bad count');
-      if (def.name !== 'give') return { ok: true, action: { tool: def.name, args: { item, count: n } } };
+      if (def.name !== 'give') {
+        let pos: [number, number, number] | null = null;
+        if (args.at !== null && args.at !== undefined) {
+          const a = Array.isArray(args.at) && args.at.length === 3 ? [coord(args.at[0], -WORLD_LIMIT, WORLD_LIMIT), coord(args.at[1], Y_MIN, Y_MAX), coord(args.at[2], -WORLD_LIMIT, WORLD_LIMIT)] : [];
+          if (a.length !== 3 || a.some((x) => x === undefined)) return fail('bad container position');
+          pos = a as [number, number, number];
+        }
+        return { ok: true, action: { tool: def.name, args: { item, count: n, at: pos } } };
+      }
       const p = resolvePlayer(args.player, ctx);
       return typeof p === 'string' ? { ok: true, action: { tool: 'give', args: { player: p, item, count: n } } } : p;
     }

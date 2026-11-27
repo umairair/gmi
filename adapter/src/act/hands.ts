@@ -25,6 +25,8 @@ import type { WorkLog } from '../tasks/gather.ts';
 
 export const BLOCK_REACH = 4.5;
 export const ENTITY_REACH = 3;
+/** what goes in a furnace's fuel slot when deposited (logs are smelted into charcoal, so they are input) */
+const FUEL = /^(coal|charcoal|coal_block|blaze_rod|lava_bucket|\w+_planks|stick|dried_kelp_block|bamboo)$/;
 const SEE_RANGE = 48;
 const SAY_GAP_TICKS = 20;
 const MAX_SAYS = 5;
@@ -36,6 +38,7 @@ export interface ProgramMover extends WorkMover {
 }
 
 type Window = Awaited<ReturnType<Bot['openContainer']>>;
+type Furnace = Awaited<ReturnType<Bot['openFurnace']>>;
 
 /** the entity we ride (mineflayer tracks it on the bot, untyped) */
 const vehicleOf = (bot: Bot): Entity | null => (bot as unknown as { vehicle?: Entity | null }).vehicle ?? null;
@@ -48,7 +51,9 @@ export function matches(name: string, item: string): boolean {
 }
 
 export class BotHands implements ProgramEnv {
-  private window: Window | null = null;
+  private window: Window | Furnace | null = null;
+  /** chat lines a running program is waiting for (`wait_for` chat) */
+  private readonly chatWaits = new Set<(user: string, msg: string) => boolean>();
   private ticks = 0;
   private says = 0;
   private lastSay = -SAY_GAP_TICKS;
@@ -106,18 +111,21 @@ export class BotHands implements ProgramEnv {
     }
   }
 
+  /** a running program is waiting for this line ("when I say go"): it is the program's cue, not a new request */
+  awaitsChat(user: string, msg: string): boolean {
+    for (const m of this.chatWaits) if (m(user, msg)) return true;
+    return false;
+  }
+
   onEvent(e: EventSpec, fn: () => void): () => void {
     const bot = this.bot;
     switch (e.event) {
       case 'chat': {
-        const h = (user: string, msg: string) => {
-          if (user === bot.username) return;
-          if (e.from && user.toLowerCase() !== e.from.toLowerCase()) return;
-          if (e.contains && !msg.toLowerCase().includes(e.contains)) return;
-          fn();
-        };
+        const match = (user: string, msg: string) => user !== bot.username && (!e.from || user.toLowerCase() === e.from.toLowerCase()) && (!e.contains || msg.toLowerCase().includes(e.contains));
+        const h = (user: string, msg: string) => { if (match(user, msg)) fn(); };
         bot.on('chat', h);
-        return () => bot.removeListener('chat', h);
+        this.chatWaits.add(match);
+        return () => { bot.removeListener('chat', h); this.chatWaits.delete(match); };
       }
       case 'hurt': {
         const h = (ent: Entity) => { if (ent === bot.entity) fn(); };
@@ -230,19 +238,8 @@ export class BotHands implements ProgramEnv {
       case 'dismount': if (vehicleOf(bot)) bot.dismount(); return;
       case 'collect': {
         await wait(8); // drops pop out and settle
-        const skip = new Set<number>();
         const wanted = (n: string) => !p.item || matches(n, p.item) || n.endsWith(`_${p.item}`); // "wool": any colour
-        for (let i = 0; i < 12 && !stopped(); i++) {
-          const me = bot.entity.position, eye = eyeOf(bot);
-          const drop = Object.values(bot.entities)
-            .filter((e) => e.name === 'item' && !skip.has(e.id) && e.position.distanceTo(me) <= p.within
-              && wanted(e.getDroppedItem?.()?.name ?? '') && lineOfSight(bot, eye, e.position.offset(0, 0.25, 0).floored()))
-            .sort((a, b) => a.position.distanceTo(me) - b.position.distanceTo(me))[0];
-          if (!drop) return;
-          await walkTo(bot, loco, drop.position.clone(), { range: 0.3, maxTicks: 100, cancelled: stopped });
-          await wait(4);
-          if (bot.entities[drop.id]) skip.add(drop.id); // couldn't get it: try the others
-        }
+        await this.collectDrops(() => bot.entity.position, p.within, wanted, stopped);
         return;
       }
       case 'mine': {
@@ -252,6 +249,10 @@ export class BotHands implements ProgramEnv {
         const t0 = Date.now();
         await bot.dig(b, 'ignore');
         this.o.onWork?.({ kind: 'mined', block: b.name, pos: p.pos, tool: bot.heldItem?.name ?? null, ms: Date.now() - t0 });
+        // a player picks up what the block dropped
+        await wait(8);
+        const at = new Vec3(p.pos[0] + 0.5, p.pos[1], p.pos[2] + 0.5);
+        await this.collectDrops(() => at, 3, () => true, stopped);
         return;
       }
       case 'place': return this.place(p.item, new Vec3(...p.pos), stopped);
@@ -280,7 +281,7 @@ export class BotHands implements ProgramEnv {
         const b = await this.reachBlock(p.pos, stopped);
         // a gate, door or lever has nothing to open as a window: right-click it
         if (!/chest|barrel|shulker_box|furnace|smoker|hopper|dispenser|dropper|crafter/.test(b.name)) { await bot.activateBlock(b); return; }
-        this.window = await bot.openContainer(b);
+        this.window = /^(furnace|blast_furnace|smoker)$/.test(b.name) ? await bot.openFurnace(b) : await bot.openContainer(b);
         return;
       }
       case 'close': if (this.window) { this.window.close(); this.window = null; } return;
@@ -295,7 +296,12 @@ export class BotHands implements ProgramEnv {
         for (const [type, have] of byType) {
           if (left <= 0 || stopped()) break;
           const n = Math.min(left, have);
-          try { await (p.op === 'deposit' ? w.deposit(type, null, n) : w.withdraw(type, null, n)); } catch (err) { fail(/full/i.test((err as Error).message) ? (p.op === 'deposit' ? 'container_full' : 'inventory_full') : `${p.op}_failed`); }
+          const f = 'putFuel' in w ? w : null;
+          // a furnace has slots, not a grid: fuel goes under the fire, anything else on top, and what we take is the output
+          const move = f
+            ? (p.op === 'deposit' ? (FUEL.test(bot.registry.items[type]?.name ?? '') ? f.putFuel(type, null, n) : f.putInput(type, null, n)) : f.takeOutput())
+            : (p.op === 'deposit' ? (w as Window).deposit(type, null, n) : (w as Window).withdraw(type, null, n));
+          try { await move; } catch (err) { fail(/full/i.test((err as Error).message) ? (p.op === 'deposit' ? 'container_full' : 'inventory_full') : `${p.op}_failed`); }
           left -= n;
         }
         return;
@@ -400,6 +406,22 @@ export class BotHands implements ProgramEnv {
     if (!lineOfSight(this.bot, eyeOf(this.bot), v)) fail('not_in_sight');
     await aimAt(this.bot, this.loco, v.offset(0.5, 0.5, 0.5), stopped);
     return b;
+  }
+
+  /** walk over dropped items in sight within `within` of `centre` until none are left (or the ones left can't be reached) */
+  private async collectDrops(centre: () => Vec3, within: number, wanted: (name: string) => boolean, stopped: () => boolean): Promise<void> {
+    const bot = this.bot, skip = new Set<number>();
+    for (let i = 0; i < 12 && !stopped(); i++) {
+      const c = centre(), me = bot.entity.position, eye = eyeOf(bot);
+      const drop = Object.values(bot.entities)
+        .filter((e) => e.name === 'item' && !skip.has(e.id) && e.position.distanceTo(c) <= within
+          && wanted(e.getDroppedItem?.()?.name ?? '') && lineOfSight(bot, eye, e.position.offset(0, 0.25, 0).floored()))
+        .sort((a, b) => a.position.distanceTo(me) - b.position.distanceTo(me))[0];
+      if (!drop) return;
+      await walkTo(bot, this.loco, drop.position.clone(), { range: 0.3, maxTicks: 100, cancelled: stopped });
+      await bot.waitForTicks(4);
+      if (bot.entities[drop.id]) skip.add(drop.id); // couldn't get it: try the others
+    }
   }
 
   /** a player walks up to a block before using it: get within reach of `v` (or fail) */

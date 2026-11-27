@@ -20,8 +20,8 @@ test('fallback: commands, coordinates, typos, multi-step', () => {
   assert.deepEqual(acts(parseFallback('eat then follow ben', ctx)), [{ tool: 'eat', args: {} }, { tool: 'follow', args: { player: 'Ben' } }]);
   assert.deepEqual(acts(parseFallback('give me 10 cobble', ctx)), [{ tool: 'give', args: { player: 'Ana', item: 'cobblestone', count: 10 } }]);
   assert.deepEqual(acts(parseFallback('give ben your wood', ctx)), [{ tool: 'give', args: { player: 'Ben', item: 'log', count: 'all' } }]);
-  assert.deepEqual(acts(parseFallback('put the wheat in the chest', ctx)), [{ tool: 'store', args: { item: 'wheat', count: 'all' } }]);
-  assert.deepEqual(acts(parseFallback('take 3 iron ingots from that chest', ctx)), [{ tool: 'take', args: { item: 'iron_ingot', count: 3 } }]);
+  assert.deepEqual(acts(parseFallback('put the wheat in the chest', ctx)), [{ tool: 'store', args: { item: 'wheat', count: 'all', at: null } }]);
+  assert.deepEqual(acts(parseFallback('take 3 iron ingots from that chest', ctx)), [{ tool: 'take', args: { item: 'iron_ingot', count: 3, at: null } }]);
   for (const s of ['nice house', 'get some rest', 'go home', 'hey fellow', 'say hi', 'I want you to see this']) assert.deepEqual(parseFallback(s, ctx), [], s);
 });
 
@@ -56,7 +56,7 @@ test('validator: give, store, take and run', () => {
   assert.deepEqual(validateCall({ name: 'give', args: { player: 'ben', item: 'wood' } }, ctx), { ok: true, action: { tool: 'give', args: { player: 'Ben', item: 'log', count: 'all' } } });
   assert.equal(validateCall({ name: 'give', args: { player: 'Notch', item: 'dirt', count: 1 } }, ctx).ok, false);
   assert.equal(validateCall({ name: 'give', args: { player: 'me', item: 'dirt', count: -3 } }, ctx).ok, false);
-  assert.deepEqual(validateCall({ name: 'store', args: { item: 'wheat', count: null } }, ctx), { ok: true, action: { tool: 'store', args: { item: 'wheat', count: 'all' } } });
+  assert.deepEqual(validateCall({ name: 'store', args: { item: 'wheat', count: null } }, ctx), { ok: true, action: { tool: 'store', args: { item: 'wheat', count: 'all', at: null } } });
   assert.equal(validateCall({ name: 'take', args: { item: 'unobtainium', count: 1 } }, ctx).ok, false);
   const run = validateCall({ name: 'run', args: { program: { body: [{ op: 'sleep', pos: [3, 64, 4] }] }, label: 'sleep in the bed' } }, ctx);
   assert.ok(run.ok && run.action.tool === 'run' && run.action.args.label === 'sleep in the bed');
@@ -251,4 +251,10 @@ test('act steps: a step list sent as a string (stray brace) and program ops writ
   assert.deepEqual(first.args.program.body, [{ op: 'equip', item: 'iron_helmet', to: 'head' }, { op: 'equip', item: 'shield', to: 'off-hand' }]);
   // an op step still has to be a valid program step
   assert.equal(validateCalls(expandPlanCalls([{ name: 'act', args: { say: null, steps: [{ tool: 'mine', pos: [0, 400, 0] }] } }]), ctx).rejected.length, 1);
+});
+
+test('store and take: a particular container by position, checked', () => {
+  assert.deepEqual(validateCall({ name: 'take', args: { item: 'bread', count: null, at: [40, 64, 32] } }, ctx), { ok: true, action: { tool: 'take', args: { item: 'bread', count: 'all', at: [40, 64, 32] } } });
+  assert.equal(validateCall({ name: 'store', args: { item: 'bread', count: null, at: [40, 9999, 32] } }, ctx).ok, false);
+  assert.equal(validateCall({ name: 'store', args: { item: 'bread', count: null, at: 'the left one' } }, ctx).ok, false);
 });

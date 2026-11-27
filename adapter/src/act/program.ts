@@ -237,6 +237,7 @@ export function wornOn(item: string): EquipSlot {
   if (/_boots$/.test(item)) return 'feet';
   return item === 'shield' ? 'off-hand' : 'hand';
 }
+const OP_ALIAS: Record<string, string> = { take: 'withdraw', store: 'deposit' };
 export const PRIM_OPS = Object.keys(PRIM_FIELDS) as Array<Prim['op']>;
 
 function nodes(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: number }, depth: number, what: string): Node[] {
@@ -247,6 +248,8 @@ function nodes(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numb
 
 function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: number }, depth: number, what: string): Node {
   if (++st.nodes > LIMITS.nodes) bad(`program: more than ${LIMITS.nodes} steps`);
+  // the chat skills' names for the same container steps ("take" after "open")
+  if (typeof v === 'object' && v !== null && typeof (v as { op?: unknown }).op === 'string' && Object.hasOwn(OP_ALIAS, (v as { op: string }).op)) v = { ...v, op: OP_ALIAS[(v as { op: string }).op] };
   const op = (typeof v === 'object' && v !== null ? (v as { op?: unknown }).op : undefined);
   if (typeof op !== 'string' || !(Object.hasOwn(PRIM_FIELDS, op) || Object.hasOwn(FLOW_FIELDS, op))) bad(`${what}: unknown op ${JSON.stringify(op ?? null).slice(0, 30)}`);
   const w = `${what} ${op}`;

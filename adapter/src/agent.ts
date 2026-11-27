@@ -246,7 +246,9 @@ export function createAgent(opts: AgentOptions): AgentBot {
         }
         case 'store':
         case 'take': {
-          const chest = visibleBlocks(bot, CONTAINER, 16, 1)[0];
+          // the one they meant (in sight), or the nearest
+          const at = a.args.at;
+          const chest = at ? visibleBlocks(bot, CONTAINER, 16, 20).find((b) => b.position.x === at[0] && b.position.y === at[1] && b.position.z === at[2]) : visibleBlocks(bot, CONTAINER, 16, 1)[0];
           if (!chest) { lines.push("I can't see a chest around here"); break; }
           const { item, count } = a.args;
           if (a.tool === 'store' && !steps.length && countOf(inventory(bot), item) === 0) { lines.push(`I don't have any ${itemWords(item)}`); break; }
@@ -343,6 +345,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
   bot.on('chat', (username, message) => {
     if (username === bot.username) return;
     log('chat', { from: username, message });
+    if (bot.tasks?.hands.awaitsChat(username, message)) { log('chat_cue', { from: username }); return; } // a program's cue
     bot.mind?.note(`${username} said in chat: ${message.slice(0, 120)}`);
     onChat(username, message).catch((err) => log('error', { where: 'chat', message: (err as Error).message }));
   });
