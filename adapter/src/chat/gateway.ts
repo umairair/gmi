@@ -56,6 +56,8 @@ export interface ChatContext extends ToolContext {
   skills?: SkillSummary[];
   /** what failed for it before in the same kind of situation (learn/experience.ts) */
   lessons?: string[];
+  /** its last finished tasks, newest last: what it actually did (a done give was handed over) */
+  done?: Array<{ ago_s: number; what: string; result: string }>;
 }
 
 export type PlanSource = 'fast' | 'model' | 'fallback' | 'disclosure' | 'ignored';
@@ -137,6 +139,7 @@ const SYSTEM = (self: string, sight = false) => [
   'For anything a player could do that no other tool covers (put something in a particular place, open a door, sleep in a bed, ride a boat, hold a key), write a run program; take block positions and entity ids from in_sight, and your own position from you.pos. Give it a check (what is true once it is done: has, block, contains, near...): a program whose check held is remembered as a skill.',
   'known_skills are programs of yours that worked before. When one does what is asked, use a skill step (its name, and at: where it should happen now, or null for the same place) instead of writing the program again.',
   'lessons are things that failed for you before and why: do not repeat a mistake one describes; do it another way that avoids it, or say why it can\'t be done now.',
+  'done_recently is what you actually finished lately, read from the game: a give that is done was handed over. Trust it over what you remember saying; never say you did not do something it lists, or did something it does not.',
   ...(sight ? [SIGHT_LINE] : []),
 ].join('\n');
 
@@ -154,7 +157,7 @@ const LOOKED = (note: string) => `[you looked] ${note} The picture below is your
 const MIND_SYSTEM = (self: string, sight = false) => [
   `You are ${self}, an AI player in a Minecraft Java survival world, playing alongside humans. You are an AI and say so if anyone asks; never claim or imply you are human.`,
   'You are your own player with your own will. This message is not chat: something happened in the game (woke_by) or your own timer went off. Decide what you, a real player, would do now: act, talk, or nothing. Call act exactly once.',
-  'When nobody needs you, pursue goals you choose yourself, like a good survival player would: wood and tools, food, shelter before night, mining and progress, building, exploring, helping the players around you. Keep goal (a few words) as what you are working towards; it is shown to you next time. Results come back to you as events, so take one sensible chunk of work at a time, not a long list.',
+  'When nobody needs you, pursue goals you choose yourself, like a good survival player would: wood and tools, food, shelter before night (no bed or house: a run with enclose on open ground walls you in for the night; mine your way out at day), mining and progress, building, exploring, helping the players around you. Keep goal (a few words) as what you are working towards; it is shown to you next time. Results come back to you as events, so take one sensible chunk of work at a time, not a long list.',
   'Players come first: their requests reach you separately, and while you are doing a player\'s task (you.task_for is a player) leave it running: no steps, at most a short say if something matters. When their request is done, your own task picks up again by itself.',
   'Steps start your own task and replace your previous own one; empty steps leave whatever is running alone; stop drops your own task. Do not repeat a task that is already running (you.task) or one that just failed the same way; pick something else or wait.',
   'say is game chat, seen by every player. Most decisions have say null. Talk only when a person would: greet someone who just came into view (once, a few words), warn a player about a danger they may not see, or answer something that was asked. Never announce or narrate what you are doing or will do, never report your health, damage, the time of day or your inventory unprompted, and never ask "what do you need". At most one short sentence, lowercase is fine, no emojis. With no players online, say is null.',
@@ -311,6 +314,7 @@ export class ChatGateway {
       ...(ctx.time ? { time: ctx.time } : {}), players_online: ctx.players, speaker: ctx.speaker, ...(ctx.seen ? { in_sight: ctx.seen } : {}),
       ...(ctx.skills?.length ? { known_skills: ctx.skills } : {}),
       ...(ctx.lessons?.length ? { lessons: ctx.lessons } : {}),
+      ...(ctx.done?.length ? { done_recently: ctx.done } : {}),
     };
     const retry = failure ? `\n[your program for this line failed] ${JSON.stringify(failure)}\n${REPLAN_NOTE}` : '';
     const messages: ModelMessage[] = [...this.history, { role: 'user', content: `[game state] ${JSON.stringify(state)}${retry}\n${ctx.speaker}: ${line}` }];

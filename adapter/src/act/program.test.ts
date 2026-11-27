@@ -36,6 +36,9 @@ test('validator: accepts the held-out style requests as programs', () => {
   // "kill the spider by the chest", "build a 3 high pillar here"
   ok({ body: [{ op: 'equip', item: 'iron_sword' }, { op: 'kill', target: { entity: 77 } }] });
   assert.deepEqual(ok({ body: [{ op: 'goto', pos: [4, 2, 4], range: 0.5 }, { op: 'pillar', item: 'cobblestone', height: 3 }] }).body[1], { op: 'pillar', item: 'cobblestone', height: 3 });
+  // "wall yourself in for the night": the item is optional (its most plentiful building block)
+  assert.deepEqual(ok({ body: [{ op: 'enclose' }] }).body[0], { op: 'enclose', item: null });
+  assert.deepEqual(ok({ body: [{ op: 'enclose', item: 'dirt' }] }).body[0], { op: 'enclose', item: 'dirt' });
 });
 
 test('validator: refuses unbounded, malformed and out-of-world programs', () => {

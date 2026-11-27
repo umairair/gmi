@@ -100,6 +100,10 @@ function windowContents(w: SlotView, name: string | null): string {
 /** the block an item places when its name differs (crops, wire, string) */
 const PLACES: Record<string, string> = { wheat_seeds: 'wheat', beetroot_seeds: 'beetroots', carrot: 'carrots', potato: 'potatoes', melon_seeds: 'melon_stem', pumpkin_seeds: 'pumpkin_stem', torchflower_seeds: 'torchflower_crop', pitcher_pod: 'pitcher_crop', redstone: 'redstone_wire', string: 'tripwire', sweet_berries: 'sweet_berry_bush', glow_berries: 'cave_vines', cocoa_beans: 'cocoa' };
 /** whether the block an item places has a collision box (vanilla refuses only those inside a player: seeds, saplings, torches and rails go anywhere) */
+/** what a placed block replaces (anything else in the cell has to be broken first) */
+const REPLACEABLE = /^(air|cave_air|water|lava|short_grass|tall_grass|fern|large_fern|snow|vine|dead_bush|seagrass|tall_seagrass)$/;
+/** blocks worth walling in with, best first (not ores, workstations or blocks that fall) */
+const BUILDING = /^(cobblestone|cobbled_deepslate|dirt|coarse_dirt|stone|deepslate|netherrack|andesite|diorite|granite|tuff|blackstone|sandstone|red_sandstone|stone_bricks|bricks|mud_bricks|end_stone|terracotta|\w+_planks|\w+_log|\w+_wool)$/;
 const placesSolid = (bot: Bot, item: string) => { const b = bot.registry.blocksByName[PLACES[item] ?? item]; return !b || b.boundingBox !== 'empty'; };
 
 /**
@@ -420,7 +424,7 @@ export class BotHands implements ProgramEnv {
       }
       case 'mine': {
         const b = await this.reachBlock(p.pos, stopped);
-        if (b.boundingBox === 'empty' && /^(air|cave_air|void_air|water|lava)$/.test(b.name)) fail('nothing_there');
+        if (b.boundingBox === 'empty' && /^(air|cave_air|void_air|water|lava)$/.test(b.name)) fail(`nothing_there: ${b.name} at ${p.pos.join(' ')}`);
         if ((b as unknown as { diggable?: boolean }).diggable === false) fail('unbreakable');
         await equipFor(bot, b); // a player mines with the right tool they carry (stone by hand drops nothing)
         const t0 = Date.now();
@@ -434,6 +438,7 @@ export class BotHands implements ProgramEnv {
       }
       case 'place': return this.place(p.item, new Vec3(...p.pos), stopped);
       case 'pillar': return this.pillar(p.item, p.height, stopped);
+      case 'enclose': return this.enclose(p.item, stopped);
       case 'drop': {
         const items = bot.inventory.items().filter((i) => matches(i.name, p.item));
         if (!items.length) fail(`no_${p.item}`);
@@ -1002,7 +1007,7 @@ export class BotHands implements ProgramEnv {
     const it = this.item(itemName) ?? fail(`no_${itemName}`);
     const here = bot.blockAt(pos) ?? fail('not_loaded');
     if (ENTITY_ITEM.test(it.name)) return this.placeEntity(it, here, stopped);
-    if (!/^(air|cave_air|water|lava|short_grass|tall_grass|fern|snow|vine|dead_bush)$/.test(here.name)) fail('occupied');
+    if (!REPLACEABLE.test(here.name)) fail(`occupied: ${here.name} is at ${pos.x} ${pos.y} ${pos.z} already`);
     await this.walkInReach(pos, stopped);
     // not inside our own body (feet and head cells): a player steps out of the way first
     const solid = placesSolid(bot, it.name);
@@ -1065,6 +1070,53 @@ export class BotHands implements ProgramEnv {
     if (this.loco.drive) this.loco.drive(on ? { jump: true } : null); else this.bot.setControlState('jump', on);
   }
 
+  /**
+   * Wall in where we stand, as a player does for the night: from the middle of our cell, a block in
+   * each open cell beside our feet, then beside our head, then over our head. The roof needs a
+   * side to go against: if none is there, one goes on top of a wall block first (by jumping).
+   * Whatever a cell holds that a block can't replace (a flower, a torch) is broken first. Fails
+   * listing the cells it couldn't fill and why, with the ones it could filled.
+   */
+  private async enclose(itemName: string | null, stopped: () => boolean): Promise<void> {
+    const bot = this.bot;
+    this.loco.stop();
+    for (let i = 0; i < 30 && !bot.entity.onGround && !stopped(); i++) await this.ticksPass(1);
+    const cell = bot.entity.position.floored();
+    const item = itemName ?? bot.inventory.items().filter((i) => BUILDING.test(i.name)).sort((a, b) => countOf(inventory(bot), b.name) - countOf(inventory(bot), a.name))[0]?.name
+      ?? fail('no_blocks: carry cobblestone, dirt, planks or another full block to wall in with');
+    // in the middle of our cell, a block beside us can't overlap our box (place would step aside)
+    await walkTo(bot, this.loco, cell.offset(0.5, 0, 0.5), { range: 0.12, maxTicks: 40, cancelled: stopped });
+    const solid = (v: Vec3) => bot.blockAt(v)?.boundingBox === 'block';
+    const sides = [[1, 0, 'east'], [-1, 0, 'west'], [0, 1, 'south'], [0, -1, 'north']] as const;
+    const missed: string[] = [];
+    const fill = async (v: Vec3, what: string): Promise<boolean> => {
+      if (solid(v) || stopped()) return true;
+      // after the jump that put up the roof's support: land first, or the roof would go in our head
+      for (let i = 0; i < 30 && !bot.entity.onGround && !stopped(); i++) await this.ticksPass(1);
+      if (!this.item(item)) { missed.push(`${what} (no ${item} left)`); return false; }
+      try {
+        const b = bot.blockAt(v);
+        if (b && !REPLACEABLE.test(b.name) && (b as unknown as { diggable?: boolean }).diggable !== false) await bot.dig(b, 'ignore');
+        await this.place(item, v, stopped);
+        return true;
+      } catch (err) {
+        missed.push(`${what} ${v.x} ${v.y} ${v.z} (${(err as Error).message})`);
+        return false;
+      }
+    };
+    for (const dy of [0, 1]) for (const [dx, dz, name] of sides) await fill(cell.offset(dx, dy, dz), `${name} ${dy ? 'head' : 'feet'}`);
+    const roof = cell.offset(0, 2, 0);
+    if (!solid(roof) && !stopped()) {
+      if (!sides.some(([dx, dz]) => solid(roof.offset(dx, 0, dz)))) {
+        const side = sides.find(([dx, dz]) => solid(cell.offset(dx, 1, dz)));
+        if (side) await fill(roof.offset(side[0], 0, side[1]), 'roof support');
+      }
+      await fill(roof, 'roof');
+    }
+    if (stopped()) return;
+    if (missed.length) fail(`not_enclosed: ${missed.join('; ')}`);
+  }
+
   /** tower up: jump, and once our feet clear the cell we stood in, place the block in it (on the top of the one below) */
   private async pillar(itemName: string, height: number, stopped: () => boolean): Promise<void> {
     const bot = this.bot;
@@ -1078,8 +1130,9 @@ export class BotHands implements ProgramEnv {
       const below = bot.blockAt(cell.offset(0, -1, 0));
       if (below?.boundingBox !== 'block') fail('nothing_to_place_against');
       const here = bot.blockAt(cell);
-      if (here && !/^(air|cave_air|short_grass|tall_grass|fern|snow|vine|dead_bush)$/.test(here.name)) fail('occupied');
-      if (bot.blockAt(cell.offset(0, 2, 0))?.boundingBox === 'block') fail('no_headroom');
+      if (here && here.name !== 'water' && !REPLACEABLE.test(here.name)) fail(`occupied: ${here.name} is where you stand`);
+      const roof = bot.blockAt(cell.offset(0, 2, 0));
+      if (roof?.boundingBox === 'block') fail(`no_headroom: ${roof.name} just above your head at ${cell.x} ${cell.y + 2} ${cell.z}`);
       if (bot.heldItem?.type !== it.type) await bot.equip(it, 'hand');
       const top = below!.position.offset(0.5, 1, 0.5);
       await this.aim(top, stopped, 20);

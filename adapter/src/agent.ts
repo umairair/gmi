@@ -145,6 +145,10 @@ export function createAgent(opts: AgentOptions): AgentBot {
     bot.tasks.arbiter.on('task', (e: TaskEvent) => {
       log('task', { type: e.type, id: e.task.id, source: e.task.source, goal: describeGoal(e.task.goal), reason: e.task.reason, by: e.by });
       learnFrom(e);
+      if ((e.type === 'done' || e.type === 'failed') && !e.task.parentId && e.task.source !== 'reflex') {
+        finished.push({ at: Date.now(), what: `${describeGoal(e.task.goal)}${e.task.source === 'player' && e.task.requester ? ` (for ${e.task.requester})` : ''}`, result: e.type === 'done' ? 'done' : `failed (${e.task.reason ?? 'unknown'})` });
+        if (finished.length > 6) finished.shift();
+      }
       // a failed step fails its sequence with the same reason: say it once, for the sequence
       if (e.type === 'failed' && e.task.source === 'player' && !e.task.parentId) {
         if (!replan(e.task)) say(failLine(e.task.reason ?? 'unknown'));
@@ -198,6 +202,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
   const lastExchange = new Map<string, number>();
   const latest = new Map<string, number>();
   let seq = 0, chatBusy = 0;
+  /** its last finished tasks (chat sees them as done_recently, so it can't contradict what it did) */
+  const finished: Array<{ at: number; what: string; result: string }> = [];
   let lastPartner: string | null = null;
 
   const MODE_LINE: Record<StyleName, string> = { human: 'ok, playing normally', expert: 'ok, tryhard mode', unrestrained: 'ok, no holding back' };
@@ -403,7 +409,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
       skill: skillFor, skills: known, lessons, ...(view ? { view } : {}),
       pos: bot.entity.position.toArray() as [number, number, number], facing: facingOf(bot.entity.yaw), health: bot.health, food: bot.food,
       inventory: inventory(bot), task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot), time: isNight(bot) ? 'night' : 'day',
-      inConversation,
+      inConversation, done: finished.map((f) => ({ ago_s: Math.round((Date.now() - f.at) / 1000), what: f.what, result: f.result })),
     };
   }
 

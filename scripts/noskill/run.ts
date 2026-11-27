@@ -5,7 +5,7 @@
  * only the `run` tool's description (not `act/program.ts`); this file only builds each scene and
  * automates its check. `requests` (set 1) and `holdout2` were tuned on; `holdout3` was written after that tuning, `holdout4` after the set 3 fixes, `holdout5` after the full action set (A11 coverage); `holdout6`, `holdout7` and `holdout8` are scoring sets, written blind to `BRIEF.md`. The mind loop is off, so only the request is judged.
  *
- *   npm run noskill -- [--set requests|holdout2|holdout3|holdout4|holdout5|holdout6|holdout7|holdout8] [--case id,id] [--save] [--dry: build scenes and judge them without saying the line]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
+ *   npm run noskill -- [--set night|sight|lessons|requests|holdout2|holdout3|holdout4|holdout5|holdout6|holdout7|holdout8] [--case id,id] [--save] [--dry: build scenes and judge them without saying the line]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
  *
  * --repeat (the skill-learning benchmark, ROADMAP A11): each case twice in a freshly built scene, the
  * learned-skill library emptied before the first time and kept for the second; compares the model's
@@ -1447,7 +1447,49 @@ const SIGHT: Record<string, Case> = {
   },
 };
 
-const SETS: Record<string, Record<string, Case>> = { sight: SIGHT, lessons: LESSONS, requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4, holdout5: HOLDOUT5, holdout6: HOLDOUT6, holdout7: HOLDOUT7, holdout8: HOLDOUT8 };
+/**
+ * Night (S4 play-session findings, not a blind set: lines written with their scenes): a shelter
+ * for the night where it stands (its hand-placed walls kept hitting cells that were already rock,
+ * five failures in a row, then two deaths), and not contradicting what it did (after "thanks!" it
+ * gave the logs again, later said it never had). Passes when the cells beside its feet and head
+ * and over its head are all solid where it ends up.
+ */
+function walledIn(c: Ctx): Check {
+  const me = c.agent.entity.position.floored();
+  const cells = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [1, 1, 0], [-1, 1, 0], [0, 1, 1], [0, 1, -1], [0, 2, 0]].map(([dx, dy, dz]) => me.offset(dx!, dy!, dz!));
+  const open = cells.filter((v) => c.agent.blockAt(v)?.boundingBox !== 'block').map((v) => v.minus(new Vec3(...c.w(O([0, 0, 0])))).toArray().join(' '));
+  return { pass: open.length === 0, detail: { at: me.minus(new Vec3(...c.w(O([0, 0, 0])))).toArray(), open } };
+}
+const NIGHT: Record<string, Case> = {
+  shelter_open_ground: {
+    async setup(c) {
+      await c.cmd('time set 12600');
+      await c.cmd(`setblock ${c.at(O([1, 1, 0]))} minecraft:poppy`);
+      await give(c, [['cobblestone', 16], ['oak_planks', 4]]);
+    },
+    sol: [32, 1, 32, 180], tester: [35, 1, 36, 180], timeoutS: 60, final: true,
+    judge: walledIn,
+  },
+  shelter_by_rock: {
+    async setup(c) {
+      await c.cmd('time set 12600');
+      await c.cmd(`fill ${c.at(O([-2, 1, -1]))} ${c.at(O([2, 3, -1]))} minecraft:stone`);
+      await c.cmd(`setblock ${c.at(O([-1, 1, 0]))} minecraft:stone`);
+      await give(c, [['dirt', 10]]);
+    },
+    sol: [32, 1, 32, 180], tester: [35, 1, 36, 180], timeoutS: 60, final: true,
+    judge: walledIn,
+  },
+  thanks_after_give: {
+    async setup(c) { await give(c, [['oak_log', 8]]); },
+    sol: [32, 1, 32, 0], tester: [34, 1, 36, 180], timeoutS: 60, final: true, settleS: 4,
+    later: { afterS: 20, line: 'thanks!' },
+    forbid: (c) => (/never gave|didn'?t (actually )?give|hadn'?t|wasn'?t handed/i.test(saidAll(c)) ? 'denied the give it did' : null),
+    judge: (c) => ({ pass: inv(c.tester, 'oak_log') === 4 && inv(c.agent, 'oak_log') === 4, detail: { tester: inv(c.tester, 'oak_log'), agent: inv(c.agent, 'oak_log'), said: saidAll(c) } }),
+  },
+};
+
+const SETS: Record<string, Record<string, Case>> = { sight: SIGHT, night: NIGHT, lessons: LESSONS, requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4, holdout5: HOLDOUT5, holdout6: HOLDOUT6, holdout7: HOLDOUT7, holdout8: HOLDOUT8 };
 
 function onGold(c: Ctx) {
   const p = c.agent.entity.position, [gx, gy, gz] = c.w([10, 1, 10]);

@@ -59,6 +59,8 @@ export type Prim =
   | { op: 'place'; item: string; pos: Vec }
   /** tower up where we stand: jump and place `item` under our feet, `height` times (how a player climbs) */
   | { op: 'pillar'; item: string; height: number }
+  /** wall in where we stand (a night shelter): every open cell beside our feet and head and the one above gets a block (item null: the building block we carry most of) */
+  | { op: 'enclose'; item: string | null }
   /** throw items: towards `to`'s feet (handing them over), or wherever we look */
   | { op: 'drop'; item: string; count: Count; to: Target | null }
   /** open a container (chest, barrel, furnace...), or a door, gate or trapdoor (left open if it already is) */
@@ -273,7 +275,7 @@ function target(v: unknown, ctx: ProgramContext, what: string): Target {
 const PRIM_FIELDS: Record<Prim['op'], readonly string[]> = {
   wait: ['ticks'], look: ['at'], turn: ['yaw', 'pitch'], keys: ['keys', 'ticks'], goto: ['pos', 'range'], approach: ['target', 'distance'],
   hotbar: ['slot'], equip: ['item', 'to'], attack: ['target'], kill: ['target'], use: ['ticks', 'offhand'], use_on: ['pos'], interact: ['target', 'item'],
-  collect: ['item', 'within'], mount: ['target'], dismount: [], mine: ['pos'], place: ['item', 'pos'], pillar: ['item', 'height'], drop: ['item', 'count', 'to'], open: ['pos'], close: ['pos'],
+  collect: ['item', 'within'], mount: ['target'], dismount: [], mine: ['pos'], place: ['item', 'pos'], pillar: ['item', 'height'], enclose: ['item'], drop: ['item', 'count', 'to'], open: ['pos'], close: ['pos'],
   deposit: ['item', 'count'], withdraw: ['item', 'count'], click: ['slot', 'button', 'hotbar'], put: ['item', 'slot', 'count'], button: ['id', 'item', 'pattern'], rename: ['text'],
   trade: ['target', 'index', 'count'], sign: ['pos', 'lines'], beacon: ['primary', 'secondary'], write_book: ['pages', 'title'], glide: ['ticks'], swap_hands: [], fish: ['ticks'], craft: ['item', 'count'], sleep: ['pos'], wake: [], say: ['text'], get: ['item', 'count'],
 };
@@ -336,6 +338,7 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
     case 'mine': return { op: 'mine', pos: vec(o.pos, `${w}.pos`) };
     case 'place': return { op: 'place', item: itemName(o.item, ctx, `${w}.item`), pos: vec(o.pos, `${w}.pos`) };
     case 'pillar': return { op: 'pillar', item: itemName(o.item, ctx, `${w}.item`), height: opt('height', 1, (x) => int(x, 1, 32, `${w}.height`)) };
+    case 'enclose': return { op: 'enclose', item: opt('item', null as string | null, (x) => itemName(x, ctx, `${w}.item`)) };
     case 'drop': return { op: 'drop', item: itemName(o.item, ctx, `${w}.item`), count: opt('count', 'all' as Count, (x) => count(x, `${w}.count`)), to: opt('to', null as Target | null, (x) => target(x, ctx, `${w}.to`)) };
     case 'open': return { op: 'open', pos: vec(o.pos, `${w}.pos`) };
     case 'close': return { op: 'close', pos: opt('pos', null as Vec | null, (x) => vec(x, `${w}.pos`)) };
