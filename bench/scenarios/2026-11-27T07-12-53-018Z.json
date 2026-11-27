@@ -1,0 +1,540 @@
+{
+  "run": "2026-11-27T07-12-53-018Z",
+  "commit": "a2651f0",
+  "dirty": false,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "gather_logs",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 8,
+      "doneTick": 819,
+      "mined": 8,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "birch_log": 8
+      },
+      "hpLoss": 0,
+      "timeS": 41.25,
+      "tickIntervalP95Ms": 51.7
+    },
+    {
+      "scenario": "gather_logs",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 8,
+      "doneTick": 859,
+      "mined": 8,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "birch_log": 8
+      },
+      "hpLoss": 0,
+      "timeS": 43.25,
+      "tickIntervalP95Ms": 51.6
+    },
+    {
+      "scenario": "gather_logs",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 8,
+      "doneTick": 887,
+      "mined": 8,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "birch_log": 8
+      },
+      "hpLoss": 0,
+      "timeS": 44.65,
+      "tickIntervalP95Ms": 51.7
+    },
+    {
+      "scenario": "craft_pickaxe",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 437,
+      "mined": 3,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe"
+      ],
+      "smelted": [],
+      "explores": [],
+      "placed": 1,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stick": 2,
+        "birch_planks": 3,
+        "wooden_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 22.15,
+      "tickIntervalP95Ms": 51.1
+    },
+    {
+      "scenario": "craft_pickaxe",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 513,
+      "mined": 3,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe"
+      ],
+      "smelted": [],
+      "explores": [],
+      "placed": 1,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stick": 2,
+        "birch_planks": 3,
+        "wooden_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 25.95,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "craft_pickaxe",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 470,
+      "mined": 3,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe"
+      ],
+      "smelted": [],
+      "explores": [],
+      "placed": 1,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stick": 2,
+        "birch_planks": 3,
+        "wooden_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 23.8,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "stone_pickaxe",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 904,
+      "mined": 7,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe",
+        "stone_pickaxe"
+      ],
+      "smelted": [],
+      "explores": [],
+      "placed": 2,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "birch_planks": 3,
+        "wooden_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 45.5,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "stone_pickaxe",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 799,
+      "mined": 6,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe",
+        "stone_pickaxe"
+      ],
+      "smelted": [],
+      "explores": [],
+      "placed": 1,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "birch_planks": 3,
+        "wooden_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 40.25,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "stone_pickaxe",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 912,
+      "mined": 7,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe",
+        "stone_pickaxe"
+      ],
+      "smelted": [],
+      "explores": [],
+      "placed": 2,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "birch_planks": 3,
+        "wooden_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 45.9,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "mine_iron",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 2,
+      "doneTick": 331,
+      "mined": 2,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 2
+      },
+      "hpLoss": 0,
+      "timeS": 16.85,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "mine_iron",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 2,
+      "doneTick": 331,
+      "mined": 2,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 2
+      },
+      "hpLoss": 0,
+      "timeS": 16.85,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "mine_iron",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 2,
+      "doneTick": 332,
+      "mined": 2,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 2
+      },
+      "hpLoss": 0,
+      "timeS": 16.9,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "mine_iron_hidden",
+      "rep": 0,
+      "pass": false,
+      "reason": "failed:no_source",
+      "have": 2,
+      "doneTick": 1053,
+      "mined": 23,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [
+        {
+          "kind": "explore",
+          "from": [
+            3034,
+            141,
+            4055
+          ],
+          "dir": [
+            0,
+            -1
+          ],
+          "dug": 8,
+          "found": false,
+          "stop": "open_air",
+          "at": 543
+        },
+        {
+          "kind": "explore",
+          "from": [
+            3035,
+            141,
+            4048
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 13,
+          "found": false,
+          "stop": "open_air",
+          "at": 870
+        },
+        {
+          "kind": "explore",
+          "from": [
+            3046,
+            141,
+            4049
+          ],
+          "dir": [
+            -1,
+            0
+          ],
+          "dug": 0,
+          "found": false,
+          "stop": "length",
+          "at": 1053
+        }
+      ],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 2,
+        "cobblestone": 21
+      },
+      "hpLoss": 0,
+      "timeS": 52.9,
+      "tickIntervalP95Ms": 51.8
+    },
+    {
+      "scenario": "mine_iron_hidden",
+      "rep": 1,
+      "pass": false,
+      "reason": "failed:no_source",
+      "have": 2,
+      "doneTick": 1054,
+      "mined": 23,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [
+        {
+          "kind": "explore",
+          "from": [
+            3034,
+            141,
+            4055
+          ],
+          "dir": [
+            0,
+            -1
+          ],
+          "dug": 8,
+          "found": false,
+          "stop": "open_air",
+          "at": 543
+        },
+        {
+          "kind": "explore",
+          "from": [
+            3035,
+            141,
+            4048
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 13,
+          "found": false,
+          "stop": "open_air",
+          "at": 871
+        },
+        {
+          "kind": "explore",
+          "from": [
+            3046,
+            141,
+            4049
+          ],
+          "dir": [
+            -1,
+            0
+          ],
+          "dug": 0,
+          "found": false,
+          "stop": "length",
+          "at": 1054
+        }
+      ],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 2,
+        "cobblestone": 21
+      },
+      "hpLoss": 0,
+      "timeS": 52.95,
+      "tickIntervalP95Ms": 52.5
+    },
+    {
+      "scenario": "mine_iron_hidden",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 5,
+      "doneTick": 1182,
+      "mined": 16,
+      "stray": [],
+      "buried": 4,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [
+        {
+          "kind": "explore",
+          "from": [
+            3035,
+            141,
+            4057
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 10,
+          "found": true,
+          "stop": "found",
+          "at": 657
+        }
+      ],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 5,
+        "cobblestone": 10
+      },
+      "hpLoss": 0,
+      "timeS": 59.4,
+      "tickIntervalP95Ms": 51.2
+    }
+  ]
+}

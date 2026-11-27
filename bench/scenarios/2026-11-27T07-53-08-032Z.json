@@ -1,0 +1,228 @@
+{
+  "run": "2026-11-27T07-53-08-032Z",
+  "commit": "46a094a",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "iron_pickaxe",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 2587,
+      "mined": 24,
+      "stray": [],
+      "buried": 1,
+      "unexposed": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe",
+        "birch_planks",
+        "crafting_table",
+        "furnace",
+        "stone_pickaxe",
+        "iron_pickaxe"
+      ],
+      "smelted": [
+        {
+          "kind": "smelted",
+          "item": "iron_ingot",
+          "count": 3,
+          "fuel": [
+            "wooden_pickaxex1",
+            "planksx1",
+            "stickx1"
+          ],
+          "ms": 30637,
+          "at": 2577
+        }
+      ],
+      "explores": [
+        {
+          "kind": "explore",
+          "from": [
+            3036,
+            141,
+            4056
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 6,
+          "found": true,
+          "stop": "found",
+          "at": 1829
+        }
+      ],
+      "placed": 3,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stick": 1,
+        "iron_pickaxe": 1,
+        "stone_pickaxe": 1,
+        "cobblestone": 6
+      },
+      "hpLoss": 0,
+      "timeS": 129.65,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "iron_pickaxe",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 2745,
+      "mined": 27,
+      "stray": [],
+      "buried": 1,
+      "unexposed": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe",
+        "birch_planks",
+        "crafting_table",
+        "furnace",
+        "stone_pickaxe",
+        "iron_pickaxe"
+      ],
+      "smelted": [
+        {
+          "kind": "smelted",
+          "item": "iron_ingot",
+          "count": 3,
+          "fuel": [
+            "wooden_pickaxex1",
+            "planksx1",
+            "stickx1"
+          ],
+          "ms": 30662,
+          "at": 2729
+        }
+      ],
+      "explores": [
+        {
+          "kind": "explore",
+          "from": [
+            3035,
+            141,
+            4056
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 9,
+          "found": true,
+          "stop": "found",
+          "at": 1962
+        }
+      ],
+      "placed": 3,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stick": 1,
+        "iron_pickaxe": 1,
+        "stone_pickaxe": 1,
+        "cobblestone": 9
+      },
+      "hpLoss": 0,
+      "timeS": 137.55,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "iron_pickaxe",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 2955,
+      "mined": 29,
+      "stray": [],
+      "buried": 3,
+      "unexposed": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe",
+        "birch_planks",
+        "crafting_table",
+        "furnace",
+        "stone_pickaxe",
+        "iron_pickaxe"
+      ],
+      "smelted": [
+        {
+          "kind": "smelted",
+          "item": "iron_ingot",
+          "count": 3,
+          "fuel": [
+            "wooden_pickaxex1",
+            "planksx1",
+            "stickx1"
+          ],
+          "ms": 30692,
+          "at": 2939
+        }
+      ],
+      "explores": [
+        {
+          "kind": "explore",
+          "from": [
+            3037,
+            141,
+            4059
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 8,
+          "found": true,
+          "stop": "found",
+          "at": 1821
+        },
+        {
+          "kind": "explore",
+          "from": [
+            3039,
+            141,
+            4060
+          ],
+          "dir": [
+            0,
+            1
+          ],
+          "dug": 2,
+          "found": true,
+          "stop": "found",
+          "at": 2047
+        }
+      ],
+      "placed": 3,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stick": 1,
+        "iron_pickaxe": 1,
+        "stone_pickaxe": 1,
+        "cobblestone": 10
+      },
+      "hpLoss": 0,
+      "timeS": 148.05,
+      "tickIntervalP95Ms": 51.2
+    }
+  ]
+}
