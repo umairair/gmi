@@ -1188,7 +1188,9 @@ export class Locomotion extends EventEmitter {
       this.sim.step(body);
       predicted.push(body.pos.clone());
       if (body.isInLava) return this.simFail('lava', t);
-      if (this.touchesHazard(world, body.pos)) return this.simFail('hazard_contact', t);
+      // a sprint passes hazards wider: at speed reality drifts a few cm a tick from the sim
+      // (natural_long: a sprint-jump past a cactus corner with ~0.1 predicted clearance cost 1 hp)
+      if (this.touchesHazard(world, body.pos, drive.sprint ? 0.55 : 0.45)) return this.simFail('hazard_contact', t);
       if (!body.onGround && !body.isInWater) peakY = Math.max(peakY, body.pos.y);
       else { if (body.onGround && peakY - body.pos.y > 3.0) return this.simFail('fall_damage', t); peakY = body.pos.y; }
       // a stall against a wall fails; a walk sliding along one (round a corner in a 1-wide
