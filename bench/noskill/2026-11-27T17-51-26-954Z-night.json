@@ -1,0 +1,257 @@
+{
+  "run": "2026-11-27T17-51-26-954Z-night",
+  "set": "night",
+  "commit": "4a168b8",
+  "dirty": true,
+  "provider": "anthropic:claude-haiku-5-5",
+  "passed": 3,
+  "total": 3,
+  "spentUsd": 0.00056,
+  "results": [
+    {
+      "id": "shelter_open_ground",
+      "line": "it's getting dark, make yourself a shelter for the night right there",
+      "pass": true,
+      "outputTokens": 165,
+      "inputTokens": 5047,
+      "modelCalls": 1,
+      "doneS": 10.1,
+      "skillUsed": null,
+      "learned": [
+        "wall self in for night"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 14,
+      "at": [
+        0,
+        1,
+        0
+      ],
+      "open": [],
+      "planMs": 1245,
+      "perceiveMs": 19.2,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "enclose",
+                  "item": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "cobblestone",
+                "count": 1
+              }
+            },
+            "label": "wall self in for night"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run wall self in for night:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, walling myself in for the night.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 414,
+            "type": "player",
+            "pos": [
+              3035.5,
+              141,
+              3116.5
+            ],
+            "dist": 5,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "shelter_by_rock",
+      "line": "mobs are coming out, wall yourself in quick",
+      "pass": true,
+      "outputTokens": 132,
+      "inputTokens": 5093,
+      "modelCalls": 1,
+      "doneS": 5.8,
+      "skillUsed": null,
+      "learned": [
+        "wall self in"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 9,
+      "at": [
+        0,
+        1,
+        0
+      ],
+      "open": [],
+      "planMs": 975,
+      "perceiveMs": 18,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "enclose",
+                  "item": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "dirt",
+                "count": 1
+              }
+            },
+            "label": "wall self in"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run wall self in:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it, walling in now.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 414,
+            "type": "player",
+            "pos": [
+              3035.5,
+              141,
+              3116.5
+            ],
+            "dist": 5,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "stone",
+              "y": 141,
+              "at": [
+                [
+                  3031,
+                  141,
+                  3112
+                ],
+                [
+                  3032,
+                  141,
+                  3111
+                ],
+                [
+                  3033,
+                  141,
+                  3111
+                ],
+                [
+                  3034,
+                  141,
+                  3111
+                ]
+              ],
+              "raised": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "thanks_after_give",
+      "line": "can you give me 4 logs?",
+      "pass": true,
+      "outputTokens": 172,
+      "inputTokens": 10128,
+      "modelCalls": 2,
+      "doneS": 4.9,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 25.1,
+      "tester": 4,
+      "agent": 4,
+      "said": [
+        "sure, here you go.",
+        "here you go",
+        "no problem."
+      ],
+      "planMs": 781,
+      "perceiveMs": 14.6,
+      "actions": [
+        {
+          "tool": "give",
+          "args": {
+            "player": "Tester",
+            "item": "oak_log",
+            "count": 4
+          }
+        }
+      ],
+      "tasks": [
+        "done:give 4 oak log to Tester:skill_done"
+      ],
+      "replans": [],
+      "seen": {
+        "entities": [
+          {
+            "id": 414,
+            "type": "player",
+            "pos": [
+              3034.5,
+              141,
+              3116.5
+            ],
+            "dist": 4.5,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    }
+  ]
+}

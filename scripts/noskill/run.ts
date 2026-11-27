@@ -1767,6 +1767,7 @@ async function main() {
     const sc = CASES_[r.id]!;
     if (pass === 1) { agent.skills.clear(); agent.experienceLog.clear(); } // no-skill scores and first runs start with nothing learned
     agent.tasks.stop('reset', false);
+    agent.forget(); // each scene is independent: no earlier lines, finished tasks or container contents carry over
     await cmd('gamerule advance_time false');
     await cmd('time set 6000');
     await cmd('difficulty peaceful');

@@ -24,7 +24,7 @@ import { acquirerFor, inventory } from './tasks/gather.ts';
 import type { StyleName } from './playstyle.ts';
 import { chestProgram, giveProgram } from './act/builtins.ts';
 import { describeProgram } from './act/program.ts';
-import { CONTAINER, facingOf, perceive, visibleBlocks, watchVariants } from './act/perceive.ts';
+import { CONTAINER, facingOf, forgetContents, perceive, visibleBlocks, watchVariants } from './act/perceive.ts';
 /** what store/take reach when the model names it (`at`); the nearest one by default is only ever a CONTAINER (wheat never goes in a furnace unasked) */
 const NAMED_CONTAINER = new RegExp(`${CONTAINER.source.slice(0, -2)}|furnace|smoker|blast_furnace)$`);
 import { isNight, startMind, type Mind } from './mind/wire.ts';
@@ -34,6 +34,7 @@ import { Experience } from './learn/experience.ts';
 import { join } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { describeView, lookNow } from './act/sight.ts';
+import { isFuel } from './act/hands.ts';
 
 export interface AgentOptions {
   host: string;
@@ -60,7 +61,9 @@ export interface AgentOptions {
 }
 
 export type Mover = Locomotion | BaselineLocomotion;
-export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime; chatGateway: ChatGateway; role: Role; mind: Mind | null; skills: SkillLibrary; experienceLog: Experience };
+export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime; chatGateway: ChatGateway; role: Role; mind: Mind | null; skills: SkillLibrary; experienceLog: Experience;
+  /** a fresh start for an independent scene (benchmarks): no chat history, recently finished tasks, pending replans or remembered container contents; what it learned stays */
+  forget: () => void };
 
 const FAIL_LINES: Record<string, string> = {
   no_path: "I can't find a way there",
@@ -205,6 +208,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
   /** its last finished tasks (chat sees them as done_recently, so it can't contradict what it did) */
   const finished: Array<{ at: number; what: string; result: string }> = [];
   let lastPartner: string | null = null;
+  bot.forget = () => { bot.chatGateway?.forget(); finished.length = 0; requests.clear(); lastLine.clear(); lastExchange.clear(); forgetContents(bot); };
 
   const MODE_LINE: Record<StyleName, string> = { human: 'ok, playing normally', expert: 'ok, tryhard mode', unrestrained: 'ok, no holding back' };
   const TEMPLATE: Partial<Record<Action['tool'], string>> = { follow: 'right behind you', come: 'on my way', stop: 'ok, stopping' };
@@ -306,7 +310,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
           if (a.tool === 'store' && !steps.length && item !== '*' && countOf(inventory(bot), item) === 0) { lines.push(`I don't have any ${itemWords(item)}`); break; }
           const pos: [number, number, number] = [chest.position.x, chest.position.y, chest.position.z];
           const what = count === 'all' ? itemWords(item) : `${count} ${itemWords(item)}`;
-          addStep({ kind: 'program', program: chestProgram(a.tool === 'store' ? 'deposit' : 'withdraw', pos, item, count), label: `${a.tool} ${what} ${a.tool === 'store' ? 'in' : 'from'} the ${chest.name.replace(/_/g, ' ')}` }, a.tool === 'store' ? 'putting them in the chest' : 'getting them from the chest');
+          addStep({ kind: 'program', program: chestProgram(a.tool === 'store' ? 'deposit' : 'withdraw', pos, item, count, a.tool === 'store' && /^(furnace|smoker|blast_furnace)$/.test(chest.name) && item !== '*' && !isFuel(item) && bot.inventory.items().some((i) => isFuel(i.name) && i.name !== item)), label: `${a.tool} ${what} ${a.tool === 'store' ? 'in' : 'from'} the ${chest.name.replace(/_/g, ' ')}` }, a.tool === 'store' ? 'putting them in the chest' : 'getting them from the chest');
           break;
         }
         case 'run': {

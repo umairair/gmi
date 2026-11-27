@@ -131,6 +131,7 @@ const SYSTEM = (self: string, sight = false) => [
   'Put every step this line asks for into that one act call, in order: there is no second turn and no results come back. A request with several steps ("x then y", "x, y and z") is one step each, including steps that come after the first one finishes ("go there then come back"); add no steps nobody asked for.',
   'Told to stop or not to do something you may be doing ("stop following", "don\'t follow me", "wait there"), use stop.',
   'Use the step that was asked for even if you doubt it is needed (eating when full, coming when already close): the skill checks the game and answers for itself.',
+  'You cannot see what the speaker carries: when they say "my" stone, sword or iron and you carry it, they mean what you carry (it is for the job); use it, do not ask them to hand it over.',
   'Do not refuse from what you remember of the game rules (what can be leashed, crafted, cut or ridden): if a player could try it, try it; the game refuses what it does not allow, and that failure comes back to you.',
   'Questions about your position, health or hunger, inventory or current task are answered with a report step, not from the game state yourself; the report speaks for itself, so say is null then.',
   'Remarks, reactions and small talk that ask you for nothing get no steps; at most a short say.',
@@ -227,6 +228,9 @@ export class ChatGateway {
     if (this.overBudget) return 'over_budget';
     return this.now() < this.downUntil ? 'down' : 'ok';
   }
+
+  /** Start a fresh conversation (the model sees no earlier lines). */
+  forget(): void { this.history = []; }
 
   /** Remember what the agent said, so the model sees the conversation. */
   noteSaid(text: string): void { this.push({ role: 'assistant', content: text }); }

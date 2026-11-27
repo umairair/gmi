@@ -30,6 +30,10 @@ export const BLOCK_REACH = 4.5;
 export const ENTITY_REACH = 3;
 /** what goes in a furnace's fuel slot when deposited (logs are smelted into charcoal, so they are input) */
 const FUEL = /^(coal|charcoal|coal_block|blaze_rod|lava_bucket|\w+_planks|stick|dried_kelp_block|bamboo)$/;
+/** fuels in the order a player burns them, with how many items one cooks (no tools or logs a player would keep, unless nothing else) */
+const BURNS: Array<[RegExp, number]> = [[/^(coal|charcoal)$/, 8], [/^coal_block$/, 80], [/^blaze_rod$/, 12], [/^dried_kelp_block$/, 20], [/_planks$/, 1.5], [/^stick$/, 0.5], [/(_log|_stem)$/, 1.5]];
+/** whether `item` burns as fuel (`fuel` would use it) */
+export const isFuel = (item: string) => BURNS.some(([re]) => re.test(item));
 /** items that become an entity when used on a block (place puts them down by use) */
 const ENTITY_ITEM = /^(\w*minecart|\w+_boat|\w+_raft|armor_stand|end_crystal|\w+_spawn_egg)$/;
 /**
@@ -101,6 +105,8 @@ function windowContents(w: SlotView, name: string | null): string {
 const PLACES: Record<string, string> = { wheat_seeds: 'wheat', beetroot_seeds: 'beetroots', carrot: 'carrots', potato: 'potatoes', melon_seeds: 'melon_stem', pumpkin_seeds: 'pumpkin_stem', torchflower_seeds: 'torchflower_crop', pitcher_pod: 'pitcher_crop', redstone: 'redstone_wire', string: 'tripwire', sweet_berries: 'sweet_berry_bush', glow_berries: 'cave_vines', cocoa_beans: 'cocoa' };
 /** what a placed block replaces (anything else in the cell has to be broken first) */
 const REPLACEABLE = /^(air|cave_air|water|lava|short_grass|tall_grass|fern|large_fern|snow|vine|dead_bush|seagrass|tall_seagrass)$/;
+/** what is planted on a soil block (in the cell above it), and that soil */
+const PLANTED = /(_seeds|^carrot|^potato|_sapling|^pitcher_pod|^nether_wart|_propagule|^sweet_berries)$/, SOIL = /^(farmland|dirt|grass_block|podzol|coarse_dirt|rooted_dirt|moss_block|mud|muddy_mangrove_roots|soul_sand)$/;
 /** blocks worth walling in with (not ores, workstations or blocks that fall); enclose uses the one we carry most of */
 const BUILDING = /^(cobblestone|cobbled_deepslate|dirt|coarse_dirt|stone|deepslate|netherrack|andesite|diorite|granite|tuff|blackstone|sandstone|red_sandstone|stone_bricks|bricks|mud_bricks|end_stone|terracotta|\w+_planks|\w+_log|\w+_wool)$/;
 /** whether the block an item places has a collision box (vanilla refuses only those inside a player: seeds, saplings, torches and rails go anywhere) */
@@ -206,12 +212,21 @@ export class BotHands implements ProgramEnv {
   test(p: Pred): boolean {
     const bot = this.bot;
     switch (p.test) {
-      case 'has': return countOf(inventory(bot), p.item) >= p.count;
+      case 'has': {
+        // with a window open, what a click moved shows in its player-inventory part first (mineflayer's own inventory view catches up only at close)
+        const held: Record<string, number> = this.window ? {} : inventory(bot);
+        for (const i of this.window?.items() ?? []) held[i.name] = (held[i.name] ?? 0) + i.count;
+        return countOf(held, p.item) >= p.count;
+      }
       case 'near': { const q = this.where(p.target); return q !== null && q.distanceTo(bot.entity.position) <= p.within; }
       case 'block': {
         const pos = new Vec3(...p.pos);
         if (!lineOfSight(bot, eyeOf(bot), pos)) return false; // out of sight: unknown, so not true
-        return bot.blockAt(pos)?.name === p.is;
+        const b = bot.blockAt(pos), [name, states] = p.is.split('[');
+        if (!b || b.name !== name) return false;
+        // states named in `is` must all match (the rest can be anything)
+        const props = b.getProperties() as Record<string, unknown>;
+        return !states || states.slice(0, -1).split(',').every((kv) => { const [k, v] = kv.split('='); return String(props[k!]) === v; });
       }
       case 'health_below': return (bot.health ?? 20) < p.value;
       case 'food_below': return (bot.food ?? 20) < p.value;
@@ -516,6 +531,11 @@ export class BotHands implements ProgramEnv {
         const [button, mode] = p.button === 'swap' ? [p.hotbar!, 2] : CLICK[p.button]!;
         await bot.clickWindow(p.slot, button, mode);
         await this.ticksPass(2); // the server answers with the slots it changed
+        // a shift-click is predicted, and mineflayer gets some wrong (a smithing or stonecutter result it never moves): have the server resend the window
+        if (p.button === 'shift' && this.window) {
+          const sync = (bot as unknown as { _syncWindow?: (w: unknown) => Promise<void> })._syncWindow;
+          if (sync) await Promise.race([sync(this.window).catch(() => {}), bot.waitForTicks(20)]);
+        }
         return;
       }
       case 'put': return this.put(p.item, p.slot, p.count);
@@ -614,6 +634,23 @@ export class BotHands implements ProgramEnv {
         await this.ticksPass(3);
         bot.updateSign(b, p.lines.join('\n'), back);
         await this.ticksPass(3);
+        return;
+      }
+      case 'fuel': {
+        const w = this.window;
+        const f = (w && 'putFuel' in w ? (w as unknown as { putFuel(t: number, m: null, n: number): Promise<void>; fuelItem(): unknown; inputItem(): { count: number } | null }) : null) ?? fail('no_furnace_open');
+        if (f.fuelItem()) return; // already has fuel
+        const toCook = f.inputItem()?.count ?? 0;
+        if (!toCook) fail('nothing_to_cook: put the input in first');
+        // the best fuel we carry, enough for what is in it (coal cooks 8, wood 1.5, a stick 0.5)
+        for (const [re, per] of BURNS) {
+          const it = bot.inventory.items().find((i) => re.test(i.name));
+          if (!it) continue;
+          const n = Math.min(it.count, Math.ceil(toCook / per));
+          try { await f.putFuel(it.type, null, n); } catch { fail('fuel_failed'); }
+          return;
+        }
+        fail('no_fuel: carry coal, charcoal, wood or planks');
         return;
       }
       case 'swap_hands': {
@@ -814,6 +851,10 @@ export class BotHands implements ProgramEnv {
 
   /** close the window we opened, if any */
   /** shut any open window; true if one was open */
+  async resync(): Promise<void> {
+    if (this.shut()) await syncInventory(this.bot);
+  }
+
   private shut(): boolean {
     const had = !!this.window || !!this.bot.currentWindow;
     if (this.window) {
@@ -1002,9 +1043,12 @@ export class BotHands implements ProgramEnv {
     if (!stopped()) fail('not_placed');
   }
 
-  private async place(itemName: string, pos: Vec3, stopped: () => boolean): Promise<void> {
+  private async place(itemName: string, pos0: Vec3, stopped: () => boolean): Promise<void> {
     const bot = this.bot;
     const it = this.item(itemName) ?? fail(`no_${itemName}`);
+    // seeds or a sapling aimed at the soil itself: a player plants by clicking the farmland, so it goes in the cell above
+    const soil = bot.blockAt(pos0), up = bot.blockAt(pos0.offset(0, 1, 0));
+    const pos = soil && up && PLANTED.test(it.name) && SOIL.test(soil.name) && REPLACEABLE.test(up.name) ? pos0.offset(0, 1, 0) : pos0;
     const here = bot.blockAt(pos) ?? fail('not_loaded');
     if (ENTITY_ITEM.test(it.name)) return this.placeEntity(it, here, stopped);
     if (!REPLACEABLE.test(here.name)) fail(`occupied: ${here.name} is at ${pos.x} ${pos.y} ${pos.z} already`);

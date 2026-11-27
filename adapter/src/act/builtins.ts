@@ -23,11 +23,13 @@ export function giveProgram(player: string, item: string, count: Count): Program
 }
 
 /** Walk to the container, open it, move the items, close it. */
-export function chestProgram(dir: 'deposit' | 'withdraw', pos: Vec, item: string, count: Count): Program {
+/** `fuel`: a furnace loaded with something to cook gets fuel too, if its fuel slot is empty (a player loading a smoker fuels it) */
+export function chestProgram(dir: 'deposit' | 'withdraw', pos: Vec, item: string, count: Count, fuel = false): Program {
   return program([
     { op: 'approach', target: { pos }, distance: 2.5 },
     { op: 'open', pos },
     { op: dir, item, count },
+    ...(fuel ? [{ op: 'fuel' as const }] : []),
     { op: 'close', pos: null },
   ]);
 }

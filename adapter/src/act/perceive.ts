@@ -65,14 +65,17 @@ export interface SeenBlock {
   holds?: string;
 }
 
-/** per agent: what each container held when it last closed its window (pos -> slots, time); only what it saw itself */
-const contentsSeen = new WeakMap<Bot, Map<string, { slots: string; t: number }>>();
+/** per agent: what each container held when it last closed its window (pos -> block, slots, time); only what it saw itself */
+const contentsSeen = new WeakMap<Bot, Map<string, { block: string; slots: string; t: number }>>();
 export function rememberContents(bot: Bot, pos: Vec3, slots: string): void {
   let m = contentsSeen.get(bot);
   if (!m) contentsSeen.set(bot, (m = new Map()));
-  m.delete(pos.toString()); m.set(pos.toString(), { slots, t: Date.now() });
+  m.delete(pos.toString()); m.set(pos.toString(), { block: bot.blockAt(pos)?.name ?? '', slots, t: Date.now() });
   if (m.size > 64) m.delete(m.keys().next().value!);
 }
+
+/** forget every container's remembered contents */
+export function forgetContents(bot: Bot): void { contentsSeen.delete(bot); }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
@@ -81,22 +84,31 @@ export function visibleBlocks(bot: Bot, names: RegExp | ((name: string) => boole
   const eye = eyeOf(bot);
   const match = typeof names === 'function' ? names : (n: string) => names.test(n);
   const found = blocksWithin(bot, match, range, max * 20).sort((a, b) => a.distanceTo(eye) - b.distanceTo(eye));
-  const out: Block[] = [], kinds = new Map<string, number>();
+  const out: Block[] = [], kinds = new Map<string, number>(), passed: Block[] = [];
+  // a kind capped at a few: one from each separate thing first (two log posts, not the two logs of the nearer post)
+  const touches = (b: Block) => out.some((o) => o.name === b.name && Math.max(Math.abs(o.position.x - b.position.x), Math.abs(o.position.y - b.position.y), Math.abs(o.position.z - b.position.z)) <= 1);
   for (const p of found) {
     const b = bot.blockAt(p);
     if (!b || (kinds.get(b.name) ?? 0) >= perKind || !lineOfSight(bot, eye, p)) continue;
+    if (perKind !== Infinity && touches(b)) { passed.push(b); continue; }
     kinds.set(b.name, (kinds.get(b.name) ?? 0) + 1);
     out.push(b);
-    if (out.length >= max) break;
+    if (out.length >= max) return out;
   }
-  return out;
+  for (const b of passed) {
+    if (out.length >= max) break;
+    if ((kinds.get(b.name) ?? 0) >= perKind) continue;
+    kinds.set(b.name, (kinds.get(b.name) ?? 0) + 1);
+    out.push(b);
+  }
+  return out.sort((a, b) => a.position.distanceTo(eye) - b.position.distanceTo(eye));
 }
 const standsOut = (name: string) => !TERRAIN.test(name) && !NOTABLE.test(name);
 
 /** a crop's ripe age (the block's `age` at full growth) */
 const RIPE: Record<string, number> = { wheat: 7, carrots: 7, potatoes: 7, beetroots: 3, nether_wart: 3, sweet_berry_bush: 3, cocoa: 2 };
 const LIQUID = /^(water|lava)$/;
-export interface GroundPatch { block: string; y: number; at: Array<[number, number, number]>; count?: number; x_range?: [number, number]; z_range?: [number, number]; ripe?: boolean; depth?: number; raised?: number }
+export interface GroundPatch { block: string; y: number; at: Array<[number, number, number]>; count?: number; island?: Array<[number, number, number]>; x_range?: [number, number]; z_range?: [number, number]; ripe?: boolean; depth?: number; raised?: number }
 export interface Ground { level_y: number; mostly: string; other: GroundPatch[] }
 
 /**
@@ -138,16 +150,39 @@ export function groundAround(bot: Bot, radius = 10, maxPatches = 8): Ground {
   // what most of it is at our level
   let mostly = '', most = -1;
   for (const g of cols.values()) if (g.y === level && !LIQUID.test(g.name) && g.at.length > most) { most = g.at.length; mostly = g.name; }
+  const seenXZ = new Set([...cols.values()].flatMap((g) => g.at.map(([x, , z]) => `${x},${z}`)));
   const other = [...cols.values()].filter((g) => !(g.y === level && g.name === mostly)).sort((a, b) => a.d - b.d).slice(0, maxPatches).map((g): GroundPatch => ({
     block: g.name, y: g.y,
     at: g.at.sort((a, b) => Math.hypot(a[0] - me.x, a[2] - me.z) - Math.hypot(b[0] - me.x, b[2] - me.z)).slice(0, 12),
     // a big patch (a pond, a field): how far it reaches, as only the nearest cells are listed
     ...(g.at.length > 12 ? { count: g.at.length, x_range: [Math.min(...g.at.map((q) => q[0])), Math.max(...g.at.map((q) => q[0]))], z_range: [Math.min(...g.at.map((q) => q[2])), Math.max(...g.at.map((q) => q[2]))] } : {}),
+    ...(LIQUID.test(g.name) ? islandsIn(g.at, seenXZ) : {}),
     ...(g.ripe !== undefined ? { ripe: g.ripe } : {}),
     ...(g.y < level && !LIQUID.test(g.name) ? { depth: level - g.y } : {}),
     ...(g.y > level && TERRAIN.test(g.name) ? { raised: g.y - level } : {}),
   }));
   return { level_y: level, mostly, other };
+}
+
+/** dry cells a pond surrounds (an island: not joined to the shore through dry cells inside the pond's extent; only cells we saw), up to 8 */
+function islandsIn(at: Array<[number, number, number]>, seen: ReadonlySet<string>): { island?: Array<[number, number, number]> } {
+  if (at.length < 8) return {};
+  const wet = new Set(at.map(([x, , z]) => `${x},${z}`)), y = at[0]![1];
+  const xs = at.map((q) => q[0]), zs = at.map((q) => q[2]), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  // flood the dry cells from the extent's edge; the dry cells it doesn't reach are islands
+  const out = new Set<string>(), queue: Array<[number, number]> = [];
+  for (let x = x0 - 1; x <= x1 + 1; x++) for (let z = z0 - 1; z <= z1 + 1; z++) if (x < x0 || x > x1 || z < z0 || z > z1) { out.add(`${x},${z}`); queue.push([x, z]); }
+  while (queue.length) {
+    const [x, z] = queue.shift()!;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const k = `${x + dx},${z + dz}`;
+      if (x + dx < x0 || x + dx > x1 || z + dz < z0 || z + dz > z1 || out.has(k) || wet.has(k)) continue;
+      out.add(k); queue.push([x + dx, z + dz]);
+    }
+  }
+  const island: Array<[number, number, number]> = [];
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (!wet.has(`${x},${z}`) && !out.has(`${x},${z}`) && seen.has(`${x},${z}`) && island.length < 8) island.push([x, y, z]);
+  return island.length ? { island } : {};
 }
 
 /** Entities and notable blocks in sight. */
@@ -180,7 +215,8 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
       if (!n || q.y < Math.floor(me.y) || listed.has(q.toString()) || n.boundingBox !== 'block' || !lineOfSight(bot, eye, q)) continue;
       next.push(`${n.name} at ${q.x} ${q.y} ${q.z}`);
     }
-    const held = contentsSeen.get(bot)?.get(b.position.toString());
+    // only while the same block stands there (a smoker broken and a stonecutter put in its place holds nothing)
+    const held0 = contentsSeen.get(bot)?.get(b.position.toString()), held = held0?.block === b.name ? held0 : undefined;
     const holds = held ? `${held.slots} (when you last closed it, ${Math.round((Date.now() - held.t) / 1000)} s ago${/furnace|smoker/.test(b.name) ? '; it keeps cooking' : ''})` : undefined;
     return { block: b.name, pos: [b.position.x, b.position.y, b.position.z], dist: r1(b.position.offset(0.5, 0.5, 0.5).distanceTo(eye)), ...(next.length ? { next_to: next } : {}), ...(holds ? { holds } : {}) };
   });
@@ -189,8 +225,11 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
   for (const b of blocks) shown.set(b.block, (shown.get(b.block) ?? 0) + 1);
   for (const [kind, n] of shown) {
     if (n < PER_KIND) continue;
-    // the structure the nearest listed one belongs to: same-kind blocks joined to it (faces and edges), capped
-    const first0 = blocks.find((b) => b.block === kind)!, start = new Vec3(...first0.pos);
+    const inOne = new Set<string>();
+    for (const first0 of blocks.filter((b) => b.block === kind)) {
+    if (inOne.has(first0.pos.join())) continue;
+    // the structure this listed one belongs to: same-kind blocks joined to it (faces and edges), capped
+    const start = new Vec3(...first0.pos);
     const seenKeys = new Set([start.toString()]), queue = [start], all: Vec3[] = [];
     let joined = 1;
     while (queue.length && joined < 256) {
@@ -212,7 +251,8 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
         }
       }
     }
-    if (all.length <= n) continue;
+    for (const q of all) inOne.add([q.x, q.y, q.z].join());
+    if (all.length <= 1 || (all.length <= n && blocks.filter((b) => b.block === kind).every((b) => inOne.has(b.pos.join())))) continue;
     const span = (k: 'x' | 'y' | 'z'): [number, number] => [Math.min(...all.map((q) => q[k])), Math.max(...all.map((q) => q[k]))];
     const [x, y, z] = [span('x'), span('y'), span('z')];
     const first = first0;
@@ -226,6 +266,7 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
         if (c && c.boundingBox === 'empty' && gaps.length < 12) gaps.push([i, j, k]);
       }
       if (gaps.length) first.gaps = gaps;
+    }
     }
   }
   return { entities: entities.slice(0, max), blocks, ...(o.blocks === false ? {} : { ground: groundAround(bot) }) };

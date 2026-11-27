@@ -32,6 +32,8 @@ export interface ProgramEnv {
   onEvent(e: EventSpec, fn: () => void): () => void;
   /** let go of every key, the camera, a held use and an open window (synchronously) */
   release(): void;
+  /** close an open window and have the server resend the inventory (what a click moved can be missing from our view until then) */
+  resync?(): Promise<void>;
 }
 
 export interface RunStats { ops: number; ticks: number }
@@ -102,6 +104,8 @@ export class ProgramSkill implements Skill {
         guard();
         // the server confirms a result a few ticks after the step (milk in the bucket, a block placed): the check gets that long
         for (let i = 0; i < CHECK_SETTLE_TICKS && this.program.check && !this.env.test(this.program.check); i++) await tick();
+        // still unmet with a window open: our view of a click's result can be wrong until the server resends it (the 1.21 smithing table)
+        if (this.program.check && !this.env.test(this.program.check) && this.env.resync) { await this.env.resync(); guard(); }
         if (this.program.check && !this.env.test(this.program.check)) throw Object.assign(new ProgramFailure('check_failed'), { step: { check: this.program.check } });
         this.finish(run, stats, t0);
         this.onEnd?.({ ok: true, ...stats });

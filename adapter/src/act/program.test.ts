@@ -191,6 +191,9 @@ test('validator: window clicks, workstation buttons, anvil names, trades, swap h
   assert.deepEqual(ok({ body: [{ op: 'button', item: 'stone_bricks' }] }).body[0], { op: 'button', id: null, item: 'stone_bricks' });
   assert.deepEqual(ok({ body: [{ op: 'trade', target: { entity: 5 }, index: 1 }] }).body[0], { op: 'trade', target: { entity: 5 }, index: 1, count: 1 });
   ok({ body: [{ op: 'swap_hands' }, { op: 'fish', ticks: 600 }, { op: 'click', slot: 9, button: 'swap', hotbar: 3 }] });
+  // fuel the open furnace; a block cond with states (bone meal until ripe)
+  ok({ body: [{ op: 'fuel' }, { op: 'repeat', do: [{ op: 'use_on', pos: [1, 2, 3] }], until: { test: 'block', pos: [1, 2, 3], is: 'carrots[age=7]' } }] });
+  rejected({ body: [{ op: 'wait', ticks: 1 }], check: { test: 'block', pos: [1, 2, 3], is: 'carrots[age=7' } }, /states/);
   rejected({ body: [{ op: 'click', slot: 36, button: 'swap' }] }, /hotbar/);
   rejected({ body: [{ op: 'click', slot: 90 }] }, /slot/);
   rejected({ body: [{ op: 'click', slot: 9, button: 'swap', hotbar: 40 }] }, /hotbar/);

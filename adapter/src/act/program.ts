@@ -94,6 +94,8 @@ export type Prim =
   | { op: 'sign'; pos: Vec; lines: string[] }
   /** swap the items in the main hand and off-hand (the F key) */
   | { op: 'swap_hands' }
+  /** the open furnace, smoker or blast furnace: if its fuel slot is empty, put in enough carried fuel to cook what is in it */
+  | { op: 'fuel' }
   /** cast the held (or carried) fishing rod and reel in on a bite, waiting at most `ticks` */
   | { op: 'fish'; ticks: number }
   /** craft (in the inventory grid, or at a crafting table in reach) */
@@ -107,7 +109,7 @@ export type Prim =
 export type Pred =
   | { test: 'has'; item: string; count: number }
   | { test: 'near'; target: Target; within: number }
-  /** a block we can see is this kind (never true for a block out of sight: no x-ray) */
+  /** a block we can see is this kind, and has the states named (`carrots[age=7]`; never true for a block out of sight: no x-ray) */
   | { test: 'block'; pos: Vec; is: string }
   | { test: 'health_below'; value: number }
   | { test: 'food_below'; value: number }
@@ -160,6 +162,8 @@ const SLOT_MAX = 89;
 /** Minecraft's world border (blocks) and build height (1.18+). */
 const WORLD = 29_999_984, Y_MIN = -64, Y_MAX = 320;
 const NAME = /^[a-z0-9_]{1,48}$/;
+/** a block name with optional states: `oak_door[open=true]`, `carrots[age=7]` */
+const BLOCK_STATE = /^[a-z0-9_]{1,48}(\[[a-z0-9_]+=[a-z0-9_]+(,[a-z0-9_]+=[a-z0-9_]+)*\])?$/;
 const PLAYER = /^[A-Za-z0-9_]{1,16}$/;
 
 export interface ProgramContext {
@@ -277,7 +281,7 @@ const PRIM_FIELDS: Record<Prim['op'], readonly string[]> = {
   hotbar: ['slot'], equip: ['item', 'to'], attack: ['target'], kill: ['target'], use: ['ticks', 'offhand'], use_on: ['pos'], interact: ['target', 'item'],
   collect: ['item', 'within'], mount: ['target'], dismount: [], mine: ['pos'], place: ['item', 'pos'], pillar: ['item', 'height'], enclose: ['item'], drop: ['item', 'count', 'to'], open: ['pos'], close: ['pos'],
   deposit: ['item', 'count'], withdraw: ['item', 'count'], click: ['slot', 'button', 'hotbar'], put: ['item', 'slot', 'count'], button: ['id', 'item', 'pattern'], rename: ['text'],
-  trade: ['target', 'index', 'count'], sign: ['pos', 'lines'], beacon: ['primary', 'secondary'], write_book: ['pages', 'title'], glide: ['ticks'], swap_hands: [], fish: ['ticks'], craft: ['item', 'count'], sleep: ['pos'], wake: [], say: ['text'], get: ['item', 'count'],
+  trade: ['target', 'index', 'count'], sign: ['pos', 'lines'], beacon: ['primary', 'secondary'], write_book: ['pages', 'title'], glide: ['ticks'], swap_hands: [], fuel: [], fish: ['ticks'], craft: ['item', 'count'], sleep: ['pos'], wake: [], say: ['text'], get: ['item', 'count'],
 };
 const FLOW_FIELDS: Record<Flow['op'], readonly string[]> = {
   seq: ['do'], repeat: ['do', 'times', 'until'], if: ['cond', 'then', 'else'], wait_until: ['cond', 'ticks'], wait_for: ['event', 'ticks'], fail: ['reason'],
@@ -385,6 +389,7 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
     case 'glide': return { op: 'glide', ticks: opt('ticks', 400, (x) => waitTicks(x, `${w}.ticks`)) };
     case 'beacon': return { op: 'beacon', primary: oneOf(o.primary, BEACON_POWERS, `${w}.primary`), secondary: opt('secondary', null as BeaconPower | null, (x) => oneOf(x, BEACON_POWERS, `${w}.secondary`)) };
     case 'swap_hands': return { op: 'swap_hands' };
+    case 'fuel': return { op: 'fuel' };
     case 'fish': return { op: 'fish', ticks: opt('ticks', 1200, (x) => waitTicks(x, `${w}.ticks`)) };
     case 'craft': return { op: 'craft', item: itemName(o.item, ctx, `${w}.item`), count: opt('count', 1, (x) => int(x, 1, 64, `${w}.count`)) };
     case 'sleep': return { op: 'sleep', pos: vec(o.pos, `${w}.pos`) };
@@ -430,7 +435,7 @@ function pred(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
     case 'contains': return { test: 'contains', item: itemName(o.item, ctx, `${w}.item`), count: o.count === undefined || o.count === null ? 1 : int(o.count, 0, LIMITS.count, `${w}.count`) };
     case 'has': return { test: 'has', item: itemName(o.item, ctx, `${w}.item`), count: o.count === undefined || o.count === null ? 1 : int(o.count, 0, LIMITS.count, `${w}.count`) };
     case 'near': return { test: 'near', target: target(o.target, ctx, `${w}.target`), within: num(o.within, 0.5, LIMITS.distance, `${w}.within`) };
-    case 'block': return { test: 'block', pos: vec(o.pos, `${w}.pos`), is: kind(o.is, `${w}.is`) };
+    case 'block': { const is = str(o.is, 120, `${w}.is`); if (!BLOCK_STATE.test(is)) bad(`${w}.is: a block name, optionally with states (carrots[age=7])`); return { test: 'block', pos: vec(o.pos, `${w}.pos`), is }; }
     case 'health_below':
     case 'food_below': return { test: t as 'health_below', value: num(o.value, 0, 20, `${w}.value`) };
     case 'holding': return { test: 'holding', item: itemName(o.item, ctx, `${w}.item`) };
