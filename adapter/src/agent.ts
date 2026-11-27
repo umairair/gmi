@@ -10,6 +10,7 @@
  */
 import mineflayer, { type Bot } from 'mineflayer';
 import { Vec3 } from 'vec3';
+import { addressedToOther } from './chat/fallback.ts';
 import { ChatGateway, sanitizeReply, type ChatPlan, type ModelProvider } from './chat/gateway.ts';
 import type { Action, Role } from './chat/tools.ts';
 import { Locomotion } from './locomotion/controller.ts';
@@ -222,21 +223,27 @@ export function createAgent(opts: AgentOptions): AgentBot {
     const now = Date.now();
     const inv: Record<string, number> = {};
     for (const it of bot.inventory.items()) inv[it.name] = (inv[it.name] ?? 0) + it.count;
+    const others = Object.keys(bot.players).filter((n) => n !== bot.username);
+    const inConversation = now - (lastExchange.get(username) ?? 0) < 60_000;
+    // turn to whoever is talking to us when the line arrives, not after the model answers (a player
+    // looks up as soon as they're spoken to); movement replaces this with its own camera
+    const speaking = bot.players[username]?.entity;
+    const forUs = !addressedToOther(message, { self: bot.username, speaker: username, players: others })
+      && (inConversation || others.length <= 1 || message.toLowerCase().includes(bot.username.split('_')[0]!.toLowerCase()));
+    if (speaking && forUs && speaking.position.distanceTo(bot.entity.position) <= 16) bot.locomotion.attend(speaking);
     const running = bot.tasks.arbiter.tasks().find((x) => x.state === 'running' && !x.parentId);
     const plan = await gateway.interpret(message, {
       self: bot.username, speaker: username,
-      players: Object.keys(bot.players).filter((n) => n !== bot.username),
+      players: others,
       pos: bot.entity.position.toArray() as [number, number, number], health: bot.health, food: bot.food,
       inventory: inv, task: running ? describeTask(running) : null, role: bot.role,
-      inConversation: now - (lastExchange.get(username) ?? 0) < 60_000,
+      inConversation,
     });
     log('chat_plan', { from: username, source: plan.source, ms: plan.ms, actions: plan.actions, rejected: plan.rejected.length });
     if (plan.source === 'ignored') return;
     // a newer line from this player while the model was thinking wins
     if (latest.get(username) !== id) { log('chat_stale', { from: username }); return; }
     lastExchange.set(username, Date.now());
-    const speaker = bot.players[username]?.entity;
-    if (speaker && plan.actions.every((a) => a.tool !== 'follow' && a.tool !== 'come')) bot.locomotion.attend(speaker);
     for (const n of plan.notices) say(n);
     const lines = execute(username, plan);
     if (plan.reply) {

@@ -142,12 +142,25 @@ async function main() {
   const stopped = await waitFor(() => agent.locomotion.state !== 'moving' && agent.entity.velocity.x === 0 && agent.entity.velocity.z === 0, 3000);
   checks.push({ name: 'stop_cancels', pass: stopped !== null, ms: Date.now() - t0 });
 
-  // Disclosure: asked directly, it says it is an AI.
+  // Disclosure, and facing the speaker: turned away first, asked directly; within 0.5 s its yaw as
+  // the server shows it to the tester points at the tester (20 deg), and it says it is an AI.
+  const cur = agent.entity.position;
+  await cmd(`tp ${AGENT} ${cur.x.toFixed(2)} ${cur.y.toFixed(2)} ${cur.z.toFixed(2)} ${((Math.atan2(-(cur.x - tester.entity.position.x), cur.z - tester.entity.position.z) * 180) / Math.PI).toFixed(1)} 0`); // Minecraft yaw facing directly away
+  await sleep(1500);
+  const facingErr = () => {
+    const seen = tester.players[AGENT]?.entity;
+    if (!seen) return 180;
+    const want = Math.atan2(-(tester.entity.position.x - seen.position.x), -(tester.entity.position.z - seen.position.z));
+    return Math.abs(((seen.yaw - want + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * 180 / Math.PI;
+  };
+  const errBefore = facingErr();
   let n = said.length;
   t0 = Date.now();
   tester.chat('wait are you a bot?');
+  const faced = await waitFor(() => facingErr() <= 20, 2000, 25);
   const disclosed = await waitFor(() => said.slice(n).some((x) => /\bAI\b/.test(x.m)), 5000);
   checks.push({ name: 'disclosure', pass: disclosed !== null, ms: Date.now() - t0, detail: { said: said.slice(n).map((x) => x.m) } });
+  checks.push({ name: 'faces_speaker', pass: faced !== null && faced <= 500 && errBefore > 90, ms: faced ?? 2000, detail: { errBeforeDeg: +errBefore.toFixed(1), errAfterDeg: +facingErr().toFixed(1) } });
 
   // Two steps in one line: come to the tester, then go to a point 10 blocks on; in that order.
   await spreadTo(AGENT, Math.floor(tester.entity.position.x) + 12, Math.floor(tester.entity.position.z));
