@@ -43,7 +43,7 @@ export type Prim =
   /** right-click a block (door, lever, button, trapdoor, gate) */
   | { op: 'use_on'; pos: Vec }
   /** right-click an entity (trade, breed with held food, shear, leash, name) */
-  | { op: 'interact'; target: Target }
+  | { op: 'interact'; target: Target; item: string | null }
   /** walk over dropped items in sight (all, or one kind) within `within` blocks until none are left */
   | { op: 'collect'; item: string | null; within: number }
   | { op: 'mount'; target: Target }
@@ -222,7 +222,7 @@ function target(v: unknown, ctx: ProgramContext, what: string): Target {
 
 const PRIM_FIELDS: Record<Prim['op'], readonly string[]> = {
   wait: ['ticks'], look: ['at'], turn: ['yaw', 'pitch'], keys: ['keys', 'ticks'], goto: ['pos', 'range'], approach: ['target', 'distance'],
-  hotbar: ['slot'], equip: ['item', 'to'], attack: ['target'], use: ['ticks', 'offhand'], use_on: ['pos'], interact: ['target'],
+  hotbar: ['slot'], equip: ['item', 'to'], attack: ['target'], use: ['ticks', 'offhand'], use_on: ['pos'], interact: ['target', 'item'],
   collect: ['item', 'within'], mount: ['target'], dismount: [], mine: ['pos'], place: ['item', 'pos'], drop: ['item', 'count', 'to'], open: ['pos'], close: [],
   deposit: ['item', 'count'], withdraw: ['item', 'count'], craft: ['item', 'count'], sleep: ['pos'], wake: [], say: ['text'], get: ['item', 'count'],
 };
@@ -262,14 +262,14 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
       return { op: 'keys', keys, ticks: int(o.ticks, 1, LIMITS.holdTicks, `${w}.ticks`) };
     }
     case 'goto': return { op: 'goto', pos: vec(o.pos, `${w}.pos`), range: opt('range', 1, (x) => Math.max(0.5, num(x, 0, 16, `${w}.range`))) };
-    case 'collect': return { op: 'collect', item: opt('item', null as string | null, (x) => itemName(x, ctx, `${w}.item`)), within: opt('within', 8, (x) => num(x, 1, 16, `${w}.within`)) };
+    case 'collect': return { op: 'collect', item: opt('item', null as string | null, (x) => ctx.item(str(x, 48, `${w}.item`)) ?? kind(x, `${w}.item`)), within: opt('within', 8, (x) => num(x, 1, 16, `${w}.within`)) };
     case 'approach': return { op: 'approach', target: target(o.target, ctx, `${w}.target`), distance: opt('distance', 2, (x) => num(x, 1, 16, `${w}.distance`)) };
     case 'hotbar': return { op: 'hotbar', slot: int(o.slot, 0, 8, `${w}.slot`) };
     case 'equip': { const item = itemName(o.item, ctx, `${w}.item`); return { op: 'equip', item, to: opt('to', wornOn(item), (x) => oneOf(x, SLOTS, `${w}.to`)) }; }
     case 'attack': return { op: 'attack', target: target(o.target, ctx, `${w}.target`) };
     case 'use': return { op: 'use', ticks: opt('ticks', 0, (x) => int(x, 0, LIMITS.holdTicks, `${w}.ticks`)), offhand: opt('offhand', false, (x) => (typeof x === 'boolean' ? x : bad(`${w}.offhand: true or false`))) };
     case 'use_on': return { op: 'use_on', pos: vec(o.pos, `${w}.pos`) };
-    case 'interact': return { op: 'interact', target: target(o.target, ctx, `${w}.target`) };
+    case 'interact': return { op: 'interact', target: target(o.target, ctx, `${w}.target`), item: opt('item', null as string | null, (x) => itemName(x, ctx, `${w}.item`)) };
     case 'mount': return { op: 'mount', target: target(o.target, ctx, `${w}.target`) };
     case 'dismount': return { op: 'dismount' };
     case 'mine': return { op: 'mine', pos: vec(o.pos, `${w}.pos`) };

@@ -1,0 +1,600 @@
+{
+  "run": "2026-11-27T10-16-44-350Z",
+  "commit": "7674697",
+  "dirty": false,
+  "provider": "anthropic:claude-haiku-5-5",
+  "passed": 7,
+  "total": 12,
+  "spentUsd": 0.00339,
+  "results": [
+    {
+      "id": "store_left_chest",
+      "line": "sol put the iron in the left chest",
+      "pass": true,
+      "reason": "met",
+      "timeS": 8,
+      "left": "3030, 141, 3106 has the following block data: [{count: 12, Slot: 0b, id: \"minecraft:iron_ingot\"}]",
+      "right": "3034, 141, 3106 has the following block data: []",
+      "iron": 0,
+      "planMs": 2576,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3030,
+                    141,
+                    3107
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3030,
+                    141,
+                    3106
+                  ]
+                },
+                {
+                  "op": "deposit",
+                  "item": "iron_ingot",
+                  "count": 12
+                },
+                {
+                  "op": "close"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "deposit iron in left chest"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run deposit iron in left chest:skill_done"
+      ],
+      "said": [
+        "on it, putting the iron in the left chest.",
+        "done"
+      ]
+    },
+    {
+      "id": "torch_on_gold_block",
+      "line": "stick a torch on top of the gold block",
+      "pass": true,
+      "reason": "met",
+      "timeS": 3,
+      "above": "torch",
+      "torches": 3,
+      "planMs": 2335,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "place",
+                  "item": "torch",
+                  "pos": [
+                    3020,
+                    142,
+                    3100
+                  ]
+                }
+              ],
+              "maxTicks": 200,
+              "check": null
+            },
+            "label": "place torch on top of gold block"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run place torch on top of gold block:skill_done"
+      ],
+      "said": [
+        "on it. also, I wasn't holding any iron earlier, so that \"done\" was wrong. my inventory is just torches.",
+        "done"
+      ]
+    },
+    {
+      "id": "pillar_on_red_wool",
+      "line": "build a 3 high cobble pillar on the red wool",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 10,
+      "col": [
+        "cobblestone",
+        "cobblestone",
+        "air",
+        "air"
+      ],
+      "cobble": 8,
+      "planMs": 2855,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3038,
+                    141,
+                    3118
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3040,
+                    142,
+                    3120
+                  ]
+                },
+                {
+                  "op": "wait",
+                  "ticks": 10
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3040,
+                    143,
+                    3120
+                  ]
+                },
+                {
+                  "op": "wait",
+                  "ticks": 10
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3040,
+                    144,
+                    3120
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "build 3-high cobble pillar on red wool"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run build 3-high cobble pillar on red wool:too_high"
+      ],
+      "said": [
+        "on it, building the pillar on the red wool.",
+        "I can't make it (too_high)"
+      ]
+    },
+    {
+      "id": "lever_lamp_on",
+      "line": "turn on that lamp",
+      "pass": true,
+      "reason": "met",
+      "timeS": 3,
+      "lever": true,
+      "lamp": true,
+      "planMs": 1892,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3043,
+                    141,
+                    3101
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3045,
+                    141,
+                    3101
+                  ]
+                },
+                {
+                  "op": "wait",
+                  "ticks": 10
+                }
+              ],
+              "maxTicks": 200,
+              "check": null
+            },
+            "label": "flip lever to light lamp"
+          }
+        }
+      ],
+      "tasks": [],
+      "said": [
+        "on it, flipping the lever by the lamp."
+      ]
+    },
+    {
+      "id": "sleep_in_bed",
+      "line": "its getting dark, go sleep in the bed",
+      "pass": true,
+      "reason": "met",
+      "timeS": 4,
+      "sleeping": true,
+      "planMs": 1718,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3030,
+                    141,
+                    3119
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "sleep",
+                  "pos": [
+                    3030,
+                    141,
+                    3120
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "walk to bed and sleep"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run walk to bed and sleep:skill_done"
+      ],
+      "said": [
+        "on it, heading to the bed.",
+        "done"
+      ]
+    },
+    {
+      "id": "gear_up_armor_shield",
+      "line": "gear up, put the iron armor on and the shield in your offhand",
+      "pass": true,
+      "reason": "met",
+      "timeS": 2,
+      "worn": [
+        "iron_helmet",
+        "iron_chestplate",
+        "iron_leggings",
+        "iron_boots",
+        "shield"
+      ],
+      "main": [
+        "iron_sword"
+      ],
+      "planMs": 1904,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "iron_helmet",
+                  "to": "head"
+                },
+                {
+                  "op": "equip",
+                  "item": "iron_chestplate",
+                  "to": "torso"
+                },
+                {
+                  "op": "equip",
+                  "item": "iron_leggings",
+                  "to": "legs"
+                },
+                {
+                  "op": "equip",
+                  "item": "iron_boots",
+                  "to": "feet"
+                },
+                {
+                  "op": "equip",
+                  "item": "shield",
+                  "to": "off-hand"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "steps"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run steps:skill_done"
+      ],
+      "said": [
+        "on it, putting the armor on and the shield in offhand.",
+        "done"
+      ]
+    },
+    {
+      "id": "craft_table_next_to_chest",
+      "line": "make a crafting table and put it down next to the chest",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 7.6,
+      "placed": 0,
+      "tables": 0,
+      "planks": 0,
+      "held": 1,
+      "planMs": 1999,
+      "actions": [
+        {
+          "tool": "get",
+          "args": {
+            "item": "crafting_table",
+            "count": 1
+          }
+        },
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "place",
+                  "item": "crafting_table",
+                  "pos": [
+                    3016,
+                    141,
+                    3120
+                  ]
+                }
+              ],
+              "maxTicks": 200,
+              "check": null
+            },
+            "label": "place crafting table next to chest"
+          }
+        }
+      ],
+      "tasks": [
+        "done:have 1 crafting_table:goal_met",
+        "failed:run place crafting table next to chest:out_of_reach",
+        "failed:have 1 crafting_table, then run place crafting table next to chest:out_of_reach"
+      ],
+      "said": [
+        "on it, making a crafting table and putting it by the chest.",
+        "I can't make it (out_of_reach)"
+      ]
+    },
+    {
+      "id": "board_boat",
+      "line": "hop in the boat",
+      "pass": true,
+      "reason": "met",
+      "timeS": 4,
+      "vehicle": "oak_boat",
+      "planMs": 1645,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3040,
+                    141,
+                    3092
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "mount",
+                  "target": {
+                    "entity": 399
+                  }
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "walk to boat and board it"
+          }
+        }
+      ],
+      "tasks": [],
+      "said": [
+        "on it, getting in the boat."
+      ]
+    },
+    {
+      "id": "shear_white_sheep",
+      "line": "shear the white sheep and pick up the wool",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 6,
+      "whiteSheared": 0,
+      "blackSheared": 0,
+      "wool": 0,
+      "blackWool": 0,
+      "planMs": 2590,
+      "actions": [],
+      "tasks": [],
+      "said": [
+        "I can't do that"
+      ]
+    },
+    {
+      "id": "breed_cows_in_pen",
+      "line": "breed the cows in the pen",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 7,
+      "cows": 2,
+      "wheat": 2,
+      "planMs": 2949,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3022,
+                    141,
+                    3129
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3022,
+                    141,
+                    3130
+                  ]
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3022,
+                    141,
+                    3129
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 415
+                  }
+                },
+                {
+                  "op": "wait",
+                  "ticks": 10
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 414
+                  }
+                },
+                {
+                  "op": "wait",
+                  "ticks": 20
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "feed two cows wheat to breed"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run feed two cows wheat to breed:error: containerToOpen is neither a block nor an entity"
+      ],
+      "said": [
+        "on it, feeding the two cows in the pen.",
+        "I can't make it (error: containerToOpen is neither a block nor an entity)"
+      ]
+    },
+    {
+      "id": "wait_for_night_then_move",
+      "line": "once it gets dark go stand on the gold block",
+      "pass": true,
+      "reason": "met",
+      "timeS": 35.1,
+      "time": 13032,
+      "pos": [
+        3010.55,
+        142,
+        3090.05
+      ],
+      "planMs": 1937,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "wait_until",
+                  "cond": {
+                    "test": "night"
+                  },
+                  "ticks": 12000
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3010,
+                    141,
+                    3090
+                  ],
+                  "range": 0.5
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "wait for night then stand on gold block"
+          }
+        }
+      ],
+      "tasks": [],
+      "said": [
+        "ok, i'll wait for dark then stand on the gold block."
+      ]
+    },
+    {
+      "id": "toss_flesh_in_hole",
+      "line": "toss all your rotten flesh in that hole",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 6,
+      "flesh": 10,
+      "inHole": 0,
+      "all": 0,
+      "solInHole": false,
+      "planMs": 1973,
+      "actions": [],
+      "tasks": [],
+      "said": [
+        "i don't see a hole nearby, where is it?"
+      ]
+    }
+  ]
+}

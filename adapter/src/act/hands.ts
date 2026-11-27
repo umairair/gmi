@@ -212,6 +212,7 @@ export class BotHands implements ProgramEnv {
         return;
       }
       case 'interact': {
+        if (p.item) { const it = this.item(p.item) ?? fail(`no_${p.item}`); if (bot.heldItem?.type !== it.type) await bot.equip(it, 'hand'); }
         // right-clicking a block (a lever, a door, a bed) is the same input as on an entity
         if ('pos' in p.target) { await bot.activateBlock(await this.reachBlock(p.target.pos, stopped)); return; }
         const ent = this.entity(p.target) ?? fail('target_not_seen');
@@ -233,11 +234,12 @@ export class BotHands implements ProgramEnv {
       case 'collect': {
         await wait(8); // drops pop out and settle
         const skip = new Set<number>();
+        const wanted = (n: string) => !p.item || matches(n, p.item) || n.endsWith(`_${p.item}`); // "wool": any colour
         for (let i = 0; i < 12 && !stopped(); i++) {
           const me = bot.entity.position, eye = eyeOf(bot);
           const drop = Object.values(bot.entities)
             .filter((e) => e.name === 'item' && !skip.has(e.id) && e.position.distanceTo(me) <= p.within
-              && (!p.item || e.getDroppedItem?.()?.name === p.item) && lineOfSight(bot, eye, e.position.offset(0, 0.25, 0).floored()))
+              && wanted(e.getDroppedItem?.()?.name ?? '') && lineOfSight(bot, eye, e.position.offset(0, 0.25, 0).floored()))
             .sort((a, b) => a.position.distanceTo(me) - b.position.distanceTo(me))[0];
           if (!drop) return;
           await walkTo(bot, loco, drop.position.clone(), { range: 0.3, maxTicks: 100, cancelled: stopped });
@@ -279,6 +281,8 @@ export class BotHands implements ProgramEnv {
       case 'open': {
         if (this.window) { try { this.window.close(); } catch { /* gone */ } this.window = null; }
         const b = await this.reachBlock(p.pos, stopped);
+        // a gate, door or lever has nothing to open as a window: right-click it
+        if (!/chest|barrel|shulker_box|furnace|smoker|hopper|dispenser|dropper|crafter/.test(b.name)) { await bot.activateBlock(b); return; }
         this.window = await bot.openContainer(b);
         return;
       }
@@ -388,10 +392,17 @@ export class BotHands implements ProgramEnv {
   private async reachBlock(pos: [number, number, number], stopped: () => boolean): Promise<Block> {
     const v = new Vec3(...pos);
     const b = this.bot.blockAt(v) ?? fail('not_loaded');
-    if (v.offset(0.5, 0.5, 0.5).distanceTo(eyeOf(this.bot)) > BLOCK_REACH) fail('out_of_reach');
+    await this.walkInReach(v, stopped);
     if (!lineOfSight(this.bot, eyeOf(this.bot), v)) fail('not_in_sight');
     await aimAt(this.bot, this.loco, v.offset(0.5, 0.5, 0.5), stopped);
     return b;
+  }
+
+  /** a player walks up to a block before using it: get within reach of `v` (or fail) */
+  private async walkInReach(v: Vec3, stopped: () => boolean): Promise<void> {
+    const far = () => v.offset(0.5, 0.5, 0.5).distanceTo(eyeOf(this.bot)) > BLOCK_REACH;
+    if (far()) await walkTo(this.bot, this.loco, v.offset(0.5, 0, 0.5), { range: 3, maxTicks: 1200, cancelled: stopped });
+    if (far() && !stopped()) fail('out_of_reach');
   }
 
   private item(name: string) {
@@ -420,8 +431,8 @@ export class BotHands implements ProgramEnv {
     const it = this.item(itemName) ?? fail(`no_${itemName}`);
     const here = bot.blockAt(pos) ?? fail('not_loaded');
     if (!/^(air|cave_air|water|lava|short_grass|tall_grass|fern|snow|vine|dead_bush)$/.test(here.name)) fail('occupied');
+    await this.walkInReach(pos, stopped);
     const eye = eyeOf(bot);
-    if (pos.offset(0.5, 0.5, 0.5).distanceTo(eye) > BLOCK_REACH) fail('out_of_reach');
     // not inside our own body (feet and head cells)
     const me = bot.entity.position;
     if (Math.abs(pos.x + 0.5 - me.x) < 0.8 && Math.abs(pos.z + 0.5 - me.z) < 0.8 && pos.y + 1 > me.y && pos.y < me.y + 1.8) fail('would_place_in_self');
