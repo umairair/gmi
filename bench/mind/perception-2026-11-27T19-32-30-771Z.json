@@ -1,0 +1,310 @@
+{
+  "run": "2026-11-27T19:32:30.771Z",
+  "commit": "194d176",
+  "dirty": false,
+  "model": "claude-haiku-5-5",
+  "durationS": 47,
+  "rowsReached": "18/18",
+  "rows": [
+    {
+      "row": "held item with enchantments",
+      "reachedModel": true
+    },
+    {
+      "row": "armour worn",
+      "reachedModel": true
+    },
+    {
+      "row": "tool about to break",
+      "reachedModel": true
+    },
+    {
+      "row": "status effect with time left",
+      "reachedModel": true
+    },
+    {
+      "row": "experience level",
+      "reachedModel": true
+    },
+    {
+      "row": "weather",
+      "reachedModel": true
+    },
+    {
+      "row": "biome",
+      "reachedModel": true
+    },
+    {
+      "row": "time to dusk",
+      "reachedModel": true
+    },
+    {
+      "row": "others' held item and armour",
+      "reachedModel": true
+    },
+    {
+      "row": "a crouching player",
+      "reachedModel": true
+    },
+    {
+      "row": "a mob's equipment",
+      "reachedModel": true
+    },
+    {
+      "row": "a sound behind a wall, with a direction",
+      "reachedModel": true
+    },
+    {
+      "row": "a player placing blocks in sight",
+      "reachedModel": true
+    },
+    {
+      "row": "a player breaking a block in sight",
+      "reachedModel": true
+    },
+    {
+      "row": "a mob hurt in sight",
+      "reachedModel": true
+    },
+    {
+      "row": "a mob dying in sight",
+      "reachedModel": true
+    },
+    {
+      "row": "inspect: what passed between it and a player",
+      "reachedModel": true
+    },
+    {
+      "row": "inspect: a remembered ore with its age",
+      "reachedModel": true
+    }
+  ],
+  "boundary": {
+    "diamondOreBehindWallOutOfSight": true,
+    "ironOutOfSightAfterWalkingAway": true
+  },
+  "foundAgain": {
+    "gotRawIron": true,
+    "revisits": [
+      {
+        "kind": "revisit",
+        "block": "iron_ore",
+        "pos": [
+          3035,
+          141,
+          3109
+        ],
+        "seen": "19 s ago",
+        "arrived": true
+      }
+    ]
+  },
+  "inspectCalls": [
+    {
+      "at": null,
+      "entity": null,
+      "kind": "iron"
+    },
+    {
+      "at": null,
+      "entity": null,
+      "kind": "Tester"
+    }
+  ],
+  "answers": {
+    "body": [
+      "holding a diamond sword and wearing an iron helmet. my iron pickaxe has 10 uses left.",
+      "I've got 1 iron pickaxe, 1 diamond sword"
+    ],
+    "me": [
+      "you're holding a bow and wearing a leather chestplate."
+    ],
+    "noticed": [
+      "yeah, heard a zombie to the north, then one got killed 16 m east. you placed and broke some planks right next to me too."
+    ],
+    "iron": [
+      "saw iron ore at 3035 141 3109, about 40 blocks from me, seen 10 seconds ago."
+    ],
+    "get": [
+      "sure, heading to the iron ore to get one raw iron."
+    ],
+    "come": [
+      "on my way"
+    ],
+    "player": [
+      "yeah, you asked for 1 raw iron and i got it, it's done. you asked me to come here too, on my way."
+    ]
+  },
+  "snapshot": {
+    "self": {
+      "held": "diamond_sword (sharpness 3)",
+      "wearing": [
+        "iron_helmet"
+      ],
+      "worn_out": [
+        "iron_pickaxe 10 uses left"
+      ],
+      "effects": [
+        "speed 2 297 s"
+      ],
+      "xp_level": 5
+    },
+    "around": {
+      "time": "day, dusk in 1.3 min",
+      "weather": "rain",
+      "biome": "plains"
+    },
+    "inSight": {
+      "entities": [
+        {
+          "id": 1768,
+          "type": "player",
+          "pos": [
+            3036.5,
+            141,
+            3115.5
+          ],
+          "dist": 5,
+          "name": "Tester",
+          "facing": "northeast",
+          "looks": "crouching",
+          "holds": "bow",
+          "wears": [
+            "leather_chestplate"
+          ]
+        },
+        {
+          "id": 1759,
+          "type": "item",
+          "pos": [
+            3038.3,
+            141,
+            3110.4
+          ],
+          "dist": 6.2,
+          "name": "rotten_flesh"
+        },
+        {
+          "id": 1769,
+          "type": "zombie",
+          "pos": [
+            3048.5,
+            141,
+            3110.5
+          ],
+          "dist": 16.1,
+          "holds": "iron_sword",
+          "wears": [
+            "iron_helmet"
+          ]
+        },
+        {
+          "id": 1760,
+          "type": "item",
+          "pos": [
+            3049.3,
+            141,
+            3110.6
+          ],
+          "dist": 16.9,
+          "name": "rotten_flesh"
+        }
+      ],
+      "blocks": [
+        {
+          "block": "chest",
+          "pos": [
+            3029,
+            141,
+            3114
+          ],
+          "dist": 3.8,
+          "chest": "single, facing north; a chest placed at [3030, 141, 3114] or [3028, 141, 3114] (beside it, facing the same way) joins it into a double"
+        },
+        {
+          "block": "iron_ore",
+          "pos": [
+            3035,
+            141,
+            3109
+          ],
+          "dist": 4.4
+        }
+      ],
+      "ground": {
+        "level_y": 140,
+        "mostly": "grass_block",
+        "other": [
+          {
+            "block": "stone",
+            "y": 141,
+            "at": [
+              [
+                3032,
+                141,
+                3106
+              ],
+              [
+                3031,
+                141,
+                3106
+              ],
+              [
+                3033,
+                141,
+                3106
+              ],
+              [
+                3030,
+                141,
+                3106
+              ],
+              [
+                3034,
+                141,
+                3106
+              ],
+              [
+                3029,
+                141,
+                3106
+              ],
+              [
+                3035,
+                141,
+                3106
+              ],
+              [
+                3028,
+                141,
+                3106
+              ],
+              [
+                3036,
+                141,
+                3106
+              ],
+              [
+                3027,
+                141,
+                3106
+              ],
+              [
+                3026,
+                141,
+                3106
+              ]
+            ],
+            "raised": 1
+          }
+        ]
+      }
+    }
+  },
+  "modelCalls": 8,
+  "byPurpose": {
+    "chat": 6,
+    "inspect": 2
+  },
+  "spentUsd": 0.00204
+}
