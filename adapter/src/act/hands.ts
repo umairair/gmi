@@ -85,6 +85,24 @@ const vehicleOf = (bot: Bot): Entity | null => (bot as unknown as { vehicle?: En
 const fail = (reason: string): never => { throw new ProgramFailure(reason); };
 
 /**
+ * Why a craft can't be made, for the model's replan and lessons: what the closest recipe still
+ * needs, and what of the same kind it holds instead ("oak_planks needs 1 oak_log; you have
+ * birch_log x4"), so it can craft the variant it can make or fetch the rest.
+ */
+export function shortfall(bot: Bot, id: number, item: string): string {
+  const held = inventory(bot);
+  type Delta = Array<{ id: number; count: number }>;
+  const needs = (bot.recipesAll(id, null, true) as Array<{ delta: Delta }>).map((r) => r.delta.filter((d) => d.count < 0).map((d) => {
+    const name = bot.registry.items[d.id]?.name ?? String(d.id);
+    return { name, short: -d.count - (held[name] ?? 0) };
+  }).filter((d) => d.short > 0));
+  const best = needs.sort((a, b) => a.reduce((n, d) => n + d.short, 0) - b.reduce((n, d) => n + d.short, 0))[0];
+  if (!best?.length) return `${item} (no recipe found for what you hold)`;
+  const kin = new Set(best.flatMap((d) => Object.keys(held).filter((h) => h !== d.name && h.endsWith(`_${d.name.split('_').at(-1)}`)).map((h) => `${h} x${held[h]}`)));
+  return `${item} needs ${best.map((d) => `${d.short} ${d.name}`).join(', ')}${kin.size ? `; you have ${[...kin].join(', ')}` : ''}`;
+}
+
+/**
  * How long a walk may take before it counts as stuck: 10 s plus 1.5 s a block (walking is ~0.25 s
  * a block, so detours fit), at most 2 min. A 2-block goto once neither arrived nor failed and held
  * its program for 86 s (no-skill set 3, 2026-11-27).
@@ -600,7 +618,7 @@ export class BotHands implements ProgramEnv {
           table = bot.findBlock({ matching: (b) => b.name === 'crafting_table', maxDistance: BLOCK_REACH + 1 });
           if (table && (table.position.offset(0.5, 0.5, 0.5).distanceTo(eyeOf(bot)) > BLOCK_REACH || !lineOfSight(bot, eyeOf(bot), table.position))) table = null;
           recipe = table ? bot.recipesFor(id, null, 1, table)[0] : undefined;
-          if (!recipe) fail(table || !bot.recipesAll(id, null, true).length ? 'missing_ingredients' : 'needs_table');
+          if (!recipe) fail(table || !bot.recipesAll(id, null, true).length ? `missing_ingredients: ${shortfall(bot, id, p.item)}` : 'needs_table');
         }
         const per = (recipe!.result as { count?: number }).count ?? 1;
         await bot.craft(recipe!, Math.ceil(p.count / per), table ?? undefined);

@@ -93,6 +93,8 @@ function parseDetail(d: string): unknown {
 
 /** What a failed player task says (when it isn't replanned). */
 export function failLine(reason: string): string {
+  const short = /^missing_ingredients: \S+ needs ([^;]+)/.exec(reason)?.[1];
+  if (short) return `I don't have what that takes (${short})`;
   return FAIL_LINES[reason] ?? (reason.startsWith('no_tool_for_') ? "I can't get the tool I'd need for that" : reason.startsWith('gather:') ? "I couldn't finish getting that" : `I can't make it (${reason})`);
 }
 
