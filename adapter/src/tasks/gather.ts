@@ -47,11 +47,15 @@ const SMELT_TICKS = 200; // vanilla furnace: 10 s an item
 /** natural blocks a tunnel may go through (never planks, cobblestone, bricks: those are someone's build) */
 const TUNNEL = /^(stone|deepslate|granite|diorite|andesite|tuff|calcite|dirt|coarse_dirt|gravel|(deepslate_)?\w+_ore)$/;
 const FLUID = /^(lava|water)$/;
+/** where each ore is most common (1.18+ generation, https://minecraft.wiki/w/Ore): a tunnel steps down towards it */
+const ORE_Y: Record<string, number> = { coal_ore: 96, copper_ore: 48, iron_ore: 16, gold_ore: -16, lapis_ore: 0, redstone_ore: -58, diamond_ore: -58, emerald_ore: 232 };
 /** what a tunnel starts into */
 const ROCK = /^(stone|deepslate|granite|diorite|andesite|tuff|calcite)$/;
-const TUNNEL_LEN = 24; // blocks along one tunnel
-const EXPLORE_DIG_BUDGET = 64; // tunnel blocks dug per gather run before we say we can't find any
-const EXPLORE_TRIES = 6;
+const TUNNEL_LEN = 24; // cells along the first tunnel
+const BRANCH_LEN = 8; // cells along a branch off it
+const BRANCH_EVERY = 3; // cells between branches (two blocks of rock between them, as in branch mining)
+const EXPLORE_DIG_BUDGET = 96; // tunnel blocks dug per gather run before we say we can't find any
+const EXPLORE_TRIES = 8;
 
 const acquirers = new WeakMap<object, Acquirer>();
 /** one planner per registry (the tables are read-only; per-agent state lives in the skill) */
@@ -75,8 +79,12 @@ export class GatherSkill implements Skill {
   private loaded: Vec3 | null = null;
   private explored = 0;
   private explores = 0;
-  /** the first tunnel's heading; later tunnels branch off it */
+  /** the first tunnel's heading and the cells we walked along it; branches leave from those */
   private mainDir: [number, number] | null = null;
+  private mainCells: Vec3[] = [];
+  private branches = 0;
+  /** places the server refused a block at */
+  private badSpots = new Set<string>();
 
   constructor(private bot: Bot, private loco: WorkMover, private item: string, private count: number, private onWork?: (w: WorkLog) => void) {}
 
@@ -114,8 +122,10 @@ export class GatherSkill implements Skill {
         if (ores.length && tools.length && !held) {
           const tp = acq.plan(tools[0]!, 1, inventory(this.bot), world);
           if (tp.ok) plan = tp;
-        } else if (ores.length && this.explored < EXPLORE_DIG_BUDGET && this.explores < EXPLORE_TRIES) {
-          if (await this.explore(ctl, ores)) { idle = 0; continue; }
+        } else if (ores.length) {
+          let dug = false;
+          while (!dug && this.explored < EXPLORE_DIG_BUDGET && this.explores < EXPLORE_TRIES) dug = await this.explore(ctl, ores);
+          if (dug) { idle = 0; continue; }
         }
       }
       if (!plan.ok) { ctl.fail(plan.reason); return; }
@@ -349,7 +359,15 @@ export class GatherSkill implements Skill {
     const below = this.bot.blockAt(spot.offset(0, -1, 0))!;
     await this.aim(ctl, spot.offset(0.5, 0.05, 0.5));
     const held = countOf(inventory(this.bot), name);
-    await (this.bot as unknown as { _placeBlockWithOptions(b: Block, f: Vec3, o: object): Promise<void> })._placeBlockWithOptions(below, new Vec3(0, 1, 0), { forceLook: 'ignore', swingArm: 'right' });
+    try {
+      await (this.bot as unknown as { _placeBlockWithOptions(b: Block, f: Vec3, o: object): Promise<void> })._placeBlockWithOptions(below, new Vec3(0, 1, 0), { forceLook: 'ignore', swingArm: 'right' });
+    } catch (err) {
+      // refused (someone stepped there, the face out of reach): try another spot next unit
+      this.check(ctl);
+      this.badSpots.add(spot.toString());
+      if (this.badSpots.size > 6) throw err;
+      return false;
+    }
     // the block update comes before the slot update: plan only once the block has left our hands
     for (let i = 0; i < 10 && countOf(inventory(this.bot), name) >= held; i++) await this.bot.waitForTicks(1);
     this.placed[name].push(spot.clone());
@@ -368,7 +386,7 @@ export class GatherSkill implements Skill {
     for (const dy of [0, -1, 1]) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
       if (dx === 0 && dz === 0) continue;
       const p = new Vec3(fx + dx, fy + dy, fz + dz);
-      if (occupied.includes(`${p.x},${p.z}`)) continue;
+      if (occupied.includes(`${p.x},${p.z}`) || this.badSpots.has(p.toString())) continue;
       const at = this.bot.blockAt(p), under = this.bot.blockAt(p.offset(0, -1, 0));
       if (!at || !under || at.boundingBox !== 'empty' || /water|lava/.test(at.name) || under.boundingBox !== 'block') continue;
       const d = Math.hypot(dx, dz);
@@ -381,71 +399,88 @@ export class GatherSkill implements Skill {
   // ---- exploring ------------------------------------------------------------------------------
 
   /**
-   * Tunnel for an ore we can't see. The first tunnel goes straight into the nearest rock face in
-   * sight at our feet or head height (through the face we see, as a player digs into a wall); later
-   * ones branch off where the last one ended, left, then right, then on. Each is a 1x2 tunnel dug
-   * and walked into until one of `ores` comes into sight, it would open into fluid, a drop or a
-   * block that isn't natural stone, it comes out into the open, or it reaches its length.
-   * true: we dug something (look again).
+   * Dig for an ore we can't see. The first tunnel goes straight into the nearest rock wall in sight
+   * (through the face we see, as a player digs into a wall), stepping down through rock while above
+   * the ore's usual height; then branch mining: short branches off it, left and right in turn,
+   * every few cells. true: we dug something (look again).
    */
   private async explore(ctl: SkillCtl, ores: string[]): Promise<boolean> {
     const me = this.bot.entity.position;
     const fy = Math.floor(me.y + 0.2);
-    const rock = Object.keys(this.bot.registry.blocksByName).filter((n) => ROCK.test(n));
-    const level = this.visible(rock, 64, 16).filter((b) => b.position.y === fy || b.position.y === fy + 1);
-    const log = (stop: string, from = me.floored(), dir: [number, number] = [0, 0]) => { this.onWork?.({ kind: 'explore', from: [from.x, from.y, from.z], dir, dug: 0, found: false, stop }); return false; };
-    if (!level.length) return log('no_rock_in_sight');
-    let dir: [number, number];
-    if (!this.mainDir) {
-      // into the nearest face of a wall (rock at feet and head height, not a one-block rim): the
-      // open side of that block that faces us most
-      const isRock = (p: Vec3) => ROCK.test(this.bot.blockAt(p)?.name ?? '');
-      const wall = level.find((x) => x.position.y === fy && isRock(x.position.offset(0, 1, 0))) ?? level[0]!;
-      const b = wall.position, eye = this.eye();
-      let bestDot = -Infinity;
-      dir = [1, 0];
-      for (const [dx, , dz] of FACES.filter(([, dy]) => dy === 0)) {
-        if (this.solid(b.offset(dx, 0, dz))) continue;
-        const dot = (eye.x - b.x - 0.5) * dx + (eye.z - b.z - 0.5) * dz;
-        if (dot > bestDot) { bestDot = dot; dir = [-dx, -dz]; }
-      }
-      this.mainDir = dir;
-    } else {
-      const [mx, mz] = this.mainDir;
-      dir = ([[-mz, mx], [mz, -mx], [mx, mz]] as Array<[number, number]>)[(this.explores - 1) % 3]!; // left, right, on
-    }
     this.explores++;
-    // the nearest stone at our level that lies that way, else tunnel from where we stand
-    const ahead = level.find((b) => { const o = b.position.offset(0.5, 0, 0.5).minus(me); return o.x * dir[0] + o.z * dir[1] > Math.abs(o.x * dir[1] - o.z * dir[0]); });
-    const start = ahead?.position ?? new Vec3(Math.floor(me.x) + dir[0], fy, Math.floor(me.z) + dir[1]);
-    // stand in the cell before the first tunnel block, on our own level
-    let cur = new Vec3(start.x - dir[0], fy, start.z - dir[1]);
-    if (!this.passable(cur) || !this.passable(cur.offset(0, 1, 0)) || !this.solid(cur.offset(0, -1, 0))) {
-      cur = new Vec3(Math.floor(me.x), fy, Math.floor(me.z));
+    if (this.mainDir) {
+      const [mx, mz] = this.mainDir;
+      const i = this.branches++;
+      const at = this.mainCells[Math.min(this.mainCells.length - 1, BRANCH_EVERY - 1 + BRANCH_EVERY * Math.floor(i / 2))];
+      if (!at) return false;
+      return this.tunnel(ctl, i % 2 === 0 ? [-mz, mx] : [mz, -mx], [], ores, at, BRANCH_LEN);
     }
-    if (cur.offset(0.5, 0, 0.5).distanceTo(me) > 0.8 && !(await this.walk(ctl, cur.offset(0.5, 0, 0.5), 0.45, false, 300))) return log('cant_reach_start', start, dir);
+    const rock = Object.keys(this.bot.registry.blocksByName).filter((n) => ROCK.test(n));
+    const near = this.visible(rock, 64, 16).filter((b) => b.position.y >= fy - 1 && b.position.y <= fy + 1);
+    if (!near.length) { this.logExplore(me.floored(), [0, 0], 0, 'no_rock_in_sight'); return false; }
+    // into the nearest wall (rock at feet and head height, not a one-block rim) through its open
+    // side that faces us most, with no wall the way we face; then the other ways
+    const isRock = (p: Vec3) => ROCK.test(this.bot.blockAt(p)?.name ?? '');
+    const wall = near.find((x) => x.position.y === fy && isRock(x.position.offset(0, 1, 0)))?.position;
+    const eye = this.eye(), yaw = this.bot.entity.yaw;
+    const score = ([dx, dz]: [number, number]) => !wall
+      ? -Math.sin(yaw) * dx - Math.cos(yaw) * dz
+      : (this.solid(wall.offset(-dx, 0, -dz)) ? -100 : 0) + (wall.x + 0.5 - eye.x) * dx + (wall.z + 0.5 - eye.z) * dz;
+    const dirs = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as Array<[number, number]>).sort((a, b) => score(b) - score(a));
+    for (const dir of dirs) {
+      const cells: Vec3[] = [];
+      if (await this.tunnel(ctl, dir, near, ores, null, TUNNEL_LEN, cells)) { this.mainDir = dir; this.mainCells = cells; return true; }
+    }
+    return false;
+  }
+
+  /**
+   * One 1x2 tunnel heading `dir`, dug and walked into, stepping down a level a step while we are
+   * above where the ore is usually found and the rock below allows; stops when one of `ores`
+   * comes into sight, at fluid, a drop, a block that isn't natural, the open air, or its length.
+   */
+  private async tunnel(ctl: SkillCtl, dir: [number, number], near: Block[], ores: string[], from: Vec3 | null, len: number, walked: Vec3[] = []): Promise<boolean> {
+    const me = this.bot.entity.position;
+    const fy = Math.floor(me.y + 0.2);
+    const targetY = Math.min(...ores.map((o) => ORE_Y[o.replace(/^deepslate_/, '')] ?? 16));
+    // from a given cell (a branch), else the nearest rock at our height that lies that way, else where we stand
+    const ahead = from ? undefined : near.find((b) => { if (b.position.y < fy) return false; const o = b.position.offset(0.5, 0, 0.5).minus(me); return o.x * dir[0] + o.z * dir[1] > Math.abs(o.x * dir[1] - o.z * dir[0]); });
+    const start = from ? from.offset(dir[0], 0, dir[1]) : ahead?.position ?? new Vec3(Math.floor(me.x) + dir[0], fy, Math.floor(me.z) + dir[1]);
+    let cur = from ? from.clone() : new Vec3(start.x - dir[0], fy, start.z - dir[1]);
+    if (!from && (!this.passable(cur) || !this.passable(cur.offset(0, 1, 0)) || !this.solid(cur.offset(0, -1, 0)))) cur = new Vec3(Math.floor(me.x), fy, Math.floor(me.z));
+    if (cur.offset(0.5, 0, 0.5).distanceTo(me) > 0.8 && !(await this.walk(ctl, cur.offset(0.5, 0, 0.5), 0.45, false, 300))) { this.logExplore(start, dir, 0, 'cant_reach_start'); return false; }
     let dug = 0, open = 0, stop = 'length';
-    for (let k = 0; k < TUNNEL_LEN && this.explored < EXPLORE_DIG_BUDGET; k++) {
-      const next = cur.offset(dir[0], 0, dir[1]);
-      if (!this.solid(next.offset(0, -1, 0))) { stop = 'drop'; break; }
+    for (let k = 0; k < len && this.explored < EXPLORE_DIG_BUDGET; k++) {
+      let next = cur.offset(dir[0], 0, dir[1]);
+      // a step down: rock (not soil, which may be a thin layer over nothing) under the next cell, and ground under that
+      const under = this.bot.blockAt(next.offset(0, -1, 0))?.name ?? '';
+      const down = !from && cur.y > targetY && (ROCK.test(under) || under.endsWith('_ore')) && this.solid(next.offset(0, -2, 0));
+      const cells = down ? [next.offset(0, 1, 0), next, next.offset(0, -1, 0)] : [next.offset(0, 1, 0), next];
+      if (down) next = next.offset(0, -1, 0);
+      else if (!this.solid(next.offset(0, -1, 0))) { stop = 'drop'; break; }
       let opened = 0;
-      for (const cell of [next.offset(0, 1, 0), next]) {
+      for (const cell of cells) {
         const r = await this.digCell(ctl, cell);
         if (r === 'blocked') { stop = 'not_natural'; break; }
         if (r === 'dug') opened++;
       }
       if (stop !== 'length') break;
       dug += opened; this.explored += opened;
-      if (this.nearFluid(next) || this.nearFluid(next.offset(0, 1, 0))) { stop = 'fluid'; break; }
+      if (cells.some((c) => this.nearFluid(c))) { stop = 'fluid'; break; }
       open = opened ? 0 : open + 1;
       if (open >= 2 && dug > 0) { stop = 'open_air'; break; } // came out the other side
       if (open >= 4) { stop = 'open'; break; } // walking an open way (or our own tunnel), not digging
       if (!(await this.walk(ctl, next.offset(0.5, 0, 0.5), 0.45, false, 100))) { stop = 'cant_step'; break; }
       cur = next;
+      if (opened) walked.push(cur.clone());
       if (this.visible(ores, 1)[0]) { stop = 'found'; break; }
     }
-    this.onWork?.({ kind: 'explore', from: [start.x, start.y, start.z], dir, dug, found: stop === 'found', stop });
+    this.logExplore(start, dir, dug, stop);
     return dug > 0 || stop === 'found';
+  }
+
+  private logExplore(from: Vec3, dir: [number, number], dug: number, stop: string): void {
+    this.onWork?.({ kind: 'explore', from: [from.x, from.y, from.z], dir, dug, found: stop === 'found', stop });
   }
 
   /** Dig out one tunnel cell (falling gravel refills it, so dig until it stays open). */
