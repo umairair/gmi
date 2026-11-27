@@ -63,6 +63,19 @@ export interface SeenBlock {
   count?: number; x_range?: [number, number]; y_range?: [number, number]; z_range?: [number, number]; gaps?: Array<[number, number, number]>;
   /** a container we have had open: what its slots held when we closed it (a player remembers what they put in a furnace) */
   holds?: string;
+  /** a chest's facing, and for a single one where another chest joins it into a double */
+  chest?: string;
+}
+
+/** A chest joins a single chest beside it, left or right of its front (not behind or in front), placed facing the same way. */
+export function chestNote(b: { name: string; position: Vec3; getProperties(): Record<string, unknown> }): string | undefined {
+  if (b.name !== 'chest' && b.name !== 'trapped_chest') return undefined;
+  const { facing, type } = b.getProperties() as { facing?: string; type?: string };
+  if (!facing) return undefined;
+  if (type && type !== 'single') return `double chest (${type} half), facing ${facing}`;
+  const p = b.position, side = facing === 'north' || facing === 'south' ? [[1, 0, 0], [-1, 0, 0]] : [[0, 0, 1], [0, 0, -1]];
+  const cells = side.map(([dx, dy, dz]) => `[${p.x + dx!}, ${p.y + dy!}, ${p.z + dz!}]`);
+  return `single, facing ${facing}; a chest placed at ${cells.join(' or ')} (beside it, facing the same way) joins it into a double`;
 }
 
 /** per agent: what each container held when it last closed its window (pos -> block, slots, time); only what it saw itself */
@@ -218,7 +231,8 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
     // only while the same block stands there (a smoker broken and a stonecutter put in its place holds nothing)
     const held0 = contentsSeen.get(bot)?.get(b.position.toString()), held = held0?.block === b.name ? held0 : undefined;
     const holds = held ? `${held.slots} (when you last closed it, ${Math.round((Date.now() - held.t) / 1000)} s ago${/furnace|smoker/.test(b.name) ? '; it keeps cooking' : ''})` : undefined;
-    return { block: b.name, pos: [b.position.x, b.position.y, b.position.z], dist: r1(b.position.offset(0.5, 0.5, 0.5).distanceTo(eye)), ...(next.length ? { next_to: next } : {}), ...(holds ? { holds } : {}) };
+    const chest = chestNote(b);
+    return { block: b.name, pos: [b.position.x, b.position.y, b.position.z], dist: r1(b.position.offset(0.5, 0.5, 0.5).distanceTo(eye)), ...(next.length ? { next_to: next } : {}), ...(holds ? { holds } : {}), ...(chest ? { chest } : {}) };
   });
   // a kind listed only by its first few blocks: what the rest of it in sight looks like
   const shown = new Map<string, number>();
