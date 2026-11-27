@@ -8,6 +8,7 @@ import { EatReflex } from './reflexes.ts';
 import { bestFood, makeSkillFactory, worldView, type Mover } from './skills.ts';
 
 const COMBAT_TICKS = 60; // hurt in the last 3 s = in a fight
+const STOP_HOLD_TICKS = 100; // after stop, no new meal for 5 s (breath, in locomotion, is never held)
 
 export class TaskRuntime {
   readonly arbiter: Arbiter;
@@ -40,6 +41,7 @@ export class TaskRuntime {
   /** Cancel every task and leave neutral controls, synchronously. */
   stop(reason = 'stop'): void {
     this.arbiter.stop(reason);
+    this.eat.hold(STOP_HOLD_TICKS);
     this.loco.stop();
     this.bot.clearControlStates();
     if (this.bot.usingHeldItem) try { this.bot.deactivateItem(); } catch { /* not connected */ }

@@ -19,6 +19,7 @@
     "smoke": "tsx scripts/smoke.ts",
     "movement": "tsx scripts/movement/run.ts",
     "arena": "tsx scripts/movement/arena.ts",
+    "scenarios": "tsx scripts/scenarios/run.ts",
     "record-human": "tsx scripts/movement/record-human.ts",
     "typecheck": "tsc --noEmit",
     "test:ts": "tsx --test 'adapter/src/**/*.test.ts' 'scripts/**/*.test.ts'",

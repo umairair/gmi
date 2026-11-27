@@ -39,20 +39,23 @@ class EatSkill implements Skill {
   readonly channels: readonly Channel[] = ['move', 'hands'];
   private previous: string | null = null;
   private eating = false;
-  constructor(private bot: Bot, private loco: Mover) {}
+  constructor(private bot: Bot, private loco: Mover, private atLeast: number) {}
   start(ctl: SkillCtl): void {
-    const food = bestFood(this.bot);
-    if (!food) { ctl.fail('no_food'); return; }
+    const first = bestFood(this.bot);
+    if (!first) { ctl.fail('no_food'); return; }
     this.loco.stop();
     const held = this.bot.heldItem;
-    this.previous = held && held.name !== food.name ? held.name : null;
+    this.previous = held && !(this.bot.registry as unknown as { foodsByName: Record<string, unknown> }).foodsByName[held.name] ? held.name : null;
     this.eating = true;
     void (async () => {
       try {
-        await this.bot.equip(food, 'hand');
-        if (ctl.token.cancelled) return;
-        await this.bot.consume();
-        if (ctl.token.cancelled) return;
+        // keep eating until the goal is met or the food runs out (one bread from 3 isn't "fed")
+        for (let food: typeof first | null = first; food && this.bot.food < this.atLeast; food = bestFood(this.bot)) {
+          if (this.bot.heldItem?.name !== food.name) await this.bot.equip(food, 'hand');
+          if (ctl.token.cancelled) return;
+          await this.bot.consume();
+          if (ctl.token.cancelled) return;
+        }
         this.eating = false;
         await this.restoreHand();
         ctl.done();
@@ -110,7 +113,7 @@ export function makeSkillFactory(bot: Bot, loco: Mover): SkillFactory {
         }, true);
       }
       case 'fed':
-        return new EatSkill(bot, loco);
+        return new EatSkill(bot, loco, g.atLeast);
       case 'have':
         return null; // gathering arrives in S3
     }

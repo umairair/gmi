@@ -30,6 +30,9 @@ export class EatReflex {
     arbiter.on('task', (e: TaskEvent) => { if (e.task.slot === 'reflex:eat' && e.type === 'failed') this.retryAt = this.tickNo + 100; });
   }
 
+  /** Don't start a meal for `ticks` (after a player's "stop": stopping means stopping, not eating). */
+  hold(ticks: number): void { this.retryAt = Math.max(this.retryAt, this.tickNo + ticks); }
+
   tick(i: EatInputs): void {
     this.tickNo++;
     if (this.tickNo < this.retryAt) return;
