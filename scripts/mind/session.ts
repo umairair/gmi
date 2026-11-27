@@ -13,7 +13,7 @@
  * position as that session left them (no arena rebuild, no reset).
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import mineflayer, { type Bot } from 'mineflayer';
@@ -124,7 +124,9 @@ async function main() {
     spentUsd: spent, usdPerPlayHour: perHour(spent), mindUsdPerPlayHour: perHour(byPurpose.mind?.usd ?? 0),
     modelCalls: calls.length, callsPerMinute: +((calls.length * 60) / durationS).toFixed(2), byPurpose,
     mindDecisions: decisions.length, outcomes: Object.fromEntries(['acted', 'said', 'nothing', 'skipped'].map((o) => [o, decisions.filter((d) => d.outcome === o).length])),
-    looks: events.filter((e) => e.event === 'look').length,
+    looks: events.filter((e) => e.event === 'look').length, inspects: events.filter((e) => e.event === 'inspect').map((e) => e.q),
+    // ROADMAP A11 "Inspect on demand": how big the mind's default observation is (JSON characters), from this session's experience log
+    observationChars: observationSize(`${args.continue || `artifacts/mind/session-${runId}`}/experience.jsonl`, t0),
     deaths: events.filter((e) => e.event === 'death' || (e.event === 'task' && e.reason === 'died')).length,
     ownTasks: events.filter((e) => e.event === 'task' && e.type === 'started' && e.source === 'self').map((e) => e.goal),
     // its own goals (A8): every choice and end, with the reason it gave
@@ -136,6 +138,14 @@ async function main() {
   writeFileSync(`artifacts/mind/session-${runId}.json`, JSON.stringify({ ...result, events }, null, 2));
   if (args.save) { mkdirSync('bench/mind', { recursive: true }); writeFileSync(`bench/mind/session-${runId}.json`, JSON.stringify(result, null, 2)); }
   process.exit(0);
+}
+
+/** the median and largest size of the mind's observations logged since `since` (JSON characters, as sent) */
+function observationSize(file: string, since: number): { n: number; median: number | null; max: number | null } {
+  if (!existsSync(file)) return { n: 0, median: null, max: null };
+  const sizes = readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as { type?: string; source?: string; t?: number; at?: string; observation?: unknown })
+    .filter((r) => r.type === 'decision' && r.source === 'mind' && r.observation && (r.t ?? Date.parse(r.at ?? '')) >= since).map((r) => JSON.stringify(r.observation).length).sort((a, b) => a - b);
+  return { n: sizes.length, median: sizes.length ? sizes[Math.floor((sizes.length - 1) / 2)]! : null, max: sizes.at(-1) ?? null };
 }
 
 main().catch((err) => { console.error('SESSION ERROR', err); process.exit(1); });
