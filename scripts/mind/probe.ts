@@ -1,7 +1,7 @@
 /**
  * Mind loop probe (ROADMAP A11 "its own mind loop"), on the live model: the agent is left alone in
  * the grove arena with nothing asked, then a player walks into view, asks it to come over, it gets
- * hurt, and night falls. Records every wake-up and decision (`mind_wake`, `mind_decision`), the
+ * hurt, night falls, and then it is told to stop in an empty field (idle, its timer, work that fails). Records every wake-up and decision (`mind_wake`, `mind_decision`), the
  * wake -> first action latency (decisions that acted or spoke), whether it chose work of its own,
  * whether a player's request went ahead of its own task (and its own task came back after), and
  * model spend. Use the second server while anyone is on the main one (DEVELOPMENT.md).
@@ -15,7 +15,7 @@ import mineflayer, { type Bot } from 'mineflayer';
 import { Rcon } from 'rcon-client';
 import { createAgent, OWN_SLOT } from '../../adapter/src/agent.ts';
 import { chatProviderFromEnv } from '../../adapter/src/chat/anthropic.ts';
-import { ARENAS, buildArena, world } from '../movement/arenas.ts';
+import { ARENAS, buildArena, ensureArenas, world } from '../movement/arenas.ts';
 import { assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11', PORT = Number(process.env.MC_PORT ?? 25565);
@@ -38,6 +38,7 @@ async function main() {
   await assertServerFree(cmd, [AGENT, TESTER]);
   const a = ARENAS.grove!;
   await buildArena(cmd, a);
+  await ensureArenas(cmd, ['flat']);
   for (const c of ['gamerule advance_time false', 'time set 3000', 'gamerule spawn_mobs false', 'gamerule advance_weather false', 'weather clear', 'difficulty normal']) await cmd(c);
 
   const events: Ev[] = [];
@@ -56,6 +57,9 @@ async function main() {
   await spawned(agent);
   const [sx, sy, sz] = world(a, a.start[0] + 0.5, a.start[1], a.start[2] + 0.5);
   await cmd(`clear ${AGENT}`);
+  // health and hunger carry over between runs on the same world: start full
+  await cmd(`effect give ${AGENT} minecraft:instant_health 1 5 true`);
+  await cmd(`effect give ${AGENT} minecraft:saturation 1 20 true`);
   await cmd(`tp ${AGENT} ${sx} ${sy} ${sz}`);
 
   stage('alone: nothing asked');
@@ -90,6 +94,15 @@ async function main() {
   await cmd('time set 3000');
   await sleep(2_000);
 
+  stage('nothing around: told to stop in an empty field (idle, timer, a task that fails)');
+  const f = ARENAS.flat!;
+  const [fx, fy, fz] = world(f, f.start[0] + 0.5, f.start[1], f.start[2] + 0.5);
+  tester.chat('stop');
+  await sleep(500);
+  await cmd(`tp ${AGENT} ${fx} ${fy} ${fz}`);
+  await cmd(`tp ${TESTER} ${fx + 6} ${fy} ${fz}`);
+  await sleep(45_000);
+
   agent.quit(); tester.quit();
   await rcon.end();
 
@@ -108,6 +121,8 @@ async function main() {
     cameMs, mindDeferredDuringCome: mindActedDuringCome,
     modelCalls: calls.length, spentUsd: calls.at(-1)?.spentUsd ?? 0, inputTokensP50: p50(calls.map((c) => c.inputTokens).sort((x, y) => x - y)), modelMsP50: p50(calls.map((c) => c.ms).sort((x, y) => x - y)),
     said: events.filter((e) => e.event === 'say').map((e) => e.message),
+    wakeKinds: Object.fromEntries([...new Set(events.filter((e) => e.event === 'mind_wake').map((e) => String(e.kind)))].map((k) => [k, events.filter((e) => e.event === 'mind_wake' && e.kind === k).length])),
+    decidedOn: [...new Set(decisions.flatMap((d) => d.woke))],
     decisionLog: decisions.map((d) => ({ atS: +((d.t - t0) / 1000).toFixed(1), woke: d.woke, wakeMs: d.wakeMs, outcome: d.outcome, actions: d.actions, reply: d.reply, goal: d.goal })),
     ownTasksStarted: ownTasks,
   };
