@@ -249,7 +249,7 @@ test('mind decisions: the same validated act call plus a goal; no status lines; 
   let reqSeen: ModelRequest | null = null;
   const model = new ScriptedProvider((req) => {
     reqSeen = req;
-    return { text: 'thinking aloud', calls: [{ name: 'act', args: { say: null, goal: 'get wood <for> tools!', steps: [{ tool: 'get', item: 'oak_log', count: 4 }, { tool: 'follow', player: 'me' }, { tool: 'nope' }] } }], usage: { inputTokens: 1000, outputTokens: 50 } };
+    return { text: 'thinking aloud', calls: [{ name: 'act', args: { say: null, goal: 'get wood <for> tools!', why: 'no tools yet', goal_done: false, steps: [{ tool: 'get', item: 'oak_log', count: 4 }, { tool: 'follow', player: 'me' }, { tool: 'nope' }] } }], usage: { inputTokens: 1000, outputTokens: 50 } };
   });
   const gw = new ChatGateway({ provider: model, budgetUsd: 1 });
   const mctx = { self: 'Sol_AI', speaker: '', players: ['Ben'] };
@@ -259,8 +259,10 @@ test('mind decisions: the same validated act call plus a goal; no status lines; 
   assert.deepEqual(plan.rejected.map((r) => r.error), ['no player named', 'unknown tool "nope"'], '"me" means nobody when nobody spoke');
   assert.equal(plan.reply, null, 'free text beside the act call is not said');
   assert.equal(plan.goal, 'get wood for tools');
+  assert.equal(plan.why, 'no tools yet');
+  assert.equal(plan.goalDone, false);
   const req = reqSeen as ModelRequest | null;
-  assert.ok(req && req.tools[0]!.name === 'act' && 'goal' in req.tools[0]!.parameters.properties);
+  assert.ok(req && req.tools[0]!.name === 'act' && ['goal', 'why', 'goal_done'].every((k) => k in req.tools[0]!.parameters.properties));
   assert.match(req.messages.at(-1)!.content, /^\[mind\] \{"woke_by"/);
   // down: null, and the outage is not announced by a mind call (chat announces it)
   const down = new ChatGateway({ provider: new ScriptedProvider(() => { throw new Error('down'); }) });

@@ -58,6 +58,8 @@ export interface ChatContext extends ToolContext {
   lessons?: string[];
   /** its last finished tasks, newest last: what it actually did (a done give was handed over) */
   done?: Array<{ ago_s: number; what: string; result: string }>;
+  /** the long-term goal it chose for itself, why, and when (mind/goals.ts) */
+  goal?: { goal: string; why: string; chosen: string } | null;
 }
 
 export type PlanSource = 'fast' | 'model' | 'fallback' | 'disclosure' | 'ignored';
@@ -140,6 +142,7 @@ const SYSTEM = (self: string, sight = false) => [
   'For anything a player could do that no other tool covers (put something in a particular place, open a door, sleep in a bed, ride a boat, hold a key), write a run program; take block positions and entity ids from in_sight, and your own position from you.pos. Give it a check (what is true once it is done: has, block, contains, near...): a program whose check held is remembered as a skill.',
   'known_skills are programs of yours that worked before. When one does what is asked, use a skill step (its name, and at: where it should happen now, or null for the same place) instead of writing the program again.',
   'lessons are things that failed for you before and why: do not repeat a mistake one describes; do it another way that avoids it, or say why it can\'t be done now.',
+  'you.own_goal is a long-term goal you chose for yourself, and why: asked what you are up to, working on or why, the report covers it; asked why you chose it or what you want, say it briefly in your own words. A player\'s request still comes first.',
   'done_recently is what you actually finished lately, read from the game: a give that is done was handed over. Trust it over what you remember saying; never say you did not do something it lists, or did something it does not.',
   ...(sight ? [SIGHT_LINE] : []),
 ].join('\n');
@@ -158,7 +161,8 @@ const LOOKED = (note: string) => `[you looked] ${note} The picture below is your
 const MIND_SYSTEM = (self: string, sight = false) => [
   `You are ${self}, an AI player in a Minecraft Java survival world, playing alongside humans. You are an AI and say so if anyone asks; never claim or imply you are human.`,
   'You are your own player with your own will. This message is not chat: something happened in the game (woke_by) or your own timer went off. Decide what you, a real player, would do now: act, talk, or nothing. Call act exactly once.',
-  'When nobody needs you, pursue goals you choose yourself, like a good survival player would: wood and tools, food, shelter before night (no bed or house: a run with enclose on open ground walls you in for the night; mine your way out at day), mining and progress, building, exploring, helping the players around you. Keep goal (a few words) as what you are working towards; it is shown to you next time. Results come back to you as events, so take one sensible chunk of work at a time, not a long list.',
+  'When nobody needs you, pursue goals you choose yourself, like a good survival player would: wood and tools, food, shelter before night (no bed or house: a run with enclose on open ground walls you in for the night; mine your way out at day), mining and progress, building, exploring, helping the players around you. Results come back to you as events, so take one sensible chunk of work at a time, not a long list.',
+  'goal is your own long-term goal, something that takes many steps and a while (get iron tools, build a house by the water, set up a wheat farm, explore that cave), not the step you are on. you.goal is the one you have (perhaps from an earlier session: carry on with it). Keep its words the same while you work on it; choose a new one only when it is done (goal_done true) or a better reason comes up, and then give why, in a few words, from what you see and have. Steps are the next chunk of work towards it.',
   'Players come first: their requests reach you separately, and while you are doing a player\'s task (you.task_for is a player) leave it running: no steps, at most a short say if something matters. When their request is done, your own task picks up again by itself.',
   'Steps start your own task and replace your previous own one; empty steps leave whatever is running alone; stop drops your own task. Do not repeat a task that is already running (you.task) or one that just failed the same way; pick something else or wait.',
   'say is game chat, seen by every player. Most decisions have say null. Talk only when a person would: greet someone who just came into view (once, a few words), warn a player about a danger they may not see, or answer something that was asked. Never announce or narrate what you are doing or will do, never report your health, damage, the time of day or your inventory unprompted, and never ask "what do you need". At most one short sentence, lowercase is fine, no emojis. With no players online, say is null.',
@@ -174,8 +178,8 @@ const MIND_SYSTEM = (self: string, sight = false) => [
 /** The mind's tool: `act` plus the goal it is working towards. Same name, so steps validate exactly like chat's. */
 export const MIND_TOOL: ModelTool = {
   ...PLAN_TOOL,
-  description: PLAN_TOOL.description.replace('Your whole answer to a chat line.', 'Your decision.') + '\n- goal: what you are working towards, a few words, or null.',
-  parameters: { ...PLAN_TOOL.parameters, required: [...PLAN_TOOL.parameters.required, 'goal'], properties: { ...PLAN_TOOL.parameters.properties, goal: { type: ['string', 'null'] } } },
+  description: PLAN_TOOL.description.replace('Your whole answer to a chat line.', 'Your decision.') + '\n- goal: your long-term goal, a few words (the same words while it lasts), or null.\n- why: when goal is new, why you chose it, a few words; else null.\n- goal_done: true when you.goal is now achieved.',
+  parameters: { ...PLAN_TOOL.parameters, required: [...PLAN_TOOL.parameters.required, 'goal', 'why', 'goal_done'], properties: { ...PLAN_TOOL.parameters.properties, goal: { type: ['string', 'null'] }, why: { type: ['string', 'null'] }, goal_done: { type: 'boolean' } } },
 };
 
 export interface MindPlan {
@@ -183,8 +187,10 @@ export interface MindPlan {
   rejected: Array<{ call: ToolCall; error: string }>;
   /** sanitized chat line, or null */
   reply: string | null;
-  /** the goal it says it is working towards (kept for the next decision) */
+  /** its long-term goal (kept for the next decision), why it chose it, and whether the last one is done */
   goal: string | null;
+  why: string | null;
+  goalDone: boolean;
   ms: number;
 }
 
@@ -315,7 +321,7 @@ export class ChatGateway {
 
   private buildRequest(line: string, ctx: ChatContext, signal: AbortSignal, failure?: Failure): ModelRequest {
     const state = {
-      you: { name: ctx.self, pos: ctx.pos.map(Math.floor), ...(ctx.facing ? { facing: ctx.facing } : {}), health: Math.round(ctx.health), food: ctx.food, role: ctx.role, mode: ctx.mode ?? 'human', task: ctx.task, inventory: ctx.inventory },
+      you: { name: ctx.self, pos: ctx.pos.map(Math.floor), ...(ctx.facing ? { facing: ctx.facing } : {}), health: Math.round(ctx.health), food: ctx.food, role: ctx.role, mode: ctx.mode ?? 'human', task: ctx.task, ...(ctx.goal ? { own_goal: ctx.goal } : {}), inventory: ctx.inventory },
       ...(ctx.time ? { time: ctx.time } : {}), players_online: ctx.players, speaker: ctx.speaker, ...(ctx.seen ? { in_sight: ctx.seen } : {}),
       ...(ctx.skills?.length ? { known_skills: ctx.skills } : {}),
       ...(ctx.lessons?.length ? { lessons: ctx.lessons } : {}),
@@ -344,11 +350,12 @@ export class ChatGateway {
     if (!res) return null;
     const v = validateCalls(expandPlanCalls(res.calls), ctx);
     if (v.rejected.length) this.log('mind_rejected', { rejected: v.rejected.map((r) => ({ name: String(r.call?.name).slice(0, 40), error: r.error })) });
-    const act = res.calls.find((c) => c?.name === MIND_TOOL.name)?.args as { goal?: unknown } | undefined;
-    const goal = typeof act?.goal === 'string' ? act.goal.replace(/[^\w ,.'-]/g, '').slice(0, 80).trim() || null : null;
+    const act = res.calls.find((c) => c?.name === MIND_TOOL.name)?.args as { goal?: unknown; why?: unknown; goal_done?: unknown } | undefined;
+    const text = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/[^\w ,.'()-]/g, '').slice(0, n).trim() || null : null);
+    const goal = text(act?.goal, 80), why = text(act?.why, 160), goalDone = act?.goal_done === true;
     // free text without an act call is the model thinking aloud, not a chat line
     const said = planSay(res.calls);
-    return { ...v, reply: said ? sanitizeReply(said, ctx.self, this.secrets) : null, goal, ms: this.now() - t0 };
+    return { ...v, reply: said ? sanitizeReply(said, ctx.self, this.secrets) : null, goal, why, goalDone, ms: this.now() - t0 };
   }
 
   /**

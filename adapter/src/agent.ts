@@ -28,6 +28,7 @@ import { CONTAINER, facingOf, forgetContents, perceive, visibleBlocks, watchVari
 /** what store/take reach when the model names it (`at`); the nearest one by default is only ever a CONTAINER (wheat never goes in a furnace unasked) */
 const NAMED_CONTAINER = new RegExp(`${CONTAINER.source.slice(0, -2)}|furnace|smoker|blast_furnace)$`);
 import { isNight, startMind, type Mind } from './mind/wire.ts';
+import { Goals } from './mind/goals.ts';
 import type { MindLoopOptions } from './mind/loop.ts';
 import { entityIds, firstPos, instantiate, SkillLibrary } from './learn/library.ts';
 import { Experience } from './learn/experience.ts';
@@ -61,7 +62,7 @@ export interface AgentOptions {
 }
 
 export type Mover = Locomotion | BaselineLocomotion;
-export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime; chatGateway: ChatGateway; role: Role; mind: Mind | null; skills: SkillLibrary; experienceLog: Experience;
+export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime; chatGateway: ChatGateway; role: Role; mind: Mind | null; skills: SkillLibrary; experienceLog: Experience; goals: Goals;
   /** a fresh start for an independent scene (benchmarks): no chat history, recently finished tasks, pending replans or remembered container contents; what it learned stays */
   forget: () => void };
 
@@ -139,6 +140,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
   watchVariants(bot); // before login: the variant registries arrive during configuration
   const skills = bot.skills = new SkillLibrary(opts.username, opts.stateDir ? join(opts.stateDir, 'skills.json') : null, log);
   const experience = bot.experienceLog = new Experience(opts.username, opts.stateDir ?? null, log);
+  const goals = bot.goals = new Goals(opts.username, opts.stateDir ?? null, log);
   const kind = opts.locomotion ?? (process.env.LOCO === 'baseline' ? 'baseline' : 'ours');
 
   bot.once('spawn', () => {
@@ -172,7 +174,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
         bot, gateway, say, log, describeTask, ownSlot: OWN_SLOT, lastSaid: () => lastSayAt,
         execute: (plan, own, line) => execute('', plan, own, line),
         skills: { relevant: (text) => skills.relevant(text, 3), resolve: skillFor },
-        experience, ...(view ? { view } : {}),
+        experience, goals, ...(view ? { view } : {}),
         chat: { busy: () => chatBusy > 0, seq: () => seq, partner: () => lastPartner },
         options: typeof opts.mind === 'object' ? opts.mind : undefined,
       });
@@ -353,7 +355,9 @@ export function createAgent(opts: AgentOptions): AgentBot {
         const t = bot.tasks?.arbiter.tasks().find((x) => x.state === 'running' && !x.parentId);
         // in words, not the task's internal form ("run mine iron", "have 5 oak_log")
         const words = t ? describeTask(t).replace(/(^|, then )run /g, '$1').replace(/(^|, then )have (\d+) (\w+)/g, (_m, a: string, n: string, i: string) => `${a}getting ${n} ${i.replace(/_/g, ' ')}`) : '';
-        return t ? `right now: ${words}` : 'nothing much, just standing around';
+        const own = goals.current?.text;
+        if (t) return `right now: ${words}${own && t.source !== 'self' ? `, then back to ${own}` : own ? `, for my goal: ${own}` : ''}`;
+        return own ? `working on my goal: ${own}` : 'nothing much, just standing around';
       }
     }
   }
@@ -415,7 +419,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
       skill: skillFor, skills: known, lessons, ...(view ? { view } : {}),
       pos: bot.entity.position.toArray() as [number, number, number], facing: facingOf(bot.entity.yaw), health: bot.health, food: bot.food,
       inventory: inventory(bot), task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot), time: isNight(bot) ? 'night' : 'day',
-      inConversation, done: finished.map((f) => ({ ago_s: Math.round((Date.now() - f.at) / 1000), what: f.what, result: f.result })),
+      inConversation, done: finished.map((f) => ({ ago_s: Math.round((Date.now() - f.at) / 1000), what: f.what, result: f.result })), goal: goals.describe(),
     };
   }
 

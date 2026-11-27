@@ -18,6 +18,7 @@ import type { TaskRuntime, RespawnEvent } from '../tasks/runtime.ts';
 import { describeGoal } from '../tasks/goals.ts';
 import { acquirerFor, inventory } from '../tasks/gather.ts';
 import { facingOf, perceive } from '../act/perceive.ts';
+import { ago, Goals } from './goals.ts';
 import { MindLoop, type MindEvent, type MindLoopOptions, type Outcome } from './loop.ts';
 
 export interface MindDeps {
@@ -31,6 +32,8 @@ export interface MindDeps {
   view?: ToolContext['view'];
   /** where each decision is logged, and the lessons it is shown */
   experience?: Experience;
+  /** its own long-term goal, kept across restarts (in memory only when absent) */
+  goals?: Goals;
   say: (text: string) => void;
   /** when the agent last said anything in chat (ms) */
   lastSaid: () => number;
@@ -48,8 +51,9 @@ export interface Mind {
   note(text: string): void;
   /** a player's line was just answered */
   engaged(): void;
-  /** what it says it is working towards */
+  /** its own long-term goal */
   readonly goal: string | null;
+  readonly goals: Goals;
   stop(): void;
 }
 
@@ -61,7 +65,8 @@ export const isNight = (bot: Bot) => { const t = bot.time?.timeOfDay ?? 6000; re
 
 export function startMind(d: MindDeps): Mind {
   const { bot, log } = d;
-  let goal: string | null = null, lastOwn = '';
+  const goals = d.goals ?? new Goals(bot.username);
+  let lastOwn = '';
   /** own action sets that just failed, by JSON: asking for the same again within RETRY_MS is refused */
   const failed = new Map<string, { at: number; reason: string }>();
   const loop = new MindLoop({ ...d.options, log, decide: (woke, recent) => decide(woke, recent) });
@@ -111,7 +116,9 @@ export function startMind(d: MindDeps): Mind {
     if (t.parentId || t.source === 'reflex' || (e.type !== 'done' && e.type !== 'failed')) return;
     if (t.source === 'self' && e.type === 'failed' && lastOwn) failed.set(lastOwn, { at: Date.now(), reason: t.reason ?? 'unknown' });
     const whose = t.source === 'self' ? 'your own task' : `${t.requester ?? 'a player'}'s request`;
-    wake({ kind: e.type === 'done' ? 'task_done' : 'task_failed', text: `${whose} "${describeGoal(t.goal)}" ${e.type === 'done' ? 'is done' : `failed (${t.reason ?? 'unknown'})`}`, urgent: true });
+    // a player's request is over: the agent goes back to what it was doing for itself
+    const back = t.source === 'player' && goals.current ? `; back to your own goal "${goals.current.text}"` : '';
+    wake({ kind: e.type === 'done' ? 'task_done' : 'task_failed', text: `${whose} "${describeGoal(t.goal)}" ${e.type === 'done' ? 'is done' : `failed (${t.reason ?? 'unknown'})`}${back}`, urgent: true });
   };
   bot.tasks.arbiter.on('task', onTask);
 
@@ -138,7 +145,10 @@ export function startMind(d: MindDeps): Mind {
   };
   bot.inventory.on('updateSlot', onSlot);
 
-  setTimeout(() => wake({ kind: 'start', text: 'you just joined the world', urgent: true }), 3000);
+  // a goal from an earlier session is picked up again, not forgotten
+  if (goals.current) goals.resumed();
+  const resumed = goals.current ? `; your own goal from before: "${goals.current.text}" (chosen ${ago(goals.current.since)}${goals.current.why ? `, because ${goals.current.why}` : ''})` : '';
+  setTimeout(() => wake({ kind: 'start', text: `you just joined the world${resumed}`, urgent: true }), 3000);
 
   // ---- one decision ----------------------------------------------------------------------------
   async function decide(woke: readonly MindEvent[], recent: readonly MindEvent[]): Promise<Outcome> {
@@ -156,14 +166,15 @@ export function startMind(d: MindDeps): Mind {
       time: isNight(bot) ? 'night' : 'day',
       you: {
         name: bot.username, pos: [Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)], facing: facingOf(bot.entity.yaw), health: Math.round(bot.health), food: bot.food,
-        role: bot.role, mode: bot.tasks.playStyle, goal,
+        role: bot.role, mode: bot.tasks.playStyle, goal: goals.describe(),
         task: top ? d.describeTask(top) : null, task_for: top ? (top.source === 'player' ? top.requester ?? 'a player' : 'you') : null,
         inventory: inventory(bot),
       },
       players_online: others,
       in_sight: perceive(bot),
     };
-    const about = [goal ?? '', ...woke.map((e) => e.text)].join(' ');
+    if (goals.recent.length) Object.assign(observation, { earlier_goals: goals.recent.slice(-3).map((g) => ({ goal: g.text, result: g.result, ended: ago(g.ended) })) });
+    const about = [goals.current?.text ?? '', ...woke.map((e) => e.text)].join(' ');
     const known = d.skills?.relevant(about) ?? [], lessons = d.experience?.relevant(about) ?? [];
     if (known.length) Object.assign(observation, { known_skills: known });
     if (lessons.length) Object.assign(observation, { lessons });
@@ -171,7 +182,8 @@ export function startMind(d: MindDeps): Mind {
     if (!plan) return 'skipped';
     // a player spoke while it was thinking: their line decides what happens now
     if (d.chat.seq() !== seq0 || d.chat.busy()) { log('mind_stale', { ms: Date.now() - t0 }); return 'skipped'; }
-    goal = plan.goal;
+    const change = goals.update(plan.goal, plan.why, plan.goalDone);
+    const goal = goals.current?.text ?? null;
     const forPlayer = bot.tasks.arbiter.tasks().some((t) => !t.parentId && t.source === 'player');
     const actions = forPlayer ? [] : [...plan.actions];
     if (forPlayer && plan.actions.length) log('mind_deferred', { actions: plan.actions.map((a) => a.tool) });
@@ -187,7 +199,7 @@ export function startMind(d: MindDeps): Mind {
       loop.wake({ kind: 'note', text: `not trying that again yet: it just failed (${recentFail.reason}); do something else`, silent: true });
       actions.length = 0;
     }
-    const lines = actions.length && !same ? d.execute({ actions, rejected: plan.rejected }, true, plan.goal ?? woke.map((e) => e.text).join('; ')) : [];
+    const lines = actions.length && !same ? d.execute({ actions, rejected: plan.rejected }, true, goal ?? woke.map((e) => e.text).join('; ')) : [];
     if (actions.length && !same) lastOwn = JSON.stringify(actions);
     const ownAfter = bot.tasks.arbiter.find((t) => t.slot === d.ownSlot)?.id;
     for (const l of lines) if (/^I (can't|don't)/.test(l)) loop.wake({ kind: 'note', text: `couldn't do that: ${l}`, silent: true });
@@ -199,8 +211,8 @@ export function startMind(d: MindDeps): Mind {
     const acted = ownAfter !== ownBefore || (!same && actions.some((a) => a.tool === 'stop'));
     const outcome: Outcome = acted ? 'acted' : reply ? 'said' : 'nothing';
     const trigger = woke.find((e) => e.urgent) ?? woke[0]!;
-    log('mind_decision', { woke: woke.map((e) => e.kind), wakeMs: Date.now() - trigger.at, modelMs: plan.ms, outcome, actions, rejected: plan.rejected.length, reply, goal, lines });
-    d.experience?.decision({ source: 'mind', trigger: woke.map((e) => e.text), observation, decision: { actions, reply, goal, rejected: plan.rejected.length }, outcome }, ownAfter !== ownBefore ? ownAfter : undefined);
+    log('mind_decision', { woke: woke.map((e) => e.kind), wakeMs: Date.now() - trigger.at, modelMs: plan.ms, outcome, actions, rejected: plan.rejected.length, reply, goal, ...(change ? { goalChange: change.type, why: plan.why } : {}), lines });
+    d.experience?.decision({ source: 'mind', trigger: woke.map((e) => e.text), observation, decision: { actions, reply, goal, ...(change ? { goal_change: change.type, why: plan.why } : {}), rejected: plan.rejected.length }, outcome }, ownAfter !== ownBefore ? ownAfter : undefined);
     return outcome;
   }
 
@@ -208,7 +220,8 @@ export function startMind(d: MindDeps): Mind {
     loop,
     note: (text) => loop.wake({ kind: 'note', text, silent: true }),
     engaged: () => loop.engaged(),
-    get goal() { return goal; },
+    get goal() { return goals.current?.text ?? null; },
+    goals,
     stop: () => {
       loop.stop();
       clearInterval(scanTimer);
