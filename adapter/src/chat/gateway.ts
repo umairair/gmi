@@ -254,8 +254,8 @@ export class ChatGateway {
   constructor(o: GatewayOptions = {}) {
     this.provider = o.provider ?? null;
     this.budget = o.budgetUsd ?? 1;
-    // a long request's program takes Haiku 4-5 s to write; the keyword fallback's guess at it is worse than the wait (no-skill set 4, 2026-11-27)
-    this.timeoutMs = o.timeoutMs ?? 7000;
+    // a long request's program takes Haiku 4-5 s to write and Opus 5.5 past 7 s (a nether portal, uncommon set 2026-11-27); the keyword fallback's guess at it is worse than the wait
+    this.timeoutMs = o.timeoutMs ?? 15_000;
     this.maxTokens = o.maxTokens ?? 2048; // includes any thinking and a program (an 8-cell till-and-plant program ran ~950 tokens; 1024 cut some off empty)
     this.secrets = o.secrets ?? [];
     this.now = o.now ?? Date.now;

@@ -31,3 +31,14 @@ test('blocksWithin finds blocks in diagonal chunk sections (mineflayer findBlock
   assert.deepEqual(got, ['(3041, 141, 3117)', '(3022, 141, 3120)']);
   assert.equal(blocksWithin(bot, (n) => n === 'chest', 24, 1).length, 1);
 });
+
+test('launchPitch: thrown and shot things aim over a far target for the drop, and say when it is out of reach', async () => {
+  const { launchPitch } = await import('./hands.ts');
+  const deg = (r: number | null) => (r === null ? null : (r * 180) / Math.PI);
+  const straight = (Math.atan2(4.7, 7.8) * 180) / Math.PI;
+  assert.ok(deg(launchPitch(7.8, 4.7, { speed: 2.5, gravity: 0.05 }))! > straight, 'a trident up at a pillar top aims a little above it');
+  const bow = deg(launchPitch(30, 0, { speed: 3, gravity: 0.05 }))!;
+  assert.ok(bow > 2 && bow < 8, `a bow 30 blocks out aims a few degrees up (${bow})`);
+  assert.equal(launchPitch(8, -1.3, { speed: 0.5, gravity: 0.05, up: 20 }), null, 'a splash potion does not carry 8 blocks');
+  assert.notEqual(launchPitch(5, -1.3, { speed: 0.5, gravity: 0.05, up: 20 }), null);
+});

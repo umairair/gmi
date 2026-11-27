@@ -169,6 +169,14 @@ export function groundAround(bot: Bot, radius = 10, maxPatches = 8): Ground {
         top = { name: b.name, y, ...(RIPE[b.name] !== undefined && age !== undefined ? { ripe: age >= RIPE[b.name]! } : {}) };
       }
     }
+    // a raised column (a pillar, a hill, a tower of stone) shows by its top: climb to it
+    if (surface && surface.y === level + 1) {
+      for (let y = surface.y + 1; y <= level + 16; y++) {
+        const b = bot.blockAt(v.set(x, y, z));
+        if (!b || b.boundingBox !== 'block' || !TERRAIN.test(b.name)) break;
+        surface = { name: b.name, y };
+      }
+    }
     const sy = surface?.y ?? level - 6;
     // a hole shows by its opening even when its bottom is out of sight
     if (!lineOfSight(bot, eye, new Vec3(x, sy, z)) && !(sy < level && lineOfSight(bot, eye, new Vec3(x, level, z)))) continue;

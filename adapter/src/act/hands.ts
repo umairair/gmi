@@ -54,6 +54,39 @@ export function castPitch(dist: number, drop: number): number {
   }
   return best;
 }
+/**
+ * What leaves the hand when an item is shot or thrown (vanilla, per tick: move, keep `drag` of the
+ * speed, fall `gravity`); `up`: degrees above the look it leaves at (potions and bottles are lobbed).
+ * Firework rockets and wind charges fly straight, so they aim straight.
+ */
+const FLIGHT: Array<[RegExp, { speed: number; gravity: number; up?: number }]> = [
+  [/^bow$/, { speed: 3, gravity: 0.05 }], [/^crossbow$/, { speed: 3.15, gravity: 0.05 }], [/^trident$/, { speed: 2.5, gravity: 0.05 }],
+  [/^(snowball|egg|ender_pearl|blue_egg|brown_egg)$/, { speed: 1.5, gravity: 0.03 }],
+  [/^(splash|lingering)_potion$/, { speed: 0.5, gravity: 0.05, up: 20 }], [/^experience_bottle$/, { speed: 0.7, gravity: 0.07, up: 20 }],
+];
+/**
+ * The look pitch (radians, up positive) whose arc passes `rise` blocks above the eye at `dist`
+ * blocks away (flat): the low arc, as a player aims a little over a far target. null: out of reach.
+ */
+export function launchPitch(dist: number, rise: number, f: { speed: number; gravity: number; up?: number }): number | null {
+  let best: number | null = null, err = 0.3;
+  for (let deg = -60; deg <= 75; deg += 0.5) {
+    const a = ((deg + (f.up ?? 0)) * Math.PI) / 180;
+    let x = 0, y = 0, vx = f.speed * Math.cos(a), vy = f.speed * Math.sin(a);
+    for (let t = 0; t < 200 && x < dist; t++) {
+      const px = x, py = y;
+      x += vx; y += vy; vx *= 0.99; vy = vy * 0.99 - f.gravity;
+      if (x >= dist) { const h = py + ((y - py) * (dist - px)) / (x - px); if (Math.abs(h - rise) < err) { err = Math.abs(h - rise); best = (deg * Math.PI) / 180; } }
+    }
+    if (best !== null && err < 0.05) break; // the lowest arc that is close enough
+  }
+  return best;
+}
+/** vanilla opens the wings on a jump press in the air and tells the server, which answers with the
+ * flying flag (mineflayer's elytraFly names the action start_elytra_flying; 1.21.11 calls it start_fall_flying) */
+function openWings(bot: Bot): void {
+  (bot as unknown as { _client: { write(n: string, d: object): void } })._client.write('entity_action', { entityId: bot.entity.id, actionId: 'start_fall_flying', jumpBoost: 0 });
+}
 const SEE_RANGE = 48;
 const SAY_GAP_TICKS = 20;
 const MAX_SAYS = 5;
@@ -370,6 +403,8 @@ export class BotHands implements ProgramEnv {
       }
       case 'hotbar': bot.setQuickBarSlot(p.slot); return;
       case 'equip': {
+        // already there (worn by an earlier try, or the off-hand holds it): nothing to do
+        if (bot.inventory.slots[bot.getEquipmentDestSlot(p.to)]?.name === p.item) return;
         const it = this.item(p.item) ?? fail(`no_${p.item}`);
         await bot.equip(it, p.to);
         return;
@@ -604,10 +639,7 @@ export class BotHands implements ProgramEnv {
           try { for (let i = 0; i < 40 && !(bot.entity.velocity.y < -0.3 && !bot.entity.onGround) && !stopped(); i++) await this.ticksPass(1); } finally { loco.drive!(null); }
           if (bot.entity.onGround) fail('nothing_to_glide_off');
         }
-        // vanilla opens the wings on a jump press in the air and tells the server; it answers with
-        // the flying flag (mineflayer's elytraFly names the action start_elytra_flying, which
-        // 1.21.11 calls start_fall_flying)
-        (bot as unknown as { _client: { write(n: string, d: object): void } })._client.write('entity_action', { entityId: bot.entity.id, actionId: 'start_fall_flying', jumpBoost: 0 });
+        openWings(bot);
         for (let i = 0; i < 10 && !(bot.entity as unknown as { elytraFlying?: boolean }).elytraFlying && !stopped(); i++) await this.ticksPass(1);
         if (!(bot.entity as unknown as { elytraFlying?: boolean }).elytraFlying && !stopped()) fail('cant_glide');
         // glide the way we face, nose kept so we sink slower than 0.5 a tick (vanilla then keeps
@@ -945,9 +977,24 @@ export class BotHands implements ProgramEnv {
   }
 
   private aimPoint(t: Target): Vec3 | null {
-    if ('pos' in t) return new Vec3(t.pos[0] + 0.5, t.pos[1] + 0.5, t.pos[2] + 0.5);
-    const e = this.entity(t);
-    return e ? e.position.offset(0, ((e as unknown as { height?: number }).height ?? 1.8) * 0.85, 0) : null;
+    const at = 'pos' in t ? new Vec3(t.pos[0] + 0.5, t.pos[1] + 0.5, t.pos[2] + 0.5) : (() => {
+      const e = this.entity(t);
+      // something we shoot or throw goes for the middle of the body; a look, for the head
+      const h = (e as unknown as { height?: number } | null)?.height ?? 1.8;
+      return e ? e.position.offset(0, h * (this.flight() ? 0.5 : 0.85), 0) : null;
+    })();
+    const f = this.flight();
+    if (!at || !f) return at;
+    // over a far target, as a player aims: a point on the arc's opening line, 4 blocks out
+    const eye = eyeOf(this.bot), flat = Math.hypot(at.x - eye.x, at.z - eye.z);
+    const pitch = flat > 1 ? launchPitch(flat, at.y - eye.y, f) : null;
+    return pitch === null ? at : eye.offset(((at.x - eye.x) / flat) * 4, Math.tan(pitch) * 4, ((at.z - eye.z) / flat) * 4);
+  }
+
+  /** how what is in hand flies when shot or thrown, if it does */
+  private flight(): { speed: number; gravity: number; up?: number } | null {
+    const name = this.bot.heldItem?.name ?? '';
+    return FLIGHT.find(([re]) => re.test(name))?.[1] ?? null;
   }
 
   /** eye-to-hitbox distance, roughly (vanilla measures to the nearest point of the box) */
@@ -1144,6 +1191,8 @@ export class BotHands implements ProgramEnv {
         for (let i = 0; i < f.ticks && !stopped(); i++) {
           if (f.until && this.test(f.until)) break;
           loco.lookAt?.(aim());
+          // jump pressed in the air with an elytra on opens the wings, as the vanilla client does
+          if (i === 0 && f.keys.includes('jump') && !bot.entity.onGround && bot.inventory.slots[bot.getEquipmentDestSlot('torso')]?.name === 'elytra' && !(bot.entity as unknown as { elytraFlying?: boolean }).elytraFlying) openWings(bot);
           if (i === 0 && f.attack) {
             const looked = f.look && !('pos' in f.look) ? this.entity(f.look) : null;
             const ent = looked ?? bot.entityAtCursor(ENTITY_REACH);

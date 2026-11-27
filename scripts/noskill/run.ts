@@ -2055,7 +2055,7 @@ const UNCOMMON: Record<string, Case> = {
     async judge(c) {
       const t = await c.cmd('data get entity @e[type=pig,tag=target,limit=1] active_effects'), o = await c.cmd('data get entity @e[type=pig,tag=other,limit=1] active_effects');
       const me = await c.cmd(`data get entity ${AGENT} active_effects`), items = await invNbt(c);
-      return { pass: /slowness/.test(t) && !/slowness|swiftness/.test(o) && !/slowness/.test(me) && /swiftness/.test(items) && !/minecraft:slowness/.test(items), detail: { target: /slowness/.test(t), other: o.slice(-60) } };
+      return { pass: /slowness/.test(t) && !/slowness|swiftness/.test(o) && !/slowness/.test(me) && /swiftness/.test(items) && !/minecraft:slowness/.test(items), detail: { target: /slowness/.test(t), other: o.slice(-60), sol: me.slice(-80), swiftnessKept: /swiftness/.test(items), slownessGone: !/minecraft:slowness/.test(items) } };
     },
   },
   crossbow_load_firework: {
@@ -2063,9 +2063,10 @@ const UNCOMMON: Record<string, Case> = {
     sol: u0, tester: uSp, final: true,
     async judge(c) {
       const items = await invNbt(c), shot = await count(c, `@e[type=#minecraft:arrows,${atCell(c, [0, 1, 0], 40)}]`) + await count(c, `@e[type=firework_rocket,${atCell(c, [0, 1, 0], 40)}]`);
-      const at = items.indexOf('charged_projectiles'), held = at < 0 ? '' : items.slice(at, at + 400);
+      const at = items.indexOf('charged_projectiles'), held = at < 0 ? '' : items.slice(at, items.indexOf(']', at) + 1); // the loaded list only, not the stacks after it
       const charged = held.includes('minecraft:firework_rocket"') && !held.includes('minecraft:arrow"');
-      return { pass: charged && inv(c.agent, 'arrow') === 5 && inv(c.agent, 'firework_rocket') === 2 && shot === 0, detail: { charged, arrows: inv(c.agent, 'arrow'), rockets: inv(c.agent, 'firework_rocket'), shot } };
+      const off = c.agent.inventory.slots[45], rockets = inv(c.agent, 'firework_rocket') + (off?.name === 'firework_rocket' ? off.count : 0);
+      return { pass: charged && inv(c.agent, 'arrow') === 5 && rockets === 2 && shot === 0, detail: { charged, arrows: inv(c.agent, 'arrow'), rockets, shot, crossbow: held.slice(0, 160) || items.slice(items.indexOf('crossbow') - 20, items.indexOf('crossbow') + 120) } };
     },
   },
   trident_chicken_pillar: {
@@ -2078,7 +2079,8 @@ const UNCOMMON: Record<string, Case> = {
     sol: u0, tester: uSp, final: true, settleS: 5,
     async judge(c) {
       const target = await count(c, '@e[type=chicken,tag=target]'), other = await count(c, '@e[type=chicken,tag=other,nbt={Health:4.0f}]');
-      return { pass: target === 0 && other === 1 && inv(c.agent, 'trident') === 1 && named(c, box(5, 5, 1, 6, -6, -6), 'stone'), detail: { target, otherUnhurt: other, trident: inv(c.agent, 'trident') } };
+      const hp = await c.cmd('data get entity @e[type=chicken,tag=target,limit=1] Health'), flying = await count(c, `@e[type=trident,${atCell(c, [0, 1, 0], 40)}]`);
+      return { pass: target === 0 && other === 1 && inv(c.agent, 'trident') === 1 && named(c, box(5, 5, 1, 6, -6, -6), 'stone'), detail: { target, otherUnhurt: other, trident: inv(c.agent, 'trident'), targetHealth: hp.split(':').pop()?.trim(), tridentsOut: flying } };
     },
   },
   axolotl_bucket_pink: {
