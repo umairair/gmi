@@ -403,10 +403,15 @@ export class GatherSkill implements Skill {
     this.explores++;
     if (this.mainDir) {
       const [mx, mz] = this.mainDir;
-      const i = this.branches++;
-      const at = this.mainCells[Math.min(this.mainCells.length - 1, BRANCH_EVERY - 1 + BRANCH_EVERY * Math.floor(i / 2))];
-      if (!at) return false;
-      return this.tunnel(ctl, i % 2 === 0 ? [-mz, mx] : [mz, -mx], [], ores, at, BRANCH_LEN);
+      const i = this.branches;
+      const at = this.mainCells[BRANCH_EVERY - 1 + BRANCH_EVERY * Math.floor(i / 2)];
+      if (at) { this.branches++; return this.tunnel(ctl, i % 2 === 0 ? [-mz, mx] : [mz, -mx], [], ores, at, BRANCH_LEN); }
+      // no branch point left on a short main tunnel: extend it (re-walking its last branches finds nothing new)
+      const last = this.mainCells.at(-1);
+      const cells: Vec3[] = [];
+      if (last && (await this.tunnel(ctl, this.mainDir, [], ores, last, TUNNEL_LEN, cells))) { this.mainCells.push(...cells); return true; }
+      // it can't go on: start a new main tunnel from where we stand
+      this.mainDir = null; this.mainCells = []; this.branches = 0;
     }
     const rock = Object.keys(this.bot.registry.blocksByName).filter((n) => ROCK.test(n));
     const near = this.visible(rock, 64, 16).filter((b) => b.position.y >= fy - 1 && b.position.y <= fy + 1);

@@ -1,0 +1,182 @@
+{
+  "run": "2026-11-27T08-24-58-052Z",
+  "commit": "79528a6",
+  "dirty": false,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "give_items",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "testerGot": 6,
+      "agentLeft": 4,
+      "hpLoss": 0,
+      "timeS": 4.75,
+      "tickIntervalP95Ms": 51.1
+    },
+    {
+      "scenario": "give_items",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:skill_done",
+      "testerGot": 6,
+      "agentLeft": 4,
+      "hpLoss": 0,
+      "timeS": 4.75,
+      "tickIntervalP95Ms": 51
+    },
+    {
+      "scenario": "give_items",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:skill_done",
+      "testerGot": 6,
+      "agentLeft": 4,
+      "hpLoss": 0,
+      "timeS": 4.75,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "chest_store",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "agentLeft": 0,
+      "chest": "3018, 141, 3093 has the following block data: [{count: 12, Slot: 0b, id: \"minecraft:wheat\"}]",
+      "hpLoss": 0,
+      "timeS": 3.15,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "chest_store",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:skill_done",
+      "agentLeft": 0,
+      "chest": "3018, 141, 3093 has the following block data: [{count: 12, Slot: 0b, id: \"minecraft:wheat\"}]",
+      "hpLoss": 0,
+      "timeS": 3.15,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "chest_store",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:skill_done",
+      "agentLeft": 0,
+      "chest": "3018, 141, 3093 has the following block data: [{count: 12, Slot: 0b, id: \"minecraft:wheat\"}]",
+      "hpLoss": 0,
+      "timeS": 3.15,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "chest_take",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "got": 3,
+      "barrel": "3016, 141, 3086 has the following block data: [{count: 2, Slot: 0b, id: \"minecraft:iron_ingot\"}, {count: 2, Slot: 5b, id: \"minecraft:apple\"}]",
+      "hpLoss": 0,
+      "timeS": 2.8,
+      "tickIntervalP95Ms": 51
+    },
+    {
+      "scenario": "chest_take",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:skill_done",
+      "got": 3,
+      "barrel": "3016, 141, 3086 has the following block data: [{count: 2, Slot: 0b, id: \"minecraft:iron_ingot\"}, {count: 2, Slot: 5b, id: \"minecraft:apple\"}]",
+      "hpLoss": 0,
+      "timeS": 2.75,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "chest_take",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:skill_done",
+      "got": 3,
+      "barrel": "3016, 141, 3086 has the following block data: [{count: 2, Slot: 0b, id: \"minecraft:iron_ingot\"}, {count: 2, Slot: 5b, id: \"minecraft:apple\"}]",
+      "hpLoss": 0,
+      "timeS": 2.75,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "program_basics",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "placed": true,
+      "mined": true,
+      "doorOpen": true,
+      "moved": true,
+      "z": 3095.12,
+      "hpLoss": 0,
+      "timeS": 6.25,
+      "tickIntervalP95Ms": 51.5
+    },
+    {
+      "scenario": "program_basics",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:skill_done",
+      "placed": true,
+      "mined": true,
+      "doorOpen": true,
+      "moved": true,
+      "z": 3095.07,
+      "hpLoss": 0,
+      "timeS": 6.25,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "program_basics",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:skill_done",
+      "placed": true,
+      "mined": true,
+      "doorOpen": true,
+      "moved": true,
+      "z": 3095.12,
+      "hpLoss": 0,
+      "timeS": 6.2,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "sleep_bed",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "slept": true,
+      "hpLoss": 0,
+      "timeS": 4.45,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "sleep_bed",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:skill_done",
+      "slept": true,
+      "hpLoss": 0,
+      "timeS": 4.5,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "sleep_bed",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:skill_done",
+      "slept": true,
+      "hpLoss": 0,
+      "timeS": 4.45,
+      "tickIntervalP95Ms": 51.2
+    }
+  ]
+}

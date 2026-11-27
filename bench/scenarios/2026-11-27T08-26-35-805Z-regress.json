@@ -1,0 +1,137 @@
+{
+  "run": "2026-11-27T08-26-35-805Z-regress",
+  "commit": "79528a6",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "gather_logs",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 8,
+      "doneTick": 807,
+      "mined": 8,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [],
+      "placed": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "birch_log": 8
+      },
+      "hpLoss": 0,
+      "timeS": 40.65,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "iron_pickaxe",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 3915,
+      "mined": 52,
+      "stray": [],
+      "buried": 6,
+      "unexposed": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe",
+        "birch_planks",
+        "crafting_table",
+        "stone_pickaxe",
+        "furnace",
+        "iron_pickaxe"
+      ],
+      "smelted": [
+        {
+          "kind": "smelted",
+          "item": "iron_ingot",
+          "count": 3,
+          "fuel": [
+            "wooden_pickaxex1",
+            "planksx1",
+            "stickx1"
+          ],
+          "ms": 30703,
+          "at": 3899
+        }
+      ],
+      "explores": [
+        {
+          "kind": "explore",
+          "from": [
+            3036,
+            141,
+            4060
+          ],
+          "dir": [
+            0,
+            -1
+          ],
+          "dug": 25,
+          "found": false,
+          "stop": "open_air",
+          "at": 2101
+        },
+        {
+          "kind": "explore",
+          "from": [
+            3037,
+            141,
+            4058
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 6,
+          "found": true,
+          "stop": "found",
+          "at": 2340
+        }
+      ],
+      "placed": 3,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stick": 1,
+        "cobblestone": 31,
+        "iron_pickaxe": 1,
+        "raw_iron": 2,
+        "stone_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 196.05,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "hazard_cliff_zombie",
+      "rep": 0,
+      "pass": true,
+      "reason": "killed",
+      "lavaTicks": 0,
+      "minY": 1,
+      "killS": 2.85,
+      "attacks": 4,
+      "hp": 20,
+      "lookTicks": 15,
+      "engageTicks": 5,
+      "explosions": 0,
+      "food": 20,
+      "hpLoss": 0,
+      "timeS": 3.15,
+      "tickIntervalP95Ms": 51.3
+    }
+  ]
+}
