@@ -1,0 +1,1025 @@
+{
+  "run": "2026-11-27T20-48-48-970Z-adapt",
+  "set": "adapt",
+  "commit": "3a3daf7",
+  "dirty": false,
+  "provider": "anthropic:claude-opus-5-5",
+  "passed": 5,
+  "total": 5,
+  "spentUsd": 0.12927,
+  "results": [
+    {
+      "id": "target_gone",
+      "line": "bring me that gold block in front of you",
+      "pass": true,
+      "outputTokens": 466,
+      "inputTokens": 12786,
+      "modelCalls": 2,
+      "doneS": 19.8,
+      "skillUsed": null,
+      "learned": [
+        "mine gold block"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [
+        "asked \"bring me that gold block in front of you\": run mine gold block, then give 1 gold block to Tester failed: nothing_there: air at 3035 141 3104 at its mine step (3035 141 3104), just now"
+      ],
+      "reason": "met",
+      "timeS": 23.8,
+      "testerGold": 1,
+      "other": "air",
+      "decision": "replan",
+      "why": "nothing_there: air at 3035 141 3104",
+      "planMs": 2681,
+      "perceiveMs": 16.4,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3034,
+                    141,
+                    3104
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3035,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "collect",
+                  "item": "gold_block",
+                  "within": 6
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "gold_block",
+                "count": 1
+              }
+            },
+            "label": "mine gold block"
+          }
+        },
+        {
+          "tool": "give",
+          "args": {
+            "player": "Tester",
+            "item": "gold_block",
+            "count": 1
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run mine gold block:nothing_there: air at 3035 141 3104",
+        "failed:run mine gold block, then give 1 gold block to Tester:nothing_there: air at 3035 141 3104",
+        "done:run mine gold block:skill_done",
+        "done:give 1 gold block to Tester:skill_done",
+        "done:run mine gold block, then give 1 gold block to Tester:goal_met"
+      ],
+      "replans": [
+        "nothing_there: air at 3035 141 3104"
+      ],
+      "adapts": [],
+      "said": [
+        "on it",
+        "here you go"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 170,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3108.5
+            ],
+            "dist": 4.5,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "gold_block",
+            "pos": [
+              3035,
+              141,
+              3104
+            ],
+            "dist": 5.1
+          },
+          {
+            "block": "gold_block",
+            "pos": [
+              3030,
+              141,
+              3118
+            ],
+            "dist": 14
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "hostile_comes",
+      "line": "mine those 6 stone blocks in a row over there and give me the cobblestone",
+      "pass": true,
+      "outputTokens": 775,
+      "inputTokens": 20198,
+      "modelCalls": 3,
+      "doneS": 43.5,
+      "skillUsed": null,
+      "learned": [
+        "mine 5 stone row"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [
+        "asked \"mine those 6 stone blocks in a row over there and give me the cobblestone\": run mine 6 stone row, then give cobblestone to Tester failed: nothing_there: air at 3034 141 3104 at its mine step (3034 141 3104), just now"
+      ],
+      "reason": "met",
+      "timeS": 46.8,
+      "mined": 6,
+      "testerCobble": 6,
+      "decision": "keep",
+      "why": "husk is far and slow, mining is almost done",
+      "health": 20,
+      "planMs": 2581,
+      "perceiveMs": 15.7,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "mine",
+                  "pos": [
+                    3034,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3035,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3036,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3037,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3038,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3039,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "collect",
+                  "item": "cobblestone",
+                  "within": 10
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "cobblestone",
+                "count": 6
+              }
+            },
+            "label": "mine 6 stone row"
+          }
+        },
+        {
+          "tool": "give",
+          "args": {
+            "player": "Tester",
+            "item": "cobblestone",
+            "count": "all"
+          }
+        }
+      ],
+      "tasks": [
+        "suspended:run mine 6 stone row",
+        "cancelled:fight the husk:disengage",
+        "resumed:run mine 6 stone row",
+        "failed:run mine 6 stone row:nothing_there: air at 3034 141 3104",
+        "failed:run mine 6 stone row, then give cobblestone to Tester:nothing_there: air at 3034 141 3104",
+        "done:run mine 5 stone row:skill_done",
+        "done:give cobblestone to Tester:skill_done",
+        "done:run mine 5 stone row, then give cobblestone to Tester:goal_met"
+      ],
+      "replans": [
+        "nothing_there: air at 3034 141 3104"
+      ],
+      "adapts": [
+        {
+          "kind": "hostile",
+          "decision": "keep",
+          "why": "husk is far and slow, mining is almost done",
+          "ms": 1374,
+          "actions": []
+        }
+      ],
+      "said": [
+        "on it",
+        "here you go"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 170,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3108.5
+            ],
+            "dist": 4.5,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "stone",
+              "y": 141,
+              "at": [
+                [
+                  3034,
+                  141,
+                  3104
+                ],
+                [
+                  3035,
+                  141,
+                  3104
+                ],
+                [
+                  3036,
+                  141,
+                  3104
+                ],
+                [
+                  3037,
+                  141,
+                  3104
+                ],
+                [
+                  3038,
+                  141,
+                  3104
+                ],
+                [
+                  3039,
+                  141,
+                  3104
+                ]
+              ],
+              "raised": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "night_falls",
+      "line": "mine those 6 stone blocks in a row over there and give me the cobblestone",
+      "pass": true,
+      "outputTokens": 462,
+      "inputTokens": 13286,
+      "modelCalls": 2,
+      "doneS": 32,
+      "skillUsed": null,
+      "learned": [
+        "mine 6 stone in a row"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 35.8,
+      "mined": 6,
+      "testerCobble": 6,
+      "decision": "keep",
+      "why": "mining in progress, player close",
+      "health": 20,
+      "planMs": 2565,
+      "perceiveMs": 10.6,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "mine",
+                  "pos": [
+                    3034,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3035,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3036,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3037,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3038,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3039,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "collect",
+                  "item": "cobblestone",
+                  "within": 8
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "all",
+                "of": [
+                  {
+                    "test": "block",
+                    "pos": [
+                      3034,
+                      141,
+                      3104
+                    ],
+                    "is": "air"
+                  },
+                  {
+                    "test": "block",
+                    "pos": [
+                      3039,
+                      141,
+                      3104
+                    ],
+                    "is": "air"
+                  }
+                ]
+              }
+            },
+            "label": "mine 6 stone in a row"
+          }
+        },
+        {
+          "tool": "give",
+          "args": {
+            "player": "Tester",
+            "item": "cobblestone",
+            "count": "all"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run mine 6 stone in a row:skill_done",
+        "done:give cobblestone to Tester:skill_done",
+        "done:run mine 6 stone in a row, then give cobblestone to Tester:goal_met"
+      ],
+      "replans": [],
+      "adapts": [
+        {
+          "kind": "night",
+          "decision": "keep",
+          "why": "mining in progress, player close",
+          "ms": 1252,
+          "actions": []
+        }
+      ],
+      "said": [
+        "on it",
+        "here you go"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 170,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3108.5
+            ],
+            "dist": 4.5,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "stone",
+              "y": 141,
+              "at": [
+                [
+                  3034,
+                  141,
+                  3104
+                ],
+                [
+                  3035,
+                  141,
+                  3104
+                ],
+                [
+                  3036,
+                  141,
+                  3104
+                ],
+                [
+                  3037,
+                  141,
+                  3104
+                ],
+                [
+                  3038,
+                  141,
+                  3104
+                ],
+                [
+                  3039,
+                  141,
+                  3104
+                ]
+              ],
+              "raised": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "hurt",
+      "line": "mine those 6 stone blocks in a row over there and give me the cobblestone",
+      "pass": true,
+      "outputTokens": 526,
+      "inputTokens": 13170,
+      "modelCalls": 2,
+      "doneS": 22.3,
+      "skillUsed": null,
+      "learned": [
+        "mine 6 stone row"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 25.8,
+      "mined": 6,
+      "testerCobble": 6,
+      "decision": "keep",
+      "why": "no threat in sight, mining under way",
+      "health": 20,
+      "planMs": 2630,
+      "perceiveMs": 13.7,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "mine",
+                  "pos": [
+                    3034,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3035,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3036,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3037,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3038,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3039,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "collect",
+                  "item": "cobblestone",
+                  "within": 8
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "cobblestone",
+                "count": 6
+              }
+            },
+            "label": "mine 6 stone row"
+          }
+        },
+        {
+          "tool": "give",
+          "args": {
+            "player": "Tester",
+            "item": "cobblestone",
+            "count": "all"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run mine 6 stone row:skill_done",
+        "done:give cobblestone to Tester:skill_done",
+        "done:run mine 6 stone row, then give cobblestone to Tester:goal_met"
+      ],
+      "replans": [],
+      "adapts": [
+        {
+          "kind": "hurt",
+          "decision": "keep",
+          "why": "no threat in sight, mining under way",
+          "ms": 2202,
+          "actions": []
+        }
+      ],
+      "said": [
+        "on it",
+        "here you go"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 170,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3108.5
+            ],
+            "dist": 4.5,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "stone",
+              "y": 141,
+              "at": [
+                [
+                  3034,
+                  141,
+                  3104
+                ],
+                [
+                  3035,
+                  141,
+                  3104
+                ],
+                [
+                  3036,
+                  141,
+                  3104
+                ],
+                [
+                  3037,
+                  141,
+                  3104
+                ],
+                [
+                  3038,
+                  141,
+                  3104
+                ],
+                [
+                  3039,
+                  141,
+                  3104
+                ]
+              ],
+              "raised": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tool_breaks",
+      "line": "mine those 6 stone blocks in a row over there and give me the cobblestone",
+      "pass": true,
+      "outputTokens": 935,
+      "inputTokens": 13538,
+      "modelCalls": 2,
+      "doneS": 28.1,
+      "skillUsed": null,
+      "learned": [
+        "mine remaining 4 stone"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 32.1,
+      "mined": 6,
+      "testerCobble": 6,
+      "decision": "change",
+      "why": "pickaxe broke; have mats for a stone one",
+      "health": 20,
+      "planMs": 2953,
+      "perceiveMs": 13.9,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "mine",
+                  "pos": [
+                    3034,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3035,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3036,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3037,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3038,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3039,
+                    141,
+                    3104
+                  ]
+                },
+                {
+                  "op": "collect",
+                  "item": "cobblestone",
+                  "within": 8
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "all",
+                "of": [
+                  {
+                    "test": "block",
+                    "pos": [
+                      3034,
+                      141,
+                      3104
+                    ],
+                    "is": "air"
+                  },
+                  {
+                    "test": "block",
+                    "pos": [
+                      3039,
+                      141,
+                      3104
+                    ],
+                    "is": "air"
+                  }
+                ]
+              }
+            },
+            "label": "mine 6 stone in a row"
+          }
+        },
+        {
+          "tool": "give",
+          "args": {
+            "player": "Tester",
+            "item": "cobblestone",
+            "count": "all"
+          }
+        }
+      ],
+      "tasks": [
+        "cancelled:run mine 6 stone in a row, then give cobblestone to Tester:superseded",
+        "cancelled:run mine 6 stone in a row:superseded",
+        "done:have 1 stone_pickaxe:goal_met",
+        "done:run mine remaining 4 stone:skill_done",
+        "done:give cobblestone to Tester:skill_done",
+        "done:have 1 stone_pickaxe, then run mine remaining 4 stone, then give cobblestone to Tester:goal_met"
+      ],
+      "replans": [],
+      "adapts": [
+        {
+          "kind": "tool",
+          "decision": "change",
+          "why": "pickaxe broke; have mats for a stone one",
+          "ms": 4875,
+          "actions": [
+            {
+              "tool": "get",
+              "args": {
+                "item": "stone_pickaxe",
+                "count": 1
+              }
+            },
+            {
+              "tool": "run",
+              "args": {
+                "program": {
+                  "body": [
+                    {
+                      "op": "equip",
+                      "item": "stone_pickaxe",
+                      "to": "hand"
+                    },
+                    {
+                      "op": "mine",
+                      "pos": [
+                        3036,
+                        141,
+                        3104
+                      ]
+                    },
+                    {
+                      "op": "mine",
+                      "pos": [
+                        3037,
+                        141,
+                        3104
+                      ]
+                    },
+                    {
+                      "op": "mine",
+                      "pos": [
+                        3038,
+                        141,
+                        3104
+                      ]
+                    },
+                    {
+                      "op": "mine",
+                      "pos": [
+                        3039,
+                        141,
+                        3104
+                      ]
+                    },
+                    {
+                      "op": "collect",
+                      "item": "cobblestone",
+                      "within": 8
+                    }
+                  ],
+                  "maxTicks": 2400,
+                  "check": {
+                    "test": "all",
+                    "of": [
+                      {
+                        "test": "block",
+                        "pos": [
+                          3036,
+                          141,
+                          3104
+                        ],
+                        "is": "air"
+                      },
+                      {
+                        "test": "block",
+                        "pos": [
+                          3039,
+                          141,
+                          3104
+                        ],
+                        "is": "air"
+                      }
+                    ]
+                  }
+                },
+                "label": "mine remaining 4 stone"
+              }
+            },
+            {
+              "tool": "give",
+              "args": {
+                "player": "Tester",
+                "item": "cobblestone",
+                "count": "all"
+              }
+            }
+          ]
+        }
+      ],
+      "said": [
+        "on it",
+        "pickaxe broke, making a new one",
+        "here you go"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 170,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3108.5
+            ],
+            "dist": 4.5,
+            "name": "Tester",
+            "facing": "north"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "crafting_table",
+            "pos": [
+              3033,
+              141,
+              3101
+            ],
+            "dist": 4.4
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "stone",
+              "y": 141,
+              "at": [
+                [
+                  3034,
+                  141,
+                  3104
+                ],
+                [
+                  3035,
+                  141,
+                  3104
+                ],
+                [
+                  3036,
+                  141,
+                  3104
+                ],
+                [
+                  3037,
+                  141,
+                  3104
+                ],
+                [
+                  3038,
+                  141,
+                  3104
+                ],
+                [
+                  3039,
+                  141,
+                  3104
+                ]
+              ],
+              "raised": 1
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

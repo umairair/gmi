@@ -92,3 +92,12 @@ forgets fuel; what it loaded is now remembered and shown, 5baef27); getting onto
 noise (malformed step JSON, now replanned once; a clarifying question instead of acting; an off-by-one
 y; a replan timing out at 7 s; thinking cut off, now at 2048 tokens); single-try actions that need
 repeating (bonemeal; set 7 passed it); the chiseled bookshelf (needs a cursor-aimed use on a face slot).
+
+## Adapting mid-plan (`--set adapt`, ROADMAP A11 "Adapts mid-plan")
+Five scripted disruptions under a request that is already running (`disrupt` in `scripts/noskill/run.ts`; the scenes are ours, not blind). A case passes when the request still gets done and the change was met with a logged reason: an `adapt` decision (keep, change or drop, with why, from `gateway.adapt`) or, for a vanished target, the failed step's replan.
+
+| Run | Commit | Model | Result | Note |
+|---|---|---|---|---|
+| first run, not saved | 3a3daf7 minus fixes | Opus 5.5 | 3/5 | hurt never asked (health read before its update arrived); "i only see one stone block there" (line of sight tried only face centres; a row seen along itself showed one block) |
+| `bench/noskill/2026-11-27T20-48-48-970Z-adapt.json` | 3a3daf7 | Opus 5.5 | **5/5** | keeps for a husk 12 m off, dusk, hurt to 7/20; change for the broken pickaxe (crafted one, finished); the gold block's replan mined the other one |
+| `bench/noskill/2026-11-27T20-51-55-221Z-adapt.json` | 3a3daf7 | Haiku 5.5 | 3/5 | its three decisions passed; both misses were first plans without the mining step (goto then give; give only) |
