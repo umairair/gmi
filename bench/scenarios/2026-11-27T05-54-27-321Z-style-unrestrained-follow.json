@@ -1,0 +1,57 @@
+{
+  "run": "2026-11-27T05-54-27-321Z-style-unrestrained-follow",
+  "commit": "5cf0690",
+  "dirty": true,
+  "style": "unrestrained",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "night_follow",
+      "rep": 0,
+      "pass": true,
+      "reason": "night_survived",
+      "mobs": 5,
+      "killed": 5,
+      "targetSwitches": 10,
+      "minSwitchTicks": 9,
+      "episodes": 3,
+      "resumedOk": 3,
+      "meals": 1,
+      "hand": "iron_sword",
+      "hp": 20,
+      "food": 20,
+      "endDist": 2.03,
+      "friendlyHits": 0,
+      "explosions": 0,
+      "attacks": 20,
+      "hpLoss": 1.8,
+      "timeS": 47.5,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "eat_follow",
+      "rep": 0,
+      "pass": true,
+      "reason": "route_complete",
+      "episodes": 3,
+      "resumedOk": 3,
+      "catchUpTicks": [
+        0,
+        0,
+        0
+      ],
+      "meals": 3,
+      "breadEaten": 6,
+      "drains": 3,
+      "hand": "iron_sword",
+      "food": 20,
+      "endDist": 2.22,
+      "distP95": 5.11,
+      "hpLoss": 0,
+      "timeS": 43.7,
+      "tickIntervalP95Ms": 51.2
+    }
+  ]
+}

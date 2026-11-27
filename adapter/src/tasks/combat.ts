@@ -312,7 +312,7 @@ export class CombatSkill implements Skill {
     switch (this.phase) {
       case 'close':
         // a creeper that starts to hiss while our weapon isn't ready: get out of the blast first
-        if (creeper && swelling && dist < 4.5 && this.t - this.lastSwing < weaponTicks(this.bot.heldItem?.name)) { this.enter('back', e); return; }
+        if (creeper && swelling && dist < 4.5 && this.t - this.lastSwing < this.swingReady()) { this.enter('back', e); return; }
         if (this.tryAttack(e) && creeper) this.enter('back', e);
         return;
       case 'back':
@@ -348,18 +348,22 @@ export class CombatSkill implements Skill {
     if (Math.abs(wrap(me.yaw - face)) > st.aimTolerance && Math.hypot(e.position.x - me.position.x, e.position.z - me.position.z) > 1) return false;
     const held = this.bot.heldItem?.name;
     const full = weaponTicks(held);
+    const ready = this.swingReady();
     const since = this.t - this.lastSwing;
     const others = Object.values(this.bot.players).filter((p) => p.entity && p.entity !== me).map((p) => ({ x: p.entity.position.x, z: p.entity.position.z }));
     const guard = Boolean(held?.endsWith('_sword')) && sweepRisk({ x: e.position.x, z: e.position.z, width: e.width ?? 0.6 }, others);
     if (guard) {
       if (since > NO_SWEEP_TICKS + 1) { this.bot.swingArm('right'); this.lastSwing = this.t; return false; } // resets the server's charge
       if (since < NO_SWEEP_TICKS) return false;
-    } else if (since < full + st.swingLateTicks) return false;
+    } else if (since < ready) return false;
     this.bot.attack(e);
     this.lastSwing = this.t;
     this.onAttack?.({ tick: this.t, targetId: e.id, target: e.name ?? '?', charge: +Math.min(1, (since + 0.5) / (full - 0.5)).toFixed(2), sweepGuard: guard });
     return true;
   }
+
+  /** Ticks after a swing until the next one: full charge plus the play style's lateness. */
+  private swingReady(): number { return weaponTicks(this.bot.heldItem?.name) + this.style().swingLateTicks; }
 
   private async equipWeapon(): Promise<void> {
     const w = bestWeapon(this.bot);
