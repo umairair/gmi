@@ -21,6 +21,7 @@ import type { SkillCtl } from '../tasks/arbiter.ts';
 import { CombatSkill, type CombatMover } from '../tasks/combat.ts';
 import { DEG, pitchTo, yawTo } from '../locomotion/motion.ts';
 import { aimAt, blocksWithin, eyeOf, syncInventory, walkTo, type WorkMover } from './body.ts';
+import { rememberContents } from './perceive.ts';
 import { ProgramFailure, type ProgramEnv } from './interpreter.ts';
 import type { EventSpec, Pred, Prim, Target } from './program.ts';
 import type { WorkLog } from '../tasks/gather.ts';
@@ -85,10 +86,15 @@ const vehicleOf = (bot: Bot): Entity | null => (bot as unknown as { vehicle?: En
 const fail = (reason: string): never => { throw new ProgramFailure(reason); };
 
 /** what an open window's own slots hold ("stonecutter: 0 stone_bricks x4, 1 stone_brick_stairs x4"), for a failure the replan reads */
-function windowContents(w: { slots: Array<{ name: string; count: number } | null>; inventoryStart?: number }, name: string | null): string {
-  const end = w.inventoryStart ?? 0, held: string[] = [];
-  for (let i = 0; i < end; i++) { const s = w.slots[i]; if (s) held.push(`${i} ${s.name} x${s.count}`); }
-  return end ? `${name ?? 'the window'}: ${held.join(', ') || 'empty'}` : 'nothing is open';
+type SlotView = { slots: Array<{ name: string; count: number } | null>; inventoryStart?: number };
+/** a window's own slots, "0 beef x2, 2 cooked_beef x3" (or "empty") */
+const slotsText = (w: SlotView) => { const held: string[] = []; for (let i = 0; i < (w.inventoryStart ?? 0); i++) { const s = w.slots[i]; if (s) held.push(`${i} ${s.name} x${s.count}`); } return held.join(', ') || 'empty'; };
+/** containers that keep what is put in them when shut (a workstation gives it back) */
+const KEEPS = /chest|barrel|shulker|furnace|smoker|brewing|hopper|dispenser|dropper|crafter|minecart|boat|raft/;
+function windowContents(w: SlotView, name: string | null): string {
+  if (!w.inventoryStart) return 'nothing is open';
+  const held = slotsText(w);
+  return `${name ?? 'the window'}: ${held}${KEEPS.test(name ?? '') || held === 'empty' ? '' : ' (it is closed now: what you put in came back to you)'}`;
 }
 
 /** the block an item places when its name differs (crops, wire, string) */
@@ -133,6 +139,8 @@ export class BotHands implements ProgramEnv {
   private window: Window | Furnace | Station | null = null;
   /** the block whose window is open */
   private opened: string | null = null;
+  /** where the block whose window is open stands (null for an entity's, a minecart's) */
+  private openedAt: Vec3 | null = null;
   /** chat lines a running program is waiting for (`wait_for` chat) */
   private readonly chatWaits = new Set<(user: string, msg: string) => boolean>();
   private ticks = 0;
@@ -311,7 +319,12 @@ export class BotHands implements ProgramEnv {
         if (ok && !stopped() && Math.abs(bot.entity.position.y - p.pos[1]) >= 0.6 && bot.blockAt(to.offset(0, -1, 0))?.boundingBox === 'block') {
           ok = await walkTo(bot, loco, to, { range: 0.5, maxTicks: 400, cancelled: stopped });
         }
-        if (!ok && !stopped()) fail('cant_get_there');
+        if (!ok && !stopped()) {
+          // a spot in mid-air (above a ladder's top, beside a tower) is not somewhere to stand: say so, for the replan
+          const under = bot.blockAt(to.offset(0, -1, 0)), here = bot.blockAt(to);
+          const floorless = under && under.boundingBox !== 'block' && !/water|lava|scaffolding/.test(under.name) && !/water|ladder|vine|scaffolding/.test(here?.name ?? '');
+          fail(floorless ? `cant_get_there: nothing to stand on at ${p.pos.join(' ')} (${under.name} under it; a spot on top of a block is the cell above it)` : 'cant_get_there');
+        }
         return;
       }
       case 'approach': {
@@ -450,7 +463,7 @@ export class BotHands implements ProgramEnv {
         // a chest with a solid block on its lid doesn't open (vanilla): say so now, not after mineflayer's 20 s wait
         const lid = /^(chest|trapped_chest|ender_chest)$/.test(b.name) ? bot.blockAt(b.position.offset(0, 1, 0)) : null;
         if (lid && lid.boundingBox === 'block' && !lid.transparent) fail(`lid_blocked_by_${lid.name}`);
-        this.opened = b.name;
+        this.opened = b.name; this.openedAt = b.position.clone();
         const opening = /^(furnace|blast_furnace|smoker)$/.test(b.name) ? bot.openFurnace(b) : STATION.test(b.name) ? bot.openBlock(b) : bot.openContainer(b);
         opening.catch(() => {}); // after our own timeout its rejection comes later, unobserved
         let timer: NodeJS.Timeout | undefined;
@@ -798,7 +811,13 @@ export class BotHands implements ProgramEnv {
   /** shut any open window; true if one was open */
   private shut(): boolean {
     const had = !!this.window || !!this.bot.currentWindow;
-    if (this.window) { try { this.bot.closeWindow(this.window as Parameters<Bot['closeWindow']>[0]); } catch { /* gone */ } this.window = null; }
+    if (this.window) {
+      // a block container's contents as we leave them, for later views (a replan after loading a smoker knows the beef is in it)
+      if (this.openedAt && KEEPS.test(this.opened ?? '')) rememberContents(this.bot, this.openedAt, slotsText(this.window));
+      try { this.bot.closeWindow(this.window as Parameters<Bot['closeWindow']>[0]); } catch { /* gone */ }
+      this.window = null;
+    }
+    this.openedAt = null;
     // a window a right-click opened (a villager's trades, a chest by interact) is open too: a player shuts it before the next
     const cur = this.bot.currentWindow;
     if (cur) { try { this.bot.closeWindow(cur); } catch { /* gone */ } }

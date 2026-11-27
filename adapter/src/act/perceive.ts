@@ -61,6 +61,17 @@ export interface SeenBlock {
   block: string; pos: [number, number, number]; dist: number; next_to?: string[];
   /** more of this kind in sight than listed (a wall, a floor, a pillar): how many and how far they reach, and for a flat one the empty cells inside it (a gap) */
   count?: number; x_range?: [number, number]; y_range?: [number, number]; z_range?: [number, number]; gaps?: Array<[number, number, number]>;
+  /** a container we have had open: what its slots held when we closed it (a player remembers what they put in a furnace) */
+  holds?: string;
+}
+
+/** per agent: what each container held when it last closed its window (pos -> slots, time); only what it saw itself */
+const contentsSeen = new WeakMap<Bot, Map<string, { slots: string; t: number }>>();
+export function rememberContents(bot: Bot, pos: Vec3, slots: string): void {
+  let m = contentsSeen.get(bot);
+  if (!m) contentsSeen.set(bot, (m = new Map()));
+  m.delete(pos.toString()); m.set(pos.toString(), { slots, t: Date.now() });
+  if (m.size > 64) m.delete(m.keys().next().value!);
 }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -169,7 +180,9 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
       if (!n || q.y < Math.floor(me.y) || listed.has(q.toString()) || n.boundingBox !== 'block' || !lineOfSight(bot, eye, q)) continue;
       next.push(`${n.name} at ${q.x} ${q.y} ${q.z}`);
     }
-    return { block: b.name, pos: [b.position.x, b.position.y, b.position.z], dist: r1(b.position.offset(0.5, 0.5, 0.5).distanceTo(eye)), ...(next.length ? { next_to: next } : {}) };
+    const held = contentsSeen.get(bot)?.get(b.position.toString());
+    const holds = held ? `${held.slots} (when you last closed it, ${Math.round((Date.now() - held.t) / 1000)} s ago${/furnace|smoker/.test(b.name) ? '; it keeps cooking' : ''})` : undefined;
+    return { block: b.name, pos: [b.position.x, b.position.y, b.position.z], dist: r1(b.position.offset(0.5, 0.5, 0.5).distanceTo(eye)), ...(next.length ? { next_to: next } : {}), ...(holds ? { holds } : {}) };
   });
   // a kind listed only by its first few blocks: what the rest of it in sight looks like
   const shown = new Map<string, number>();
@@ -189,12 +202,14 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
         seenKeys.add(k);
         if (bot.blockAt(r)?.name === kind) { queue.push(r); joined++; }
       }
-      // across one empty cell in a line: a wall with a doorway-wide hole through it is still one wall
-      for (const [dx, dy, dz] of [[2, 0, 0], [-2, 0, 0], [0, 2, 0], [0, -2, 0], [0, 0, 2], [0, 0, -2]] as const) {
-        const r = q.offset(dx, dy, dz), k = r.toString();
-        if (seenKeys.has(k) || r.y < Math.floor(me.y) - 1 || r.distanceTo(eye) > 16) continue;
-        if (bot.blockAt(r)?.name !== kind || bot.blockAt(q.offset(dx / 2, dy / 2, dz / 2))?.boundingBox !== 'empty') continue;
-        seenKeys.add(k); queue.push(r); joined++;
+      // across one or two empty cells in a line: a wall with a doorway-wide hole through it is still one wall
+      for (const [ux, uy, uz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const) {
+        for (let n = 2; n <= 3; n++) {
+          if (bot.blockAt(q.offset(ux * (n - 1), uy * (n - 1), uz * (n - 1)))?.boundingBox !== 'empty') break;
+          const r = q.offset(ux * n, uy * n, uz * n), k = r.toString();
+          if (seenKeys.has(k) || r.y < Math.floor(me.y) - 1 || r.distanceTo(eye) > 16 || bot.blockAt(r)?.name !== kind) continue;
+          seenKeys.add(k); queue.push(r); joined++; break;
+        }
       }
     }
     if (all.length <= n) continue;

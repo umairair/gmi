@@ -129,6 +129,7 @@ const SYSTEM = (self: string, sight = false) => [
   'Put every step this line asks for into that one act call, in order: there is no second turn and no results come back. A request with several steps ("x then y", "x, y and z") is one step each, including steps that come after the first one finishes ("go there then come back"); add no steps nobody asked for.',
   'Told to stop or not to do something you may be doing ("stop following", "don\'t follow me", "wait there"), use stop.',
   'Use the step that was asked for even if you doubt it is needed (eating when full, coming when already close): the skill checks the game and answers for itself.',
+  'Do not refuse from what you remember of the game rules (what can be leashed, crafted, cut or ridden): if a player could try it, try it; the game refuses what it does not allow, and that failure comes back to you.',
   'Questions about your position, health or hunger, inventory or current task are answered with a report step, not from the game state yourself; the report speaks for itself, so say is null then.',
   'Remarks, reactions and small talk that ask you for nothing get no steps; at most a short say.',
   'Players are named by their exact usernames from the context; "me" is the speaker.',
