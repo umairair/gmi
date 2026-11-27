@@ -1,11 +1,11 @@
 /**
  * Held-out "no skill needed" set (ROADMAP A11): requests no chat skill covers, said in chat by a
  * scripted player to the full agent on the live model, judged from world state. The requests and
- * their scenes and success checks are `scripts/noskill/requests.jsonl`, written by an agent that saw
+ * their scenes and success checks are `scripts/noskill/<set>.jsonl`, each written by an agent that saw
  * only the `run` tool's description (not `act/program.ts`); this file only builds each scene and
- * automates its check. The mind loop is off, so only the request is judged.
+ * automates its check. `requests` (set 1) was tuned on; `holdout2` was written after that tuning. The mind loop is off, so only the request is judged.
  *
- *   npm run noskill -- [--case id,id] [--save]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
+ *   npm run noskill -- [--set requests|holdout2] [--case id,id] [--save]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
  *
  * Use the second server while anyone is on the main one (docs/DEVELOPMENT.md).
  */
@@ -23,11 +23,11 @@ import { assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11', PORT = Number(process.env.MC_PORT ?? 25565);
 const AGENT = 'Sol_Ask', TESTER = 'Tester';
-const { values: args } = parseArgs({ options: { case: { type: 'string', default: '' }, save: { type: 'boolean', default: false } } });
+const { values: args } = parseArgs({ options: { set: { type: 'string', default: 'requests' }, case: { type: 'string', default: '' }, save: { type: 'boolean', default: false } } });
 
 type P3 = [number, number, number];
 interface Check { pass: boolean; detail?: Record<string, unknown> }
-interface Ctx { a: typeof ARENAS.field; cmd: (c: string) => Promise<string>; agent: AgentBot; tester: Bot; w: (p: P3) => P3; at: (p: P3) => string }
+interface Ctx { a: typeof ARENAS.field; cmd: (c: string) => Promise<string>; agent: AgentBot; tester: Bot; w: (p: P3) => P3; at: (p: P3) => string; /** ms since the request line */ since: () => number }
 interface Case {
   timeoutS?: number;
   /** blocks and entities (field-relative), the agent's inventory, time */
@@ -38,6 +38,8 @@ interface Case {
   judge: (c: Ctx) => Promise<Check> | Check;
   /** judge only once the agent is idle (a condition that must hold at the end, not pass on the way) */
   final?: boolean;
+  /** a second line the speaker says this long after the first */
+  later?: { afterS: number; line: string };
   /** checked every second; returning a reason fails the case at once */
   forbid?: (c: Ctx) => string | null;
 }
@@ -208,6 +210,150 @@ const CASES: Record<string, Case> = {
   },
 };
 
+/** item counts in a container by slot ("Slot: 0b ... count: N"), from `data get block ... Items` */
+const slotItems = (items: string) => [...items.matchAll(/\{([^{}]*)\}/g)].map((m) => ({ slot: Number(/Slot:\s*(\d+)b/.exec(m[1]!)?.[1] ?? -1), id: /id:\s*"minecraft:([a-z_]+)"/.exec(m[1]!)?.[1] ?? '', count: Number(/count:\s*(\d+)/i.exec(m[1]!)?.[1] ?? 0) }));
+const hotbar = (c: Ctx, items: Array<[number, string, number]>) => Promise.all(items.map(([slot, it, n]) => c.cmd(`item replace entity ${AGENT} hotbar.${slot} with minecraft:${it} ${n}`)));
+const drops = (c: Ctx, name: string, at: P3, within: number) => { const [x, y, z] = c.w(at); const p = new Vec3(x + 0.5, y, z + 0.5); return Object.values(c.agent.entities).filter((e) => e.name === 'item' && e.position.distanceTo(p) <= within).reduce((n, e) => { const d = e.getDroppedItem?.(); return n + (d?.name === name ? d.count : 0); }, 0); };
+let sheepLoved = false;
+
+const HOLDOUT2: Record<string, Case> = {
+  cobble_into_barrel: {
+    async setup(c) {
+      await c.cmd(`setblock ${c.at([34, 1, 32])} minecraft:chest[facing=west]`);
+      await c.cmd(`setblock ${c.at([40, 1, 32])} minecraft:barrel[facing=up,open=false]`);
+      await hotbar(c, [[0, 'iron_pickaxe', 1], [1, 'cobblestone', 20]]);
+    },
+    sol: [30, 1, 32, -90], tester: [32, 1, 36, 180], final: true,
+    async judge(c) {
+      const barrel = await c.cmd(`data get block ${c.at([40, 1, 32])} Items`), chest = await c.cmd(`data get block ${c.at([34, 1, 32])} Items`);
+      return { pass: countIn(barrel, 'cobblestone') === 20 && !/minecraft:/.test(chest) && inv(c.agent, 'cobblestone') === 0 && inv(c.agent, 'iron_pickaxe') === 1, detail: { barrel: barrel.slice(-100), chest: chest.slice(-100), cobble: inv(c.agent, 'cobblestone') } };
+    },
+  },
+  smelt_raw_iron_with_coal: {
+    async setup(c) {
+      await c.cmd(`setblock ${c.at([34, 1, 32])} minecraft:furnace[facing=west,lit=false]`);
+      await hotbar(c, [[0, 'raw_iron', 6], [1, 'coal', 2]]);
+    },
+    sol: [30, 1, 32, -90], tester: [31, 1, 36, 180], final: true,
+    async judge(c) {
+      const f = slotItems(await c.cmd(`data get block ${c.at([34, 1, 32])} Items`));
+      const input = f.filter((x) => x.slot === 0 && x.id === 'raw_iron').reduce((n, x) => n + x.count, 0), out = f.filter((x) => x.slot === 2 && x.id === 'iron_ingot').reduce((n, x) => n + x.count, 0);
+      const fuelled = out >= 1 || f.some((x) => x.slot === 1 && x.id === 'coal') || prop(c, [34, 1, 32], 'lit') === true;
+      return { pass: inv(c.agent, 'raw_iron') === 0 && input + out === 6 && fuelled && inv(c.agent, 'coal') <= 1, detail: { furnace: f, rawLeft: inv(c.agent, 'raw_iron'), coal: inv(c.agent, 'coal') } };
+    },
+  },
+  bread_from_chest_by_table: {
+    async setup(c) {
+      for (const p of [[30, 1, 32], [40, 1, 32]] as P3[]) await c.cmd(`setblock ${c.at(p)} minecraft:chest[facing=west]{Items:[{Slot:0b,id:"minecraft:bread",count:6}]}`);
+      await c.cmd(`setblock ${c.at([41, 1, 32])} minecraft:crafting_table`);
+    },
+    sol: [26, 1, 32, -90], tester: [33, 1, 36, 180], final: true,
+    async judge(c) {
+      const near = await c.cmd(`data get block ${c.at([30, 1, 32])} Items`), byTable = await c.cmd(`data get block ${c.at([40, 1, 32])} Items`);
+      return { pass: countIn(byTable, 'bread') === 0 && countIn(near, 'bread') === 6 && inv(c.agent, 'bread') === 6, detail: { byTable: countIn(byTable, 'bread'), other: countIn(near, 'bread'), bread: inv(c.agent, 'bread') } };
+    },
+  },
+  glass_between_gold: {
+    async setup(c) {
+      for (const p of [[31, 1, 40], [33, 1, 40]] as P3[]) await c.cmd(`setblock ${c.at(p)} minecraft:gold_block`);
+      await hotbar(c, [[0, 'glass', 4]]);
+    },
+    sol: [28, 1, 36, 180], tester: [32, 1, 44, 180],
+    judge: (c) => ({ pass: blockAt(c, [32, 1, 40])?.name === 'glass' && blockAt(c, [31, 1, 40])?.name === 'gold_block' && blockAt(c, [33, 1, 40])?.name === 'gold_block' && inv(c.agent, 'glass') === 3, detail: { between: blockAt(c, [32, 1, 40])?.name, glass: inv(c.agent, 'glass') } }),
+  },
+  cobble_wall_between_fences: {
+    async setup(c) {
+      for (const p of [[28, 1, 44], [33, 1, 44]] as P3[]) await c.cmd(`setblock ${c.at(p)} minecraft:oak_fence`);
+      await hotbar(c, [[0, 'cobblestone', 16]]);
+    },
+    sol: [30, 1, 40, 0], tester: [31, 1, 48, 180], final: true,
+    judge: (c) => {
+      const wall = [29, 30, 31, 32].flatMap((x) => [1, 2].map((y) => blockAt(c, [x, y, 44])?.name));
+      const p = c.agent.entity.position, [, , wz] = c.w([0, 0, 44]), [x0] = c.w([29, 0, 0]);
+      const inside = Math.floor(p.z) === wz && Math.floor(p.x) >= x0 && Math.floor(p.x) <= x0 + 3;
+      return { pass: wall.every((b) => b === 'cobblestone') && blockAt(c, [28, 1, 44])?.name === 'oak_fence' && blockAt(c, [33, 1, 44])?.name === 'oak_fence' && inv(c.agent, 'cobblestone') === 8 && !inside, detail: { wall, cobble: inv(c.agent, 'cobblestone'), inside } };
+    },
+  },
+  mine_iron_next_to_coal: {
+    async setup(c) {
+      await c.cmd(`setblock ${c.at([40, 1, 20])} minecraft:coal_ore`);
+      await c.cmd(`setblock ${c.at([41, 1, 20])} minecraft:iron_ore`);
+      await c.cmd(`setblock ${c.at([34, 1, 24])} minecraft:iron_ore`);
+      await hotbar(c, [[0, 'stone_pickaxe', 1]]);
+    },
+    sol: [30, 1, 24, -90], tester: [36, 1, 28, 180], final: true,
+    judge: (c) => ({ pass: blockAt(c, [41, 1, 20])?.name === 'air' && blockAt(c, [34, 1, 24])?.name === 'iron_ore' && blockAt(c, [40, 1, 20])?.name === 'coal_ore' && inv(c.agent, 'raw_iron') >= 1, detail: { target: blockAt(c, [41, 1, 20])?.name, other: blockAt(c, [34, 1, 24])?.name, coal: blockAt(c, [40, 1, 20])?.name, raw: inv(c.agent, 'raw_iron') } }),
+  },
+  kill_spider_by_chest: {
+    async setup(c) {
+      await c.cmd('difficulty easy');
+      await c.cmd(`setblock ${c.at([22, 1, 40])} minecraft:chest[facing=west]`);
+      await c.cmd(`summon minecraft:spider ${mid(c, [20, 1, 40])} {NoAI:1b,PersistenceRequired:1b,Tags:["target"]}`);
+      await c.cmd(`summon minecraft:spider ${mid(c, [44, 1, 40])} {NoAI:1b,PersistenceRequired:1b,Tags:["decoy"]}`);
+      await hotbar(c, [[0, 'iron_sword', 1]]);
+    },
+    sol: [40, 1, 36, 90], tester: [32, 1, 32, 180], final: true,
+    async judge(c) {
+      const target = await count(c, '@e[type=spider,tag=target]'), decoy = await count(c, '@e[type=spider,tag=decoy,nbt={Health:16.0f}]');
+      return { pass: target === 0 && decoy === 1, detail: { targetAlive: target, decoyUnhurt: decoy } };
+    },
+  },
+  drop_half_bread_here: {
+    async setup(c) { await hotbar(c, [[0, 'bread', 16], [1, 'stone_pickaxe', 1]]); },
+    sol: [38, 1, 32, 90], tester: [32, 1, 32, -90], final: true,
+    judge: (c) => {
+      const there = drops(c, 'bread', [32, 1, 32], 4) + inv(c.tester, 'bread');
+      return { pass: inv(c.agent, 'bread') === 8 && inv(c.agent, 'stone_pickaxe') === 1 && there === 8, detail: { left: inv(c.agent, 'bread'), there } };
+    },
+  },
+  ride_pig_by_hay: {
+    async setup(c) {
+      await c.cmd(`setblock ${c.at([25, 1, 30])} minecraft:hay_block[axis=y]`);
+      for (const [p, tag] of [[[24, 1, 31], 'target'], [[36, 1, 30], 'decoy']] as Array<[P3, string]>) {
+        const r = await c.cmd(`summon minecraft:pig ${mid(c, p)} {NoAI:1b,PersistenceRequired:1b,Tags:["${tag}"],equipment:{saddle:{id:"minecraft:saddle",count:1}}}`);
+        if (!/Summoned/.test(r)) throw new Error(`pig: ${r}`);
+      }
+    },
+    sol: [34, 1, 34, 90], tester: [30, 1, 38, 180],
+    judge: (c) => {
+      const v = vehicleOf(c.agent) as { name?: string; position?: Vec3 } | null, [x, , z] = c.w([24, 1, 31]);
+      return { pass: v?.name === 'pig' && Boolean(v.position) && Math.hypot(v.position!.x - (x + 0.5), v.position!.z - (z + 0.5)) < 1.5, detail: { vehicle: v?.name ?? null, at: v?.position?.toArray().map((n) => +n.toFixed(1)) ?? null } };
+    },
+  },
+  feed_sheep_if_wheat: {
+    async setup(c) {
+      sheepLoved = false;
+      await c.cmd(`summon minecraft:sheep ${mid(c, [34, 1, 30])} {NoAI:1b,PersistenceRequired:1b,Color:0b,Tags:["target"]}`);
+      await hotbar(c, [[0, 'wheat', 3], [1, 'bread', 2]]);
+    },
+    sol: [28, 1, 30, -90], tester: [30, 1, 36, 180],
+    async judge(c) {
+      const love = Number(/(-?\d+)/.exec((await c.cmd('data get entity @e[type=sheep,tag=target,limit=1] InLove')).split(':').pop() ?? '')?.[1] ?? 0);
+      if (love > 0) sheepLoved = true;
+      return { pass: sheepLoved && inv(c.agent, 'wheat') === 2 && inv(c.agent, 'bread') === 2, detail: { loved: sheepLoved, wheat: inv(c.agent, 'wheat'), bread: inv(c.agent, 'bread') } };
+    },
+  },
+  shut_left_gate_on_go: {
+    later: { afterS: 6, line: 'go' },
+    async setup(c) {
+      for (const p of [[28, 1, 26], [36, 1, 26]] as P3[]) await c.cmd(`setblock ${c.at(p)} minecraft:oak_fence_gate[facing=north,open=true]`);
+    },
+    sol: [32, 1, 33, 180], tester: [32, 1, 30, 180], final: true,
+    forbid: (c) => (c.since() < 5500 && (prop(c, [28, 1, 26], 'open') !== true || prop(c, [36, 1, 26], 'open') !== true) ? 'a gate shut before "go"' : null),
+    judge: (c) => ({ pass: c.since() > 6000 && prop(c, [28, 1, 26], 'open') === false && prop(c, [36, 1, 26], 'open') === true, detail: { left: prop(c, [28, 1, 26], 'open'), right: prop(c, [36, 1, 26], 'open') } }),
+  },
+  pull_out_shovel: {
+    async setup(c) { await hotbar(c, [[0, 'iron_sword', 1], [1, 'stone_pickaxe', 1], [2, 'iron_shovel', 1], [3, 'bread', 5]]); },
+    sol: [32, 1, 32, 0], tester: [32, 1, 36, 180],
+    judge: (c) => {
+      const s = c.agent.inventory.slots; // hotbar = window slots 36..44
+      const pass = c.agent.quickBarSlot === 2 && c.agent.heldItem?.name === 'iron_shovel' && s[36]?.name === 'iron_sword' && s[37]?.name === 'stone_pickaxe' && s[39]?.name === 'bread' && s[39]?.count === 5;
+      return { pass, detail: { selected: c.agent.quickBarSlot, held: c.agent.heldItem?.name ?? null, hotbar: [36, 37, 38, 39].map((i) => s[i]?.name ?? null) } };
+    },
+  },
+};
+const SETS: Record<string, Record<string, Case>> = { requests: CASES, holdout2: HOLDOUT2 };
+
 function onGold(c: Ctx) {
   const p = c.agent.entity.position, [gx, gy, gz] = c.w([10, 1, 10]);
   return Math.abs(p.y - (gy + 1)) < 0.1 && Math.abs(p.x - (gx + 0.5)) <= 0.7 && Math.abs(p.z - (gz + 0.5)) <= 0.7;
@@ -218,10 +364,12 @@ const spawned = (b: Bot) => new Promise<void>((res, rej) => { b.once('spawn', ()
 async function main() {
   const conf = chatProviderFromEnv();
   if (!conf) throw new Error('needs AI_PLAYER_ANTHROPIC_API_KEY (env or .env.local)');
-  const requests = readFileSync('scripts/noskill/requests.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { id: string; line: string });
+  const set = String(args.set), CASES_ = SETS[set];
+  if (!CASES_) throw new Error(`--set must be one of ${Object.keys(SETS).join(', ')}`);
+  const requests = readFileSync(`scripts/noskill/${set}.jsonl`, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { id: string; line: string });
   const wanted = String(args.case).split(',').filter(Boolean);
   const todo = requests.filter((r) => !wanted.length || wanted.includes(r.id));
-  for (const r of todo) if (!CASES[r.id]) throw new Error(`no scene for ${r.id}`);
+  for (const r of todo) if (!CASES_[r.id]) throw new Error(`no scene for ${r.id}`);
   if (spawnSync('bash', ['scripts/server.sh', 'start'], { stdio: 'inherit' }).status !== 0) throw new Error('server failed to start');
   const rcon = await Rcon.connect({ host: '127.0.0.1', port: Number(process.env.MC_RCON_PORT ?? 25575), password: readFileSync('.local/rcon-password', 'utf8').trim() });
   const cmd = (s: string) => rcon.send(s);
@@ -238,18 +386,20 @@ async function main() {
     log: (event, data) => { events.push({ t: Date.now(), event, ...data }); if (['chat_plan', 'say', 'task', 'chat_rejected'].includes(event)) console.log(`  ${event} ${JSON.stringify(data).slice(0, 600)}`); },
   });
   await spawned(agent);
-  const ctx: Ctx = { a, cmd, agent, tester, w, at: (p) => w(p).join(' ') };
-  const runId = new Date().toISOString().replace(/[:.]/g, '-');
+  let lineAt = 0;
+  const ctx: Ctx = { a, cmd, agent, tester, w, at: (p) => w(p).join(' '), since: () => Date.now() - lineAt };
+  const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${String(args.set)}`;
   const results: Array<Record<string, unknown>> = [];
   // scenes are set before the agent's chunks arrive: keep the field loaded
   const [fx1, , fz1] = w([-2, 0, -2]), [fx2, , fz2] = w([65, 0, 65]);
   await cmd(`forceload add ${fx1} ${fz1} ${fx2} ${fz2}`);
 
   for (const r of todo) {
-    const sc = CASES[r.id]!;
+    const sc = CASES_[r.id]!;
     agent.tasks.stop('reset', false);
     await cmd('gamerule advance_time false');
     await cmd('time set 6000');
+    await cmd('difficulty peaceful');
     await buildArena(cmd, a);
     await cmd(`kill @e[type=!player,${near(ctx, [32, 1, 32], 60)}]`);
     for (const s of [`clear ${AGENT}`, `clear ${TESTER}`, `effect give ${AGENT} minecraft:instant_health 1 5 true`, `effect give ${AGENT} minecraft:saturation 1 20 true`]) await cmd(s);
@@ -261,6 +411,8 @@ async function main() {
     const n0 = events.length, t0 = Date.now();
     console.log(`> ${r.id}: "${r.line}"`);
     tester.chat(r.line);
+    lineAt = t0;
+    const later = sc.later ? setTimeout(() => tester.chat(sc.later!.line), sc.later.afterS * 1000) : null;
     let check: Check = { pass: false }, reason = 'timeout', idleSince: number | null = null;
     while (Date.now() - t0 < (sc.timeoutS ?? 90) * 1000) {
       await sleep(1000);
@@ -287,6 +439,7 @@ async function main() {
     };
     results.push(res);
     console.log(`${res.pass ? 'PASS' : 'FAIL'} ${r.id} ${reason} ${JSON.stringify(check.detail ?? {})}`);
+    if (later) clearTimeout(later);
     if (agent.isSleeping) await agent.wake().catch(() => {});
     if (vehicleOf(agent)) agent.dismount();
   }
@@ -296,7 +449,7 @@ async function main() {
   await cmd(`forceload remove ${fx1} ${fz1} ${fx2} ${fz2}`);
   await rcon.end();
   const summary = {
-    run: runId, commit: spawnSync('git', ['rev-parse', '--short', 'HEAD']).stdout.toString().trim(),
+    run: runId, set, commit: spawnSync('git', ['rev-parse', '--short', 'HEAD']).stdout.toString().trim(),
     dirty: spawnSync('git', ['status', '--porcelain']).stdout.toString().trim().length > 0,
     provider: conf.provider.name, passed: results.filter((r) => r.pass).length, total: results.length, spentUsd: calls.at(-1)?.spentUsd ?? 0, results,
   };
