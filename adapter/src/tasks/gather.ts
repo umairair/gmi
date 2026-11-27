@@ -397,8 +397,11 @@ export class GatherSkill implements Skill {
     if (!level.length) return log('no_rock_in_sight');
     let dir: [number, number];
     if (!this.mainDir) {
-      // into the nearest face: the open side of that block that faces us most
-      const b = level[0]!.position, eye = this.eye();
+      // into the nearest face of a wall (rock at feet and head height, not a one-block rim): the
+      // open side of that block that faces us most
+      const isRock = (p: Vec3) => ROCK.test(this.bot.blockAt(p)?.name ?? '');
+      const wall = level.find((x) => x.position.y === fy && isRock(x.position.offset(0, 1, 0))) ?? level[0]!;
+      const b = wall.position, eye = this.eye();
       let bestDot = -Infinity;
       dir = [1, 0];
       for (const [dx, , dz] of FACES.filter(([, dy]) => dy === 0)) {
@@ -436,6 +439,7 @@ export class GatherSkill implements Skill {
       if (this.nearFluid(next) || this.nearFluid(next.offset(0, 1, 0))) { stop = 'fluid'; break; }
       open = opened ? 0 : open + 1;
       if (open >= 2 && dug > 0) { stop = 'open_air'; break; } // came out the other side
+      if (open >= 4) { stop = 'open'; break; } // walking an open way (or our own tunnel), not digging
       if (!(await this.walk(ctl, next.offset(0.5, 0, 0.5), 0.45, false, 100))) { stop = 'cant_step'; break; }
       cur = next;
       if (this.visible(ores, 1)[0]) { stop = 'found'; break; }
