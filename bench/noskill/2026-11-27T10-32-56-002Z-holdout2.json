@@ -1,0 +1,581 @@
+{
+  "run": "2026-11-27T10-32-56-002Z-holdout2",
+  "set": "holdout2",
+  "commit": "57e3115",
+  "dirty": false,
+  "provider": "anthropic:claude-haiku-5-5",
+  "passed": 9,
+  "total": 12,
+  "spentUsd": 0.00368,
+  "results": [
+    {
+      "id": "cobble_into_barrel",
+      "line": "sol put your cobble in the barrel not the chest",
+      "pass": true,
+      "reason": "met",
+      "timeS": 8,
+      "barrel": "3040, 141, 3112 has the following block data: [{count: 20, Slot: 0b, id: \"minecraft:cobblestone\"}]",
+      "chest": "3034, 141, 3112 has the following block data: []",
+      "cobble": 0,
+      "planMs": 1987,
+      "actions": [
+        {
+          "tool": "store",
+          "args": {
+            "item": "cobblestone",
+            "count": "all",
+            "at": [
+              3040,
+              141,
+              3112
+            ]
+          }
+        }
+      ],
+      "tasks": [
+        "done:store cobblestone in the barrel:skill_done"
+      ],
+      "said": [
+        "on it, moving the cobble to the barrel.",
+        "put them away"
+      ]
+    },
+    {
+      "id": "smelt_raw_iron_with_coal",
+      "line": "smelt that raw iron in the furnace, use your coal",
+      "pass": true,
+      "reason": "met",
+      "timeS": 7,
+      "furnace": [
+        {
+          "slot": 0,
+          "id": "raw_iron",
+          "count": 6
+        },
+        {
+          "slot": 1,
+          "id": "coal",
+          "count": 1
+        }
+      ],
+      "rawLeft": 0,
+      "coal": 0,
+      "planMs": 2093,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3112
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3034,
+                    141,
+                    3112
+                  ]
+                },
+                {
+                  "op": "deposit",
+                  "item": "raw_iron",
+                  "count": 6
+                },
+                {
+                  "op": "deposit",
+                  "item": "coal",
+                  "count": 2
+                },
+                {
+                  "op": "close"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "put raw iron and coal into furnace"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run put raw iron and coal into furnace:skill_done"
+      ],
+      "said": [
+        "on it, smelting the iron in the furnace now.",
+        "done"
+      ]
+    },
+    {
+      "id": "bread_from_chest_by_table",
+      "line": "grab the bread out of the chest by the crafting table",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 6,
+      "byTable": 6,
+      "other": 0,
+      "bread": 6,
+      "planMs": 1889,
+      "actions": [
+        {
+          "tool": "take",
+          "args": {
+            "item": "bread",
+            "count": "all",
+            "at": [
+              3030,
+              141,
+              3112
+            ]
+          }
+        }
+      ],
+      "tasks": [
+        "done:take bread from the chest:skill_done"
+      ],
+      "said": [
+        "on it, grabbing the bread from the chest.",
+        "got them"
+      ]
+    },
+    {
+      "id": "glass_between_gold",
+      "line": "put a glass block between the gold blocks",
+      "pass": true,
+      "reason": "met",
+      "timeS": 3,
+      "between": "glass",
+      "glass": 3,
+      "planMs": 1412,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "place",
+                  "item": "glass",
+                  "pos": [
+                    3032,
+                    141,
+                    3120
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "place glass between gold blocks"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run place glass between gold blocks:skill_done"
+      ],
+      "said": [
+        "on it, placing a glass block between the gold blocks.",
+        "done"
+      ]
+    },
+    {
+      "id": "cobble_wall_between_fences",
+      "line": "build a cobble wall 2 high between those fence posts",
+      "pass": true,
+      "reason": "met",
+      "timeS": 11,
+      "wall": [
+        "cobblestone",
+        "cobblestone",
+        "cobblestone",
+        "cobblestone",
+        "cobblestone",
+        "cobblestone",
+        "cobblestone",
+        "cobblestone"
+      ],
+      "cobble": 8,
+      "inside": false,
+      "planMs": 3137,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3030,
+                    141,
+                    3121
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3029,
+                    141,
+                    3124
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3030,
+                    141,
+                    3124
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3031,
+                    141,
+                    3124
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3032,
+                    141,
+                    3124
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3029,
+                    142,
+                    3124
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3030,
+                    142,
+                    3124
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3031,
+                    142,
+                    3124
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3032,
+                    142,
+                    3124
+                  ]
+                }
+              ],
+              "maxTicks": 1200,
+              "check": null
+            },
+            "label": "build 2 high cobble wall between fences"
+          }
+        },
+        {
+          "tool": "report",
+          "args": {
+            "what": "task"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run build 2 high cobble wall between fences:skill_done"
+      ],
+      "said": [
+        "on it, building the 2 high cobble wall between the fences.",
+        "done"
+      ]
+    },
+    {
+      "id": "mine_iron_next_to_coal",
+      "line": "mine the iron ore next to the coal",
+      "pass": true,
+      "reason": "met",
+      "timeS": 14,
+      "target": "air",
+      "other": "iron_ore",
+      "coal": "coal_ore",
+      "raw": 1,
+      "planMs": 2146,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3039,
+                    141,
+                    3100
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "mine",
+                  "pos": [
+                    3041,
+                    141,
+                    3100
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "mine iron ore next to coal"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run mine iron ore next to coal:skill_done"
+      ],
+      "said": [
+        "on it, going for the iron ore next to the coal.",
+        "done"
+      ]
+    },
+    {
+      "id": "kill_spider_by_chest",
+      "line": "kill the spider by the chest",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 5,
+      "targetAlive": 1,
+      "decoyUnhurt": 0,
+      "planMs": 1719,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "attack",
+                  "target": {
+                    "entity": 605
+                  }
+                }
+              ],
+              "maxTicks": 400,
+              "check": null
+            },
+            "label": "attack spider 605 by chest"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run attack spider 605 by chest:target_not_seen"
+      ],
+      "said": [
+        "on it, going after the spider.",
+        "I can't make it (target_not_seen)"
+      ]
+    },
+    {
+      "id": "drop_half_bread_here",
+      "line": "drop half your bread here",
+      "pass": true,
+      "reason": "met",
+      "timeS": 9,
+      "left": 8,
+      "there": 8,
+      "planMs": 1397,
+      "actions": [
+        {
+          "tool": "give",
+          "args": {
+            "player": "Tester",
+            "item": "bread",
+            "count": 8
+          }
+        }
+      ],
+      "tasks": [
+        "done:give 8 bread to Tester:skill_done"
+      ],
+      "said": [
+        "sure, dropping 8 bread.",
+        "here you go"
+      ]
+    },
+    {
+      "id": "ride_pig_by_hay",
+      "line": "hop on the pig next to the hay bale",
+      "pass": true,
+      "reason": "met",
+      "timeS": 5,
+      "vehicle": "pig",
+      "at": [
+        3024.5,
+        141,
+        3111.5
+      ],
+      "planMs": 2056,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 619
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "mount",
+                  "target": {
+                    "entity": 619
+                  }
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "mount pig by hay bale"
+          }
+        }
+      ],
+      "tasks": [],
+      "said": [
+        "on it, hopping on the pig by the hay bale."
+      ]
+    },
+    {
+      "id": "feed_sheep_if_wheat",
+      "line": "if you got wheat feed the sheep, if not just tell me",
+      "pass": true,
+      "reason": "met",
+      "timeS": 4,
+      "loved": true,
+      "wheat": 2,
+      "bread": 2,
+      "planMs": 1927,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 623
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 623
+                  },
+                  "item": "wheat"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "feed sheep wheat"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run feed sheep wheat:skill_done"
+      ],
+      "said": [
+        "yes, i have 3 wheat, feeding the sheep now.",
+        "done"
+      ]
+    },
+    {
+      "id": "shut_left_gate_on_go",
+      "line": "when i say go, shut the gate on my left",
+      "pass": false,
+      "reason": "idle_unmet",
+      "timeS": 6.1,
+      "left": true,
+      "right": true,
+      "planMs": 2809,
+      "actions": [],
+      "tasks": [],
+      "said": [
+        "ok, i'll wait for your go and shut the west gate then."
+      ]
+    },
+    {
+      "id": "pull_out_shovel",
+      "line": "get your shovel out",
+      "pass": true,
+      "reason": "met",
+      "timeS": 2,
+      "selected": 2,
+      "held": "iron_shovel",
+      "hotbar": [
+        "iron_sword",
+        "stone_pickaxe",
+        "iron_shovel",
+        "bread"
+      ],
+      "planMs": 1673,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "iron_shovel",
+                  "to": "hand"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": null
+            },
+            "label": "hold iron shovel"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run shut west gate:skill_done",
+        "done:run hold iron shovel:skill_done"
+      ],
+      "said": [
+        "done",
+        "got it, shovel out.",
+        "done"
+      ]
+    }
+  ]
+}

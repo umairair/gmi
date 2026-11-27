@@ -22,7 +22,7 @@ export function facingOf(yaw: number): (typeof COMPASS)[number] {
 }
 
 export interface SeenEntity { id: number; type: string; pos: [number, number, number]; dist: number; name?: string; facing?: string }
-export interface SeenBlock { block: string; pos: [number, number, number]; dist: number }
+export interface SeenBlock { block: string; pos: [number, number, number]; dist: number; next_to?: string[] }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
@@ -62,6 +62,10 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
   entities.sort((a, b) => a.dist - b.dist);
   // what a player would interact with first, then anything else that stands out from the ground
   const seen = o.blocks === false ? [] : [...visibleBlocks(bot, NOTABLE, 16, max, 4), ...visibleBlocks(bot, standsOut, 16, max, PER_KIND)].slice(0, max + 4);
-  const blocks = seen.map((b): SeenBlock => ({ block: b.name, pos: [b.position.x, b.position.y, b.position.z], dist: r1(b.position.offset(0.5, 0.5, 0.5).distanceTo(eye)) }));
+  // what stands beside what ("the chest by the crafting table"), among the blocks listed
+  const blocks = seen.map((b): SeenBlock => {
+    const next = [...new Set(seen.filter((o) => o !== b && Math.max(Math.abs(o.position.x - b.position.x), Math.abs(o.position.y - b.position.y), Math.abs(o.position.z - b.position.z)) === 1).map((o) => o.name))];
+    return { block: b.name, pos: [b.position.x, b.position.y, b.position.z], dist: r1(b.position.offset(0.5, 0.5, 0.5).distanceTo(eye)), ...(next.length ? { next_to: next } : {}) };
+  });
   return { entities: entities.slice(0, max), blocks };
 }

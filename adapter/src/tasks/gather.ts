@@ -585,7 +585,25 @@ function rayClear(bot: Bot, eye: Vec3, p: Vec3, target: Vec3): boolean {
     tMax[ax]! += tDelta[ax]!;
     if (x === p.x && y === p.y && z === p.z) return true;
     const b = bot.blockAt(new Vec3(x, y, z));
-    if (b && b.boundingBox === 'block' && !b.transparent) return false;
+    if (b && b.boundingBox === 'block' && !b.transparent && hitsShape(b.shapes, x, y, z, eye, dir, len)) return false;
   }
   return false;
+}
+
+/** does the ray cross the block's actual shape (a chest is 0.875 high: you see over its top) */
+function hitsShape(shapes: number[][] | undefined, x: number, y: number, z: number, o: Vec3, dir: Vec3, len: number): boolean {
+  if (!shapes?.length) return true;
+  const org = [o.x, o.y, o.z], d = [dir.x, dir.y, dir.z], c = [x, y, z];
+  return shapes.some((s) => {
+    let t0 = 0, t1 = len;
+    for (let k = 0; k < 3; k++) {
+      const lo = c[k]! + s[k]!, hi = c[k]! + s[k + 3]!;
+      if (Math.abs(d[k]!) < 1e-9) { if (org[k]! < lo || org[k]! > hi) return false; continue; }
+      let a = (lo - org[k]!) / d[k]!, b = (hi - org[k]!) / d[k]!;
+      if (a > b) [a, b] = [b, a];
+      t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+      if (t0 > t1) return false;
+    }
+    return true;
+  });
 }

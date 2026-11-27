@@ -17,6 +17,7 @@ import mineflayer, { type Bot } from 'mineflayer';
 import { Rcon } from 'rcon-client';
 import { Vec3 } from 'vec3';
 import { createAgent, type AgentBot } from '../../adapter/src/agent.ts';
+import { perceive } from '../../adapter/src/act/perceive.ts';
 import { chatProviderFromEnv } from '../../adapter/src/chat/anthropic.ts';
 import { ARENAS, buildArena, world } from '../movement/arenas.ts';
 import { assertServerFree } from '../harness-guard.ts';
@@ -410,6 +411,7 @@ async function main() {
     await sleep(2500); // chunks, inventory and entities reach both clients
     const n0 = events.length, t0 = Date.now();
     console.log(`> ${r.id}: "${r.line}"`);
+    const seen = perceive(agent); // what the model is shown with the line (for diagnosis)
     tester.chat(r.line);
     lineAt = t0;
     const later = sc.later ? setTimeout(() => tester.chat(sc.later!.line), sc.later.afterS * 1000) : null;
@@ -419,7 +421,9 @@ async function main() {
       const bad = sc.forbid?.(ctx);
       if (bad) { reason = `forbidden: ${bad}`; check = { pass: false }; break; }
       const mine = events.slice(n0);
-      const planned = mine.some((e) => e.event === 'chat_plan');
+      // with a later line, the case isn't over until that line has been answered too
+      const plans = mine.filter((e) => e.event === 'chat_plan').length;
+      const planned = plans >= (sc.later ? 2 : 1);
       const busy = agent.tasks.arbiter.tasks().some((t) => t.state === 'running');
       idleSince = planned && !busy ? (idleSince ?? Date.now()) : null;
       const idle = idleSince !== null && Date.now() - idleSince >= 3000;
@@ -435,7 +439,7 @@ async function main() {
       id: r.id, line: r.line, pass: check.pass, reason, timeS: +((Date.now() - t0) / 1000).toFixed(1), ...check.detail,
       planMs: plan?.ms ?? null, actions: plan?.actions ?? null,
       tasks: mine.filter((e) => e.event === 'task' && e.type !== 'started').map((e) => `${e.type}:${e.goal}${e.reason ? `:${e.reason}` : ''}`),
-      said: mine.filter((e) => e.event === 'say').map((e) => e.message),
+      said: mine.filter((e) => e.event === 'say').map((e) => e.message), seen,
     };
     results.push(res);
     console.log(`${res.pass ? 'PASS' : 'FAIL'} ${r.id} ${reason} ${JSON.stringify(check.detail ?? {})}`);
