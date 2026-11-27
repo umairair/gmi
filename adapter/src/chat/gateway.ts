@@ -81,6 +81,8 @@ const DISCLOSE_Q = /\b((are|r)\s+(you|u)|is\s+(this|that|it|\w+_ai))\s+(a\s+|an\
 const HUMAN_CLAIM = /\b(i'?m|i am|im)\s+(a\s+|an\s+)?(real\s+)?(human|person|not\s+(an?\s+)?(ai|bot|robot))\b|\bnot\s+an?\s+(ai|bot)\b|\b(i'?m|i am)\s+(definitely\s+)?real\b/i;
 const KEYLIKE = /\b(sk|pk|rk)-[A-Za-z0-9_-]{6,}|\b[A-Za-z0-9_]*API_KEY\b\s*[=:]?\s*\S*/gi;
 const MAX_REPLY = 160;
+/** said when the model gave no answer to a line and the keyword fallback has none either */
+export const LOST_LINE = 'sorry, I lost my train of thought there, can you say that again?';
 
 export function disclosureLine(self: string): string { return `yep, I'm an AI player (${self}), not a person`; }
 export function isDisclosureQuestion(text: string): boolean { return DISCLOSE_Q.test(text); }
@@ -220,6 +222,12 @@ export class ChatGateway {
     if (this.status === 'ok') {
       const ctl = new AbortController();
       const res = await this.callModel(this.buildRequest(line, ctx, ctl.signal), ctl, notices, () => this.push({ role: 'user', content: `${ctx.speaker}: ${line}` }));
+      // an empty answer (cut off at max_tokens while thinking, or a refusal): the keyword guess, else say so; never silence
+      if (res && !res.calls.length && !res.text.trim()) {
+        this.log('model_empty', {});
+        const v = validateCalls(fallback, ctx);
+        return plan({ ...v, reply: v.actions.length ? null : LOST_LINE, source: 'fallback', notices });
+      }
       if (res) {
         const v = validateCalls(expandPlanCalls(res.calls), ctx);
         // a reply that went with a rejected call may claim to be doing it; let the executor speak instead

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseFallback } from './fallback.ts';
 import { PLAN_TOOL, TOOL_DEFS, expandPlanCalls, validateCall, validateCalls } from './tools.ts';
-import { ChatGateway, ScriptedProvider, sanitizeReply, type ChatContext, type ModelRequest } from './gateway.ts';
+import { ChatGateway, LOST_LINE, ScriptedProvider, sanitizeReply, type ChatContext, type ModelRequest } from './gateway.ts';
 
 const ctx: ChatContext = {
   self: 'Sol_AI', speaker: 'Ana', players: ['Ana', 'Ben'], pos: [0, 64, 0], health: 20, food: 20,
@@ -115,6 +115,18 @@ test('gateway: replan shows the model the failed program, its reason and step, a
   assert.equal(plan?.actions[0]?.tool, 'run');
   assert.equal(plan?.rejected.length, 0);
   assert.equal(await new ChatGateway({ provider: null }).replan('x', { program: prog, reason: 'slot_empty' }, ctx), null, 'no model, no replan');
+});
+
+test('gateway: an empty model answer (cut off) falls back to the keyword guess, else says so', async () => {
+  const gw = new ChatGateway({ provider: new ScriptedProvider(() => ({ text: '', calls: [], usage: { inputTokens: 10, outputTokens: 1024 } })) });
+  const a = await gw.interpret('could you keep following me around', ctx);
+  assert.equal(a.source, 'fallback');
+  assert.deepEqual(a.actions, [{ tool: 'follow', args: { player: 'Ana' } }]);
+  assert.equal(a.reply, null);
+  const b = await gw.interpret('check the chest by the anvil, if theres diamonds bring em', ctx);
+  assert.deepEqual(b.actions, []);
+  assert.equal(b.reply, LOST_LINE);
+  assert.equal(gw.status, 'ok', 'not treated as an outage');
 });
 
 test('gateway: lines for another player, and chit-chat between humans, are ignored without a model call', async () => {
