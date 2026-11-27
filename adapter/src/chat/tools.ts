@@ -50,6 +50,8 @@ export interface ToolContext {
   skill?: (name: string, at: [number, number, number] | null) => { name: string; program: unknown } | string;
   /** sight (act/sight.ts): a picture of what it sees now, or turned towards `at`, as base64 PNG with a line about it; absent: no `look` tool */
   view?: (at: [number, number, number] | null) => Promise<{ png: string; note: string } | null>;
+  /** inspect (act/inspect.ts): what the observation leaves out, on demand, labelled seen now, remembered or inferred; absent: no `inspect` tool */
+  inspect?: (q: { at?: [number, number, number] | null; entity?: number | null; kind?: string | null }) => Record<string, unknown>;
 }
 
 export const GAME_VERSION = '1.21.11';

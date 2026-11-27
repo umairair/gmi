@@ -328,6 +328,27 @@ test('sight: a look call renders the view and asks again with the picture; look 
   assert.doesNotMatch(plain[0]!.system, /call look/);
 });
 
+test('inspect: up to two rounds of answers added to the line, then act; inspect is never a step', async () => {
+  const reqs: ModelRequest[] = [];
+  const asked: unknown[] = [];
+  const gw = new ChatGateway({ provider: new ScriptedProvider((req) => {
+    reqs.push(req);
+    const usage = { inputTokens: 100, outputTokens: 10 };
+    if (reqs.length <= 2) return { text: '', calls: [{ name: 'inspect', args: { at: null, entity: null, kind: reqs.length === 1 ? 'iron' : 'chest' } }], usage };
+    return { text: '', calls: [{ name: 'act', args: { say: 'saw some iron by the river', steps: [] } }, { name: 'inspect', args: { at: null, entity: null, kind: 'gold' } }], usage };
+  }) });
+  const inspect = (q: { kind?: string | null }) => { asked.push(q.kind); return { kind: q.kind, remembered: [{ block: 'iron_ore', pos: [3, 40, 9], seen: '4 min ago' }] }; };
+  const plan = await gw.interpret('seen any iron?', { ...ctx, inspect });
+  assert.deepEqual(asked, ['iron', 'chest']);
+  assert.equal(reqs.length, 3);
+  assert.ok(reqs[0]!.tools.some((t) => t.name === 'inspect'));
+  assert.match(reqs[0]!.system, /call inspect first/);
+  assert.match(reqs[2]!.messages.at(-1)!.content, /\[you inspected \{"at":null,"entity":null,"kind":"iron"\}\] .*4 min ago[\s\S]*kind":"chest"[\s\S]*cannot look or inspect again/);
+  assert.equal(plan.reply, 'saw some iron by the river');
+  assert.deepEqual(plan.actions, []);
+  assert.equal(plan.rejected.length, 0);
+});
+
 test('a tool call written out as text never reaches chat: only its say is used', async () => {
   const { textReply } = await import('./gateway.ts');
   assert.deepEqual(textReply('act(say: "from here it\'s a flat \\"brick\\" wall", steps: [])'), { reply: 'from here it\'s a flat "brick" wall', writtenCall: true });

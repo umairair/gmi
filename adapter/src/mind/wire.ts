@@ -5,7 +5,9 @@
  * entities and notable blocks in line of sight, and events it witnessed.
  *
  * Wake-ups: joining, a player (urgent) or a mob coming into view, being hurt, a task finishing or
- * failing, dusk and dawn, dying, inventory changes (coalesced), nothing to do for 20 s, its timer.
+ * failing, dusk and dawn, dying, inventory changes (coalesced), nothing to do for 20 s, its timer,
+ * and the few things it notices that matter at once (an explosion, a creeper's hiss, a player dying).
+ * Everything else it notices (sounds, blocks changing in sight, others hurt) is context: `noticed`.
  * Chat lines are context only: the chat path answers them and marks the mind engaged.
  */
 import type { Bot } from 'mineflayer';
@@ -18,6 +20,7 @@ import type { TaskRuntime, RespawnEvent } from '../tasks/runtime.ts';
 import { describeGoal } from '../tasks/goals.ts';
 import { acquirerFor, inventory } from '../tasks/gather.ts';
 import { facingOf, perceive } from '../act/perceive.ts';
+import { selfState, surroundings, type Senses } from '../act/senses.ts';
 import { ago, Goals } from './goals.ts';
 import { MindLoop, type MindEvent, type MindLoopOptions, type Outcome } from './loop.ts';
 
@@ -34,6 +37,10 @@ export interface MindDeps {
   experience?: Experience;
   /** its own long-term goal, kept across restarts (in memory only when absent) */
   goals?: Goals;
+  /** what it notices happen and its own body's timers (act/senses.ts) */
+  senses?: Senses;
+  /** details on demand for the model's `inspect` (act/inspect.ts) */
+  inspect?: ToolContext['inspect'];
   say: (text: string) => void;
   /** when the agent last said anything in chat (ms) */
   lastSaid: () => number;
@@ -51,6 +58,8 @@ export interface Mind {
   note(text: string): void;
   /** a player's line was just answered */
   engaged(): void;
+  /** something it noticed worth thinking about (an explosion, a player dying in sight); urgent wakes it even when quiet */
+  notice(text: string, urgent?: boolean): void;
   /** its own long-term goal */
   readonly goal: string | null;
   readonly goals: Goals;
@@ -160,12 +169,15 @@ export function startMind(d: MindDeps): Mind {
     const live = bot.tasks.arbiter.tasks().filter((t) => !t.parentId && t.source !== 'reflex');
     const top = live[0];
     const p = bot.entity.position;
+    const senses = d.senses, noticed = senses?.recent() ?? [];
     const observation = {
       woke_by: woke.map((e) => e.text),
       earlier: recent.filter((e) => !woke.includes(e)).map((e) => ({ ago_s: Math.round((t0 - e.at) / 1000), what: e.text })),
-      time: isNight(bot) ? 'night' : 'day',
+      ...(noticed.length ? { noticed } : {}),
+      ...surroundings(bot),
       you: {
         name: bot.username, pos: [Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)], facing: facingOf(bot.entity.yaw), health: Math.round(bot.health), food: bot.food,
+        ...selfState(bot, senses),
         role: bot.role, mode: bot.tasks.playStyle, goal: goals.describe(),
         task: top ? d.describeTask(top) : null, task_for: top ? (top.source === 'player' ? top.requester ?? 'a player' : 'you') : null,
         inventory: inventory(bot),
@@ -178,7 +190,7 @@ export function startMind(d: MindDeps): Mind {
     const known = d.skills?.relevant(about) ?? [], lessons = d.experience?.relevant(about) ?? [];
     if (known.length) Object.assign(observation, { known_skills: known });
     if (lessons.length) Object.assign(observation, { lessons });
-    const plan = await d.gateway.decide(observation, { self: bot.username, speaker, players: others.filter((n) => n !== speaker), item: (raw) => acquirerFor(bot).canonical(raw), ...(d.skills ? { skill: d.skills.resolve } : {}), ...(d.view ? { view: d.view } : {}) });
+    const plan = await d.gateway.decide(observation, { self: bot.username, speaker, players: others.filter((n) => n !== speaker), item: (raw) => acquirerFor(bot).canonical(raw), ...(d.skills ? { skill: d.skills.resolve } : {}), ...(d.view ? { view: d.view } : {}), ...(d.inspect ? { inspect: d.inspect } : {}) });
     if (!plan) return 'skipped';
     // a player spoke while it was thinking: their line decides what happens now
     if (d.chat.seq() !== seq0 || d.chat.busy()) { log('mind_stale', { ms: Date.now() - t0 }); return 'skipped'; }
@@ -220,6 +232,7 @@ export function startMind(d: MindDeps): Mind {
     loop,
     note: (text) => loop.wake({ kind: 'note', text, silent: true }),
     engaged: () => loop.engaged(),
+    notice: (text, urgent = false) => wake({ kind: 'notice', text, urgent }),
     get goal() { return goals.current?.text ?? null; },
     goals,
     stop: () => {

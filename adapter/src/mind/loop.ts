@@ -14,7 +14,7 @@
  * Reflexes never wait on any of this: they run in the tick loop below it.
  */
 
-export type WakeKind = 'start' | 'sees' | 'hurt' | 'task_done' | 'task_failed' | 'time' | 'inventory' | 'idle' | 'timer' | 'note';
+export type WakeKind = 'start' | 'sees' | 'hurt' | 'task_done' | 'task_failed' | 'time' | 'inventory' | 'idle' | 'timer' | 'note' | 'notice';
 
 export interface MindEvent {
   kind: WakeKind;

@@ -22,7 +22,14 @@ export function facingOf(yaw: number): (typeof COMPASS)[number] {
   return COMPASS[Math.round(((mcDeg + 360) % 360) / 45) % 8]!;
 }
 
-export interface SeenEntity { id: number; type: string; pos: [number, number, number]; dist: number; name?: string; facing?: string; looks?: string }
+export interface SeenEntity { id: number; type: string; pos: [number, number, number]; dist: number; name?: string; facing?: string; looks?: string; holds?: string; wears?: string[] }
+
+/** what a player or mob visibly holds and wears (a skeleton's bow, a player's armour): mineflayer's equipment slots 0 hand, 1 off hand, 2-5 boots to helmet */
+export function equipmentOf(e: Bot['entity']): { holds?: string; off_hand?: string; wears?: string[] } {
+  const eq = (e as unknown as { equipment?: Array<{ name: string } | null | undefined> }).equipment ?? [];
+  const wears = eq.slice(2, 6).filter((x): x is { name: string } => !!x).map((x) => x.name);
+  return { ...(eq[0] ? { holds: eq[0].name } : {}), ...(eq[1] ? { off_hand: eq[1].name } : {}), ...(wears.length ? { wears } : {}) };
+}
 
 const COLOURS = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black'];
 const HORSE = ['white', 'creamy', 'chestnut', 'brown', 'black', 'gray', 'dark_brown'];
@@ -85,6 +92,12 @@ export function rememberContents(bot: Bot, pos: Vec3, slots: string): void {
   if (!m) contentsSeen.set(bot, (m = new Map()));
   m.delete(pos.toString()); m.set(pos.toString(), { block: bot.blockAt(pos)?.name ?? '', slots, t: Date.now() });
   if (m.size > 64) m.delete(m.keys().next().value!);
+}
+
+/** what a container held when it last closed it, while the same block stands there */
+export function contentsAt(bot: Bot, pos: Vec3): { slots: string; t: number } | undefined {
+  const h = contentsSeen.get(bot)?.get(pos.toString());
+  return h && h.block === bot.blockAt(pos)?.name ? h : undefined;
 }
 
 /** forget every container's remembered contents */
@@ -211,8 +224,10 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
     if (!lineOfSight(bot, eye, mid)) continue;
     const type = e.type === 'player' ? 'player' : e.name ?? 'unknown';
     const item = e.name === 'item' ? (e.getDroppedItem?.()?.name ?? undefined) : undefined;
-    const looks = e.type === 'player' || item ? undefined : looksOf(bot, e);
-    entities.push({ id: e.id, type, pos: [r1(e.position.x), r1(e.position.y), r1(e.position.z)], dist: r1(d), ...(e.type === 'player' ? { name: e.username, facing: facingOf(e.yaw) } : item ? { name: item } : {}), ...(looks ? { looks } : {}) });
+    // a crouching player is shorter (mineflayer sets the crouch height)
+    const looks = item ? undefined : e.type === 'player' ? (((e as unknown as { height?: number }).height ?? 1.8) < 1.7 ? 'crouching' : undefined) : looksOf(bot, e);
+    const { holds, wears } = item ? {} : equipmentOf(e);
+    entities.push({ id: e.id, type, pos: [r1(e.position.x), r1(e.position.y), r1(e.position.z)], dist: r1(d), ...(e.type === 'player' ? { name: e.username, facing: facingOf(e.yaw) } : item ? { name: item } : {}), ...(looks ? { looks } : {}), ...(holds ? { holds } : {}), ...(wears ? { wears } : {}) });
   }
   entities.sort((a, b) => a.dist - b.dist);
   // what a player would interact with first (as far as it sees entities: "the spider by the chest"), then anything else that stands out from the ground

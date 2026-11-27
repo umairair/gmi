@@ -27,7 +27,10 @@ import { describeProgram } from './act/program.ts';
 import { CONTAINER, facingOf, forgetContents, perceive, visibleBlocks, watchVariants } from './act/perceive.ts';
 /** what store/take reach when the model names it (`at`); the nearest one by default is only ever a CONTAINER (wheat never goes in a furnace unasked) */
 const NAMED_CONTAINER = new RegExp(`${CONTAINER.source.slice(0, -2)}|furnace|smoker|blast_furnace)$`);
-import { isNight, startMind, type Mind } from './mind/wire.ts';
+import { startMind, type Mind } from './mind/wire.ts';
+import { selfState, Senses, surroundings, timeOfDay } from './act/senses.ts';
+import { WorldMemory, worldId } from './act/memory.ts';
+import { inspect } from './act/inspect.ts';
 import { Goals } from './mind/goals.ts';
 import type { MindLoopOptions } from './mind/loop.ts';
 import { entityIds, firstPos, instantiate, SkillLibrary } from './learn/library.ts';
@@ -62,8 +65,8 @@ export interface AgentOptions {
 }
 
 export type Mover = Locomotion | BaselineLocomotion;
-export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime; chatGateway: ChatGateway; role: Role; mind: Mind | null; skills: SkillLibrary; experienceLog: Experience; goals: Goals;
-  /** a fresh start for an independent scene (benchmarks): no chat history, recently finished tasks, pending replans or remembered container contents; what it learned stays */
+export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime; chatGateway: ChatGateway; role: Role; mind: Mind | null; skills: SkillLibrary; experienceLog: Experience; goals: Goals; senses: Senses | null; memory: WorldMemory;
+  /** a fresh start for an independent scene (benchmarks): no chat history, recently finished tasks, pending replans, remembered container contents or remembered places; what it learned stays */
   forget: () => void };
 
 const FAIL_LINES: Record<string, string> = {
@@ -141,9 +144,16 @@ export function createAgent(opts: AgentOptions): AgentBot {
   const skills = bot.skills = new SkillLibrary(opts.username, opts.stateDir ? join(opts.stateDir, 'skills.json') : null, log);
   const experience = bot.experienceLog = new Experience(opts.username, opts.stateDir ?? null, log);
   const goals = bot.goals = new Goals(opts.username, opts.stateDir ?? null, log);
+  // what it saw where, per world (the server it joined), kept with its other state
+  const memory = bot.memory = new WorldMemory(opts.username, opts.stateDir ? join(opts.stateDir, 'worlds', worldId(opts.host, opts.port), 'seen.json') : null, log);
+  bot.senses = null;
+  const ask = (q: Parameters<typeof inspect>[1]) => inspect(bot, q, { memory, ...(bot.senses ? { senses: bot.senses } : {}) });
   const kind = opts.locomotion ?? (process.env.LOCO === 'baseline' ? 'baseline' : 'ours');
 
   bot.once('spawn', () => {
+    bot.senses = new Senses(bot, { onNotable: (n) => bot.mind?.notice(n.what, /died/.test(n.what)) });
+    const remember = setInterval(() => { try { memory.update(bot); } catch (err) { log('error', { where: 'memory', message: (err as Error).message.slice(0, 120) }); } }, 1000);
+    bot.once('end', () => { clearInterval(remember); bot.senses?.stop(); memory.save(); });
     bot.locomotion = kind === 'baseline' ? new BaselineLocomotion(bot) : new Locomotion(bot);
     bot.locomotion.on('arrived', () => log('arrived', { pos: bot.entity.position.toArray().map(Math.round) }));
     bot.tasks = new TaskRuntime(bot, bot.locomotion, bot.username, (text) => say(text));
@@ -165,6 +175,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     });
     bot.tasks.on('died', (e) => log('died', e));
     bot.tasks.on('respawned', (e: RespawnEvent) => {
+      memory.died(e.pos, String(bot.game?.dimension ?? 'overworld').replace('minecraft:', ''), e.cause ?? null);
       log('respawned', { cause: e.cause, pos: e.pos, resumed: e.resumed.map((t) => t.id), abandoned: e.abandoned.map((a) => `${a.task.id}:${a.reason}`) });
       say(respawnLine(e));
     });
@@ -174,7 +185,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
         bot, gateway, say, log, describeTask, ownSlot: OWN_SLOT, lastSaid: () => lastSayAt,
         execute: (plan, own, line) => execute('', plan, own, line),
         skills: { relevant: (text) => skills.relevant(text, 3), resolve: skillFor },
-        experience, goals, ...(view ? { view } : {}),
+        experience, goals, ...(bot.senses ? { senses: bot.senses } : {}), ...(view ? { view } : {}), inspect: ask,
         chat: { busy: () => chatBusy > 0, seq: () => seq, partner: () => lastPartner },
         options: typeof opts.mind === 'object' ? opts.mind : undefined,
       });
@@ -210,7 +221,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
   /** its last finished tasks (chat sees them as done_recently, so it can't contradict what it did) */
   const finished: Array<{ at: number; what: string; result: string }> = [];
   let lastPartner: string | null = null;
-  bot.forget = () => { bot.chatGateway?.forget(); finished.length = 0; requests.clear(); lastLine.clear(); lastExchange.clear(); forgetContents(bot); };
+  bot.forget = () => { bot.chatGateway?.forget(); finished.length = 0; requests.clear(); lastLine.clear(); lastExchange.clear(); forgetContents(bot); memory.clear(); };
 
   const MODE_LINE: Record<StyleName, string> = { human: 'ok, playing normally', expert: 'ok, tryhard mode', unrestrained: 'ok, no holding back' };
   const TEMPLATE: Partial<Record<Action['tool'], string>> = { follow: 'right behind you', come: 'on my way', stop: 'ok, stopping' };
@@ -416,9 +427,10 @@ export function createAgent(opts: AgentOptions): AgentBot {
     return {
       self: bot.username, speaker: username,
       players: Object.keys(bot.players).filter((n) => n !== bot.username), item: (raw) => acquirerFor(bot).canonical(raw),
-      skill: skillFor, skills: known, lessons, ...(view ? { view } : {}),
+      skill: skillFor, skills: known, lessons, ...(view ? { view } : {}), inspect: ask,
       pos: bot.entity.position.toArray() as [number, number, number], facing: facingOf(bot.entity.yaw), health: bot.health, food: bot.food,
-      inventory: inventory(bot), task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot), time: isNight(bot) ? 'night' : 'day',
+      inventory: inventory(bot), task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot), time: timeOfDay(bot),
+      body: selfState(bot, bot.senses ?? undefined), around: (({ time: _t, ...rest }) => rest)(surroundings(bot)), ...(bot.senses ? { noticed: bot.senses.recent(6) } : {}),
       inConversation, done: finished.map((f) => ({ ago_s: Math.round((Date.now() - f.at) / 1000), what: f.what, result: f.result })), goal: goals.describe(),
     };
   }
