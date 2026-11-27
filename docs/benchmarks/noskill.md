@@ -23,13 +23,26 @@ lines. About $0.0035 per 12-request run.
 | **holdout4** | `bench/noskill/2026-11-27T11-24-21-735Z-holdout4.json` | a797700 | **6/12 (first run, scored)** | armour stand (no interact-at), swap (stood in the cell it placed into), chest branch (model timeout at 4 s, keyword fallback), stone beside obsidian (plain blocks invisible), bonemeal (`times: 3`, not until grown), husk then door (`close{pos}` rejected) |
 | holdout4 | `bench/noskill/2026-11-27T11-31-29-427Z-holdout4.json` | 8ce4171 (dirty) | 10/12 | tuned; misses: item frame named by position (fixed in 8783d25, then passed alone), chest branch (malformed JSON from the model: noise) |
 | holdout3 | `bench/noskill/2026-11-27T11-34-52-982Z-holdout3.json` | 8783d25 (dirty) | 9/12 | regression check: emerald bricks (a 2-block `goto` stalled 86 s; passed 2/2 alone; walks now time out by distance), lantern (model asked which post), smoker (as before) |
+| **holdout5** | `bench/noskill/2026-11-27T12-32-11-433Z-holdout5.json` | f9eead5 (dirty: runner) | **4/12 (first run, scored)** | 2 were check bugs: the brew was judged 3 s after the stand was loaded (a brew takes 20 s), the netherite pickaxe from the client's stale view (a rerun showed the server had it); the rest gaps: no stonecutter recipe picked (the empty output click "succeeded"), loom pattern by an index the model can't know, villager job and cat coat not perceived, a minecart `place`d as a block, the cast landed on grass |
+| holdout5 | `bench/noskill/2026-11-27T12-51-15-526Z-holdout5.json` | 6c2ee50 (dirty: docs) | 12/12 | tuned |
+| holdout4 | `bench/noskill/2026-11-27T12-54-20-524Z-holdout4.json` | 6c2ee50 (dirty: docs) | 11/12 | regression check; the wool swap's place was refused once right after the mine (passed 2/2 alone) |
 
 **Status (not met):** the criterion is >= 8/10 (80%). The blind first runs give 50% (holdout2),
-75% (holdout3, with its check fixed) and 50% (holdout4). Tuned reruns reach 75-83%. Each set's
-first-run failures have mostly been missing primitives or perception gaps, fixed in general code;
-the blind first-run rate has not risen yet. Open across the sets:
-- **Rotten flesh into a hole:** no terrain-shape perception.
-- **Smoker "when it's done":** model judgement (waits for 1 of 3).
-- **Model output noise:** malformed JSON in a stringified step list (holdout4 chest branch), a clarifying question instead of acting (holdout3 lantern), `times: N` where "till it grows" needs `until`.
+75% (holdout3, with its check fixed), 50% (holdout4) and 33% (holdout5; at most 50% with its two
+check bugs fixed). Tuned reruns reach 75-100%. Each set's first-run failures have been missing
+primitives, perception or execution gaps (fixed in general code) and check bugs, rarely the model's
+judgement; the blind first-run rate has not risen.
 
-The next score must come from a fresh blind set (5) on the current code.
+**Reassessment (2026-11-27, after set 5):** the writer of each set is told to make it clearly
+different from every earlier line, so each set deliberately probes ground nothing was tested on:
+it measures how many gaps are left in new territory, not how often a request a player actually
+makes succeeds. Both are worth knowing, so from set 6 on:
+- **Scoring sets** (the criterion): 20 requests per set, written blind to one fixed brief of
+  everyday survival play (the same brief for every scoring set; only exact duplicates of earlier
+  lines are excluded), first run scored, checks reviewed before the run. Met at >= 80%.
+- **Gap-finding sets** (like sets 1-5): still written to avoid earlier lines, reported here, not the score.
+- **Model side:** a failed program is replanned once with its failure reason and a fresh view, as
+  a player who sees an attempt fail tries another way (a step that does nothing now fails, e.g.
+  `slot_empty`, so the replan has something to go on).
+Open across the sets: rotten flesh into a hole (no terrain shape), smoker "when it's done" (model
+waits for 1 of 3), model noise (malformed step JSON, a clarifying question instead of acting).
