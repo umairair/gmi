@@ -196,8 +196,7 @@ export class BotHands implements ProgramEnv {
       case 'attack': {
         const ent = this.entity(p.target) ?? fail('target_not_seen');
         if (ent.type === 'player') fail('wont_attack_players');
-        await this.faceEntity(ent, stopped);
-        if (this.entityDist(ent) > ENTITY_REACH) fail('out_of_reach');
+        await this.reachEntity(ent, stopped);
         bot.attack(ent);
         return;
       }
@@ -216,15 +215,13 @@ export class BotHands implements ProgramEnv {
         // right-clicking a block (a lever, a door, a bed) is the same input as on an entity
         if ('pos' in p.target) { await bot.activateBlock(await this.reachBlock(p.target.pos, stopped)); return; }
         const ent = this.entity(p.target) ?? fail('target_not_seen');
-        await this.faceEntity(ent, stopped);
-        if (this.entityDist(ent) > ENTITY_REACH) fail('out_of_reach');
+        await this.reachEntity(ent, stopped);
         await bot.activateEntity(ent);
         return;
       }
       case 'mount': {
         const ent = this.entity(p.target) ?? fail('target_not_seen');
-        await this.faceEntity(ent, stopped);
-        if (this.entityDist(ent) > ENTITY_REACH) fail('out_of_reach');
+        await this.reachEntity(ent, stopped);
         bot.mount(ent);
         for (let i = 0; i < 20 && !vehicleOf(bot) && !stopped(); i++) await bot.waitForTicks(1);
         if (!vehicleOf(bot) && !stopped()) fail('cant_mount');
@@ -382,6 +379,13 @@ export class BotHands implements ProgramEnv {
     const cy = Math.max(e.position.y, Math.min(eye.y, e.position.y + h));
     const cz = Math.max(e.position.z - w, Math.min(eye.z, e.position.z + w));
     return eye.distanceTo(new Vec3(cx, cy, cz));
+  }
+
+  /** walk up to an entity if it is out of reach (as far as the way allows: a fence may stand between), then face it */
+  private async reachEntity(e: Entity, stopped: () => boolean): Promise<void> {
+    if (this.entityDist(e) > ENTITY_REACH) await walkTo(this.bot, this.loco, e.position.clone(), { range: 2, maxTicks: 1200, cancelled: stopped });
+    await this.faceEntity(e, stopped);
+    if (this.entityDist(e) > ENTITY_REACH && !stopped()) fail('out_of_reach');
   }
 
   private async faceEntity(e: Entity, stopped: () => boolean): Promise<void> {
