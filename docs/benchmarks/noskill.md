@@ -27,6 +27,8 @@ lines. About $0.0035 per 12-request run.
 | holdout5 | `bench/noskill/2026-11-27T12-51-15-526Z-holdout5.json` | 6c2ee50 (dirty: docs) | 12/12 | tuned |
 | holdout4 | `bench/noskill/2026-11-27T12-54-20-524Z-holdout4.json` | 6c2ee50 (dirty: docs) | 11/12 | regression check; the wool swap's place was refused once right after the mine (passed 2/2 alone) |
 | holdout4 | `bench/noskill/2026-11-27T13-07-08-193Z-holdout4.json` | 3397fc0 | 11/12 | with the replan (no program failed, so none ran); miss: the chest-or-gold line got no answer (the model's thinking hit max_tokens; such a line now falls back to the keyword guess or says it lost track) |
+| **holdout6 (scoring)** | `bench/noskill/2026-11-27T13-19-15-188Z-holdout6.json` | c431839 | **11/20 (first run, scored; 12/20 with its check bug fixed)** | first set written blind to `scripts/noskill/BRIEF.md` (20 everyday requests). Misses: terrain not perceived (till by the water, fill the hole, boat "other end"), ripe wheat not told from unripe (crops capped at 2 listed), `store` refused a dispenser, 3 bottles `put` in one brewing slot (1 went in), an empty model answer (max_tokens), a program refused for a `label` nested in it; check bug: furnace fuel (its success line says both 1-5 left and "1 to 6 moved") |
+| holdout6 | `bench/noskill/2026-11-27T13-37-22-483Z-holdout6.json` | 12d256e | 18/20 | tuned (ground perception, boat goto, any container and "everything" for store/take, `slot_full`, replan on refused steps); misses: filling a 2-deep hole (`not_in_sight` placing into its bottom layer, 3 attempts), bonemeal used once (the sapling needs several: model judgement). Perception p50 ~14 ms with the ground scan |
 
 **Status (not met):** the criterion is >= 8/10 (80%). The blind first runs give 50% (holdout2),
 75% (holdout3, with its check fixed), 50% (holdout4) and 33% (holdout5; at most 50% with its two
@@ -46,5 +48,9 @@ makes succeeds. Both are worth knowing, so from set 6 on:
   a fresh view, as a player who sees an attempt fail tries another way (a step that does nothing now
   fails, e.g. `slot_empty`, so the replan has something to go on). Implemented 7addaa7; verified
   with a scripted model in `npm run smoke` (`replan_once`); not yet seen on a live failure.
-Open across the sets: rotten flesh into a hole (no terrain shape), smoker "when it's done" (model
-waits for 1 of 3), model noise (malformed step JSON, a clarifying question instead of acting).
+**First scoring set (set 6, 2026-11-27): 11/20 = 55% first run** (60% with its check bug fixed),
+under the 80% bar; 18/20 tuned. Its misses were mostly perception (the ground) and interface gaps,
+now fixed in general code; the next scoring set (7) measures whether the fixes generalise.
+Open across the sets: placing into the bottom of a hole (`not_in_sight`), smoker "when it's done"
+(model waits for 1 of 3), model noise (malformed step JSON, now replanned once; a clarifying question
+instead of acting; thinking cut off at max_tokens), single-try actions that need repeating (bonemeal).
