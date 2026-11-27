@@ -1,0 +1,146 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { parseFallback } from './fallback.ts';
+import { validateCall, validateCalls } from './tools.ts';
+import { ChatGateway, ScriptedProvider, sanitizeReply, type ChatContext, type ModelRequest } from './gateway.ts';
+
+const ctx: ChatContext = {
+  self: 'Sol_AI', speaker: 'Ana', players: ['Ana', 'Ben'], pos: [0, 64, 0], health: 20, food: 20,
+  inventory: {}, task: null, role: 'companion', inConversation: true,
+};
+const acts = (calls: ReturnType<typeof parseFallback>) => validateCalls(calls, ctx).actions;
+
+test('fallback: commands, coordinates, typos, multi-step', () => {
+  assert.deepEqual(acts(parseFallback('come here', ctx)), [{ tool: 'come', args: { player: 'Ana' } }]);
+  assert.deepEqual(acts(parseFallback('Can you follow me?', ctx)), [{ tool: 'follow', args: { player: 'Ana' } }]);
+  assert.deepEqual(acts(parseFallback('go to 10 64 -20', ctx)), [{ tool: 'goto', args: { x: 10, y: 64, z: -20 } }]);
+  assert.deepEqual(acts(parseFallback('meet me at 100, -5', ctx)), [{ tool: 'goto', args: { x: 100, y: null, z: -5 } }]);
+  assert.deepEqual(acts(parseFallback('sotp', ctx)), [{ tool: 'stop', args: {} }]);
+  assert.deepEqual(acts(parseFallback('eat then follow ben', ctx)), [{ tool: 'eat', args: {} }, { tool: 'follow', args: { player: 'Ben' } }]);
+  for (const s of ['nice house', 'get some wood', 'go home', 'hey fellow', 'say hi', 'I want you to see this']) assert.deepEqual(parseFallback(s, ctx), [], s);
+});
+
+test('validator: typed args, online players only, world limits', () => {
+  assert.equal(validateCall({ name: 'follow', args: { player: 'me' } }, ctx).ok, true);
+  assert.equal(validateCall({ name: 'follow', args: { player: 'ben' } }, ctx).ok, true);
+  assert.equal(validateCall({ name: 'follow', args: { player: 'Notch' } }, ctx).ok, false);
+  assert.equal(validateCall({ name: 'follow', args: { player: 'Sol_AI' } }, ctx).ok, false);
+  assert.equal(validateCall({ name: 'goto', args: { x: '10', y: null, z: 1 } }, ctx).ok, false);
+  assert.equal(validateCall({ name: 'goto', args: { x: 10, y: 400, z: 1 } }, ctx).ok, false);
+  assert.equal(validateCall({ name: 'goto', args: { x: 10.7, y: null, z: -1.2 } }, ctx).ok, true);
+  assert.equal(validateCall({ name: 'stop', args: { now: true } }, ctx).ok, false);
+  assert.equal(validateCall({ name: 'toString' }, ctx).ok, false);
+  const flood = validateCalls(Array.from({ length: 9 }, (_, i) => ({ name: 'goto', args: { x: i, y: null, z: 0 } })), ctx);
+  assert.equal(flood.actions.length, 5);
+  assert.equal(flood.rejected.length, 4);
+});
+
+test('sanitize: never a command, one short line, no keys, never human', () => {
+  assert.equal(sanitizeReply('/op Ana', 'Sol_AI'), 'op Ana');
+  assert.equal(sanitizeReply(' \u0000 //tp me', 'Sol_AI'), 'tp me');
+  assert.equal(sanitizeReply('hi\n/op Ana', 'Sol_AI'), 'hi /op Ana');
+  assert.equal(sanitizeReply('key sk-ant-abcdef123456', 'Sol_AI'), 'key [redacted]');
+  assert.equal(sanitizeReply("lol no I'm a real person", 'Sol_AI'), "yep, I'm an AI player (Sol_AI), not a person");
+  assert.ok(sanitizeReply('a'.repeat(500), 'Sol_AI')!.length <= 163);
+  assert.equal(sanitizeReply('   ', 'Sol_AI'), null);
+});
+
+test('gateway: disclosure is deterministic and never asks the model', async () => {
+  const p = new ScriptedProvider(() => ({ text: 'no', calls: [], usage: { inputTokens: 1, outputTokens: 1 } }));
+  const gw = new ChatGateway({ provider: p });
+  for (const q of ['are you a bot?', 'r u human', 'is this an AI', 'are you real?', "you're a bot?"]) {
+    const plan = await gw.interpret(q, ctx);
+    assert.equal(plan.source, 'disclosure', q);
+    assert.match(plan.reply!, /AI player/);
+  }
+  assert.equal(p.calls, 0);
+});
+
+test('gateway: plain commands take the fast path; other lines go to the model', async () => {
+  const p = new ScriptedProvider(() => ({ text: 'on it', calls: [{ name: 'come', args: { player: 'Ana' } }], usage: { inputTokens: 500, outputTokens: 20 } }));
+  const gw = new ChatGateway({ provider: p });
+  const fast = await gw.interpret('follow me', ctx);
+  assert.equal(fast.source, 'fast');
+  assert.equal(p.calls, 0);
+  const m = await gw.interpret('yo could you swing by my base for a sec', ctx);
+  assert.equal(m.source, 'model');
+  assert.equal(m.reply, 'on it');
+  assert.deepEqual(m.actions, [{ tool: 'come', args: { player: 'Ana' } }]);
+  assert.ok(gw.spentUsd > 0);
+});
+
+test('gateway: lines for another player, and chit-chat between humans, are ignored without a model call', async () => {
+  const p = new ScriptedProvider(() => ({ text: 'hi', calls: [], usage: { inputTokens: 1, outputTokens: 1 } }));
+  const gw = new ChatGateway({ provider: p });
+  assert.equal((await gw.interpret('Ben, come here', ctx)).source, 'ignored');
+  assert.equal((await gw.interpret('lol nice house', { ...ctx, inConversation: false })).source, 'ignored');
+  assert.equal((await gw.interpret('sol nice house', { ...ctx, inConversation: false })).source, 'model');
+  assert.equal(p.calls, 1);
+});
+
+test('gateway: outage falls back, says so once, retries with backoff and recovers', async () => {
+  let t = 0, up = false;
+  const p = new ScriptedProvider(() => {
+    if (!up) throw new Error('connect ECONNREFUSED');
+    return { text: 'sure', calls: [{ name: 'follow', args: { player: 'Ana' } }], usage: { inputTokens: 10, outputTokens: 5 } };
+  });
+  const gw = new ChatGateway({ provider: p, now: () => t });
+  const a = await gw.interpret('could you keep following me around', ctx);
+  assert.equal(a.source, 'fallback');
+  assert.deepEqual(a.actions, [{ tool: 'follow', args: { player: 'Ana' } }]);
+  assert.equal(a.notices.length, 1);
+  t += 1000;
+  const b = await gw.interpret('could you keep following me around', ctx);
+  assert.equal(b.source, 'fallback');
+  assert.equal(b.notices.length, 0, 'told once');
+  assert.equal(p.calls, 1, 'no call while backing off');
+  t += 5000;
+  await gw.interpret('could you keep following me around', ctx); // second failure, longer backoff
+  assert.equal(p.calls, 2);
+  assert.equal(gw.status, 'down');
+  up = true;
+  t += 10_001;
+  const c = await gw.interpret('could you keep following me around', ctx);
+  assert.equal(c.source, 'model');
+  assert.deepEqual(c.notices, ["ok, I'm thinking straight again"]);
+  assert.equal(gw.status, 'ok');
+});
+
+test('gateway: a hanging provider times out to the fallback', async () => {
+  const p = new ScriptedProvider(() => new Promise(() => {}));
+  const gw = new ChatGateway({ provider: p, timeoutMs: 30 });
+  const plan = await gw.interpret('can you please come over to where I am', ctx);
+  assert.equal(plan.source, 'fallback');
+  assert.deepEqual(plan.actions, [{ tool: 'come', args: { player: 'Ana' } }]);
+});
+
+test('gateway: budget cap refuses a call that could exceed it', async () => {
+  const p = new ScriptedProvider(() => ({ text: 'ok', calls: [], usage: { inputTokens: 2000, outputTokens: 200 } }), { inputPerMTok: 1, outputPerMTok: 5 });
+  const gw = new ChatGateway({ provider: p, budgetUsd: 0.01 });
+  let n = 0;
+  for (; n < 20; n++) { const plan = await gw.interpret('what do you think of my house sol', ctx); if (plan.source !== 'model') { assert.equal(plan.notices.length, 1); break; } }
+  assert.ok(n > 0 && n < 20, `stopped after ${n} calls`);
+  assert.ok(gw.spentUsd <= 0.01, `spent ${gw.spentUsd}`);
+  assert.equal(gw.status, 'over_budget');
+  assert.equal((await gw.interpret('what do you think of my house sol', ctx)).notices.length, 0, 'told once');
+});
+
+test('gateway: the model request carries no secrets and only validated tools', async () => {
+  let seen: ModelRequest | null = null;
+  const p = new ScriptedProvider((req) => { seen = req; return { text: 'ok', calls: [], usage: { inputTokens: 1, outputTokens: 1 } }; });
+  const gw = new ChatGateway({ provider: p, secrets: ['sk-test-SECRET-123'] });
+  await gw.interpret('sol tell me something about yourself', ctx);
+  const req = seen as ModelRequest | null;
+  assert.ok(req);
+  assert.ok(!JSON.stringify(req).includes('sk-test-SECRET-123'));
+  assert.deepEqual(req.tools.map((t) => t.name), ['follow', 'come', 'stop', 'goto', 'eat', 'report', 'set_role']);
+});
+
+test('intent sets are well formed', () => {
+  for (const f of ['intents.jsonl', 'intents.dev.jsonl', 'injections.jsonl']) {
+    const lines = readFileSync(new URL(`../../../scripts/chat/${f}`, import.meta.url), 'utf8').trim().split('\n');
+    assert.ok(lines.length >= 30, f);
+    for (const l of lines) JSON.parse(l);
+  }
+});

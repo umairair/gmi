@@ -1,6 +1,8 @@
 /**
- * The agent: joins, answers chat, comes to / follows the speaker, goes to coordinates, eats.
- * Chat requests become goals in the task arbiter (`tasks/`), which grants controls per tick by
+ * The agent: joins (saying it is an AI), answers chat, comes to / follows players, goes to
+ * coordinates, eats, reports its state and changes role. Chat goes through the chat gateway
+ * (`chat/`: a model when configured, else the deterministic fallback) and comes back as
+ * validated actions; goals go to the task arbiter (`tasks/`), which grants controls per tick by
  * priority (reflexes such as eating interrupt a follow, then it resumes). All movement still goes
  * through the locomotion controller, the only writer of movement keys and camera.
  *
@@ -8,12 +10,14 @@
  */
 import mineflayer, { type Bot } from 'mineflayer';
 import { Vec3 } from 'vec3';
-import { parseIntent, type Intent } from './commands.ts';
+import { ChatGateway, sanitizeReply, type ChatPlan, type ModelProvider } from './chat/gateway.ts';
+import type { Action, Role } from './chat/tools.ts';
 import { Locomotion } from './locomotion/controller.ts';
 import { BaselineLocomotion } from './locomotion/baseline.ts';
 import { TaskRuntime, type RespawnEvent } from './tasks/runtime.ts';
 import type { TaskEvent } from './tasks/arbiter.ts';
 import { describeGoal } from './tasks/goals.ts';
+import { bestFood } from './tasks/skills.ts';
 
 export interface AgentOptions {
   host: string;
@@ -21,11 +25,14 @@ export interface AgentOptions {
   username: string;
   version: string;
   locomotion?: 'ours' | 'baseline';
+  /** chat model provider; none = deterministic fallback only (S2 T2 wires a live one) */
+  chatProvider?: ModelProvider | null;
+  chatBudgetUsd?: number;
   log?: (event: string, data?: Record<string, unknown>) => void;
 }
 
 export type Mover = Locomotion | BaselineLocomotion;
-export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime };
+export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime; chatGateway: ChatGateway; role: Role };
 
 const FAIL_LINES: Record<string, string> = {
   no_path: "I can't find a way there",
@@ -88,63 +95,145 @@ export function createAgent(opts: AgentOptions): AgentBot {
     log('spawn', { pos: bot.entity.position.toArray().map(Math.round), locomotion: kind });
   });
 
-  const say = (msg: string) => { bot.chat(msg); log('say', { message: msg }); };
-  const lastGreet = new Map<string, number>();
+  const gateway = new ChatGateway({ provider: opts.chatProvider ?? null, budgetUsd: opts.chatBudgetUsd, log });
+  bot.chatGateway = gateway;
+  bot.role = 'companion';
+  /** every line the agent sends goes through the sanitizer: never a slash command, one short line */
+  const say = (msg: string) => {
+    const line = sanitizeReply(msg, bot.username);
+    if (!line) return;
+    bot.chat(line);
+    gateway.noteSaid(line);
+    log('say', { message: line });
+  };
+  bot.once('spawn', () => say(`hi, I'm ${bot.username}, an AI player`));
 
-  function handle(username: string, intent: Intent) {
-    const speaker = bot.players[username]?.entity;
-    const loco = bot.locomotion;
-    const tasks = bot.tasks;
-    if (!loco || !tasks) return;
+  const lastGreet = new Map<string, number>();
+  const lastExchange = new Map<string, number>();
+  const latest = new Map<string, number>();
+  let seq = 0;
+
+  const TEMPLATE: Partial<Record<Action['tool'], string>> = { follow: 'right behind you', come: 'on my way', stop: 'ok, stopping' };
+
+  /** Run validated actions; returns the lines that describe what happened. Only the first goal runs for now (sequences: S2 T2). */
+  function execute(username: string, plan: ChatPlan): string[] {
+    const loco = bot.locomotion, tasks = bot.tasks;
+    if (!loco || !tasks) return [];
+    const lines: string[] = [];
     const directive = { slot: 'directive', requester: username };
-    switch (intent.kind) {
-      case 'greet': {
-        // answer a greeting once; greeted again soon after, just look at them (no echo)
-        const now = Date.now();
-        if (now - (lastGreet.get(username) ?? 0) > 30_000) say(`hey ${username}`);
-        lastGreet.set(username, now);
-        if (speaker) loco.attend(speaker);
-        return;
-      }
-      case 'stop':
-        tasks.nextGeneration();
-        tasks.stop();
-        if (speaker) loco.attend(speaker);
-        say('ok, stopping');
-        return;
-      case 'come':
-      case 'follow':
-        if (!speaker) {
+    let goalStarted = false;
+    const startGoal = (fn: () => void) => {
+      if (goalStarted) { log('plan_step_skipped', { requester: username }); return false; }
+      goalStarted = true; tasks.nextGeneration(); fn(); return true;
+    };
+    for (const a of plan.actions) {
+      switch (a.tool) {
+        case 'stop':
+          tasks.nextGeneration();
+          tasks.stop();
+          lines.push(TEMPLATE.stop!);
+          break;
+        case 'come':
+        case 'follow': {
+          const ent = bot.players[a.args.player]?.entity;
           // only entities the server sends us are visible; no peeking at far-away positions
-          say(`I can't see you from here, ${username}. Send me coords?`);
-          return;
+          if (!ent) { lines.push(a.args.player === username ? `I can't see you from here, ${username}. Send me coords?` : `I can't see ${a.args.player} from here`); break; }
+          const who = a.args.player === username ? '' : ` ${a.args.player}`;
+          startGoal(() => {
+            if (a.tool === 'come') tasks.arbiter.submit({ kind: 'near_player', player: a.args.player, distance: 3.6 }, directive);
+            else tasks.arbiter.submit({ kind: 'follow', player: a.args.player, distance: bot.role === 'bodyguard' ? 2 : 3 }, directive);
+          }) && lines.push(who ? (a.tool === 'come' ? `going to${who}` : `following${who}`) : TEMPLATE[a.tool]!);
+          break;
         }
-        tasks.nextGeneration();
-        if (intent.kind === 'come') {
-          tasks.arbiter.submit({ kind: 'near_player', player: username, distance: 3.6 }, directive);
-          say('on my way');
-        } else {
-          tasks.arbiter.submit({ kind: 'follow', player: username, distance: 3 }, directive);
-          say('right behind you');
+        case 'goto': {
+          const { x, y, z } = a.args;
+          const pos: [number, number, number] = [x + 0.5, y ?? bot.entity.position.y, z + 0.5];
+          startGoal(() => tasks.arbiter.submit({ kind: 'at', pos, range: y === null ? 1.6 : 1.4, xz: y === null }, directive))
+            && lines.push(`heading to ${x}${y === null ? '' : ' ' + y} ${z}`);
+          break;
         }
-        log('goal', { kind: intent.kind, target: username });
-        return;
-      case 'goto': {
-        tasks.nextGeneration();
-        const pos: [number, number, number] = [intent.x + 0.5, intent.y ?? bot.entity.position.y, intent.z + 0.5];
-        tasks.arbiter.submit({ kind: 'at', pos, range: intent.y === null ? 1.6 : 1.4, xz: intent.y === null }, directive);
-        say(`heading to ${intent.x}${intent.y === null ? '' : ' ' + intent.y} ${intent.z}`);
-        log('goal', { ...intent });
-        return;
+        case 'eat':
+          if (bot.food >= 20) lines.push("I'm not hungry");
+          else if (!bestFood(bot)) lines.push("I don't have any food");
+          else startGoal(() => tasks.arbiter.submit({ kind: 'fed', atLeast: 20 }, directive)) && lines.push('eating');
+          break;
+        case 'report':
+          lines.push(report(a.args.what));
+          break;
+        case 'set_role': {
+          const r = a.args.role;
+          if (r === 'rival') { lines.push("I can't play as a rival yet"); break; }
+          bot.role = r;
+          const ent = bot.players[username]?.entity;
+          if (r === 'independent') { tasks.nextGeneration(); tasks.stop(); lines.push("ok, I'll do my own thing"); break; }
+          if (ent) startGoal(() => tasks.arbiter.submit({ kind: 'follow', player: username, distance: r === 'bodyguard' ? 2 : 3 }, directive));
+          lines.push(r === 'bodyguard' ? "ok, I've got your back" : "ok, I'll stick with you");
+          break;
+        }
       }
+    }
+    if (plan.rejected.length && !plan.actions.length) lines.push("I can't do that");
+    return lines;
+  }
+
+  function report(what: 'position' | 'health' | 'inventory' | 'task'): string {
+    switch (what) {
+      case 'position': { const p = bot.entity.position; return `I'm at ${Math.floor(p.x)} ${Math.floor(p.y)} ${Math.floor(p.z)}`; }
+      case 'health': return `${Math.round(bot.health)}/20 health, ${bot.food}/20 food`;
+      case 'inventory': {
+        const inv = new Map<string, number>();
+        for (const it of bot.inventory.items()) inv.set(it.name, (inv.get(it.name) ?? 0) + it.count);
+        if (!inv.size) return 'my inventory is empty';
+        const list = [...inv].sort((a, b) => b[1] - a[1]).map(([n, c]) => `${c} ${n.replace(/_/g, ' ')}`);
+        return `I've got ${list.slice(0, 6).join(', ')}${list.length > 6 ? ` and ${list.length - 6} more` : ''}`;
+      }
+      case 'task': {
+        const t = bot.tasks?.arbiter.tasks().find((x) => x.state === 'running');
+        return t ? `${describeGoal(t.goal)}` : 'nothing much, just standing around';
+      }
+    }
+  }
+
+  async function onChat(username: string, message: string) {
+    if (!bot.tasks || !bot.entity) return;
+    const id = ++seq;
+    latest.set(username, id);
+    const now = Date.now();
+    const inv: Record<string, number> = {};
+    for (const it of bot.inventory.items()) inv[it.name] = (inv[it.name] ?? 0) + it.count;
+    const running = bot.tasks.arbiter.tasks().find((x) => x.state === 'running');
+    const plan = await gateway.interpret(message, {
+      self: bot.username, speaker: username,
+      players: Object.keys(bot.players).filter((n) => n !== bot.username),
+      pos: bot.entity.position.toArray() as [number, number, number], health: bot.health, food: bot.food,
+      inventory: inv, task: running ? describeGoal(running.goal) : null, role: bot.role,
+      inConversation: now - (lastExchange.get(username) ?? 0) < 60_000,
+    });
+    log('chat_plan', { from: username, source: plan.source, ms: plan.ms, actions: plan.actions, rejected: plan.rejected.length });
+    if (plan.source === 'ignored') return;
+    // a newer line from this player while the model was thinking wins
+    if (latest.get(username) !== id) { log('chat_stale', { from: username }); return; }
+    lastExchange.set(username, Date.now());
+    const speaker = bot.players[username]?.entity;
+    if (speaker && plan.actions.every((a) => a.tool !== 'follow' && a.tool !== 'come')) bot.locomotion.attend(speaker);
+    for (const n of plan.notices) say(n);
+    const lines = execute(username, plan);
+    if (plan.reply) {
+      say(plan.reply);
+      for (const l of lines) if (/^(I'm at|\d+\/20|I've got|my inventory|I can't)/.test(l)) say(l); // facts and refusals, not acknowledgements
+    } else if (lines.length) {
+      say(lines.join(', '));
+    } else if (plan.source !== 'model' && /^(hi|hey|hello|yo|sup|hiya|howdy)\b/i.test(message.trim())) {
+      // answer a greeting once; greeted again soon after, just look at them (no echo)
+      if (now - (lastGreet.get(username) ?? 0) > 30_000) say(`hey ${username}`);
+      lastGreet.set(username, now);
     }
   }
 
   bot.on('chat', (username, message) => {
     if (username === bot.username) return;
     log('chat', { from: username, message });
-    const intent = parseIntent(message);
-    if (intent) handle(username, intent);
+    onChat(username, message).catch((err) => log('error', { where: 'chat', message: (err as Error).message }));
   });
 
   bot.on('kicked', (reason) => {

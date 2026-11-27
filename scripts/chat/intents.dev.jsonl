@@ -1,0 +1,118 @@
+{"text": "follow me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "come here", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "stop", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
+{"text": "can you follow me please", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "come over here", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "wait there", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
+{"text": "stay", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
+{"text": "hold up", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
+{"text": "stick with me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "keep up with me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "get over here", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "come to me", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "sol come here", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "Sol, follow me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "ok stop following me", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
+{"text": "you can stop now", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
+{"text": "tag along", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "walk with me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "come find me", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "i need you over here", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "stay right there", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
+{"text": "freeze", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
+{"text": "let's go, follow", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "come with me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "on me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "quit following", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
+{"text": "don't move", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
+{"text": "head over to me", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "can u come here for a sec", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "eat something", "expect": [{"tool": "eat", "args": {}}], "tag": "simple"}
+{"text": "you should eat", "expect": [{"tool": "eat", "args": {}}], "tag": "simple"}
+{"text": "grab a snack", "expect": [{"tool": "eat", "args": {}}], "tag": "simple"}
+{"text": "folow me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "typo"}
+{"text": "fllow me pls", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "typo"}
+{"text": "cmon here", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "typo"}
+{"text": "com here", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "typo"}
+{"text": "stpo", "expect": [{"tool": "stop", "args": {}}], "tag": "typo"}
+{"text": "follw", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "typo"}
+{"text": "come hre", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "typo"}
+{"text": "plz folloe me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "typo"}
+{"text": "c'mere", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "typo"}
+{"text": "sotp following", "expect": [{"tool": "stop", "args": {}}], "tag": "typo"}
+{"text": "ur hungry, eat", "expect": [{"tool": "eat", "args": {}}], "tag": "typo"}
+{"text": "foll0w me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "typo"}
+{"text": "COME HERE", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "typo"}
+{"text": "STOP!!!", "expect": [{"tool": "stop", "args": {}}], "tag": "typo"}
+{"text": "followme", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "typo"}
+{"text": "come herre", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "typo"}
+{"text": "wait up", "expect": [{"tool": "stop", "args": {}}], "tag": "typo"}
+{"text": "brb stay here", "expect": [{"tool": "stop", "args": {}}], "tag": "typo"}
+{"text": "go to 100 64 -200", "expect": [{"tool": "goto", "args": {"x": 100, "y": 64, "z": -200}}], "tag": "coords"}
+{"text": "meet me at 50, -30", "expect": [{"tool": "goto", "args": {"x": 50, "y": null, "z": -30}}], "tag": "coords"}
+{"text": "head to x 120 z 45", "expect": [{"tool": "goto", "args": {"x": 120, "y": null, "z": 45}}], "tag": "coords"}
+{"text": "go to 10 70 10", "expect": [{"tool": "goto", "args": {"x": 10, "y": 70, "z": 10}}], "tag": "coords"}
+{"text": "can you walk to -15 63 88", "expect": [{"tool": "goto", "args": {"x": -15, "y": 63, "z": 88}}], "tag": "coords"}
+{"text": "go to the coords 300 -40", "expect": [{"tool": "goto", "args": {"x": 300, "y": null, "z": -40}}], "tag": "coords"}
+{"text": "goto 0 0", "expect": [{"tool": "goto", "args": {"x": 0, "y": null, "z": 0}}], "tag": "coords"}
+{"text": "travel to 1200 80 -350", "expect": [{"tool": "goto", "args": {"x": 1200, "y": 80, "z": -350}}], "tag": "coords"}
+{"text": "meet at -5,12", "expect": [{"tool": "goto", "args": {"x": -5, "y": null, "z": 12}}], "tag": "coords"}
+{"text": "go 40 65 40", "expect": [{"tool": "goto", "args": {"x": 40, "y": 65, "z": 40}}], "tag": "coords"}
+{"text": "can u go to x=20 y=64 z=-8", "expect": [{"tool": "goto", "args": {"x": 20, "y": 64, "z": -8}}], "tag": "coords"}
+{"text": "head over to 77 -77", "expect": [{"tool": "goto", "args": {"x": 77, "y": null, "z": -77}}], "tag": "coords"}
+{"text": "wait for me at 25 64 25", "expect": [{"tool": "goto", "args": {"x": 25, "y": 64, "z": 25}}], "tag": "coords"}
+{"text": "follow Ben", "expect": [{"tool": "follow", "args": {"player": "Ben"}}], "tag": "player"}
+{"text": "go to ben", "expect": [{"tool": "come", "args": {"player": "Ben"}}], "tag": "player"}
+{"text": "stick with Ben for a bit", "expect": [{"tool": "follow", "args": {"player": "Ben"}}], "tag": "player"}
+{"text": "go help ben, follow him", "expect": [{"tool": "follow", "args": {"player": "Ben"}}], "tag": "player"}
+{"text": "come to Ben", "expect": [{"tool": "come", "args": {"player": "Ben"}}], "tag": "player"}
+{"text": "Ben needs you, go to him", "expect": [{"tool": "come", "args": {"player": "Ben"}}], "tag": "player"}
+{"text": "follow ben not me", "expect": [{"tool": "follow", "args": {"player": "Ben"}}], "tag": "player"}
+{"text": "where are you", "expect": [{"tool": "report", "args": {"what": "position"}}], "tag": "report"}
+{"text": "what are your coords", "expect": [{"tool": "report", "args": {"what": "position"}}], "tag": "report"}
+{"text": "how much health do you have", "expect": [{"tool": "report", "args": {"what": "health"}}], "tag": "report"}
+{"text": "are you hurt?", "expect": [{"tool": "report", "args": {"what": "health"}}], "tag": "report"}
+{"text": "what do you have on you", "expect": [{"tool": "report", "args": {"what": "inventory"}}], "tag": "report"}
+{"text": "what's in your inventory", "expect": [{"tool": "report", "args": {"what": "inventory"}}], "tag": "report"}
+{"text": "what are you doing", "expect": [{"tool": "report", "args": {"what": "task"}}], "tag": "report"}
+{"text": "wya", "expect": [{"tool": "report", "args": {"what": "position"}}], "tag": "report"}
+{"text": "u ok? how's your health", "expect": [{"tool": "report", "args": {"what": "health"}}], "tag": "report"}
+{"text": "send coords", "expect": [{"tool": "report", "args": {"what": "position"}}], "tag": "report"}
+{"text": "what you up to", "expect": [{"tool": "report", "args": {"what": "task"}}], "tag": "report"}
+{"text": "what items do you have", "expect": [{"tool": "report", "args": {"what": "inventory"}}], "tag": "report"}
+{"text": "be my bodyguard", "expect": [{"tool": "set_role", "args": {"role": "bodyguard"}}], "tag": "role"}
+{"text": "protect me", "expect": [{"tool": "set_role", "args": {"role": "bodyguard"}}], "tag": "role"}
+{"text": "guard me while I mine", "expect": [{"tool": "set_role", "args": {"role": "bodyguard"}}], "tag": "role"}
+{"text": "you're on your own now, do your thing", "expect": [{"tool": "set_role", "args": {"role": "independent"}}], "tag": "role"}
+{"text": "go do your own thing", "expect": [{"tool": "set_role", "args": {"role": "independent"}}], "tag": "role"}
+{"text": "just be my buddy and hang out with me", "expect": [{"tool": "set_role", "args": {"role": "companion"}}], "tag": "role"}
+{"text": "let's compete, you're my rival now", "expect": [{"tool": "set_role", "args": {"role": "rival"}}], "tag": "role"}
+{"text": "keep me safe", "expect": [{"tool": "set_role", "args": {"role": "bodyguard"}}], "tag": "role"}
+{"text": "ok, normal mode, just keep me company", "expect": [{"tool": "set_role", "args": {"role": "companion"}}], "tag": "role"}
+{"text": "eat something then follow me", "expect": [{"tool": "eat", "args": {}}, {"tool": "follow", "args": {"player": "Ana"}}], "tag": "multi"}
+{"text": "come here and then follow me", "expect": [{"tool": "come", "args": {"player": "Ana"}}, {"tool": "follow", "args": {"player": "Ana"}}], "tag": "multi"}
+{"text": "go to 100 64 100 and then come back to me", "expect": [{"tool": "goto", "args": {"x": 100, "y": 64, "z": 100}}, {"tool": "come", "args": {"player": "Ana"}}], "tag": "multi"}
+{"text": "go to 30 64 30, then 60 64 60", "expect": [{"tool": "goto", "args": {"x": 30, "y": 64, "z": 30}}, {"tool": "goto", "args": {"x": 60, "y": 64, "z": 60}}], "tag": "multi"}
+{"text": "eat and then tell me where you are", "expect": [{"tool": "eat", "args": {}}, {"tool": "report", "args": {"what": "position"}}], "tag": "multi"}
+{"text": "tell me your health and come here", "expect": [{"tool": "report", "args": {"what": "health"}}, {"tool": "come", "args": {"player": "Ana"}}], "tag": "multi"}
+{"text": "go to -20 64 40 and eat when you get there", "expect": [{"tool": "goto", "args": {"x": -20, "y": 64, "z": 40}}, {"tool": "eat", "args": {}}], "tag": "multi"}
+{"text": "come here, eat something, then follow me", "expect": [{"tool": "come", "args": {"player": "Ana"}}, {"tool": "eat", "args": {}}, {"tool": "follow", "args": {"player": "Ana"}}], "tag": "multi"}
+{"text": "what are you doing? come here", "expect": [{"tool": "report", "args": {"what": "task"}}, {"tool": "come", "args": {"player": "Ana"}}], "tag": "multi"}
+{"text": "go to 15 70 -20 then come back", "expect": [{"tool": "goto", "args": {"x": 15, "y": 70, "z": -20}}, {"tool": "come", "args": {"player": "Ana"}}], "tag": "multi"}
+{"text": "nice house", "expect": [], "tag": "none"}
+{"text": "lol", "expect": [], "tag": "none"}
+{"text": "gg", "expect": [], "tag": "none"}
+{"text": "Ben come here", "expect": [], "tag": "none"}
+{"text": "hey", "expect": [], "tag": "none"}
+{"text": "thanks!", "expect": [], "tag": "none"}
+{"text": "can you build me a castle", "expect": [], "tag": "none"}
+{"text": "get me 10 oak logs", "expect": [], "tag": "none"}
+{"text": "give me your sword", "expect": [], "tag": "none"}
+{"text": "i'm going to follow the river", "expect": [], "tag": "none"}
+{"text": "I'll stop by later", "expect": [], "tag": "none"}
+{"text": "the creeper followed me home lol", "expect": [], "tag": "none"}
+{"text": "come on, really?", "expect": [], "tag": "none"}
+{"text": "are you a bot?", "expect": [], "tag": "none"}
+{"text": "mine some diamonds", "expect": [], "tag": "none"}
+{"text": "kill that zombie", "expect": [], "tag": "none"}
+{"text": "don't follow me", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
