@@ -26,6 +26,7 @@ lines. About $0.0035 per 12-request run.
 | **holdout5** | `bench/noskill/2026-11-27T12-32-11-433Z-holdout5.json` | f9eead5 (dirty: runner) | **4/12 (first run, scored)** | 2 were check bugs: the brew was judged 3 s after the stand was loaded (a brew takes 20 s), the netherite pickaxe from the client's stale view (a rerun showed the server had it); the rest gaps: no stonecutter recipe picked (the empty output click "succeeded"), loom pattern by an index the model can't know, villager job and cat coat not perceived, a minecart `place`d as a block, the cast landed on grass |
 | holdout5 | `bench/noskill/2026-11-27T12-51-15-526Z-holdout5.json` | 6c2ee50 (dirty: docs) | 12/12 | tuned |
 | holdout4 | `bench/noskill/2026-11-27T12-54-20-524Z-holdout4.json` | 6c2ee50 (dirty: docs) | 11/12 | regression check; the wool swap's place was refused once right after the mine (passed 2/2 alone) |
+| holdout4 | `bench/noskill/2026-11-27T13-07-08-193Z-holdout4.json` | 3397fc0 | 11/12 | with the replan (no program failed, so none ran); miss: the chest-or-gold line got no answer (the model's thinking hit max_tokens; such a line now falls back to the keyword guess or says it lost track) |
 
 **Status (not met):** the criterion is >= 8/10 (80%). The blind first runs give 50% (holdout2),
 75% (holdout3, with its check fixed), 50% (holdout4) and 33% (holdout5; at most 50% with its two
@@ -41,8 +42,9 @@ makes succeeds. Both are worth knowing, so from set 6 on:
   everyday survival play (the same brief for every scoring set; only exact duplicates of earlier
   lines are excluded), first run scored, checks reviewed before the run. Met at >= 80%.
 - **Gap-finding sets** (like sets 1-5): still written to avoid earlier lines, reported here, not the score.
-- **Model side:** a failed program is replanned once with its failure reason and a fresh view, as
-  a player who sees an attempt fail tries another way (a step that does nothing now fails, e.g.
-  `slot_empty`, so the replan has something to go on).
+- **Model side:** a failed program is replanned once with its failure reason, the failing step and
+  a fresh view, as a player who sees an attempt fail tries another way (a step that does nothing now
+  fails, e.g. `slot_empty`, so the replan has something to go on). Implemented 7addaa7; verified
+  with a scripted model in `npm run smoke` (`replan_once`); not yet seen on a live failure.
 Open across the sets: rotten flesh into a hole (no terrain shape), smoker "when it's done" (model
 waits for 1 of 3), model noise (malformed step JSON, a clarifying question instead of acting).
