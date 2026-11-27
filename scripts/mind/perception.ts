@@ -53,6 +53,18 @@ const ROWS: Array<[string, RegExp]> = [
   ['a mob hurt in sight', /the zombie got hurt/],
   ['a mob dying in sight', /the zombie died/],
   ['inspect: what passed between it and a player', /\[you inspected [^\]]*\] .*"between_you":\[\{"what":"asked you to/],
+  ['off hand', /"off_hand":"shield"/],
+  ['a creeper\'s hiss (one that wakes the mind)', /heard creeper primed, \d+ m/],
+  ['a player mid-break', /Tester is breaking oak_planks at/],
+  ['a player picking something up', /Tester picked up apple/],
+  ['inspect: a block\'s states', /"block":"oak_door","seen":"now","dist":[\d.]+,"states":\{/],
+  ['inspect: where a player is heading', /"moving":"(coming towards you|going away from you|moving \w+) at [\d.]+ m\/s"/],
+  ['inspect: dark spots where mobs spawn', /"dark_spots":\[\[/],
+  ['an item cooldown', /"cooldowns":\["[a-z_:]*goat_horn [\d.]+ s"/],
+  ['in water', /"in":"water"/],
+  ['air below full', /"air":"\d+\/20"/],
+  ['dimension', /"dimension":"the_nether"/],
+  ['inspect: where it died', /"deaths":\[\{"pos"/],
   ['inspect: a remembered ore with its age', /\[you inspected [^\]]*\] .*"remembered":\[\{"block":"iron_ore"[^}]*"seen":"\d+ (s|min) ago"/],
 ];
 
@@ -97,6 +109,7 @@ async function main() {
   const sword = await cmd(`item replace entity ${AGENT} weapon.mainhand with minecraft:diamond_sword[enchantments={sharpness:3}]`);
   if (!/Replaced/i.test(sword)) await cmd(`item replace entity ${AGENT} weapon.mainhand with minecraft:diamond_sword[enchantments={levels:{sharpness:3}}]`);
   await cmd(`item replace entity ${AGENT} armor.head with minecraft:iron_helmet`);
+  await cmd(`item replace entity ${AGENT} weapon.offhand with minecraft:shield`);
   await cmd(`give ${AGENT} minecraft:iron_pickaxe[damage=240]`);
   await cmd(`effect give ${AGENT} minecraft:speed 300 1`);
   await cmd(`xp add ${AGENT} 5 levels`);
@@ -106,6 +119,8 @@ async function main() {
   await cmd(`setblock ${at(-3, 0, 2)} minecraft:chest`);
   await cmd(`fill ${at(-6, 0, -6)} ${at(6, 4, -6)} minecraft:stone`);
   await cmd(`setblock ${at(0, 0, -9)} minecraft:diamond_ore`);
+  await cmd(`setblock ${at(-2, 0, -3)} minecraft:oak_door[facing=south,half=lower]`);
+  await cmd(`setblock ${at(-2, 1, -3)} minecraft:oak_door[facing=south,half=upper]`);
   if (log.some((e) => e.event === 'rcon' && /not loaded/.test(String(e.r)))) throw new Error('the field was not loaded around the agent');
 
   stage('a player with a bow and a leather chestplate, crouching; a zombie with an iron sword');
@@ -138,6 +153,7 @@ async function main() {
   stage('things happen: a zombie sound behind the wall, the player builds and breaks, the zombie is hurt and killed');
   tester.setControlState('sneak', false);
   await cmd(`playsound minecraft:entity.zombie.ambient hostile ${AGENT} ${at(0, 1, -10)} 1 1`);
+  await cmd(`playsound minecraft:entity.creeper.primed hostile ${AGENT} ${at(-4, 0, 4)} 1 1`);
   await cmd(`give ${TESTER} minecraft:oak_planks 8`);
   await sleep(500);
   const planks = tester.inventory.items().find((i) => i.name === 'oak_planks');
@@ -148,14 +164,24 @@ async function main() {
     await sleep(300);
   }
   await sleep(2000);
+  await cmd(`gamemode survival ${TESTER}`); // breaking by hand takes a while in survival: others see it in progress
+  await sleep(300);
   const placed = tester.blockAt(new Vec3(cx + 6, cy, cz + 1));
   if (placed?.name === 'oak_planks') await tester.dig(placed).catch((err) => log.push({ t: Date.now(), event: 'tester_dig_failed', message: String(err) }));
-  await sleep(2000);
+  await sleep(1000);
+  await cmd(`summon minecraft:item ${(tester.entity.position.x + 0.5).toFixed(1)} ${cy} ${tester.entity.position.z.toFixed(1)} {Item:{id:"minecraft:apple",count:1}}`);
+  await sleep(1500);
   await cmd(`damage @e[type=minecraft:zombie,limit=1,sort=nearest,x=${cx},y=${cy},z=${cz}] 2 minecraft:generic`);
   await sleep(6000);
   await cmd(`kill @e[type=minecraft:zombie,x=${cx},y=${cy},z=${cz},distance=..20]`);
   await sleep(2500);
   answers.noticed = await ask('Sol, what happened around here just now? did you hear anything?');
+  answers.door = await ask(`Sol, inspect the door at ${at(-2, 0, -3)}: is it open, and which way does it face?`);
+  // the player walks towards it while asking: where it is heading comes from inspect
+  tester.lookAt(agent.entity.position.offset(0, 1.6, 0));
+  tester.setControlState('back', true);
+  answers.heading = await ask('Sol, inspect me: am I moving, and which way?');
+  tester.setControlState('back', false);
 
   stage('it walks off out of sight of the iron, then is asked where it saw iron');
   agent.memory.save();
@@ -178,6 +204,42 @@ async function main() {
   await waitFor(() => log.some((e) => e.event === 'task' && e.type === 'done' && e.source === 'player'), 15_000);
   await sleep(1000);
   answers.player = await ask('Sol, inspect what you remember about me: what have I asked you so far, and did it work out?', 30_000);
+
+  stage('night: where it is dark enough for mobs');
+  await cmd('time set 18000');
+  await sleep(1000);
+  answers.dark = await ask('Sol, inspect where it is dark enough for mobs to spawn near you');
+
+  stage('a goat horn blown: its cooldown');
+  await cmd(`give ${AGENT} minecraft:goat_horn`);
+  await sleep(700);
+  const horn = agent.inventory.items().find((i) => i.name === 'goat_horn');
+  if (horn) { await agent.equip(horn, 'hand'); agent.activateItem(); await sleep(400); agent.deactivateItem(); }
+  answers.cooldown = await ask('Sol, can you blow that horn again right now?');
+
+  stage('under water, a glass lid above: in water, air going down');
+  const ap = agent.entity.position.floored();
+  const box = (y0: number, y1: number, b: string) => cmd(`fill ${ap.x - 1} ${ap.y + y0} ${ap.z - 1} ${ap.x + 1} ${ap.y + y1} ${ap.z + 1} ${b}`);
+  await box(0, 2, 'minecraft:water');
+  await box(3, 3, 'minecraft:glass');
+  await sleep(3500);
+  answers.water = await ask('Sol, you ok in there?');
+  await box(0, 3, 'minecraft:air');
+
+  stage('the nether roof: its dimension');
+  await cmd(`execute in minecraft:the_nether run tp ${AGENT} 0.5 128 0.5`);
+  await waitFor(() => String(agent.game.dimension).includes('nether'), 15_000);
+  await sleep(2000);
+  answers.nether = await ask('Sol, where are you now?');
+  await cmd(`execute in minecraft:overworld run tp ${AGENT} ${cx + 0.5} ${cy} ${cz + 0.5}`);
+  await waitFor(() => String(agent.game.dimension).includes('overworld'), 15_000);
+  await sleep(2000);
+
+  stage('it dies, then is asked where');
+  await cmd(`kill ${AGENT}`);
+  await waitFor(() => log.some((e) => e.event === 'respawned'), 20_000);
+  await sleep(2000);
+  answers.death = await ask('Sol, inspect where you died');
 
   agent.quit(); tester.quit();
   await sleep(500);

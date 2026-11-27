@@ -24,7 +24,7 @@ const dimOf = (bot: Bot) => String(bot.game?.dimension ?? 'overworld').replace('
 export function inspect(bot: Bot, q: InspectQuery, d: { memory?: WorldMemory; senses?: Senses } = {}): Record<string, unknown> {
   if (!bot.entity) return { error: 'not in the world' };
   if (Array.isArray(q.at) && q.at.length === 3) return inspectBlock(bot, new Vec3(...q.at.map(Math.floor) as [number, number, number]), d);
-  if (typeof q.entity === 'number') return inspectEntity(bot, q.entity);
+  if (typeof q.entity === 'number') return inspectEntity(bot, q.entity, d.senses);
   if (typeof q.kind === 'string' && q.kind.trim()) return inspectKind(bot, q.kind, d);
   return { error: 'give at (a block), entity (an id) or kind (a block or mob name, "dark", "remembered" or "deaths")' };
 }
@@ -52,12 +52,13 @@ function inspectBlock(bot: Bot, p: Vec3, d: { memory?: WorldMemory }): Record<st
   };
 }
 
-function inspectEntity(bot: Bot, id: number): Record<string, unknown> {
+function inspectEntity(bot: Bot, id: number, senses?: Senses): Record<string, unknown> {
   const e = bot.entities[id], eye = eyeOf(bot);
   if (!e || e === bot.entity) return { entity: id, seen: 'no', note: 'no such entity in sight' };
   const h = (e as unknown as { height?: number }).height ?? 1;
   if (e.position.distanceTo(bot.entity.position) > RANGE * 2 || !lineOfSight(bot, eye, e.position.offset(0, h / 2, 0).floored())) return { entity: id, seen: 'no', note: 'out of sight: you cannot tell what it is doing' };
-  const v = e.velocity, speed = Math.hypot(v.x, v.z) * 20;
+  // blocks per second: from its moves when the senses track them (players' velocity isn't sent), else the entity's own (per tick)
+  const v = senses?.velocityOf(id) ?? e.velocity.scaled(20), speed = Math.hypot(v.x, v.z);
   const toMe = bot.entity.position.minus(e.position), closing = speed > 0.5 ? (v.x * toMe.x + v.z * toMe.z) / (Math.hypot(v.x, v.z) * Math.hypot(toMe.x, toMe.z) || 1) : 0;
   const moving = speed <= 0.5 ? 'still' : `${closing > 0.7 ? 'coming towards you' : closing < -0.7 ? 'going away from you' : `moving ${facingOf(Math.atan2(-v.x, -v.z))}`} at ${r1(speed)} m/s`;
   const looks = e.type === 'player' ? undefined : looksOf(bot, e);

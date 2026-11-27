@@ -123,7 +123,7 @@ const OPENABLE = /_(door|trapdoor|fence_gate)$/;
 const FLUID_OR_AIR = /^(air|cave_air|void_air|water|lava|fire|soul_fire|bubble_column)$/;
 const KEEP_MS = 60_000, SOUND_GAP_MS = 10_000, BLOCK_FLUSH_MS = 1500;
 
-export interface Noticed { at: number; what: string; notable?: boolean }
+export interface Noticed { at: number; what: string; notable?: boolean; /** the entity it is about */ about?: number }
 
 /**
  * The events a player notices without looking for them, newest last: `recent()` for an
@@ -139,6 +139,8 @@ export class Senses {
   private fxSince = new Map<number, number>();
   private cds = new Map<string, number>();
   private off: Array<() => void> = [];
+  /** others' movement, from their position updates (the server sends players' moves, not their velocity) */
+  private moves = new Map<number, { pos: Vec3; t: number; v: Vec3 }>();
 
   constructor(private bot: Bot, private o: { onNotable?: (n: Noticed) => void; onPlayer?: (name: string, what: string) => void; now?: () => number } = {}) {
     const on = <A extends unknown[]>(em: { on(e: string, f: (...a: A) => void): void; removeListener(e: string, f: (...a: A) => void): void }, ev: string, f: (...a: A) => void) => { em.on(ev, f); this.off.push(() => em.removeListener(ev, f)); };
@@ -153,6 +155,8 @@ export class Senses {
       this.off.push(() => { self.attack = attack; });
     }
     on(b, 'entityHurt', (e) => this.hurt(e as Entity));
+    on(b, 'entityMoved', (e) => this.moved(e as Entity));
+    on(b, 'entityGone', (e) => this.moves.delete((e as Entity).id));
     on(b, 'entityDead', (e) => this.dead(e as Entity));
     on(b, 'blockBreakProgressObserved', (block, _stage, e) => this.mining(block as Block, e as Entity | undefined));
     on(b, 'playerCollect', (who, what) => this.collect(who as Entity, what as Entity));
@@ -172,7 +176,7 @@ export class Senses {
   private now(): number { return this.o.now?.() ?? Date.now(); }
 
   /** what it noticed in the last minute, newest last, at most `max` */
-  recent(max = 8): Array<{ ago_s: number; what: string }> {
+  recent(max = 10): Array<{ ago_s: number; what: string }> {
     const now = this.now();
     this.items = this.items.filter((n) => now - n.at <= KEEP_MS);
     return this.items.slice(-max).map((n) => ({ ago_s: Math.round((now - n.at) / 1000), what: n.what }));
@@ -180,6 +184,23 @@ export class Senses {
 
   /** everything kept, for `inspect` (what it heard of a kind) */
   all(): readonly Noticed[] { return this.items; }
+
+  /** an entity's velocity in blocks per second, from its last moves (still after half a second without one) */
+  velocityOf(id: number): Vec3 | null {
+    const m = this.moves.get(id);
+    if (!m) return null;
+    return this.now() - m.t > 500 ? new Vec3(0, 0, 0) : m.v;
+  }
+
+  private moved(e: Entity): void {
+    if (e === this.bot.entity) return;
+    const now = this.now(), m = this.moves.get(e.id);
+    if (!m) { this.moves.set(e.id, { pos: e.position.clone(), t: now, v: new Vec3(0, 0, 0) }); return; }
+    const dt = (now - m.t) / 1000;
+    if (dt < 0.1) return;
+    const v = e.position.minus(m.pos).scaled(1 / dt);
+    this.moves.set(e.id, { pos: e.position.clone(), t: now, v: dt > 1 ? new Vec3(0, 0, 0) : v });
+  }
 
   /** how long ago a time on its clock was, in words */
   ago(at: number): string { return agoMs(this.now() - at); }
@@ -195,8 +216,8 @@ export class Senses {
 
   stop(): void { for (const f of this.off) f(); this.off = []; if (this.flushTimer) clearTimeout(this.flushTimer); }
 
-  private add(what: string, notable = false): void {
-    const n: Noticed = { at: this.now(), what, ...(notable ? { notable } : {}) };
+  private add(what: string, notable = false, about?: number): void {
+    const n: Noticed = { at: this.now(), what, ...(notable ? { notable } : {}), ...(about !== undefined ? { about } : {}) };
     this.items.push(n);
     if (this.items.length > 40) this.items.splice(0, this.items.length - 40);
     if (notable) this.o.onNotable?.(n);
@@ -277,7 +298,7 @@ export class Senses {
     for (const p of Object.values(this.bot.entities)) if (p.type === 'player' && p !== e && now - (this.swings.get(p.id) ?? -Infinity) < 700 && p.position.distanceTo(e.position) < 4.5) by = p;
     if (by === this.bot.entity) return; // its own hit
     this.lastKey.set(key, now);
-    this.add(by ? `${this.what(by)} hit ${this.what(e)}` : `${this.what(e)} got hurt, ${direction(eyeOf(this.bot), e.position)}`);
+    this.add(by ? `${this.what(by)} hit ${this.what(e)}` : `${this.what(e)} got hurt, ${direction(eyeOf(this.bot), e.position)}`, false, e.id);
   }
 
   /** a player beside it who just swung hit it: worth remembering about them */
@@ -296,7 +317,10 @@ export class Senses {
 
   private dead(e: Entity): void {
     if (!this.bot.entity || e === this.bot.entity || e.position.distanceTo(this.bot.entity.position) > 24 || !this.seen(e.position.offset(0, 0.5, 0))) return;
-    this.add(`${this.what(e)} died, ${direction(eyeOf(this.bot), e.position)}`, e.type === 'player');
+    // hurt and then dead at once (a killing blow) is one thing seen: "died"
+    const now = this.now();
+    this.items = this.items.filter((n) => !(n.about === e.id && now - n.at < 2000 && / got hurt,/.test(n.what)));
+    this.add(`${this.what(e)} died, ${direction(eyeOf(this.bot), e.position)}`, e.type === 'player', e.id);
   }
 
   private mining(block: Block | null, e: Entity | undefined): void {

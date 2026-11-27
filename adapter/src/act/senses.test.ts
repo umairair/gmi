@@ -178,3 +178,23 @@ test('people: where it last saw a player and what passed between them, recalled 
   assert.deepEqual(p.last_seen, { pos: [3, 64, 0], seen: '2 min ago' });
   assert.deepEqual(p.between_you, [{ what: 'asked you to get 3 oak_log: done', when: '2 min ago' }]);
 });
+
+test('a player\'s heading comes from their moves (the server sends players\' positions, not velocity); a kill is one line', () => {
+  const { bot } = world();
+  let now = 0;
+  const p = mob(3, 'player', new Vec3(8.5, 64, 0.5), { username: 'umairforce', type: 'player' });
+  (bot.entities as any)[3] = p;
+  const s = new Senses(bot, { now: () => now });
+  bot.emit('entityMoved', p);
+  now = 500; p.position = new Vec3(6.5, 64, 0.5);
+  bot.emit('entityMoved', p);
+  assert.match(String(inspect(bot, { entity: 3 }, { senses: s }).moving), /^coming towards you at 4 m\/s$/);
+  now = 2000;
+  assert.equal(inspect(bot, { entity: 3 }, { senses: s }).moving, 'still');
+  (bot.entities as any)[2] = mob(2, 'zombie', new Vec3(2.5, 64, 0.5));
+  bot.emit('entityHurt', bot.entities[2]);
+  now = 2300;
+  bot.emit('entityDead', bot.entities[2]);
+  assert.deepEqual(s.recent().map((n) => n.what), ['the zombie died, 3 m east']);
+  s.stop();
+});
