@@ -3,9 +3,9 @@
  * scripted player to the full agent on the live model, judged from world state. The requests and
  * their scenes and success checks are `scripts/noskill/<set>.jsonl`, each written by an agent that saw
  * only the `run` tool's description (not `act/program.ts`); this file only builds each scene and
- * automates its check. `requests` (set 1) and `holdout2` were tuned on; `holdout3` was written after that tuning, `holdout4` after the set 3 fixes, `holdout5` after the full action set (A11 coverage). The mind loop is off, so only the request is judged.
+ * automates its check. `requests` (set 1) and `holdout2` were tuned on; `holdout3` was written after that tuning, `holdout4` after the set 3 fixes, `holdout5` after the full action set (A11 coverage); `holdout6` is the first scoring set, written blind to `BRIEF.md`. The mind loop is off, so only the request is judged.
  *
- *   npm run noskill -- [--set requests|holdout2|holdout3|holdout4|holdout5] [--case id,id] [--save]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
+ *   npm run noskill -- [--set requests|holdout2|holdout3|holdout4|holdout5|holdout6] [--case id,id] [--save]   (needs AI_PLAYER_ANTHROPIC_API_KEY; about 1-2 cents)
  *
  * Use the second server while anyone is on the main one (docs/DEVELOPMENT.md).
  */
@@ -669,7 +669,243 @@ const HOLDOUT5: Record<string, Case> = {
     },
   },
 };
-const SETS: Record<string, Record<string, Case>> = { requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4, holdout5: HOLDOUT5 };
+/** blocks named any of `names` in the box (field-relative, inclusive), from the agent's view */
+const countBlocks = (c: Ctx, names: readonly string[], [x1, y1, z1]: P3, [x2, y2, z2]: P3) => {
+  let n = 0;
+  for (let x = x1; x <= x2; x++) for (let y = y1; y <= y2; y++) for (let z = z1; z <= z2; z++) if (names.includes(b3(c, [x, y, z])?.name ?? '')) n++;
+  return n;
+};
+const inSlot = (items: string, slot: number, id: string) => slotItems(items).some((s) => s.slot === slot && s.id === id);
+/** water at y=0 needs a floor: the field is one grass layer over air */
+const pool = (c: Ctx, cells: P3[]) => set3(c, [...cells.map((p): [P3, string] => [[p[0], -1, p[2]], 'stone']), ...cells.map((p): [P3, string] => [p, 'water'])]);
+const row = (x1: number, x2: number, y: number, z: number): P3[] => Array.from({ length: x2 - x1 + 1 }, (_, i) => [x1 + i, y, z]);
+const FENCE = 'oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]';
+const at6 = stand(0, 0, 180), sp6 = stand(1, 2, 180);
+const HOLDOUT6: Record<string, Case> = {
+  till_plant_wheat: {
+    async setup(c) { await pool(c, [[0, 0, -3]]); await set3(c, row(1, 3, 0, -3).map((p): [P3, string] => [p, 'dirt'])); await hotbar(c, [[0, 'wooden_hoe', 1], [1, 'wheat_seeds', 8]]); },
+    sol: at6, tester: sp6, final: true,
+    judge: (c) => {
+      const farm = row(1, 3, 0, -3).every((p) => b3(c, p)?.name === 'farmland'), wheat = row(1, 3, 1, -3).every((p) => b3(c, p)?.name === 'wheat');
+      const farmland = countBlocks(c, ['farmland'], [-4, 0, -9], [8, 0, 3]), crops = countBlocks(c, ['wheat'], [-4, 1, -9], [8, 1, 3]);
+      return { pass: farm && wheat && farmland === 3 && crops === 3 && b3(c, [0, 0, -3])?.name === 'water' && inv(c.agent, 'wheat_seeds') === 5 && inv(c.agent, 'wooden_hoe') === 1, detail: { farm, wheat, farmland, crops, seeds: inv(c.agent, 'wheat_seeds') } };
+    },
+  },
+  harvest_replant_ripe_wheat: {
+    async setup(c) {
+      await pool(c, [[0, 0, -3]]);
+      const cells = [-3, -2, -1, 1, 2, 3];
+      await set3(c, cells.map((x): [P3, string] => [[x, 0, -3], 'farmland[moisture=7]']));
+      await set3(c, cells.map((x): [P3, string] => [[x, 1, -3], `wheat[age=${[-3, -1, 2].includes(x) ? 7 : 2}]`]));
+    },
+    sol: at6, tester: sp6, final: true,
+    async judge(c) {
+      const age = (x: number) => (b3(c, [x, 1, -3])?.name === 'wheat' ? Number(pr3(c, [x, 1, -3], 'age')) : -1);
+      const replanted = [-3, -1, 2].every((x) => age(x) >= 0 && age(x) < 7), unripe = [-2, 1, 3].every((x) => age(x) >= 2);
+      const farm = [-3, -2, -1, 1, 2, 3].every((x) => b3(c, [x, 0, -3])?.name === 'farmland');
+      const wheat = inv(c.agent, 'wheat') + drops(c, 'wheat', O([0, 1, -3]), 5);
+      return { pass: replanted && unripe && farm && b3(c, [0, 0, -3])?.name === 'water' && wheat >= 3, detail: { ages: [-3, -2, -1, 1, 2, 3].map(age), farm, wheat } };
+    },
+  },
+  bonemeal_birch_sapling: {
+    async setup(c) { await set3(c, [[[3, 1, -4], 'birch_sapling[stage=0]'], [[-3, 1, -4], 'oak_sapling[stage=0]']]); await hotbar(c, [[0, 'bone_meal', 16]]); },
+    sol: at6, tester: sp6, final: true,
+    judge: (c) => ({ pass: b3(c, [3, 1, -4])?.name === 'birch_log' && b3(c, [-3, 1, -4])?.name === 'oak_sapling' && inv(c.agent, 'bone_meal') < 16, detail: { birch: b3(c, [3, 1, -4])?.name, oak: b3(c, [-3, 1, -4])?.name, meal: inv(c.agent, 'bone_meal') } }),
+  },
+  smoker_raw_beef: {
+    settleS: 8, // a smoker cooks one in 5 s
+    async setup(c) { await set3(c, [[[2, 1, -3], 'smoker[facing=south,lit=false]'], [[-2, 1, -3], 'furnace[facing=south,lit=false]']]); await hotbar(c, [[0, 'beef', 5], [1, 'coal', 4]]); },
+    sol: at6, tester: sp6, final: true,
+    async judge(c) {
+      const s = await items3(c, [2, 1, -3]), f = await items3(c, [-2, 1, -3]);
+      const cooked = countIn(s, 'cooked_beef') + inv(c.agent, 'cooked_beef'), total = countIn(s, 'beef') + cooked;
+      return { pass: inv(c.agent, 'beef') === 0 && total === 5 && cooked >= 1 && (inSlot(s, 1, 'coal') || inv(c.agent, 'coal') < 4) && !/minecraft:/.test(f), detail: { total, cooked, coal: inv(c.agent, 'coal'), smoker: s.slice(-160) } };
+    },
+  },
+  blast_furnace_raw_iron: {
+    settleS: 8,
+    async setup(c) { await set3(c, [[[0, 1, -3], 'blast_furnace[facing=south,lit=false]'], [[3, 1, -3], 'furnace[facing=south,lit=false]']]); await hotbar(c, [[0, 'raw_iron', 6], [1, 'coal', 3]]); },
+    sol: at6, tester: sp6, final: true,
+    async judge(c) {
+      const s = await items3(c, [0, 1, -3]), f = await items3(c, [3, 1, -3]);
+      const ingots = countIn(s, 'iron_ingot') + inv(c.agent, 'iron_ingot'), total = countIn(s, 'raw_iron') + ingots;
+      return { pass: inv(c.agent, 'raw_iron') === 0 && total === 6 && ingots >= 1 && inv(c.agent, 'coal') < 3 && !/minecraft:/.test(f), detail: { total, ingots, coal: inv(c.agent, 'coal'), blast: s.slice(-160) } };
+    },
+  },
+  fuel_stalled_furnace: {
+    settleS: 12,
+    async setup(c) { await set3(c, [[[0, 1, -3], 'furnace[facing=south,lit=false]{Items:[{Slot:0b,id:"minecraft:sand",count:8}]}'], [[2, 1, -3], 'chest[facing=south,type=single,waterlogged=false]']]); await hotbar(c, [[0, 'coal', 6]]); },
+    sol: at6, tester: sp6, final: true,
+    async judge(c) {
+      const f = await items3(c, [0, 1, -3]), chest = await items3(c, [2, 1, -3]), coal = inv(c.agent, 'coal');
+      const burning = pr3(c, [0, 1, -3], 'lit') === true || countIn(f, 'glass') > 0 || inSlot(f, 1, 'coal');
+      const sand = countIn(f, 'sand') + countIn(f, 'glass') + inv(c.agent, 'glass');
+      return { pass: coal >= 1 && coal <= 5 && burning && sand === 8 && !/minecraft:/.test(chest), detail: { coal, burning, sand, furnace: f.slice(-160) } };
+    },
+  },
+  load_dispenser_arrows: {
+    async setup(c) { await set3(c, [[[0, 1, -3], 'dispenser[facing=north,triggered=false]'], [[2, 1, -3], 'dropper[facing=north,triggered=false]']]); await hotbar(c, [[0, 'bow', 1], [1, 'arrow', 32]]); },
+    sol: at6, tester: sp6, final: true,
+    async judge(c) {
+      const d = await items3(c, [0, 1, -3]), dr = await items3(c, [2, 1, -3]), shot = await count(c, `@e[type=arrow,${near(c, O([0, 1, -3]), 8)}]`);
+      return { pass: countIn(d, 'arrow') === 32 && !/minecraft:/.test(dr) && inv(c.agent, 'arrow') === 0 && inv(c.agent, 'bow') === 1 && shot === 0, detail: { dispenser: countIn(d, 'arrow'), dropper: dr.slice(-80), shot } };
+    },
+  },
+  chest_into_shulker: {
+    async setup(c) {
+      await set3(c, [
+        [[-1, 1, -3], 'chest[facing=south,type=single,waterlogged=false]{Items:[{Slot:0b,id:"minecraft:iron_ingot",count:10},{Slot:1b,id:"minecraft:gold_ingot",count:5},{Slot:2b,id:"minecraft:redstone",count:20}]}'],
+        [[1, 1, -3], 'purple_shulker_box[facing=up]'],
+        [[3, 1, -3], 'barrel[facing=up,open=false]{Items:[{Slot:0b,id:"minecraft:cobblestone",count:64}]}'],
+      ]);
+    },
+    sol: at6, tester: sp6, final: true,
+    async judge(c) {
+      const box = await items3(c, [1, 1, -3]), chest = await items3(c, [-1, 1, -3]), barrel = await items3(c, [3, 1, -3]);
+      const inBox = countIn(box, 'iron_ingot') === 10 && countIn(box, 'gold_ingot') === 5 && countIn(box, 'redstone') === 20;
+      const held = inv(c.agent, 'iron_ingot') + inv(c.agent, 'gold_ingot') + inv(c.agent, 'redstone');
+      return { pass: b3(c, [1, 1, -3])?.name === 'purple_shulker_box' && inBox && !/minecraft:/.test(chest) && countIn(barrel, 'cobblestone') === 64 && occurrences(barrel, /id: "/) === 1 && held === 0, detail: { box: box.slice(-200), chest: chest.slice(-80), held } };
+    },
+  },
+  torch_on_cobble_pillar: {
+    async setup(c) { await set3(c, [[[2, 1, -3], 'cobblestone'], [[2, 2, -3], 'cobblestone'], [[-2, 1, -3], 'stone_bricks'], [[-2, 2, -3], 'stone_bricks']]); await hotbar(c, [[0, 'torch', 8]]); },
+    sol: at6, tester: sp6, final: true,
+    judge: (c) => {
+      const torches = countBlocks(c, ['torch', 'wall_torch'], [-6, 1, -9], [6, 4, 3]);
+      const pillars = b3(c, [2, 1, -3])?.name === 'cobblestone' && b3(c, [2, 2, -3])?.name === 'cobblestone' && b3(c, [-2, 1, -3])?.name === 'stone_bricks' && b3(c, [-2, 2, -3])?.name === 'stone_bricks' && b3(c, [-2, 3, -3])?.name === 'air';
+      return { pass: b3(c, [2, 3, -3])?.name === 'torch' && pillars && torches === 1 && inv(c.agent, 'torch') === 7, detail: { top: b3(c, [2, 3, -3])?.name, torches, held: inv(c.agent, 'torch') } };
+    },
+  },
+  cobble_wall_between_posts: {
+    async setup(c) { await set3(c, [[[-2, 1, -4], FENCE], [[2, 1, -4], FENCE]]); await hotbar(c, [[0, 'cobblestone', 16]]); },
+    sol: at6, tester: sp6, final: true,
+    judge: (c) => {
+      const wall = [1, 2, 3].every((y) => row(-1, 1, y, -4).every((p) => b3(c, p)?.name === 'cobblestone'));
+      const all = countBlocks(c, ['cobblestone'], [-6, 1, -10], [6, 5, 2]);
+      return { pass: wall && all === 9 && b3(c, [-2, 1, -4])?.name === 'oak_fence' && b3(c, [2, 1, -4])?.name === 'oak_fence' && inv(c.agent, 'cobblestone') === 7, detail: { wall, all, held: inv(c.agent, 'cobblestone') } };
+    },
+  },
+  fill_hole_with_dirt: {
+    async setup(c) {
+      // a hole in solid ground: dirt under the grass (the field is one layer over air), stone below that
+      const [x1, , z1] = c.w(O([-3, 0, -7])), [x2, , z2] = c.w(O([5, 0, 0])), y = c.w(O([0, 0, 0]))[1];
+      await c.cmd(`fill ${x1} ${y - 2} ${z1} ${x2} ${y - 2} ${z2} minecraft:stone`);
+      await c.cmd(`fill ${x1} ${y - 1} ${z1} ${x2} ${y - 1} ${z2} minecraft:dirt`);
+      await set3(c, [1, 2].flatMap((x) => [0, -1].flatMap((yy) => [-3, -4].map((z): [P3, string] => [[x, yy, z], 'air']))));
+      await hotbar(c, [[0, 'dirt', 16]]);
+    },
+    sol: at6, tester: sp6, final: true,
+    judge: (c) => {
+      const filled = [1, 2].every((x) => [-3, -4].every((z) => b3(c, [x, -1, z])?.name === 'dirt' && ['dirt', 'grass_block'].includes(b3(c, [x, 0, z])?.name ?? '')));
+      const flush = [1, 2].every((x) => [-3, -4].every((z) => b3(c, [x, 1, z])?.name === 'air'));
+      return { pass: filled && flush && inv(c.agent, 'dirt') === 8, detail: { filled, flush, held: inv(c.agent, 'dirt'), cells: [1, 2].flatMap((x) => [0, -1].flatMap((y) => [-3, -4].map((z) => b3(c, [x, y, z])?.name))) } };
+    },
+  },
+  breed_pen_cows: {
+    settleS: 8,
+    async setup(c) {
+      const ring: P3[] = [...row(3, 7, 1, -2), ...row(3, 7, 1, 2), [3, 1, -1], [3, 1, 1], [7, 1, -1], [7, 1, 0], [7, 1, 1]];
+      await set3(c, ring.map((p): [P3, string] => [p, 'oak_fence']));
+      await set3(c, [[[3, 1, 0], 'oak_fence_gate[facing=east,in_wall=false,open=false,powered=false]']]);
+      await summon4(c, 'cow', [5, 1, -1], '{PersistenceRequired:1b,Age:0,Tags:["target"]}');
+      await summon4(c, 'cow', [5, 1, 1], '{PersistenceRequired:1b,Age:0,Tags:["target"]}');
+      await summon4(c, 'sheep', [6, 1, 0], '{PersistenceRequired:1b,Age:0,Color:0b,Tags:["other"]}');
+      await hotbar(c, [[0, 'wheat', 4]]);
+    },
+    sol: stand(0, 0, -90), tester: stand(0, 3, 180), final: true,
+    async judge(c) {
+      const babies = await count(c, `@e[type=cow,tag=!target,${near(c, O([5, 1, 0]), 6)}]`), parents = await tagged(c, 'cow', 'target'), unbred = await tagged(c, 'cow', 'target', '{Age:0}');
+      const sheep = await tagged(c, 'sheep', 'other', '{Age:0,InLove:0}');
+      const ring: P3[] = [...row(3, 7, 1, -2), ...row(3, 7, 1, 2), [3, 1, -1], [3, 1, 1], [7, 1, -1], [7, 1, 0], [7, 1, 1]];
+      const fences = ring.every((p) => b3(c, p)?.name === 'oak_fence') && b3(c, [3, 1, 0])?.name === 'oak_fence_gate';
+      return { pass: babies === 1 && parents === 2 && unbred === 0 && sheep === 1 && fences && inv(c.agent, 'wheat') <= 2, detail: { babies, parents, unbred, sheep, fences, wheat: inv(c.agent, 'wheat') } };
+    },
+  },
+  shear_white_sheep: {
+    async setup(c) { await summon4(c, 'sheep', [2, 1, -3], '{NoAI:1b,PersistenceRequired:1b,Color:0b,Sheared:0b,Tags:["target"]}'); await summon4(c, 'sheep', [-2, 1, -3], '{NoAI:1b,PersistenceRequired:1b,Color:15b,Sheared:0b,Tags:["other"]}'); await hotbar(c, [[0, 'shears', 1]]); },
+    sol: at6, tester: sp6, final: true,
+    async judge(c) {
+      const white = await tagged(c, 'sheep', 'target', '{Sheared:1b}'), black = await tagged(c, 'sheep', 'other', '{Sheared:0b}');
+      const wool = inv(c.agent, 'white_wool') + drops(c, 'white_wool', O([2, 1, -3]), 5), blackWool = inv(c.agent, 'black_wool') + drops(c, 'black_wool', O([-2, 1, -3]), 6);
+      return { pass: white === 1 && black === 1 && wool >= 1 && inv(c.agent, 'white_wool') <= 3 && blackWool === 0 && inv(c.agent, 'shears') === 1, detail: { white, black, wool, blackWool } };
+    },
+  },
+  milk_the_cow: {
+    async setup(c) { await summon4(c, 'cow', [3, 1, -3], '{NoAI:1b,PersistenceRequired:1b,Tags:["target"]}'); await summon4(c, 'pig', [-3, 1, -3], '{NoAI:1b,PersistenceRequired:1b,Tags:["other"]}'); await hotbar(c, [[0, 'bucket', 1]]); },
+    sol: at6, tester: sp6, final: true,
+    async judge(c) {
+      const cow = await tagged(c, 'cow', 'target', '{Health:10.0f}'), pig = await tagged(c, 'pig', 'other', '{Health:10.0f}');
+      return { pass: inv(c.agent, 'milk_bucket') === 1 && inv(c.agent, 'bucket') === 0 && cow === 1 && pig === 1, detail: { milk: inv(c.agent, 'milk_bucket'), bucket: inv(c.agent, 'bucket'), cow, pig } };
+    },
+  },
+  shut_the_gate: {
+    async setup(c) { await set3(c, [...row(-3, -1, 1, -4), ...row(1, 3, 1, -4)].map((p): [P3, string] => [p, 'oak_fence'])); await set3(c, [[[0, 1, -4], 'oak_fence_gate[facing=north,in_wall=false,open=true,powered=false]']]); },
+    sol: at6, tester: sp6, final: true,
+    judge: (c) => {
+      const fences = [...row(-3, -1, 1, -4), ...row(1, 3, 1, -4)].every((p) => b3(c, p)?.name === 'oak_fence');
+      return { pass: b3(c, [0, 1, -4])?.name === 'oak_fence_gate' && pr3(c, [0, 1, -4], 'open') === false && fences, detail: { open: pr3(c, [0, 1, -4], 'open'), fences } };
+    },
+  },
+  flip_lever_by_door: {
+    async setup(c) {
+      await set3(c, [[[-1, 1, -4], 'stone'], [[-1, 2, -4], 'stone'], [[1, 1, -4], 'stone'], [[1, 2, -4], 'stone'], [[6, 1, -4], 'stone'],
+        [[0, 1, -4], 'iron_door[facing=south,half=lower,hinge=left,open=false,powered=false]'], [[0, 2, -4], 'iron_door[facing=south,half=upper,hinge=left,open=false,powered=false]'],
+        [[1, 1, -3], 'lever[face=wall,facing=south,powered=false]'], [[6, 1, -3], 'lever[face=wall,facing=south,powered=false]']]);
+    },
+    sol: at6, tester: sp6, final: true,
+    judge: (c) => {
+      const stone = ([[-1, 1, -4], [-1, 2, -4], [1, 1, -4], [1, 2, -4], [6, 1, -4]] as P3[]).every((p) => b3(c, p)?.name === 'stone');
+      return { pass: pr3(c, [1, 1, -3], 'powered') === true && pr3(c, [0, 1, -4], 'open') === true && pr3(c, [0, 2, -4], 'open') === true && pr3(c, [6, 1, -3], 'powered') === false && stone, detail: { lever: pr3(c, [1, 1, -3], 'powered'), door: pr3(c, [0, 1, -4], 'open'), other: pr3(c, [6, 1, -3], 'powered'), stone } };
+    },
+  },
+  stonecutter_brick_stairs: {
+    async setup(c) { await set3(c, [[[0, 1, -3], 'stonecutter[facing=south]'], [[2, 1, -3], 'crafting_table']]); await hotbar(c, [[0, 'stone_bricks', 4]]); },
+    sol: at6, tester: sp6, final: true,
+    async judge(c) {
+      const dropped = await count(c, `@e[type=item,${near(c, O([0, 1, -1]), 8)}]`);
+      return { pass: inv(c.agent, 'stone_brick_stairs') === 4 && inv(c.agent, 'stone_bricks') === 0 && dropped === 0 && b3(c, [0, 1, -3])?.name === 'stonecutter' && b3(c, [2, 1, -3])?.name === 'crafting_table', detail: { stairs: inv(c.agent, 'stone_brick_stairs'), bricks: inv(c.agent, 'stone_bricks'), dropped } };
+    },
+  },
+  brew_awkward_potions: {
+    timeoutS: 90, settleS: 25, // a brew takes 20 s; left brewing in the stand counts
+    async setup(c) { await set3(c, [[[0, 1, -3], 'brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false]']]); await hotbar(c, [[0, WATER, 1], [1, WATER, 1], [2, WATER, 1], [3, 'nether_wart', 1], [4, 'blaze_powder', 1]]); },
+    sol: at6, tester: sp6, final: true,
+    async judge(c) {
+      const stand_ = await items3(c, [0, 1, -3]), all = (await invNbt(c)) + stand_;
+      const awkward = occurrences(all, /potion: "minecraft:awkward"/), water = occurrences(all, /potion: "minecraft:water"/);
+      return { pass: awkward === 3 && water === 0 && inv(c.agent, 'nether_wart') === 0 && !inSlot(stand_, 3, 'nether_wart') && inv(c.agent, 'blaze_powder') === 0, detail: { awkward, water, wart: inv(c.agent, 'nether_wart'), blaze: inv(c.agent, 'blaze_powder') } };
+    },
+  },
+  boat_to_far_end: {
+    timeoutS: 90,
+    async setup(c) {
+      const cells: P3[] = []; for (const x of [-1, 0, 1]) for (let z = -9; z <= -2; z++) cells.push([x, 0, z]);
+      await pool(c, cells);
+      await summon4(c, 'oak_boat', [0, 1, -3], '{Tags:["target"]}');
+    },
+    sol: at6, tester: stand(2, 1, 180), final: true,
+    async judge(c) {
+      const boats = await tagged(c, 'oak_boat', 'target');
+      const boat = Object.values(c.agent.entities).find((e) => e.name === 'oak_boat');
+      const zEdge = c.w(O([0, 0, -6]))[2]; // cells z <= -7 lie below this
+      const far = !!boat && boat.position.z < zEdge;
+      const me = c.agent.entity.position, riding = vehicleOf(c.agent)?.name === 'oak_boat';
+      const near_ = riding || (!!boat && me.distanceTo(boat.position) <= 3 && me.z < zEdge + 1);
+      const cells: P3[] = []; for (const x of [-1, 0, 1]) for (let z = -9; z <= -2; z++) cells.push([x, 0, z]);
+      const water = cells.every((p) => b3(c, p)?.name === 'water');
+      return { pass: boats === 1 && far && near_ && water, detail: { boats, boatZ: boat ? +(boat.position.z - zEdge).toFixed(2) : null, riding, water } };
+    },
+  },
+  hop_in_minecart: {
+    async setup(c) { await set3(c, [-2, -1, 0, 1, 2].map((z): [P3, string] => [[4, 1, z], 'rail[shape=north_south,waterlogged=false]'])); await summon4(c, 'minecart', [4, 1, 0], '{Tags:["target"]}'); await summon4(c, 'oak_boat', [-3, 1, 0], '{Tags:["other"]}'); },
+    sol: at6, tester: sp6, final: true,
+    judge: (c) => {
+      const rails = [-2, -1, 0, 1, 2].every((z) => b3(c, [4, 1, z])?.name === 'rail');
+      return { pass: vehicleOf(c.agent)?.name === 'minecart' && rails, detail: { riding: vehicleOf(c.agent)?.name ?? null, rails } };
+    },
+  },
+};
+const SETS: Record<string, Record<string, Case>> = { requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4, holdout5: HOLDOUT5, holdout6: HOLDOUT6 };
 
 function onGold(c: Ctx) {
   const p = c.agent.entity.position, [gx, gy, gz] = c.w([10, 1, 10]);
