@@ -9,7 +9,9 @@
  *
  * --repeat (the skill-learning benchmark, ROADMAP A11): each case twice in a freshly built scene, the
  * learned-skill library emptied before the first time and kept for the second; compares the model's
- * output tokens, answer time and time to done.
+ * output tokens, answer time and time to done. --demote <id>: that case three more times; on the 3rd and 4th
+ * every mob and item is removed as soon as the plan arrives (the skill fails where the model can't
+ * see why), so its skill should be demoted and not offered on the 5th.
  *
  * Use the second server while anyone is on the main one (docs/DEVELOPMENT.md).
  */
@@ -29,7 +31,7 @@ import { assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11', PORT = Number(process.env.MC_PORT ?? 25565);
 const AGENT = 'Sol_Ask', TESTER = 'Tester';
-const { values: args } = parseArgs({ options: { set: { type: 'string', default: 'requests' }, case: { type: 'string', default: '' }, save: { type: 'boolean', default: false }, dry: { type: 'boolean', default: false }, repeat: { type: 'boolean', default: false } } });
+const { values: args } = parseArgs({ options: { set: { type: 'string', default: 'requests' }, case: { type: 'string', default: '' }, save: { type: 'boolean', default: false }, dry: { type: 'boolean', default: false }, repeat: { type: 'boolean', default: false }, demote: { type: 'string', default: '' } } });
 
 type P3 = [number, number, number];
 interface Check { pass: boolean; detail?: Record<string, unknown> }
@@ -1202,7 +1204,9 @@ async function main() {
   const [fx1, , fz1] = w([-2, 0, -2]), [fx2, , fz2] = w([65, 0, 65]);
   await cmd(`forceload add ${fx1} ${fz1} ${fx2} ${fz2}`);
 
-  for (const r of todo) for (const pass of args.repeat ? [1, 2] : [1]) {
+  for (const r of todo) for (const pass of args.repeat ? (args.demote === r.id ? [1, 2, 3, 4, 5] : [1, 2]) : [1]) {
+    const sabotage = pass === 3 || pass === 4;
+    let sabotaged = false;
     const sc = CASES_[r.id]!;
     if (pass === 1) agent.skills.clear(); // no-skill scores and first runs start from an empty library
     agent.tasks.stop('reset', false);
@@ -1232,6 +1236,7 @@ async function main() {
     let check: Check = { pass: false }, reason = 'timeout', idleSince: number | null = null;
     while (Date.now() - t0 < (sc.timeoutS ?? 90) * 1000) {
       await sleep(1000);
+      if (sabotage && !sabotaged && events.slice(n0).some((e) => e.event === 'chat_plan')) { sabotaged = true; await cmd(`kill @e[type=!player,${near(ctx, [32, 1, 32], 60)}]`); }
       const bad = sc.forbid?.(ctx);
       if (bad) { reason = `forbidden: ${bad}`; check = { pass: false }; break; }
       const mine = events.slice(n0);
@@ -1259,7 +1264,10 @@ async function main() {
       outputTokens: calls.reduce((n, c) => n + c.outputTokens, 0), inputTokens: calls.reduce((n, c) => n + c.inputTokens, 0), modelCalls: calls.length,
       doneS: check.pass && done ? +((done.t - t0) / 1000).toFixed(1) : null,
       skillUsed: ((plan?.actions ?? []) as Array<{ args?: { skill?: string } }>).map((a) => a.args?.skill).find(Boolean) ?? null,
-      learned: mine.filter((e) => e.event === 'skill_learned').map((e) => e.name), reason, timeS: +((Date.now() - t0) / 1000).toFixed(1), ...check.detail,
+      learned: mine.filter((e) => e.event === 'skill_learned').map((e) => e.name),
+      ...(sabotage ? { sabotaged: true } : {}),
+      demoted: mine.filter((e) => e.event === 'skill_demoted').map((e) => e.name),
+      offered: mine.filter((e) => e.event === 'skills_offered').flatMap((e) => e.names as string[]), reason, timeS: +((Date.now() - t0) / 1000).toFixed(1), ...check.detail,
       planMs: plan?.ms ?? null, perceiveMs, actions: plan?.actions ?? null,
       tasks: mine.filter((e) => e.event === 'task' && e.type !== 'started').map((e) => `${e.type}:${e.goal}${e.reason ? `:${e.reason}` : ''}`),
       replans: mine.filter((e) => e.event === 'replan').map((e) => e.reason),

@@ -357,10 +357,12 @@ export function createAgent(opts: AgentOptions): AgentBot {
 
   function chatContext(username: string, inConversation: boolean, line = ''): ChatContext {
     const running = bot.tasks.arbiter.tasks().find((x) => x.state === 'running' && !x.parentId);
+    const known = skills.relevant(line);
+    if (known.length) log('skills_offered', { names: known.map((k) => k.name) });
     return {
       self: bot.username, speaker: username,
       players: Object.keys(bot.players).filter((n) => n !== bot.username), item: (raw) => acquirerFor(bot).canonical(raw),
-      skill: skillFor, skills: skills.relevant(line),
+      skill: skillFor, skills: known,
       pos: bot.entity.position.toArray() as [number, number, number], facing: facingOf(bot.entity.yaw), health: bot.health, food: bot.food,
       inventory: inventory(bot), task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot),
       inConversation,
