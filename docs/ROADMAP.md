@@ -36,7 +36,7 @@ run ID or document that shows it. Implemented-but-unrun is unticked.
 during Alpha because it sets the bar. Within a gate, follow dependencies; otherwise pick the
 milestone that unblocks founder playtesting soonest.
 
-Active milestone: A6
+Active milestone: A11
 
 <!-- roadmap:milestones -->
 
@@ -180,7 +180,7 @@ terminal setup is acceptable.
 - **Verification:** skill scenarios in the general harness across seeds.
 - **Quality bar (subjective):** no thrashing between targets, no wasteful digging, tidy inventory.
 - **Dependencies:** A1 (underground navigation), A4.
-- **Mission budget:** 4 missions for slice S3 from 2026-11-27 (mission 1 spent: wood, stone, crafting, chat `get`), then reassess (rules 9-10). Planned: 2 iron (furnace and smelting, exploring for and digging to ore, dig-down and stairs); 3 give, chests, travel digging/placing and the protected-region test; 4 A7 "let's mine" and the founder playtest. Charter in STATUS.
+- **Mission budget:** reassessed 2026-11-27 by founder priority (TASTE "complete control"): S3 ends after mission 2; the open P0s stay open and move into slice S4 (give, chests, travel digging/placing on A11's primitives in S4 mission 1; natural-seed iron and the protected-region test within S4). Original: 4 missions for slice S3 from 2026-11-27 (mission 1 spent: wood, stone, crafting, chat `get`), then reassess (rules 9-10). Planned: 2 iron (furnace and smelting, exploring for and digging to ore, dig-down and stairs); 3 give, chests, travel digging/placing and the protected-region test; 4 A7 "let's mine" and the founder playtest. Charter in STATUS.
 - **Evidence:** S3 mission 1 (b7f0725-5da2091): acquisition planner `adapter/src/tasks/acquire.ts` (goal regression over minecraft-data recipes and block drops: craft, mine with a harvest tool, place a table; cheapest option; gathering batched; unit tests `acquire.test.ts`, a wooden-pickaxe plan in ~4 ms); gather skill `adapter/src/tasks/gather.ts` (one unit at a time, replanned from the inventory, so a reflex interruption resumes for free; camera through locomotion's `lookAt`); `have` goals run it (`skills.ts`); chat `get(item, count)` tool, validated against the item table (`tools.ts`, `chat.test.ts`; live Haiku 5.5 held-out unchanged at 105/110, `bench/chat/2026-11-27T06-33-25-145Z-s3-get-intents.holdout2.json`; first set 117/120 with two lines re-labelled from "none" to `get`, `...06-35-04-614Z-s3-get-intents.json`); `grove` arena and the scenarios above. In-world chat: `npm run smoke` `chat_get` ("get me 2 logs" -> both chopped and picked up, "got it"), `bench/smoke/smoke-2026-11-27T06-53-31-230Z.json` (e34577a, all checks pass).
 - **Known limitations:** no smelting, exploring or digging down yet (iron only where it shows); only blocks in sight now count (no memory); it walks next to a block and mines what it can reach from there (no pillaring for high logs, no stairs); inventory crafting needs a resync after each craft (mineflayer's model lags the server; handled in `syncInventory`); tables it placed are remembered only within one request.
 
@@ -243,7 +243,7 @@ terminal setup is acceptable.
 - **Known limitations:** —
 
 ### A11 — Full control and learning
-- **Status:** Not started
+- **Status:** In progress
 - **Objective:** Whichever model runs it has complete control of the game, the way a player does: every vanilla input is an action it can take, it decides on its own when to act (not only when spoken to), fast play runs as validated programs at tick rate, and it gets better over time by keeping what worked (founder direction 2026-11-27, TASTE).
 - **Acceptance criteria:**
   - [ ] Complete action set: typed primitives for every vanilla Java 1.21.11 player input and interaction (move, strafe, jump, sneak, sprint, look, attack and use, tap or hold; hotbar, offhand, drop; inventory clicks; containers, crafting, furnace, anvil, enchanting, brewing; entities: trade, ride, breed, shear, leash; sleep, fish, chat), each validated; a coverage table lists every input with its status, and each one is exercised in-world at least once. (auto) [P0]
