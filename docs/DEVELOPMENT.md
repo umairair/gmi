@@ -52,7 +52,7 @@ npm run runner                       # missions back to back; leave it running i
 npm run runner:status                # writer lock, founder items, recent log
 npm run runner:stop                  # stop after the current session (Ctrl-C stops now; the session is killed)
 ```
-It launches `claude -p "<mission prompt>" --permission-mode auto --output-format json` from the repo root with `ANTHROPIC_API_KEY` removed, one session at a time (4 h cap, `RUNNER_SESSION_TIMEOUT_MIN`). Raw session results: `.local/runner/sessions/`. Alerts are macOS notifications (System Settings > Notifications must allow the terminal app). Rules for sessions: AGENTS.md "Autonomous runner".
+It launches `claude -p "<mission prompt>" --model claude-opus-5-5 --effort high --permission-mode auto --output-format json` (model and effort pinned in `scripts/agent/runner.ts`, founder instruction) from the repo root with `ANTHROPIC_API_KEY` removed, one session at a time (4 h cap, `RUNNER_SESSION_TIMEOUT_MIN`). Raw session results: `.local/runner/sessions/`. Alerts are macOS notifications (System Settings > Notifications must allow the terminal app). Rules for sessions: AGENTS.md "Autonomous runner". Runner sessions carry `AI_PLAYER_RUNNER_SESSION=1`; while the runner holds its lock, the Stop hook enforces the handoff check only on those sessions, not on interactive ones.
 
 ## Agent environments
 The repo is agent-independent: `AGENTS.md` is the only project instruction file, workflows are [Agent Skills](https://agentskills.io/specification) in `.agents/skills/`, and session start/stop are plain scripts (`scripts/agent/`). Any capable coding agent opened at the repo root can be told "Continue the current mission"; `AGENTS.md` says what that means.

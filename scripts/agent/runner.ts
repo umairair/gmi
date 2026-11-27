@@ -11,6 +11,7 @@
  *
  * State (gitignored, this machine only): .local/runner/{lock,status.log,alerts.json,stop,sessions/}.
  * Uses the founder's own Claude Code CLI login in auto permission mode; never an API key.
+ * Every session runs on MODEL at EFFORT (below), pinned rather than the CLI default.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -28,6 +29,9 @@ const ALERTS = join(DIR, 'alerts.json');
 const STOP = join(DIR, 'stop');
 const SESSIONS = join(DIR, 'sessions');
 const MAX_FAILURES = 3;
+// Founder instruction (TASTE 2026-11-26): every runner session is Opus 5.5 at high effort, never the CLI's default.
+const MODEL = 'claude-opus-5-5';
+const EFFORT = 'high';
 let current: ReturnType<typeof spawn> | null = null; // the live session, killed if the runner stops
 const SESSION_TIMEOUT_MS = Number(process.env.RUNNER_SESSION_TIMEOUT_MIN ?? 240) * 60_000;
 
@@ -70,6 +74,7 @@ function claudeBin(): string {
 function childEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
   delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN;
+  env.AI_PLAYER_RUNNER_SESSION = '1'; // lets the Stop hook tell runner sessions from interactive ones
   env.PATH = `${join(homedir(), '.local/bin')}:${env.PATH ?? ''}`;
   return env;
 }
@@ -121,7 +126,7 @@ async function runSession(bin: string, prompt: string, n: number): Promise<Sessi
   const out = join(SESSIONS, `${new Date().toISOString().replace(/[:.]/g, '-')}-s${n}.json`);
   const t0 = Date.now();
   return await new Promise((resolve) => {
-    const child = spawn(bin, ['-p', prompt, '--permission-mode', 'auto', '--output-format', 'json'], { cwd: ROOT, env: childEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(bin, ['-p', prompt, '--model', MODEL, '--effort', EFFORT, '--permission-mode', 'auto', '--output-format', 'json'], { cwd: ROOT, env: childEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
     current = child;
     let stdout = '', stderr = '', timedOut = false;
     child.stdout.on('data', (d) => { stdout += d; });
@@ -175,7 +180,7 @@ async function main() {
 
   const verify = Boolean(args['verify-handoff']);
   const maxMissions = verify ? 2 : Number(args.missions);
-  log(`runner started (pid ${process.pid}, ${verify ? 'handoff verification: 2 sessions' : maxMissions ? `${maxMissions} missions` : 'until stopped'}, HEAD ${head()})`);
+  log(`runner started (pid ${process.pid}, ${verify ? 'handoff verification: 2 sessions' : maxMissions ? `${maxMissions} missions` : 'until stopped'}, ${MODEL} effort ${EFFORT}, HEAD ${head()})`);
 
   let failures = 0, backoffStep = 0, n = 0, recovery: string | null = null;
   for (;;) {

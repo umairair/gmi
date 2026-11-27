@@ -29,6 +29,9 @@ Engineering defaults chosen for the locomotion milestone (2026-11-26); change th
 - Following: ~3 blocks behind; match the player's pace (walk with a walker, sprint/sprint-jump to catch up); stand still and face them when they stop; step back if they walk into its space. Looks at the player while walking close on open ground, looks where it goes among obstacles.
 - Camera: mouse-like turns (smooth start, ease-out, up to ~38 deg/tick), looking at chest height a few blocks down the path; no idle jitter or random looks.
 
+## Founder instruction: runner model (2026-11-26)
+"change it to use opus 5.5 high every time": runner sessions are pinned to `--model claude-opus-5-5 --effort high` (`scripts/agent/runner.ts`), not the CLI default. Change only on founder say-so.
+
 ## Founder feedback: no hour-long tests (2026-11-26)
 While runner session 3 sat in a 5-rep full movement suite after the S1 go-ahead: "man can we just stop that shit and make sure we dont do these hour long tests anymore :(".
 - Applied: the session was stopped; AGENTS.md and EVALUATION "Proportionate testing" now cap any single test run at ~10 minutes (targeted scenarios, a few reps; the full suite at most once at 1 rep when closing a milestone; multi-rep full suites only on request). A1's verification line was changed to match.
