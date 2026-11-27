@@ -15,8 +15,8 @@ const bot = createAgent({
   host: process.env.MC_HOST ?? '127.0.0.1',
   port: Number(process.env.MC_PORT ?? 25565),
   username: process.env.BOT_NAME ?? 'Sol_AI',
-  // learned skills survive restarts, per agent (local state, never committed)
-  skillsFile: `.local/agents/${process.env.BOT_NAME ?? 'Sol_AI'}/skills.json`,
+  // what it learns (skills, lessons, the experience log) survives restarts, per agent (local state, never committed)
+  stateDir: `.local/agents/${process.env.BOT_NAME ?? 'Sol_AI'}`,
   version: process.env.MC_VERSION ?? '1.21.11',
 });
 

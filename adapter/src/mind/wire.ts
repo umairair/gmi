@@ -11,6 +11,7 @@
 import type { Bot } from 'mineflayer';
 import type { Action, ToolCall, ToolContext } from '../chat/tools.ts';
 import type { SkillSummary } from '../learn/library.ts';
+import type { Experience } from '../learn/experience.ts';
 import type { ChatGateway } from '../chat/gateway.ts';
 import type { TaskEvent, TaskRecord } from '../tasks/arbiter.ts';
 import type { TaskRuntime, RespawnEvent } from '../tasks/runtime.ts';
@@ -26,6 +27,8 @@ export interface MindDeps {
   execute: (plan: { actions: Action[]; rejected: Array<{ call: ToolCall; error: string }> }, own: true, line: string) => string[];
   /** its learned skills: those about a text, and a skill's program for now (learn/library.ts) */
   skills?: { relevant: (text: string) => SkillSummary[]; resolve: NonNullable<ToolContext['skill']> };
+  /** where each decision is logged, and the lessons it is shown */
+  experience?: Experience;
   say: (text: string) => void;
   /** when the agent last said anything in chat (ms) */
   lastSaid: () => number;
@@ -52,7 +55,7 @@ const SEEN_KINDS: ReadonlySet<string> = new Set(['player', 'hostile', 'animal', 
 const QUIET_MS = 45_000, RETRY_MS = 60_000, IDLE_MS = 20_000, HURT_GAP_MS = 10_000, SEEN_AGAIN_MS = 60_000, INVENTORY_SETTLE_MS = 2_000;
 
 /** night by the sky (sunset to sunrise), from the world time the server sends everyone */
-const isNight = (bot: Bot) => { const t = bot.time?.timeOfDay ?? 6000; return t >= 12_542 && t < 23_460; };
+export const isNight = (bot: Bot) => { const t = bot.time?.timeOfDay ?? 6000; return t >= 12_542 && t < 23_460; };
 
 export function startMind(d: MindDeps): Mind {
   const { bot, log } = d;
@@ -158,8 +161,10 @@ export function startMind(d: MindDeps): Mind {
       players_online: others,
       in_sight: perceive(bot),
     };
-    const known = d.skills?.relevant([goal ?? '', ...woke.map((e) => e.text)].join(' ')) ?? [];
+    const about = [goal ?? '', ...woke.map((e) => e.text)].join(' ');
+    const known = d.skills?.relevant(about) ?? [], lessons = d.experience?.relevant(about) ?? [];
     if (known.length) Object.assign(observation, { known_skills: known });
+    if (lessons.length) Object.assign(observation, { lessons });
     const plan = await d.gateway.decide(observation, { self: bot.username, speaker, players: others.filter((n) => n !== speaker), item: (raw) => acquirerFor(bot).canonical(raw), ...(d.skills ? { skill: d.skills.resolve } : {}) });
     if (!plan) return 'skipped';
     // a player spoke while it was thinking: their line decides what happens now
@@ -193,6 +198,7 @@ export function startMind(d: MindDeps): Mind {
     const outcome: Outcome = acted ? 'acted' : reply ? 'said' : 'nothing';
     const trigger = woke.find((e) => e.urgent) ?? woke[0]!;
     log('mind_decision', { woke: woke.map((e) => e.kind), wakeMs: Date.now() - trigger.at, modelMs: plan.ms, outcome, actions, rejected: plan.rejected.length, reply, goal, lines });
+    d.experience?.decision({ source: 'mind', trigger: woke.map((e) => e.text), observation, decision: { actions, reply, goal, rejected: plan.rejected.length }, outcome }, ownAfter !== ownBefore ? ownAfter : undefined);
     return outcome;
   }
 

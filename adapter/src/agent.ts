@@ -25,9 +25,11 @@ import type { StyleName } from './playstyle.ts';
 import { chestProgram, giveProgram } from './act/builtins.ts';
 import { describeProgram } from './act/program.ts';
 import { CONTAINER, facingOf, perceive, visibleBlocks, watchVariants } from './act/perceive.ts';
-import { startMind, type Mind } from './mind/wire.ts';
+import { isNight, startMind, type Mind } from './mind/wire.ts';
 import type { MindLoopOptions } from './mind/loop.ts';
 import { entityIds, firstPos, instantiate, SkillLibrary } from './learn/library.ts';
+import { Experience } from './learn/experience.ts';
+import { join } from 'node:path';
 
 export interface AgentOptions {
   host: string;
@@ -45,12 +47,12 @@ export interface AgentOptions {
   mind?: boolean | Partial<Omit<MindLoopOptions, 'decide'>>;
   /** give mind decisions a thinking pass (slower: p50 ~1.6 s a call vs ~1.1 s on Haiku 5.5, bench/mind) */
   mindThinks?: boolean;
-  /** where its learned skills are kept (learn/library.ts); absent: in memory only, for this run */
-  skillsFile?: string;
+  /** where what it learns is kept (skills.json, lessons.json, experience.jsonl: `learn/`); absent: in memory only, for this run */
+  stateDir?: string;
 }
 
 export type Mover = Locomotion | BaselineLocomotion;
-export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime; chatGateway: ChatGateway; role: Role; mind: Mind | null; skills: SkillLibrary };
+export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime; chatGateway: ChatGateway; role: Role; mind: Mind | null; skills: SkillLibrary; experienceLog: Experience };
 
 const FAIL_LINES: Record<string, string> = {
   no_path: "I can't find a way there",
@@ -122,7 +124,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
     auth: 'offline',
   }) as AgentBot;
   watchVariants(bot); // before login: the variant registries arrive during configuration
-  const skills = bot.skills = new SkillLibrary(opts.username, opts.skillsFile ?? null, log);
+  const skills = bot.skills = new SkillLibrary(opts.username, opts.stateDir ? join(opts.stateDir, 'skills.json') : null, log);
+  const experience = bot.experienceLog = new Experience(opts.username, opts.stateDir ?? null, log);
   const kind = opts.locomotion ?? (process.env.LOCO === 'baseline' ? 'baseline' : 'ours');
 
   bot.once('spawn', () => {
@@ -152,6 +155,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
         bot, gateway, say, log, describeTask, ownSlot: OWN_SLOT, lastSaid: () => lastSayAt,
         execute: (plan, own, line) => execute('', plan, own, line),
         skills: { relevant: (text) => skills.relevant(text, 3), resolve: skillFor },
+        experience,
         chat: { busy: () => chatBusy > 0, seq: () => seq, partner: () => lastPartner },
         options: typeof opts.mind === 'object' ? opts.mind : undefined,
       });
@@ -179,6 +183,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
   /** each player's last line that went to the model, so a failed program can be replanned once */
   const requests = new Map<string, { line: string; id: number; replanned: boolean }>();
   const lastGreet = new Map<string, number>();
+  /** each player's last line (the situation a failed request's lesson is about) */
+  const lastLine = new Map<string, string>();
   const lastExchange = new Map<string, number>();
   const latest = new Map<string, number>();
   let seq = 0, chatBusy = 0;
@@ -337,6 +343,18 @@ export function createAgent(opts: AgentOptions): AgentBot {
    * A death isn't the skill's fault, and a program without a check proves nothing.
    */
   function learnFrom(e: TaskEvent): void {
+    const t = e.task;
+    if (!t.parentId && t.source !== 'reflex' && (e.type === 'done' || e.type === 'failed' || e.type === 'cancelled')) {
+      experience.taskEnded(t.id, e.type, t.reason ?? null);
+      // a failure is a lesson (a death isn't the plan's fault; a stop isn't a failure)
+      if (e.type === 'failed' && t.reason !== 'died') {
+        const situation = t.source === 'player' ? lastLine.get(t.requester ?? '') ?? '' : bot.mind?.goal ?? '';
+        const step = parseDetail(t.detail ?? '') as { op?: unknown; check?: unknown; pos?: unknown } | string | undefined;
+        const where = step && typeof step === 'object' && Array.isArray(step.pos) ? ` (${step.pos.join(' ')})` : '';
+        const at = step && typeof step === 'object' ? (typeof step.op === 'string' ? ` at its ${step.op} step${where}` : step.check ? ' at its check' : '') : '';
+        experience.learnFailure(situation, describeTask({ goal: t.goal, step: undefined }), `${t.reason ?? 'unknown'}${at}`);
+      }
+    }
     const g = e.task.goal;
     if (g.kind !== 'program' || !g.learn || (e.type !== 'done' && e.type !== 'failed') || e.task.reason === 'died') return;
     if (g.learn.skill) { skills.outcome(g.learn.skill, e.type === 'done', e.task.reason ?? undefined); return; }
@@ -357,27 +375,28 @@ export function createAgent(opts: AgentOptions): AgentBot {
 
   function chatContext(username: string, inConversation: boolean, line = ''): ChatContext {
     const running = bot.tasks.arbiter.tasks().find((x) => x.state === 'running' && !x.parentId);
-    const known = skills.relevant(line);
+    const known = skills.relevant(line), lessons = experience.relevant(line);
     if (known.length) log('skills_offered', { names: known.map((k) => k.name) });
+    if (lessons.length) log('lessons_offered', { lessons });
     return {
       self: bot.username, speaker: username,
       players: Object.keys(bot.players).filter((n) => n !== bot.username), item: (raw) => acquirerFor(bot).canonical(raw),
-      skill: skillFor, skills: known,
+      skill: skillFor, skills: known, lessons,
       pos: bot.entity.position.toArray() as [number, number, number], facing: facingOf(bot.entity.yaw), health: bot.health, food: bot.food,
-      inventory: inventory(bot), task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot),
+      inventory: inventory(bot), task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot), time: isNight(bot) ? 'night' : 'day',
       inConversation,
     };
   }
 
   /**
-   * A player's `run` program failed (not stopped): ask the model once more with why, the program and
+   * A player's `run` program (or a store or take: a chest can fail to open) failed (not stopped): ask the model once more with why, the program and
    * a fresh view, and do what it answers instead (one extra call, only on failure). false: not
    * eligible (not a model-written program, died, already retried), so the plain failure line is said.
    */
   function replan(t: TaskRecord): boolean {
     const g = t.goal.kind === 'sequence' ? t.goal.steps[t.step ?? 0] : t.goal;
     const req = t.requester ? requests.get(t.requester) : undefined;
-    if (g?.kind !== 'program' || !g.label.startsWith('run ') || t.reason === 'died' || !req || req.replanned || gateway.status !== 'ok') return false;
+    if (g?.kind !== 'program' || !/^(run|store|take) /.test(g.label) || t.reason === 'died' || !req || req.replanned || gateway.status !== 'ok') return false;
     const reason = t.reason ?? 'unknown';
     retry(t.requester!, req, { program: g.program, reason, ...(t.detail ? { failed_step: parseDetail(t.detail) } : {}), ...(t.goal.kind === 'sequence' && t.step ? { steps_done_before_it: t.step } : {}) }, failLine(reason));
     return true;
@@ -405,6 +424,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     if (!bot.tasks || !bot.entity) return;
     const id = ++seq;
     latest.set(username, id);
+    lastLine.set(username, message.slice(0, 160));
     const now = Date.now();
     const others = Object.keys(bot.players).filter((n) => n !== bot.username);
     const inConversation = now - (lastExchange.get(username) ?? 0) < 60_000;
@@ -415,7 +435,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
       && (inConversation || others.length <= 1 || message.toLowerCase().includes(bot.username.split('_')[0]!.toLowerCase()));
     if (speaking && forUs && speaking.position.distanceTo(bot.entity.position) <= 16) bot.locomotion.attend(speaking, true);
     chatBusy++;
-    const plan = await gateway.interpret(message, chatContext(username, inConversation, message)).finally(() => { chatBusy--; });
+    const ctx = chatContext(username, inConversation, message);
+    const plan = await gateway.interpret(message, ctx).finally(() => { chatBusy--; });
     log('chat_plan', { from: username, source: plan.source, ms: plan.ms, actions: plan.actions, rejected: plan.rejected.length });
     if (plan.source === 'ignored') return;
     // a newer line from this player while the model was thinking wins
@@ -423,7 +444,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     lastExchange.set(username, Date.now());
     lastPartner = username;
     bot.mind?.engaged();
-    if (plan.source === 'model' && plan.actions.some((a) => a.tool === 'run')) requests.set(username, { line: message, id, replanned: false });
+    if (plan.source === 'model' && plan.actions.some((a) => a.tool === 'run' || a.tool === 'store' || a.tool === 'take')) requests.set(username, { line: message, id, replanned: false });
     for (const n of plan.notices) say(n);
     // a step the validator refused (malformed JSON, a missing field) with nothing else to do gets the same one retry, with the validator's reason
     const refused = plan.source === 'model' && !plan.actions.length ? plan.rejected[0] : undefined;
@@ -435,7 +456,10 @@ export function createAgent(opts: AgentOptions): AgentBot {
       retry(username, req, { program, reason: `invalid: ${refused.error}` }, "I can't do that");
       return;
     }
+    const before = bot.tasks.arbiter.find((t) => t.slot === 'directive')?.id;
     const lines = execute(username, plan, false, message);
+    const after = bot.tasks.arbiter.find((t) => t.slot === 'directive')?.id;
+    if (plan.source === 'model') experience.decision({ source: 'chat', trigger: [`${username}: ${message}`], observation: ctx, decision: { actions: plan.actions, reply: plan.reply, rejected: plan.rejected.length }, outcome: after !== before ? 'acted' : plan.reply || lines.length ? 'said' : 'nothing' }, after !== before ? after : undefined);
     if (refusal && plan.source === 'model' && plan.actions.length === 1 && gateway.status === 'ok') {
       const req = { line: message, id, replanned: false };
       requests.set(username, req);

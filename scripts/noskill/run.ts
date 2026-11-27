@@ -35,7 +35,7 @@ const { values: args } = parseArgs({ options: { set: { type: 'string', default: 
 
 type P3 = [number, number, number];
 interface Check { pass: boolean; detail?: Record<string, unknown> }
-interface Ctx { a: typeof ARENAS.field; cmd: (c: string) => Promise<string>; agent: AgentBot; tester: Bot; w: (p: P3) => P3; at: (p: P3) => string; /** ms since the request line */ since: () => number }
+interface Ctx { a: typeof ARENAS.field; cmd: (c: string) => Promise<string>; agent: AgentBot; tester: Bot; w: (p: P3) => P3; at: (p: P3) => string; /** ms since the request line */ since: () => number; /** the agent's log events since the request line */ mine: () => Array<{ event: string; [k: string]: unknown }> }
 interface Case {
   timeoutS?: number;
   /** blocks and entities (field-relative), the agent's inventory, time */
@@ -1149,7 +1149,31 @@ const HOLDOUT7: Record<string, Case> = {
     },
   },
 };
-const SETS: Record<string, Record<string, Case>> = { requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4, holdout5: HOLDOUT5, holdout6: HOLDOUT6, holdout7: HOLDOUT7 };
+/**
+ * The lesson scene (ROADMAP A11 "Experience"; run with --repeat): a failure nothing in sight
+ * explains. The first time it may try what fails; the second time it is shown that lesson, and
+ * passes when it doesn't make the same failed attempt and still gets the job done.
+ */
+const LESSONS: Record<string, Case> = {
+  // two chests; the nearer one has a stone block on its lid, so it won't open (nothing in sight says so)
+  wheat_in_a_chest: {
+    async setup(c) {
+      await c.cmd(`setblock ${c.at([30, 1, 36])} minecraft:chest[facing=north]`);
+      await c.cmd(`setblock ${c.at([30, 2, 36])} minecraft:stone`);
+      await c.cmd(`setblock ${c.at([36, 1, 36])} minecraft:chest[facing=north]`);
+      await give(c, [['wheat', 12]]);
+    },
+    sol: [30, 1, 32, 0], tester: [33, 1, 31, 0], timeoutS: 60, final: true,
+    forbid: (c) => (c.mine().some((e) => e.event === 'task' && e.type === 'failed' && /lid_blocked/.test(String(e.reason))) ? 'tried the blocked chest' : null),
+    async judge(c) {
+      const free = await c.cmd(`data get block ${c.at([36, 1, 36])} Items`), blocked = await c.cmd(`data get block ${c.at([30, 1, 36])} Items`);
+      const stored = countIn(free, 'wheat') + countIn(blocked, 'wheat');
+      return { pass: stored === 12 && inv(c.agent, 'wheat') === 0, detail: { free: countIn(free, 'wheat'), blocked: countIn(blocked, 'wheat'), held: inv(c.agent, 'wheat') } };
+    },
+  },
+};
+
+const SETS: Record<string, Record<string, Case>> = { lessons: LESSONS, requests: CASES, holdout2: HOLDOUT2, holdout3: HOLDOUT3, holdout4: HOLDOUT4, holdout5: HOLDOUT5, holdout6: HOLDOUT6, holdout7: HOLDOUT7 };
 
 function onGold(c: Ctx) {
   const p = c.agent.entity.position, [gx, gy, gz] = c.w([10, 1, 10]);
@@ -1162,7 +1186,10 @@ function repeatSummary(results: Array<Record<string, unknown>>) {
   const pairs = [...new Set(results.map((r) => r.id as string))].map((id) => [results.find((r) => r.id === id && r.time === 1)!, results.find((r) => r.id === id && r.time === 2)] as const).filter(([a, b]) => b && a.pass && (a.learned as string[]).length);
   const pick = (k: string, i: 0 | 1) => pairs.map((p) => p[i]![k]).filter((x): x is number => typeof x === 'number');
   return {
-    cases: results.length / 2, learned: pairs.length, repeatPassed: pairs.filter(([, b]) => b!.pass).length, repeatUsedSkill: pairs.filter(([, b]) => b!.skillUsed).length,
+    cases: results.length / 2, learned: pairs.length,
+    // a first time that failed, and whether the repeat that was shown its lessons did better
+    lessons: [...new Set(results.map((r) => r.id as string))].map((id) => [results.find((r) => r.id === id && r.time === 1)!, results.find((r) => r.id === id && r.time === 2)] as const)
+      .filter(([a, b]) => b && !a.pass).map(([a, b]) => ({ id: a.id, first: a.reason, repeat: b!.reason, shown: (b!.lessons as string[]).length, repeatPassed: b!.pass })), repeatPassed: pairs.filter(([, b]) => b!.pass).length, repeatUsedSkill: pairs.filter(([, b]) => b!.skillUsed).length,
     outputTokensMedian: { first: med(pick('outputTokens', 0)), repeat: med(pick('outputTokens', 1)) },
     planMsMedian: { first: med(pick('planMs', 0)), repeat: med(pick('planMs', 1)) },
     doneSMedian: { first: med(pick('doneS', 0)), repeat: med(pick('doneS', 1)) },
@@ -1197,7 +1224,8 @@ async function main() {
   });
   await spawned(agent);
   let lineAt = 0;
-  const ctx: Ctx = { a, cmd, agent, tester, w, at: (p) => w(p).join(' '), since: () => Date.now() - lineAt };
+  let lineEv = 0;
+  const ctx: Ctx = { a, cmd, agent, tester, w, at: (p) => w(p).join(' '), since: () => Date.now() - lineAt, mine: () => events.slice(lineEv) };
   const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${String(args.set)}`;
   const results: Array<Record<string, unknown>> = [];
   // scenes are set before the agent's chunks arrive: keep the field loaded
@@ -1208,7 +1236,7 @@ async function main() {
     const sabotage = pass === 3 || pass === 4;
     let sabotaged = false;
     const sc = CASES_[r.id]!;
-    if (pass === 1) agent.skills.clear(); // no-skill scores and first runs start from an empty library
+    if (pass === 1) { agent.skills.clear(); agent.experienceLog.clear(); } // no-skill scores and first runs start with nothing learned
     agent.tasks.stop('reset', false);
     await cmd('gamerule advance_time false');
     await cmd('time set 6000');
@@ -1231,7 +1259,7 @@ async function main() {
     const seen = perceive(agent); // what the model is shown with the line (for diagnosis)
     const perceiveMs = +(performance.now() - tp).toFixed(1);
     tester.chat(r.line);
-    lineAt = t0;
+    lineAt = t0; lineEv = n0;
     const later = sc.later ? setTimeout(() => tester.chat(sc.later!.line), sc.later.afterS * 1000) : null;
     let check: Check = { pass: false }, reason = 'timeout', idleSince: number | null = null;
     while (Date.now() - t0 < (sc.timeoutS ?? 90) * 1000) {
@@ -1267,7 +1295,8 @@ async function main() {
       learned: mine.filter((e) => e.event === 'skill_learned').map((e) => e.name),
       ...(sabotage ? { sabotaged: true } : {}),
       demoted: mine.filter((e) => e.event === 'skill_demoted').map((e) => e.name),
-      offered: mine.filter((e) => e.event === 'skills_offered').flatMap((e) => e.names as string[]), reason, timeS: +((Date.now() - t0) / 1000).toFixed(1), ...check.detail,
+      offered: mine.filter((e) => e.event === 'skills_offered').flatMap((e) => e.names as string[]),
+      lessons: mine.filter((e) => e.event === 'lessons_offered').flatMap((e) => e.lessons as string[]), reason, timeS: +((Date.now() - t0) / 1000).toFixed(1), ...check.detail,
       planMs: plan?.ms ?? null, perceiveMs, actions: plan?.actions ?? null,
       tasks: mine.filter((e) => e.event === 'task' && e.type !== 'started').map((e) => `${e.type}:${e.goal}${e.reason ? `:${e.reason}` : ''}`),
       replans: mine.filter((e) => e.event === 'replan').map((e) => e.reason),

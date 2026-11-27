@@ -45,7 +45,7 @@ export interface LearnInput { name: string; line: string; program: Program; anch
 export const DEMOTE_STREAK = 2, DEMOTE_MIN = 4;
 const STOP = new Set('a an the to of in on at and or for me my your you it its this that those these there here with from please can could would will just some get put make go do be is are i u ur can pls'.split(' '));
 
-const words = (s: string) => new Set(s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 1 && !STOP.has(w)).map((w) => w.replace(/(ies|es|s)$/, (m) => (m === 'ies' ? 'y' : ''))));
+export const words = (s: string) => new Set(s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 1 && !STOP.has(w)).map((w) => w.replace(/(ies|es|s)$/, (m) => (m === 'ies' ? 'y' : ''))));
 
 export const skillName = (label: string) => label.toLowerCase().replace(/[^a-z0-9 ,'-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
 

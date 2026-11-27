@@ -52,6 +52,8 @@ export function castPitch(dist: number, drop: number): number {
 const SEE_RANGE = 48;
 const SAY_GAP_TICKS = 20;
 const MAX_SAYS = 5;
+/** a window that hasn't opened in this long won't (the server ignored the click) */
+const OPEN_MS = 4000;
 
 /** locomotion as programs use it: the gather mover plus raw keys and following an entity */
 export interface ProgramMover extends WorkMover {
@@ -406,8 +408,16 @@ export class BotHands implements ProgramEnv {
         // a gate, door or lever has nothing to open as a window: right-click it (a door already open stays open)
         // (one already open fails: the step would do nothing, and "close the open trapdoor" needs `close`)
         if (!WINDOWED.test(b.name)) { if (b.getProperties().open === true) fail('already_open'); await bot.activateBlock(b); return; }
+        // a chest with a solid block on its lid doesn't open (vanilla): say so now, not after mineflayer's 20 s wait
+        const lid = /^(chest|trapped_chest|ender_chest)$/.test(b.name) ? bot.blockAt(b.position.offset(0, 1, 0)) : null;
+        if (lid && lid.boundingBox === 'block' && !lid.transparent) fail(`lid_blocked_by_${lid.name}`);
         this.opened = b.name;
-        this.window = /^(furnace|blast_furnace|smoker)$/.test(b.name) ? await bot.openFurnace(b) : STATION.test(b.name) ? await bot.openBlock(b) : await bot.openContainer(b);
+        const opening = /^(furnace|blast_furnace|smoker)$/.test(b.name) ? bot.openFurnace(b) : STATION.test(b.name) ? bot.openBlock(b) : bot.openContainer(b);
+        opening.catch(() => {}); // after our own timeout its rejection comes later, unobserved
+        let timer: NodeJS.Timeout | undefined;
+        try {
+          this.window = await Promise.race([opening, new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new ProgramFailure('did_not_open')), OPEN_MS); })]);
+        } finally { clearTimeout(timer); }
         return;
       }
       case 'close': {
