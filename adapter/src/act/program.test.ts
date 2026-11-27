@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { LIMITS, validateProgram, type EventSpec, type Pred, type Prim, type Program } from './program.ts';
 import { ProgramFailure, ProgramSkill, type ProgramEnv } from './interpreter.ts';
 import type { SkillCtl } from '../tasks/arbiter.ts';
-import { canonicalItem } from '../chat/tools.ts';
+import { canonicalItem, knownItem } from '../chat/tools.ts';
 
 const ctx = { item: canonicalItem, players: ['Ana', 'Ben'] };
 const ok = (raw: unknown): Program => { const v = validateProgram(raw, ctx); assert.ok(v.ok, v.ok ? '' : v.error); return v.value; };
@@ -156,7 +156,7 @@ test('interpreter: suspend stops it mid-program without done or fail', async () 
   const env = new FakeEnv();
   const token = { cancelled: false };
   let ended = false;
-  const skill = new ProgramSkill(ok({ body: [{ op: 'wait', ticks: 100 }, { op: 'say', text: 'after' }] }), env);
+  const skill = new ProgramSkill(ok({ body: [{ op: 'wait', ticks: 12000 }, { op: 'say', text: 'after' }] }), env);
   skill.start({ token, done: () => { ended = true; }, fail: () => { ended = true; } });
   await new Promise((r) => setTimeout(r, 0));
   token.cancelled = true;
@@ -165,4 +165,28 @@ test('interpreter: suspend stops it mid-program without done or fail', async () 
   assert.equal(ended, false);
   assert.ok(!env.log.includes('say:after'));
   assert.ok(env.released >= 1);
+});
+
+test('validator: window clicks, workstation buttons, anvil names, trades, swap hands, fishing', () => {
+  // "rename this sword to Blade": open the anvil, sword in slot 0, type the name, shift-click the result
+  const a = ok({ body: [{ op: 'open', pos: [1, 64, 1] }, { op: 'put', item: 'iron_sword', slot: 0, count: 1 }, { op: 'rename', text: 'Blade' }, { op: 'click', slot: 2, button: 'shift' }] });
+  assert.deepEqual(a.body[3], { op: 'click', slot: 2, button: 'shift', hotbar: null });
+  assert.deepEqual(ok({ body: [{ op: 'put', item: 'cobblestone', slot: 20 }] }).body[0], { op: 'put', item: 'cobblestone', slot: 20, count: 'all' });
+  assert.deepEqual(ok({ body: [{ op: 'button', item: 'stone_bricks' }] }).body[0], { op: 'button', id: null, item: 'stone_bricks' });
+  assert.deepEqual(ok({ body: [{ op: 'trade', target: { entity: 5 }, index: 1 }] }).body[0], { op: 'trade', target: { entity: 5 }, index: 1, count: 1 });
+  ok({ body: [{ op: 'swap_hands' }, { op: 'fish', ticks: 600 }, { op: 'click', slot: 9, button: 'swap', hotbar: 3 }] });
+  rejected({ body: [{ op: 'click', slot: 36, button: 'swap' }] }, /hotbar/);
+  rejected({ body: [{ op: 'click', slot: 90 }] }, /slot/);
+  rejected({ body: [{ op: 'click', slot: 9, button: 'swap', hotbar: 40 }] }, /hotbar/);
+  rejected({ body: [{ op: 'button' }] }, /exactly one/);
+  rejected({ body: [{ op: 'rename', text: '/op me' }] }, /letters/);
+  assert.deepEqual(ok({ body: [{ op: 'sign', pos: [1, 2, 3], lines: 'Wheat\nfarm' }] }).body[0], { op: 'sign', pos: [1, 2, 3], lines: ['Wheat', 'farm'] });
+  rejected({ body: [{ op: 'sign', pos: [1, 2, 3], lines: ['a', 'b', 'c', 'd', 'e'] }] }, /4 lines/);
+  rejected({ body: [{ op: 'trade', target: { player: 'Ana' } }] }, /entity id/);
+  // an exact id is kept for what is held or placed; `get` still means what mining gives
+  const exact = { ...ctx, exact: knownItem };
+  const st = validateProgram({ body: [{ op: 'put', item: 'stone', slot: 0 }, { op: 'get', item: 'stone', count: 3 }] }, exact);
+  assert.ok(st.ok);
+  assert.equal((st.value.body[0] as { item: string }).item, 'stone');
+  assert.equal((st.value.body[1] as { item: string }).item, 'cobblestone');
 });

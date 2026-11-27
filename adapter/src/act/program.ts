@@ -21,6 +21,8 @@ export const KEYS = ['forward', 'back', 'left', 'right', 'jump', 'sneak', 'sprin
 export type Key = (typeof KEYS)[number];
 export const SLOTS = ['hand', 'off-hand', 'head', 'torso', 'legs', 'feet'] as const;
 export type EquipSlot = (typeof SLOTS)[number];
+export const CLICKS = ['left', 'right', 'shift', 'drop', 'swap'] as const;
+export type ClickButton = (typeof CLICKS)[number];
 /** a count, or every one we have (or that the container has) */
 export type Count = number | 'all';
 
@@ -64,6 +66,26 @@ export type Prim =
   /** move items between our inventory and the open container */
   | { op: 'deposit'; item: string; count: Count }
   | { op: 'withdraw'; item: string; count: Count }
+  /**
+   * click a slot of the open window (our inventory when none is open): left picks up or puts down
+   * a stack, right half of it or one, shift moves it to the other side (a workstation's output
+   * into the inventory), drop throws it, swap trades it with hotbar slot `hotbar` (the off-hand: `swap_hands`)
+   */
+  | { op: 'click'; slot: number; button: ClickButton; hotbar: number | null }
+  /** put `count` of an item from our inventory into one slot of the open window (a workstation input) or of our inventory */
+  | { op: 'put'; item: string; slot: number; count: Count }
+  /** press a button of the open window: an enchanting offer (0-2), a stonecutter recipe or loom pattern (its index, or the first whose output is `item`) */
+  | { op: 'button'; id: number | null; item: string | null }
+  /** type a name into the open anvil */
+  | { op: 'rename'; text: string }
+  /** trade with a villager: offer `index` of its list, `count` times */
+  | { op: 'trade'; target: Target; index: number; count: number }
+  /** write on a sign (up to 4 lines): right-click it to edit, as a player does (the side we face) */
+  | { op: 'sign'; pos: Vec; lines: string[] }
+  /** swap the items in the main hand and off-hand (the F key) */
+  | { op: 'swap_hands' }
+  /** cast the held (or carried) fishing rod and reel in on a bite, waiting at most `ticks` */
+  | { op: 'fish'; ticks: number }
   /** craft (in the inventory grid, or at a crafting table in reach) */
   | { op: 'craft'; item: string; count: number }
   | { op: 'sleep'; pos: Vec }
@@ -121,6 +143,10 @@ export const LIMITS = {
   text: 100, reason: 40, distance: 64, count: 2304, preds: 16,
 } as const;
 
+/** what may be written on an anvil name or a sign */
+const PLAIN = /^[\p{L}\p{N} _.,'!?&():#+=<>*-]*$/u;
+/** the highest slot index of any window (a double chest: 54 + our 36) */
+const SLOT_MAX = 89;
 /** Minecraft's world border (blocks) and build height (1.18+). */
 const WORLD = 29_999_984, Y_MIN = -64, Y_MAX = 320;
 const NAME = /^[a-z0-9_]{1,48}$/;
@@ -131,6 +157,8 @@ export interface ProgramContext {
   item: (raw: string) => string | null;
   /** players online (exact names) */
   players: readonly string[];
+  /** is this an exact item id? Then it is kept as written ("stone" to place or put is stone, not the cobblestone `get` mines) */
+  exact?: (name: string) => boolean;
 }
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -190,6 +218,8 @@ function str(v: unknown, max: number, what: string): string {
 
 function itemName(v: unknown, ctx: ProgramContext, what: string): string {
   const s = str(v, 48, what);
+  const id = s.trim().toLowerCase().replace(/^minecraft:/, '');
+  if (ctx.exact?.(id)) return id;
   const item = ctx.item(s);
   if (!item) bad(`${what}: unknown item ${JSON.stringify(s).slice(0, 30)}`);
   return item!;
@@ -232,7 +262,8 @@ const PRIM_FIELDS: Record<Prim['op'], readonly string[]> = {
   wait: ['ticks'], look: ['at'], turn: ['yaw', 'pitch'], keys: ['keys', 'ticks'], goto: ['pos', 'range'], approach: ['target', 'distance'],
   hotbar: ['slot'], equip: ['item', 'to'], attack: ['target'], kill: ['target'], use: ['ticks', 'offhand'], use_on: ['pos'], interact: ['target', 'item'],
   collect: ['item', 'within'], mount: ['target'], dismount: [], mine: ['pos'], place: ['item', 'pos'], pillar: ['item', 'height'], drop: ['item', 'count', 'to'], open: ['pos'], close: ['pos'],
-  deposit: ['item', 'count'], withdraw: ['item', 'count'], craft: ['item', 'count'], sleep: ['pos'], wake: [], say: ['text'], get: ['item', 'count'],
+  deposit: ['item', 'count'], withdraw: ['item', 'count'], click: ['slot', 'button', 'hotbar'], put: ['item', 'slot', 'count'], button: ['id', 'item'], rename: ['text'],
+  trade: ['target', 'index', 'count'], sign: ['pos', 'lines'], swap_hands: [], fish: ['ticks'], craft: ['item', 'count'], sleep: ['pos'], wake: [], say: ['text'], get: ['item', 'count'],
 };
 const FLOW_FIELDS: Record<Flow['op'], readonly string[]> = {
   seq: ['do'], repeat: ['do', 'times', 'until'], if: ['cond', 'then', 'else'], wait_until: ['cond', 'ticks'], wait_for: ['event', 'ticks'], fail: ['reason'],
@@ -298,6 +329,37 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
     case 'close': return { op: 'close', pos: opt('pos', null as Vec | null, (x) => vec(x, `${w}.pos`)) };
     case 'deposit':
     case 'withdraw': return { op: op as 'deposit', item: itemName(o.item, ctx, `${w}.item`), count: opt('count', 'all' as Count, (x) => count(x, `${w}.count`)) };
+    case 'click': {
+      const button = opt('button', 'left' as ClickButton, (x) => oneOf(x, CLICKS, `${w}.button`));
+      const hotbar = opt('hotbar', null as number | null, (x) => int(x, 0, 8, `${w}.hotbar`));
+      if (button === 'swap' && hotbar === null) bad(`${w}.hotbar: a swap needs a hotbar slot (0-8; the off-hand is swap_hands)`);
+      return { op: 'click', slot: int(o.slot, 0, SLOT_MAX, `${w}.slot`), button, hotbar };
+    }
+    case 'put': return { op: 'put', item: itemName(o.item, ctx, `${w}.item`), slot: int(o.slot, 0, SLOT_MAX, `${w}.slot`), count: opt('count', 'all' as Count, (x) => count(x, `${w}.count`)) };
+    case 'button': {
+      const id = opt('id', null as number | null, (x) => int(x, 0, 63, `${w}.id`));
+      const item = opt('item', null as string | null, (x) => itemName(x, ctx, `${w}.item`));
+      if ((id === null) === (item === null)) bad(`${w}: exactly one of id, item`);
+      return { op: 'button', id, item };
+    }
+    case 'rename': {
+      const text = str(o.text, 50, `${w}.text`); // vanilla's anvil limit
+      if (!PLAIN.test(text)) bad(`${w}.text: letters, digits and simple punctuation`);
+      return { op: 'rename', text };
+    }
+    case 'trade': {
+      const t = target(o.target, ctx, `${w}.target`);
+      if (!('entity' in t)) bad(`${w}.target: an entity id`);
+      return { op: 'trade', target: t, index: opt('index', 0, (x) => int(x, 0, 31, `${w}.index`)), count: opt('count', 1, (x) => int(x, 1, 64, `${w}.count`)) };
+    }
+    case 'sign': {
+      const raw = typeof o.lines === 'string' ? (o.lines as string).split('\n') : o.lines;
+      if (!Array.isArray(raw) || !raw.length || raw.length > 4) bad(`${w}.lines: 1 to 4 lines`);
+      const lines = (raw as unknown[]).map((l, i) => { const t = str(l, 30, `${w}.lines[${i}]`); if (!PLAIN.test(t)) bad(`${w}.lines: letters, digits and simple punctuation`); return t; });
+      return { op: 'sign', pos: vec(o.pos, `${w}.pos`), lines };
+    }
+    case 'swap_hands': return { op: 'swap_hands' };
+    case 'fish': return { op: 'fish', ticks: opt('ticks', 1200, (x) => waitTicks(x, `${w}.ticks`)) };
     case 'craft': return { op: 'craft', item: itemName(o.item, ctx, `${w}.item`), count: opt('count', 1, (x) => int(x, 1, 64, `${w}.count`)) };
     case 'sleep': return { op: 'sleep', pos: vec(o.pos, `${w}.pos`) };
     case 'wake': return { op: 'wake' };
@@ -307,7 +369,7 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
       if (/^[\s/\\／∕⁄]*[/\\／∕⁄]/.test(text)) bad(`${w}.text: chat lines can't be commands`);
       return { op: 'say', text };
     }
-    case 'get': return { op: 'get', item: itemName(o.item, ctx, `${w}.item`), count: int(o.count, 1, 256, `${w}.count`) };
+    case 'get': return { op: 'get', item: itemName(o.item, { ...ctx, exact: undefined }, `${w}.item`), count: int(o.count, 1, 256, `${w}.count`) };
     case 'seq': return { op: 'seq', do: nodes(o.do, ctx, st, depth + 1, `${w}.do`) };
     case 'repeat': {
       const times = opt('times', null as number | null, (x) => int(x, 1, LIMITS.repeat, `${w}.times`));

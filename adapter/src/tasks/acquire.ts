@@ -124,6 +124,8 @@ export class Acquirer {
   }
 
   /** Item names a request may name: real items plus the families. */
+  /** an exact item id (no families) */
+  isItem(item: string): boolean { return Boolean(this.reg.itemsByName[item]); }
   isKnown(item: string): boolean { return Boolean(FAMILIES[item] || this.reg.itemsByName[item]); }
 
   /**

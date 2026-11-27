@@ -40,6 +40,12 @@ export interface ProgramMover extends WorkMover {
 
 type Window = Awaited<ReturnType<Bot['openContainer']>>;
 type Furnace = Awaited<ReturnType<Bot['openFurnace']>>;
+/** a workstation's window (anvil, enchanting table, brewing stand, smithing table, grindstone, stonecutter, loom...) */
+type Station = Awaited<ReturnType<Bot['openBlock']>>;
+/** blocks whose window `open` opens: storage, the furnaces, and the workstations */
+const WINDOWED = /chest|barrel|shulker_box|furnace|smoker|hopper|dispenser|dropper|crafter|anvil|enchanting_table|brewing_stand|smithing_table|grindstone|stonecutter|loom|cartography_table|crafting_table|beacon/;
+const STATION = /anvil|enchanting_table|brewing_stand|smithing_table|grindstone|stonecutter|loom|cartography_table|crafting_table|beacon/;
+const CLICK: Record<string, [number, number]> = { left: [0, 0], right: [1, 0], shift: [0, 1], drop: [0, 4] };
 
 /** the entity we ride (mineflayer tracks it on the bot, untyped) */
 const vehicleOf = (bot: Bot): Entity | null => (bot as unknown as { vehicle?: Entity | null }).vehicle ?? null;
@@ -59,7 +65,9 @@ export function matches(name: string, item: string): boolean {
 }
 
 export class BotHands implements ProgramEnv {
-  private window: Window | Furnace | null = null;
+  private window: Window | Furnace | Station | null = null;
+  /** the block whose window is open */
+  private opened: string | null = null;
   /** chat lines a running program is waiting for (`wait_for` chat) */
   private readonly chatWaits = new Set<(user: string, msg: string) => boolean>();
   private ticks = 0;
@@ -68,7 +76,15 @@ export class BotHands implements ProgramEnv {
   private using = false;
   private gather: GatherSkill | null = null;
   private combat: CombatSkill | null = null;
-  private onTick = () => { this.ticks++; };
+  /** resolved at the next tick */
+  private waiters: Array<() => void> = [];
+  private onTick = () => { this.ticks++; const w = this.waiters; this.waiters = []; for (const f of w) f(); };
+  /**
+   * mineflayer stops its physics tick while we ride (a boat, a minecart, a horse): the game still
+   * runs at 20 Hz, so a timer keeps the program's clock going then (else every wait after a mount
+   * would hang and the tick limit would never run out)
+   */
+  private rideClock = setInterval(() => { if (vehicleOf(this.bot)) this.onTick(); }, 50);
   /** entities we saw die lately (a `kill` of one is already done) */
   private readonly died = new Set<number>();
   private onDied = (e: Entity) => { this.died.add(e.id); if (this.died.size > 256) this.died.delete(this.died.values().next().value!); };
@@ -82,10 +98,12 @@ export class BotHands implements ProgramEnv {
     bot.on('entityDead', this.onDied);
   }
 
-  destroy(): void { this.release(); this.bot.removeListener('physicsTick', this.onTick); this.bot.removeListener('entityDead', this.onDied); }
+  destroy(): void { this.release(); clearInterval(this.rideClock); this.bot.removeListener('physicsTick', this.onTick); this.bot.removeListener('entityDead', this.onDied); }
 
   now(): number { return this.ticks; }
-  nextTick(): Promise<void> { return this.bot.waitForTicks(1); }
+  nextTick(): Promise<void> { return new Promise((r) => this.waiters.push(r)); }
+  /** wait `n` ticks (on the program's clock, which also runs while we ride) */
+  private async ticksPass(n: number): Promise<void> { for (let i = 0; i < n; i++) await this.nextTick(); }
 
   release(): void {
     this.loco.drive?.(null);
@@ -95,7 +113,7 @@ export class BotHands implements ProgramEnv {
     if (this.bot.targetDigBlock) try { this.bot.stopDigging(); } catch { /* not digging */ }
     if (this.gather) { this.gather.cancel(); this.gather = null; }
     if (this.combat) { this.combat.cancel(); this.combat = null; }
-    if (this.window) { try { this.window.close(); } catch { /* gone */ } this.window = null; }
+    this.shut();
     this.says = 0;
   }
 
@@ -159,7 +177,7 @@ export class BotHands implements ProgramEnv {
 
   async prim(p: Prim, stopped: () => boolean): Promise<void> {
     const bot = this.bot, loco = this.loco;
-    const wait = async (n: number) => { for (let i = 0; i < n && !stopped(); i++) await bot.waitForTicks(1); };
+    const wait = async (n: number) => { for (let i = 0; i < n && !stopped(); i++) await this.ticksPass(1); };
     switch (p.op) {
       case 'wait': return wait(p.ticks);
       case 'look': {
@@ -179,7 +197,9 @@ export class BotHands implements ProgramEnv {
           // in a boat or on a mount the same keys steer the vehicle
           const f = (p.keys.includes('forward') ? 1 : 0) - (p.keys.includes('back') ? 1 : 0);
           const l = (p.keys.includes('left') ? 1 : 0) - (p.keys.includes('right') ? 1 : 0);
-          for (let i = 0; i < p.ticks && !stopped(); i++) { bot.moveVehicle(l, f); await bot.waitForTicks(1); }
+          const boat = vehicleOf(bot)!;
+          if (/_boat$|_raft$/.test(boat.name ?? '')) { await this.rowBoat(boat, f, l, p.ticks, stopped); return; }
+          for (let i = 0; i < p.ticks && !stopped(); i++) { bot.moveVehicle(l, f); await this.ticksPass(1); }
           bot.moveVehicle(0, 0);
           return;
         }
@@ -264,11 +284,20 @@ export class BotHands implements ProgramEnv {
         const ent = this.entity(p.target) ?? fail('target_not_seen');
         await this.reachEntity(ent, stopped);
         bot.mount(ent);
-        for (let i = 0; i < 20 && !vehicleOf(bot) && !stopped(); i++) await bot.waitForTicks(1);
+        for (let i = 0; i < 20 && !vehicleOf(bot) && !stopped(); i++) await this.ticksPass(1);
         if (!vehicleOf(bot) && !stopped()) fail('cant_mount');
         return;
       }
-      case 'dismount': if (vehicleOf(bot)) bot.dismount(); return;
+      case 'dismount': {
+        if (!vehicleOf(bot)) return;
+        // sneak gets you out (1.21.2+; mineflayer sends jump, which a boat ignores)
+        const input = (inputs: object) => (bot as unknown as { _client: { write(n: string, d: object): void } })._client.write('player_input', { inputs });
+        input({ shift: true });
+        for (let i = 0; i < 20 && vehicleOf(bot) && !stopped(); i++) await this.ticksPass(1);
+        input({});
+        if (vehicleOf(bot) && !stopped()) fail('cant_dismount');
+        return;
+      }
       case 'collect': {
         await wait(8); // drops pop out and settle
         const wanted = (n: string) => !p.item || matches(n, p.item) || n.endsWith(`_${p.item}`); // "wool": any colour
@@ -312,15 +341,16 @@ export class BotHands implements ProgramEnv {
         return;
       }
       case 'open': {
-        if (this.window) { try { this.window.close(); } catch { /* gone */ } this.window = null; }
+        this.shut();
         const b = await this.reachBlock(p.pos, stopped);
         // a gate, door or lever has nothing to open as a window: right-click it (a door already open stays open)
-        if (!/chest|barrel|shulker_box|furnace|smoker|hopper|dispenser|dropper|crafter/.test(b.name)) { if (b.getProperties().open !== true) await bot.activateBlock(b); return; }
-        this.window = /^(furnace|blast_furnace|smoker)$/.test(b.name) ? await bot.openFurnace(b) : await bot.openContainer(b);
+        if (!WINDOWED.test(b.name)) { if (b.getProperties().open !== true) await bot.activateBlock(b); return; }
+        this.opened = b.name;
+        this.window = /^(furnace|blast_furnace|smoker)$/.test(b.name) ? await bot.openFurnace(b) : STATION.test(b.name) ? await bot.openBlock(b) : await bot.openContainer(b);
         return;
       }
       case 'close': {
-        if (this.window) { this.window.close(); this.window = null; }
+        this.shut();
         if (!p.pos) return;
         // shut a door, gate or trapdoor (one already shut stays shut)
         const b = bot.blockAt(new Vec3(...p.pos)) ?? fail('not_loaded');
@@ -349,7 +379,86 @@ export class BotHands implements ProgramEnv {
         }
         return;
       }
+      case 'click': {
+        const w = this.window ?? bot.inventory;
+        if (p.slot >= w.slots.length) fail('no_such_slot');
+        const [button, mode] = p.button === 'swap' ? [p.hotbar!, 2] : CLICK[p.button]!;
+        await bot.clickWindow(p.slot, button, mode);
+        await this.ticksPass(2); // the server answers with the slots it changed
+        return;
+      }
+      case 'put': return this.put(p.item, p.slot, p.count);
+      case 'button': {
+        const w = this.window ?? fail('no_container_open');
+        const press = (id: number) => (bot as unknown as { _client: { write(n: string, d: object): void } })._client.write('enchant_item', { windowId: w.id, enchantment: id });
+        if (p.id !== null) { press(p.id); await this.ticksPass(3); return; }
+        // the first option whose result is the item asked for (a player reads the icons; we read the output slot)
+        const out = (w as unknown as { craftingResultSlot?: number }).craftingResultSlot ?? -1;
+        if (out < 0) fail('no_output_slot');
+        for (let id = 0; id < 40 && !stopped(); id++) {
+          press(id);
+          await this.ticksPass(3);
+          const got = w.slots[out];
+          if (got && matches(got.name, p.item!)) return;
+          if (!got && id > 0) break; // past the last option nothing shows
+        }
+        fail('no_such_option');
+        return;
+      }
+      case 'rename': {
+        if (!this.window || !/anvil/.test(this.opened ?? '')) fail('no_anvil_open');
+        (bot as unknown as { _client: { write(n: string, d: object): void } })._client.write('name_item', { name: p.text });
+        await this.ticksPass(3);
+        return;
+      }
+      case 'trade': {
+        const ent = this.entity(p.target) ?? fail('target_not_seen');
+        if (ent.name !== 'villager') fail('not_a_villager');
+        await this.reachEntity(ent, stopped);
+        this.shut();
+        const v = await bot.openVillager(ent);
+        try {
+          const t = v.trades?.[p.index] ?? fail('no_such_trade');
+          if (t.tradeDisabled) fail('sold_out');
+          try { await bot.trade(v, p.index, p.count); } catch (err) { fail(/not enough|missing|requires/i.test((err as Error).message) ? 'cant_pay' : 'trade_failed'); }
+        } finally { try { v.close(); } catch { /* gone */ } }
+        return;
+      }
+      case 'sign': {
+        const b = await this.reachBlock(p.pos, stopped);
+        if (!/_sign$/.test(b.name)) fail('not_a_sign');
+        // the side we face is the one we edit: a standing sign's text faces its rotation, a wall sign's its facing
+        const props = b.getProperties() as { rotation?: number; facing?: string };
+        const normal = props.rotation !== undefined
+          ? new Vec3(-Math.sin((props.rotation * 22.5 * Math.PI) / 180), 0, Math.cos((props.rotation * 22.5 * Math.PI) / 180))
+          : new Vec3(props.facing === 'east' ? 1 : props.facing === 'west' ? -1 : 0, 0, props.facing === 'south' ? 1 : props.facing === 'north' ? -1 : 0);
+        const toMe = bot.entity.position.minus(b.position.offset(0.5, 0, 0.5));
+        const back = toMe.x * normal.x + toMe.z * normal.z < 0;
+        await bot.activateBlock(b); // opens the editor (the server lets the one who clicked it write)
+        await this.ticksPass(3);
+        bot.updateSign(b, p.lines.join('\n'), back);
+        await this.ticksPass(3);
+        return;
+      }
+      case 'swap_hands': {
+        // the F key: a player-action packet, no window
+        (bot as unknown as { _client: { write(n: string, d: object): void } })._client.write('block_dig', { status: 6, location: { x: 0, y: 0, z: 0 }, face: 0, sequence: 0 });
+        await this.ticksPass(3);
+        return;
+      }
+      case 'fish': {
+        if (bot.heldItem?.name !== 'fishing_rod') { const rod = this.item('fishing_rod') ?? fail('no_fishing_rod'); await bot.equip(rod, 'hand'); }
+        let over = false, err: Error | null = null;
+        // mineflayer casts, watches for the bite splash by the bobber and reels in
+        void bot.fish().then(() => { over = true; }, (e: Error) => { over = true; err = e; });
+        for (let i = 0; i < p.ticks && !over && !stopped(); i++) await this.ticksPass(1);
+        if (!over) { bot.activateItem(); await this.ticksPass(2); if (!stopped()) fail('no_bite'); return; } // reel the line back in
+        if (err) fail('line_lost');
+        await wait(30); // the catch flies to us
+        return;
+      }
       case 'craft': {
+        this.shut(); // crafting opens its own table
         const id = bot.registry.itemsByName[p.item]?.id ?? fail('not_craftable');
         let recipe = bot.recipesFor(id, null, 1, null)[0];
         let table: Block | null = null;
@@ -394,6 +503,84 @@ export class BotHands implements ProgramEnv {
   }
 
   // ---- helpers -----------------------------------------------------------------------------
+
+  /**
+   * Row a boat: the rider's client moves a boat (vanilla is client-authoritative for it; the
+   * server re-runs the move with its own collisions and corrects us if we are off), so we do what
+   * the vanilla client does on still water, each tick: the steering keys turn it (the turn rate
+   * builds up and decays), forward pushes 0.04 a tick, water friction keeps 0.9 of the speed,
+   * and the new position goes to the server. Deliberate limits: open water only (it stops at a
+   * solid block or the shore instead of beaching), no waves, currents or ice.
+   */
+  private async rowBoat(boat: Entity, forward: number, left: number, ticks: number, stopped: () => boolean): Promise<void> {
+    const bot = this.bot, client = (bot as unknown as { _client: { write(n: string, d: object): void; on(e: string, f: (p: { x: number; y: number; z: number }) => void): void; removeListener(e: string, f: unknown): void } })._client;
+    let yaw = ((-boat.yaw * 180) / Math.PI + 180) % 360; // Minecraft degrees (0 south, 90 west)
+    let turn = 0;
+    const pos = boat.position.clone(), vel = new Vec3(0, 0, 0);
+    const corrected = (pk: { x: number; y: number; z: number }) => { pos.set(pk.x, pk.y, pk.z); vel.set(0, 0, 0); };
+    client.on('vehicle_move', corrected);
+    try {
+      for (let i = 0; i < ticks + 20 && !stopped() && vehicleOf(bot) === boat; i++) {
+        const held = i < ticks; // after letting go it glides to a stop
+        const f = held ? forward : 0, l = held ? left : 0;
+        client.write('player_input', { inputs: { forward: f > 0, backward: f < 0, left: l > 0, right: l < 0 } });
+        if (l > 0) turn -= 1; else if (l < 0) turn += 1;
+        yaw += turn;
+        turn *= 0.9;
+        const push = f > 0 ? 0.04 : f < 0 ? -0.005 : l !== 0 ? 0.005 : 0;
+        vel.x += Math.sin((-yaw * Math.PI) / 180) * push;
+        vel.z += Math.cos((yaw * Math.PI) / 180) * push;
+        vel.x *= 0.9; vel.z *= 0.9;
+        const next = pos.plus(vel);
+        // the boat is 1.375 wide: stop short of anything that isn't water at its level
+        const ahead = next.plus(new Vec3(Math.sign(vel.x) * 0.7, 0.1, Math.sign(vel.z) * 0.7)).floored();
+        const water = (v: Vec3) => /water|bubble_column|kelp|seagrass/.test(bot.blockAt(v)?.name ?? '') || bot.blockAt(v)?.boundingBox === 'empty' && /water/.test(bot.blockAt(v.offset(0, -1, 0))?.name ?? '');
+        if (!water(ahead) || !water(new Vec3(Math.floor(next.x), Math.floor(pos.y + 0.1), Math.floor(next.z)))) vel.set(0, 0, 0);
+        else pos.set(next.x, next.y, next.z);
+        client.write('vehicle_move', { x: pos.x, y: pos.y, z: pos.z, yaw, pitch: 0, onGround: false });
+        boat.position.set(pos.x, pos.y, pos.z); // our own view of where it is (the server doesn't echo the rider)
+        boat.yaw = Math.PI - (yaw * Math.PI) / 180;
+        bot.entity.position.set(pos.x, pos.y + 0.4, pos.z);
+        await this.ticksPass(1);
+        if (!held && vel.norm() < 0.01) break;
+      }
+    } finally {
+      client.write('player_input', { inputs: {} });
+      client.removeListener('vehicle_move', corrected);
+    }
+  }
+
+  /** close the window we opened, if any */
+  private shut(): void {
+    if (this.window) { try { this.bot.closeWindow(this.window as Parameters<Bot['closeWindow']>[0]); } catch { /* gone */ } this.window = null; }
+  }
+
+  /** put `count` of an item from our inventory into `slot` of the open window (or our inventory) */
+  private async put(item: string, slot: number, count: number | 'all'): Promise<void> {
+    const bot = this.bot, w = this.window ?? bot.inventory;
+    if (slot >= w.slots.length) fail('no_such_slot');
+    const there = w.slots[slot];
+    if (there && !matches(there.name, item)) fail('slot_taken');
+    // our own items in this window: its inventory section (or, in our inventory, every slot but the crafting result)
+    const start = this.window ? w.inventoryStart : 1, end = this.window ? w.inventoryEnd : w.slots.length;
+    const sources: number[] = [];
+    for (let i = start; i < end; i++) if (i !== slot && w.slots[i] && matches(w.slots[i]!.name, item)) sources.push(i);
+    if (!sources.length) fail(`no_${item}`);
+    let left = count === 'all' ? Infinity : count;
+    for (const src of sources) {
+      if (left <= 0) break;
+      const n = w.slots[src]!.count;
+      await bot.clickWindow(src, 0, 0); // pick the stack up
+      if (left >= n) { await bot.clickWindow(slot, 0, 0); left -= n; } // put all of it down
+      else {
+        for (let k = 0; k < left; k++) await bot.clickWindow(slot, 1, 0); // one at a time
+        left = 0;
+        await bot.clickWindow(src, 0, 0); // the rest goes back
+      }
+      if (w.selectedItem) await bot.clickWindow(src, 0, 0); // the slot was full: keep what didn't fit
+    }
+    await this.ticksPass(2);
+  }
 
   /** run a skill inline as one step until it is done (null) or fails (its reason); `each` runs every tick */
   private runSkill(skill: { start(ctl: SkillCtl): void }, stopped: () => boolean, each?: () => void): Promise<string | null> {
@@ -475,7 +662,7 @@ export class BotHands implements ProgramEnv {
         .sort((a, b) => a.position.distanceTo(me) - b.position.distanceTo(me))[0];
       if (!drop) return;
       await walkTo(bot, this.loco, drop.position.clone(), { range: 0.3, maxTicks: 100, cancelled: stopped });
-      await bot.waitForTicks(4);
+      await this.ticksPass(4);
       if (bot.entities[drop.id]) skip.add(drop.id); // couldn't get it: try the others
     }
   }
@@ -548,7 +735,7 @@ export class BotHands implements ProgramEnv {
       const jump = (on: boolean) => this.jump(on);
       jump(true);
       try {
-        for (let i = 0; i < 10 && eyeOf(bot).y <= pos.y + 0.1 && !stopped(); i++) await bot.waitForTicks(1);
+        for (let i = 0; i < 10 && eyeOf(bot).y <= pos.y + 0.1 && !stopped(); i++) await this.ticksPass(1);
       } finally { jump(false); }
       if (eyeOf(bot).y <= pos.y + 0.1) fail('nothing_to_place_against');
       bot.lookAt(facePoint(top), true);
@@ -571,7 +758,7 @@ export class BotHands implements ProgramEnv {
   /** tower up: jump, and once our feet clear the cell we stood in, place the block in it (on the top of the one below) */
   private async pillar(itemName: string, height: number, stopped: () => boolean): Promise<void> {
     const bot = this.bot;
-    const landed = async () => { for (let i = 0; i < 30 && !bot.entity.onGround && !stopped(); i++) await bot.waitForTicks(1); };
+    const landed = async () => { for (let i = 0; i < 30 && !bot.entity.onGround && !stopped(); i++) await this.ticksPass(1); };
     this.loco.stop();
     for (let n = 0; n < height && !stopped(); n++) {
       const it = this.item(itemName) ?? fail(`no_${itemName}`);
@@ -588,7 +775,7 @@ export class BotHands implements ProgramEnv {
       await aimAt(bot, this.loco, top, stopped, 20);
       this.jump(true);
       try {
-        for (let i = 0; i < 12 && bot.entity.position.y < cell.y + 1.02 && !stopped(); i++) await bot.waitForTicks(1);
+        for (let i = 0; i < 12 && bot.entity.position.y < cell.y + 1.02 && !stopped(); i++) await this.ticksPass(1);
       } finally { this.jump(false); }
       if (stopped()) return;
       if (bot.entity.position.y < cell.y + 1.0) fail('jump_failed');

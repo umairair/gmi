@@ -52,6 +52,11 @@ export function canonicalItem(raw: string): string | null {
   defaultAcquirer ??= new Acquirer(mcData(GAME_VERSION) as unknown as Registry);
   return defaultAcquirer.canonical(raw);
 }
+/** an exact item id the game knows (no aliases, no ore-to-drop mapping) */
+export function knownItem(name: string): boolean {
+  defaultAcquirer ??= new Acquirer(mcData(GAME_VERSION) as unknown as Registry);
+  return defaultAcquirer.isItem(name);
+}
 /** tools, armour and blocks you place one of: "make a pickaxe" means one */
 const SINGLE = /(_pickaxe|_axe|_shovel|_hoe|_sword|_helmet|_chestplate|_leggings|_boots|^crafting_table|^furnace|^chest|^shield|^bucket)$/;
 const MAX_GET = 256;
@@ -86,7 +91,8 @@ export const TOOL_DEFS: readonly ToolDef[] = [
     name: 'run',
     description: [
       'Do something no other tool covers, as a small program of player actions (label: a few words saying what it does).',
-      'program = {body:[step...], maxTicks?}. Steps {op,...}: wait{ticks} look{at} turn{yaw,pitch} keys{keys:[forward|back|left|right|jump|sneak|sprint],ticks} goto{pos,range(0.5 to stand on that spot)} approach{target,distance} hotbar{slot} equip{item,to:hand|off-hand|head|torso|legs|feet} attack{target} (one swing) kill{target} (fight it until dead) use{ticks,offhand} use_on{pos} interact{target,item?(held for it)} collect{item?,within} (pick up dropped items in sight) mount{target} dismount mine{pos} place{item,pos} (from where you stand: at most 1 block above your head) pillar{item,height} (jump and place under yourself height times: how you get up to build or reach higher) drop{item,count} open{pos} close{pos?} (a door, gate or trapdoor at pos, else the open container) deposit{item,count} withdraw{item,count} craft{item,count} sleep{pos} wake say{text} get{item,count};',
+      'program = {body:[step...], maxTicks?}. Steps {op,...}: wait{ticks} look{at} turn{yaw,pitch} keys{keys:[forward|back|left|right|jump|sneak|sprint],ticks} goto{pos,range(0.5 to stand on that spot)} approach{target,distance} hotbar{slot} equip{item,to:hand|off-hand|head|torso|legs|feet} attack{target} (one swing) kill{target} (fight it until dead) use{ticks,offhand} use_on{pos} interact{target,item?(held for it)} collect{item?,within} (pick up dropped items in sight) mount{target} dismount mine{pos} place{item,pos} (from where you stand: at most 1 block above your head) pillar{item,height} (jump and place under yourself height times: how you get up to build or reach higher) drop{item,count} open{pos} close{pos?} (a door, gate or trapdoor at pos, else the open container) deposit{item,count} withdraw{item,count} craft{item,count} sleep{pos} wake say{text} get{item,count} trade{target:{entity},index,count} (villager offer index) sign{pos,lines:[...]} swap_hands fish{ticks};',
+      'windows: open{pos} also opens anvil, enchanting_table, brewing_stand, smithing_table, grindstone, stonecutter, loom; then put{item,slot,count} (into a slot), click{slot,button:left|right|shift|drop|swap,hotbar?} (shift on the output takes it), button{id} (enchanting offer 0-2, loom pattern) or button{item} (the stonecutter result), rename{text} (anvil). Slots: anvil, grindstone 0,1 in 2 out; enchanting 0 item 1 lapis; brewing 0-2 bottles 3 ingredient 4 blaze_powder; smithing 0 template 1 item 2 material 3 out; stonecutter 0 in 1 out; loom 0 banner 1 dye 3 out; furnace 0 in 1 fuel 2 out. With nothing open click/put act on your inventory: 9-35 main, 36-44 hotbar, 5-8 armour.',
       'control: seq{do:[...]} repeat{do,times|until} if{cond,then,else} wait_until{cond,ticks} wait_for{event:{event:chat|hurt|sees,...},ticks} fail{reason}.',
       'target = {pos:[x,y,z]} | {entity:id} | {player:name}; positions and entity ids come from what you see in the game state; 20 ticks = 1 s; count may be "all".',
       'cond = {test:has,item,count} | {test:near,target,within} | {test:block,pos,is} | health_below{value} | food_below{value} | holding{item} | night | in_water | on_ground | sees{type,within} | container_open | {test:contains,item,count} (the open container holds) | not{of} | all{of:[...]} | any{of:[...]}.',
@@ -250,7 +256,7 @@ export function validateCall(call: ToolCall, ctx: ToolContext): Validation {
       return typeof p === 'string' ? { ok: true, action: { tool: 'give', args: { player: p, item, count: n } } } : p;
     }
     case 'run': {
-      const v = validateProgram(args.program, { item: ctx.item ?? canonicalItem, players: [ctx.speaker, ...ctx.players] });
+      const v = validateProgram(args.program, { item: ctx.item ?? canonicalItem, exact: knownItem, players: [ctx.speaker, ...ctx.players] });
       if (!v.ok) return fail(`program: ${v.error}`);
       const label = typeof args.label === 'string' ? args.label.replace(/[^\w ,.'-]/g, '').slice(0, 60) || null : null;
       return { ok: true, action: { tool: 'run', args: { program: v.value, label } } };

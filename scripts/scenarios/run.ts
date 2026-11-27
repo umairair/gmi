@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,iron_pickaxe,give_items,chest_store,chest_take,program_basics,sleep_bed] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,iron_pickaxe,give_items,chest_store,chest_take,program_basics,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -29,7 +29,7 @@ import { assertServerFree } from '../harness-guard.ts';
 import { DEFAULT_STYLE, STYLES, type StyleName } from '../../adapter/src/playstyle.ts';
 import { chestProgram, giveProgram } from '../../adapter/src/act/builtins.ts';
 import { validateProgram, type Program } from '../../adapter/src/act/program.ts';
-import { canonicalItem } from '../../adapter/src/chat/tools.ts';
+import { canonicalItem, knownItem } from '../../adapter/src/chat/tools.ts';
 
 const VERSION = '1.21.11';
 const AGENT_NAME = 'Sol_Bench';
@@ -613,7 +613,7 @@ function programScenario(name: string, timeoutS: number, o: {
     async run(c, a) {
       const program = o.program(c, a);
       // what a model would send is validated first: the scenario programs must pass it too
-      const v = validateProgram(JSON.parse(JSON.stringify(program)), { item: canonicalItem, players: [c.tester.username] });
+      const v = validateProgram(JSON.parse(JSON.stringify(program)), { item: canonicalItem, exact: knownItem, players: [c.tester.username] });
       if (!v.ok) throw new Error(`invalid program: ${v.error}`);
       const task = c.rt.arbiter.submit({ kind: 'program', program: v.value, label: name }, { slot: 'directive' })!;
       const ended = () => c.events.find((e) => e.ev.task.id === task.id && ['done', 'failed', 'cancelled'].includes(e.ev.type));
@@ -623,9 +623,9 @@ function programScenario(name: string, timeoutS: number, o: {
           o.onTick?.(c);
           const end = ended();
           if (end && endTick === null) endTick = c.tick();
-          if (endTick !== null && !judging && c.tick() - endTick >= (o.settleTicks ?? 20)) {
+          if (end && endTick !== null && !judging && c.tick() - endTick >= (o.settleTicks ?? 20)) {
             judging = true;
-            void Promise.resolve(o.judge(c, a, { type: end!.ev.type, reason: end!.ev.task.reason })).then((r) => { verdict = r; }, (e) => { verdict = { pass: false, reason: `judge: ${(e as Error).message}` }; });
+            void Promise.resolve(o.judge(c, a, { type: end.ev.type, reason: end.ev.task.reason })).then((r) => { verdict = r; }, (e) => { verdict = { pass: false, reason: `judge: ${(e as Error).message}` }; });
           }
         },
         done: () => verdict !== null,
@@ -638,6 +638,83 @@ function programScenario(name: string, timeoutS: number, o: {
 async function chestItems(c: Ctx, at: [number, number, number]): Promise<string> {
   return c.cmd(`data get block ${at.join(' ')} Items`);
 }
+
+/** a workstation two blocks in front of the agent: open it, then the body; judged from the server's view of the inventory */
+function stationScenario(name: string, block: string, items: Array<[string, number]>, body: (at: [number, number, number]) => Program['body'], judge: (nbt: string, c: Ctx) => { ok: boolean; extra: Record<string, unknown> }, o: { xp?: number; timeoutS?: number } = {}): Scenario {
+  const at = (a: Arena) => world(a, 10, 1, 12);
+  return programScenario(name, o.timeoutS ?? 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      await c.cmd(`setblock ${at(a).join(' ')} minecraft:${block}`);
+      await setInventory(c, items);
+      await c.cmd(`xp set ${c.agent.username} 0 levels`);
+      if (o.xp) await c.cmd(`xp add ${c.agent.username} ${o.xp} levels`);
+    },
+    program: (_c, a) => ({ maxTicks: (o.timeoutS ?? 60) * 16, check: null, body: [{ op: 'open', pos: at(a) }, ...body(at(a)), { op: 'close', pos: null }] }),
+    judge: async (c, _a, end) => {
+      const nbt = await c.cmd(`data get entity ${c.agent.username} Inventory`);
+      const r = judge(nbt, c);
+      return { pass: end?.type === 'done' && r.ok, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { ...r.extra, inventory: nbt.slice(-300) } };
+    },
+  });
+}
+
+const STATIONS = (): Scenario[] => [
+  stationScenario('anvil_rename', 'anvil', [['iron_sword', 1]], () => [
+    { op: 'put', item: 'iron_sword', slot: 0, count: 1 }, { op: 'rename', text: 'Blade' }, { op: 'click', slot: 2, button: 'shift', hotbar: null },
+  ], (nbt) => ({ ok: /iron_sword/.test(nbt) && /Blade/.test(nbt), extra: { named: /Blade/.test(nbt) } }), { xp: 5 }),
+  stationScenario('enchant_pickaxe', 'enchanting_table', [['iron_pickaxe', 1], ['lapis_lazuli', 3]], () => [
+    { op: 'put', item: 'iron_pickaxe', slot: 0, count: 1 }, { op: 'put', item: 'lapis_lazuli', slot: 1, count: 'all' }, { op: 'wait', ticks: 5 },
+    { op: 'button', id: 0, item: null }, { op: 'click', slot: 0, button: 'shift', hotbar: null }, { op: 'click', slot: 1, button: 'shift', hotbar: null },
+  ], (nbt) => ({ ok: /iron_pickaxe[^]*enchantments/.test(nbt) || /enchantments[^]*iron_pickaxe/.test(nbt), extra: { enchanted: /enchantments/.test(nbt) } }), { xp: 30 }),
+  stationScenario('smithing_netherite', 'smithing_table', [['netherite_upgrade_smithing_template', 1], ['diamond_sword', 1], ['netherite_ingot', 1]], () => [
+    { op: 'put', item: 'netherite_upgrade_smithing_template', slot: 0, count: 1 }, { op: 'put', item: 'diamond_sword', slot: 1, count: 1 }, { op: 'put', item: 'netherite_ingot', slot: 2, count: 1 },
+    { op: 'click', slot: 3, button: 'shift', hotbar: null },
+  ], (nbt) => ({ ok: /netherite_sword/.test(nbt) && !/diamond_sword/.test(nbt), extra: { sword: /netherite_sword/.test(nbt) } })),
+  stationScenario('grindstone_clean', 'grindstone', [['iron_sword[enchantments={sharpness:2}]', 1]], () => [
+    { op: 'put', item: 'iron_sword', slot: 0, count: 1 }, { op: 'click', slot: 2, button: 'shift', hotbar: null },
+  ], (nbt) => ({ ok: /iron_sword/.test(nbt) && !/sharpness/.test(nbt), extra: { clean: !/sharpness/.test(nbt) } })),
+  stationScenario('stonecutter_bricks', 'stonecutter', [['stone', 4]], () => [
+    { op: 'put', item: 'stone', slot: 0, count: 'all' }, { op: 'button', id: null, item: 'stone_bricks' }, { op: 'click', slot: 1, button: 'shift', hotbar: null },
+  ], (nbt) => ({ ok: /stone_bricks/.test(nbt), extra: { bricks: /stone_bricks/.test(nbt) } })),
+  stationScenario('loom_banner', 'loom', [['white_banner', 1], ['red_dye', 1]], () => [
+    { op: 'put', item: 'white_banner', slot: 0, count: 1 }, { op: 'put', item: 'red_dye', slot: 1, count: 1 }, { op: 'button', id: 1, item: null },
+    { op: 'click', slot: 3, button: 'shift', hotbar: null },
+  ], (nbt) => ({ ok: /white_banner/.test(nbt) && /banner_patterns/.test(nbt), extra: { patterned: /banner_patterns/.test(nbt) } })),
+  stationScenario('brew_awkward', 'brewing_stand', [['potion[potion_contents={potion:"minecraft:water"}]', 3], ['nether_wart', 1], ['blaze_powder', 1]], () => [
+    { op: 'put', item: 'potion', slot: 0, count: 1 }, { op: 'put', item: 'potion', slot: 1, count: 1 }, { op: 'put', item: 'potion', slot: 2, count: 1 },
+    { op: 'put', item: 'blaze_powder', slot: 4, count: 1 }, { op: 'put', item: 'nether_wart', slot: 3, count: 1 },
+    { op: 'wait_until', cond: { test: 'not', of: { test: 'contains', item: 'nether_wart', count: 1 } }, ticks: 600 },
+    { op: 'wait', ticks: 5 },
+    { op: 'click', slot: 0, button: 'shift', hotbar: null }, { op: 'click', slot: 1, button: 'shift', hotbar: null }, { op: 'click', slot: 2, button: 'shift', hotbar: null },
+  ], (nbt) => ({ ok: (nbt.match(/awkward/g) ?? []).length === 3, extra: { awkward: (nbt.match(/awkward/g) ?? []).length } }), { timeoutS: 50 }),
+  // a villager's offer: one emerald for six bread, bought twice
+  programScenario('trade_villager', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      const [x, y, z] = world(a, 10, 1, 13);
+      await c.cmd(`summon minecraft:villager ${x + 0.5} ${y} ${z + 0.5} {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:bread",count:6},maxUses:12,rewardExp:0b}]}}`);
+      await setInventory(c, [['emerald', 3]]);
+      for (let i = 0; i < 40 && !Object.values(c.agent.entities).some((e) => e.name === 'villager'); i++) await c.agent.waitForTicks(1);
+    },
+    program: (c) => ({ maxTicks: 1200, check: null, body: [{ op: 'trade', target: { entity: Object.values(c.agent.entities).find((e) => e.name === 'villager')?.id ?? 0 }, index: 0, count: 2 }] }),
+    judge: (c, _a, end) => ({ pass: end?.type === 'done' && inv(c.agent, 'bread') === 12 && inv(c.agent, 'emerald') === 1, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { bread: inv(c.agent, 'bread'), emerald: inv(c.agent, 'emerald') } }),
+  }),
+  // cast into a pool, reel in on a bite, the catch comes to us
+  programScenario('fish_pool', 75, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      const [x, y, z] = world(a, 8, 0, 13);
+      await c.cmd(`fill ${x} ${y - 1} ${z} ${x + 4} ${y} ${z + 4} minecraft:water`);
+      await setInventory(c, [['fishing_rod', 1]]);
+    },
+    program: (_c, a) => ({ maxTicks: 1400, check: null, body: [{ op: 'look', at: { pos: world(a, 10, 0, 15) } }, { op: 'fish', ticks: 1200 }] }),
+    judge: (c, _a, end) => {
+      const caught = c.agent.inventory.items().filter((i) => i.name !== 'fishing_rod').map((i) => i.name);
+      return { pass: end?.type === 'done' && caught.length > 0, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { caught } };
+    },
+  }),
+];
 
 const PROGRAM_SCENARIOS: Scenario[] = [
   // "give me 6 cobble": walk to the player, look at them, throw six; they pick them up
@@ -740,8 +817,147 @@ const PROGRAM_SCENARIOS: Scenario[] = [
       return { pass: end?.type === 'done' && was, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { slept: was } };
     },
   }),
+
+  // the body's own inputs: sneak and sprint (seen by the other player), inventory clicks (split a
+  // stack into a slot, swap a slot with the off-hand), the F key, eating with `use`
+  programScenario('body_inputs', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      await place(c, c.tester, v(a, [16, 1, 14]), v(a, [10, 1, 10]));
+      await setInventory(c, [['cobblestone', 10], ['iron_sword', 1], ['bread', 4]]);
+      c.agent.setQuickBarSlot(0);
+      await drainFood(c, 17); // hungry enough to eat, not enough for the eating reflex (14)
+      seenFlags = 0; foodBefore = c.agent.food;
+    },
+    program: () => ({ maxTicks: 1200, check: null, body: [
+      { op: 'turn', yaw: 0, pitch: 0 },
+      { op: 'keys', keys: ['sneak'], ticks: 20 },
+      { op: 'keys', keys: ['forward', 'sprint'], ticks: 20 },
+      { op: 'put', item: 'cobblestone', slot: 20, count: 4 }, // inventory slot 20 (main), from hotbar slot 36
+      { op: 'click', slot: 37, button: 'swap', hotbar: 0 }, // number key 1 over the sword: it trades places with the cobblestone in hotbar 0
+      { op: 'swap_hands' }, // F: the sword (now in hand) to the off-hand
+      { op: 'equip', item: 'bread', to: 'hand' },
+      { op: 'use', ticks: 40, offhand: false },
+    ] }),
+    onTick: (c) => { const e = c.tester.players[c.agent.username]?.entity; const f = (e?.metadata as unknown[] | undefined)?.[0]; if (typeof f === 'number') seenFlags |= f; },
+    settleTicks: 20,
+    judge: async (c, _a, end) => {
+      const invNbt = await c.cmd(`data get entity ${c.agent.username} Inventory`);
+      const off = await c.cmd(`data get entity ${c.agent.username} equipment.offhand`);
+      const slot = (n: number) => new RegExp(`\\{[^{}]*Slot: ${n}b[^{}]*\\}`).exec(invNbt)?.[0] ?? '';
+      const split = /cobblestone/.test(slot(20)) && /count: 4\b/.test(slot(20));
+      const swapped = /cobblestone/.test(slot(1)) && /count: 6\b/.test(slot(1)) && !slot(0);
+      const offhand = /iron_sword/.test(off);
+      const sneak = (seenFlags & 0x02) !== 0, sprint = (seenFlags & 0x08) !== 0, ate = c.agent.food > foodBefore;
+      return { pass: end?.type === 'done' && split && swapped && offhand && sneak && sprint && ate, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { split, swapped, offhand, sneak, sprint, ate, foodBefore, food: c.agent.food, inv: invNbt.slice(-240), off: off.slice(-120) } };
+    },
+  }),
+  // the craft primitive: sticks and a table in the 2x2 grid, then a pickaxe at the placed table
+  programScenario('craft_prim', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      await setInventory(c, [['oak_planks', 9]]);
+    },
+    program: (_c, a) => ({ maxTicks: 1200, check: { test: 'has', item: 'wooden_pickaxe', count: 1 }, body: [
+      { op: 'craft', item: 'stick', count: 4 },
+      { op: 'craft', item: 'crafting_table', count: 1 },
+      { op: 'place', item: 'crafting_table', pos: world(a, 10, 1, 12) },
+      { op: 'craft', item: 'wooden_pickaxe', count: 1 },
+    ] }),
+    judge: (c, _a, end) => ({ pass: end?.type === 'done' && inv(c.agent, 'wooden_pickaxe') === 1, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { pickaxe: inv(c.agent, 'wooden_pickaxe'), sticks: inv(c.agent, 'stick') } }),
+  }),
+  // raise a shield (held use, off-hand) and loose an arrow (hold use with a bow, then let go), seen by the other player
+  programScenario('shield_bow', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      await place(c, c.tester, v(a, [16, 1, 12]), v(a, [10, 1, 10]));
+      await setInventory(c, [['shield', 1], ['bow', 1], ['arrow', 4]]);
+      seenHands = 0;
+    },
+    program: () => ({ maxTicks: 600, check: null, body: [
+      { op: 'equip', item: 'shield', to: 'off-hand' }, { op: 'turn', yaw: 0, pitch: 0 }, { op: 'use', ticks: 20, offhand: true },
+      { op: 'equip', item: 'bow', to: 'hand' }, { op: 'turn', yaw: 0, pitch: -10 }, { op: 'use', ticks: 25, offhand: false }, { op: 'wait', ticks: 10 },
+    ] }),
+    onTick: (c) => { const e = c.tester.players[c.agent.username]?.entity; const f = (e?.metadata as unknown[] | undefined)?.[8]; if (typeof f === 'number') seenHands |= (f & 0x01 ? (f & 0x02 ? 2 : 1) : 0); },
+    judge: (c, _a, end) => {
+      const arrows = inv(c.agent, 'arrow'), shield = (seenHands & 2) !== 0, drew = (seenHands & 1) !== 0;
+      return { pass: end?.type === 'done' && shield && drew && arrows === 3, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { shieldRaised: shield, bowDrawn: drew, arrows } };
+    },
+  }),
+  // steer a boat down a channel with the movement keys, get out at the end
+  programScenario('boat_steer', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      const [x, y, z] = world(a, 9, 0, 12);
+      await c.cmd(`fill ${x} ${y} ${z} ${x + 2} ${y} ${z + 14} minecraft:water`);
+      await setInventory(c, [['bread', 1]]);
+      boatId = await summon(c, 'oak_boat', new Vec3(x + 1.5, y + 0.6, z + 1.5), '{Rotation:[0f,0f]}');
+      boatZ0 = c.agent.entities[boatId]?.position.z ?? 0;
+    },
+    program: () => ({ maxTicks: 900, check: null, body: [
+      { op: 'mount', target: { entity: boatId } }, { op: 'keys', keys: ['forward'], ticks: 60 }, { op: 'wait', ticks: 10 }, { op: 'dismount' },
+    ] }),
+    judge: async (c, a, end) => {
+      // the server's view: where the boat is, and whether the agent is still in it
+      const [x, y, z] = world(a, 10, 0, 18);
+      const pos = await c.cmd(`data get entity @e[type=minecraft:oak_boat,limit=1,sort=nearest,x=${x},y=${y},z=${z}] Pos`);
+      const bz = Number(/\[[-\d.]+d, [-\d.]+d, ([-\d.]+)d\]/.exec(pos)?.[1] ?? NaN), moved = +(bz - boatZ0).toFixed(1);
+      const riding = /RootVehicle/.test(await c.cmd(`data get entity ${c.agent.username}`));
+      return { pass: end?.type === 'done' && moved >= 3 && !riding, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { boatMoved: moved, stillRiding: riding, boatPos: pos.slice(-60) } };
+    },
+  }),
+  // a name tag on a cow, one sword swing at a pig, and a skill (`get` sticks) as one step
+  programScenario('tag_swing_get', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      cowId = await summon(c, 'cow', new Vec3(...world(a, 9, 1, 13)).offset(0.5, 0, 0.5), '{NoAI:1b,PersistenceRequired:1b}');
+      pigId = await summon(c, 'pig', new Vec3(...world(a, 11, 1, 12)).offset(0.5, 0, 0.5), '{NoAI:1b,PersistenceRequired:1b}');
+      await setInventory(c, [['name_tag[custom_name="Bessie"]', 1], ['iron_sword', 1], ['oak_planks', 2]]);
+    },
+    program: () => ({ maxTicks: 900, check: null, body: [
+      { op: 'interact', target: { entity: cowId }, item: 'name_tag' },
+      { op: 'equip', item: 'iron_sword', to: 'hand' }, { op: 'attack', target: { entity: pigId } },
+      { op: 'get', item: 'stick', count: 4 },
+    ] }),
+    judge: async (c, _a, end) => {
+      const name = await c.cmd(`data get entity @e[type=minecraft:cow,limit=1,sort=nearest,x=${c.agent.entity.position.x.toFixed(0)},y=${c.agent.entity.position.y.toFixed(0)},z=${c.agent.entity.position.z.toFixed(0)}] CustomName`);
+      const hp = Number(/([\d.]+)f/.exec(await c.cmd(`data get entity @e[type=minecraft:pig,limit=1,sort=nearest,x=${c.agent.entity.position.x.toFixed(0)},y=${c.agent.entity.position.y.toFixed(0)},z=${c.agent.entity.position.z.toFixed(0)}] Health`))?.[1] ?? 10);
+      const named = /Bessie/.test(name), hit = hp < 10, sticks = inv(c.agent, 'stick');
+      return { pass: end?.type === 'done' && named && hit && sticks >= 4, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { named, pigHp: hp, sticks } };
+    },
+  }),
+  // take a furnace's output in a program (`withdraw` from a furnace takes what it made)
+  programScenario('furnace_take', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      await c.cmd(`setblock ${world(a, 10, 1, 12).join(' ')} minecraft:furnace{Items:[{Slot:2b,id:"minecraft:iron_ingot",count:3}]}`);
+      await setInventory(c, [['bread', 1]]);
+    },
+    program: (_c, a) => ({ maxTicks: 600, check: { test: 'has', item: 'iron_ingot', count: 3 }, body: [{ op: 'open', pos: world(a, 10, 1, 12) }, { op: 'withdraw', item: 'iron_ingot', count: 'all' }, { op: 'close', pos: null }] }),
+    judge: (c, _a, end) => ({ pass: end?.type === 'done' && inv(c.agent, 'iron_ingot') === 3, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { iron: inv(c.agent, 'iron_ingot') } }),
+  }),
+  // place a sign and write on it, then write on the back of one already standing
+  programScenario('sign_write', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      await c.cmd(`setblock ${world(a, 12, 1, 12).join(' ')} minecraft:oak_sign[rotation=8]`); // its front faces north: from the south we face its back
+      await setInventory(c, [['oak_sign', 1]]);
+    },
+    program: (_c, a) => ({ maxTicks: 600, check: null, body: [
+      { op: 'place', item: 'oak_sign', pos: world(a, 10, 1, 12) }, { op: 'sign', pos: world(a, 10, 1, 12), lines: ['Wheat', 'farm'] },
+      { op: 'goto', pos: world(a, 12, 1, 14), range: 0.5 }, { op: 'sign', pos: world(a, 12, 1, 12), lines: ['Back'] },
+    ] }),
+    judge: async (c, a, end) => {
+      const placed = await c.cmd(`data get block ${world(a, 10, 1, 12).join(' ')} front_text`);
+      const other = await c.cmd(`data get block ${world(a, 12, 1, 12).join(' ')}`);
+      const front = /Wheat/.test(placed) && /farm/.test(placed), backSide = /back_text[^]*Back/.test(other);
+      return { pass: end?.type === 'done' && front && backSide, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { front, backSide, placed: placed.slice(-120), other: other.slice(-200) } };
+    },
+  }),
+  ...STATIONS(),
 ];
 let slept = false;
+let seenFlags = 0, foodBefore = 20, seenHands = 0, boatId = 0, boatZ0 = 0, cowId = 0, pigId = 0;
 
 const SCENARIOS: Scenario[] = [
   ...PROGRAM_SCENARIOS,

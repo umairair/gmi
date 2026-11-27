@@ -140,3 +140,18 @@ export function fixSprintPacket(bot: { supportFeature(f: string): unknown; regis
   const orig = bot.supportFeature.bind(bot);
   bot.supportFeature = (f: string) => (f === 'entityActionUsesStringMapper' ? mapped : orig(f));
 }
+
+/**
+ * mineflayer 4.39 clears `bot.vehicle` only when a `set_passengers` packet names no vehicle
+ * (-1). Getting out of a boat (or the boat breaking under us) arrives as the vehicle's passenger
+ * list without us, so the bot thought it still rode: no `dismount` event, and physics stayed off
+ * until the next teleport. Treat being left out of our vehicle's passengers as getting off.
+ */
+export function fixDismount(bot: { _client: { on(e: string, f: (p: { entityId: number; passengers: number[] }) => void): void }; entity: { id: number }; vehicle?: unknown; emit(e: string, ...a: unknown[]): boolean; __dismountFix?: boolean }): void {
+  if (bot.__dismountFix) return;
+  bot.__dismountFix = true;
+  bot._client.on('set_passengers', ({ entityId, passengers }) => {
+    const v = bot.vehicle as { id: number } | null | undefined;
+    if (v && v.id === entityId && !passengers.includes(bot.entity.id)) { bot.vehicle = null; bot.emit('dismount', v); }
+  });
+}
