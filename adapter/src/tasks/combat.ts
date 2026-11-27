@@ -20,6 +20,7 @@ import { Vec3 } from 'vec3';
 import { wrap, yawTo } from '../locomotion/motion.ts';
 import { PRIORITY, type Arbiter, type Channel, type Skill, type SkillCtl, type TaskEvent } from './arbiter.ts';
 import type { GoalSpec } from './goals.ts';
+import { playStyle, type PlayStyle } from '../playstyle.ts';
 
 /** Mobs we fight on sight (melee-able, always hostile at night). Endermen, piglins etc. are neutral: never provoked. */
 export const HOSTILE = new Set([
@@ -31,8 +32,6 @@ export const REACH = 2.95; // vanilla client entity reach is 3.0 blocks, eye to 
 export const ENGAGE = 12;
 export const ENGAGE_RANGED = 16;
 export const DISENGAGE = 20; // a target this far away is left alone
-export const RETREAT_HP = 6;
-export const RECOVER_HP = 10;
 export const SLOT = 'reflex:combat';
 /** a creeper this close preempts any other target (it starts to swell at 3 blocks) */
 export const CREEPER_FIRST = 6;
@@ -84,6 +83,10 @@ export class ThreatReflex {
   private holdSelfDefenceAt = 0;
   private fleeing = false;
   private ignore = new Map<number, number>(); // entity id -> tick until which we leave it alone
+  /** entity id -> tick it was first perceived (reaction time: not a target until `reactionTicks` later) */
+  private seen = new Map<number, number>();
+  /** the agent's play style: reaction time and retreat thresholds */
+  style: PlayStyle = playStyle();
   constructor(private arbiter: Arbiter) {
     // a fight that failed (unreachable target, say) is not retried against that mob for 10 s
     arbiter.on('task', (e: TaskEvent) => {
@@ -98,17 +101,21 @@ export class ThreatReflex {
 
   tick(i: ThreatInputs): void {
     this.tickNo++;
+    // perception doesn't pause during a hold: a mob seen while held is already noticed afterwards
+    const reacting = reactingTo(this.seen, i.threats, this.tickNo, this.style.reactionTicks);
     if (this.tickNo < this.holdUntil && !(i.hurtRecently && this.tickNo >= this.holdSelfDefenceAt)) return;
     for (const [id, until] of this.ignore) if (until <= this.tickNo) this.ignore.delete(id);
     const active = this.arbiter.find((t) => t.slot === SLOT);
     const ag = active?.goal as Extract<GoalSpec, { entityId: number }> | undefined;
-    const target = chooseTarget(i.threats, ag?.entityId ?? null, i.hurtBy, new Set(this.ignore.keys()), i.wardHurtBy ?? null);
+    const ignore = new Set(this.ignore.keys());
+    for (const id of reacting) if (id !== ag?.entityId) ignore.add(id);
+    const target = chooseTarget(i.threats, ag?.entityId ?? null, i.hurtBy, ignore, i.wardHurtBy ?? null);
     if (!target) {
       if (active && ag?.kind === 'defeat') this.arbiter.cancel(active.id, 'disengage');
       return;
     }
-    if (i.health <= RETREAT_HP) this.fleeing = true;
-    else if (i.health >= RECOVER_HP) this.fleeing = false;
+    if (i.health <= this.style.retreatHp) this.fleeing = true;
+    else if (i.health >= this.style.recoverHp) this.fleeing = false;
     const kind = this.fleeing ? 'away_from' : 'defeat';
     if (active && ag?.kind === kind && ag.entityId === target.id) return;
     const goal: GoalSpec = kind === 'defeat'
@@ -116,6 +123,23 @@ export class ThreatReflex {
       : { kind: 'away_from', entityId: target.id, mob: target.name, distance: engageRange(target.name) + 2 };
     this.arbiter.submit(goal, { priority: kind === 'defeat' ? PRIORITY.reflex + 5 : PRIORITY.safety, source: 'reflex', slot: SLOT });
   }
+}
+
+/**
+ * Reaction time: records when each threat was first perceived (it drops out of `seen` once it is no
+ * longer perceived, so a mob that comes back is noticed afresh) and returns the ids still inside
+ * their reaction window. Mutates `seen`.
+ */
+export function reactingTo(seen: Map<number, number>, threats: readonly Threat[], tick: number, reactionTicks: number): number[] {
+  const now = new Set<number>();
+  const out: number[] = [];
+  for (const t of threats) {
+    now.add(t.id);
+    if (!seen.has(t.id)) seen.set(t.id, tick);
+    if (tick - seen.get(t.id)! < reactionTicks) out.push(t.id);
+  }
+  for (const id of seen.keys()) if (!now.has(id)) seen.delete(id);
+  return out;
 }
 
 // ---- perception ---------------------------------------------------------------------------------
@@ -244,6 +268,7 @@ export class CombatSkill implements Skill {
     private mode: 'fight' | 'flee',
     private isDead: (id: number) => boolean,
     private onAttack?: (a: AttackLog) => void,
+    private style: () => PlayStyle = () => playStyle(),
   ) {}
 
   private target(): Entity | null {
@@ -319,7 +344,8 @@ export class CombatSkill implements Skill {
     const me = this.bot.entity;
     if (reachTo(me.position, e) > REACH) return false;
     const face = yawTo(me.position.x, me.position.z, e.position.x, e.position.z);
-    if (Math.abs(wrap(me.yaw - face)) > (40 * Math.PI) / 180 && Math.hypot(e.position.x - me.position.x, e.position.z - me.position.z) > 1) return false;
+    const st = this.style();
+    if (Math.abs(wrap(me.yaw - face)) > st.aimTolerance && Math.hypot(e.position.x - me.position.x, e.position.z - me.position.z) > 1) return false;
     const held = this.bot.heldItem?.name;
     const full = weaponTicks(held);
     const since = this.t - this.lastSwing;
@@ -328,7 +354,7 @@ export class CombatSkill implements Skill {
     if (guard) {
       if (since > NO_SWEEP_TICKS + 1) { this.bot.swingArm('right'); this.lastSwing = this.t; return false; } // resets the server's charge
       if (since < NO_SWEEP_TICKS) return false;
-    } else if (since < full) return false;
+    } else if (since < full + st.swingLateTicks) return false;
     this.bot.attack(e);
     this.lastSwing = this.t;
     this.onAttack?.({ tick: this.t, targetId: e.id, target: e.name ?? '?', charge: +Math.min(1, (since + 0.5) / (full - 0.5)).toFixed(2), sweepGuard: guard });

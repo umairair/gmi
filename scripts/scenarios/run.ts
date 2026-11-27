@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion] [--reps 3] [--save-summary]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -24,6 +24,7 @@ import type { TaskEvent } from '../../adapter/src/tasks/arbiter.ts';
 import { SLOT as COMBAT_SLOT, type AttackLog } from '../../adapter/src/tasks/combat.ts';
 import { ARENAS, buildArena, ensureArenas, world, type Arena } from '../movement/arenas.ts';
 import { assertServerFree } from '../harness-guard.ts';
+import { DEFAULT_STYLE, STYLES, type StyleName } from '../../adapter/src/playstyle.ts';
 
 const VERSION = '1.21.11';
 const AGENT_NAME = 'Sol_Bench';
@@ -38,6 +39,7 @@ const { values: args } = parseArgs({
     'save-summary': { type: 'boolean', default: false },
     label: { type: 'string', default: '' },
     'allow-players': { type: 'boolean', default: false },
+    style: { type: 'string', default: DEFAULT_STYLE },
   },
 });
 
@@ -912,6 +914,9 @@ async function main() {
   await spawned(agent);
   const loco = new Locomotion(agent);
   const rt = new TaskRuntime(agent, loco);
+  const style = String(args.style) as StyleName;
+  if (!STYLES.includes(style)) throw new Error(`--style must be one of ${STYLES.join(', ')}`);
+  rt.setPlayStyle(style);
   let tickNo = 0;
   agent.on('physicsTick', () => { tickNo++; });
   const events: Ctx['events'] = [];
@@ -942,7 +947,7 @@ async function main() {
   rt.destroy(); loco.destroy();
   agent.quit(); tester.quit();
   await rcon.end();
-  const summary = { run: runId, commit, dirty, mcVersion: VERSION, node: process.version, platform: `${process.platform}-${process.arch}`, results };
+  const summary = { run: runId, commit, dirty, style, mcVersion: VERSION, node: process.version, platform: `${process.platform}-${process.arch}`, results };
   writeFileSync(`${outDir}/summary.json`, JSON.stringify(summary, null, 2));
   if (args['save-summary']) { mkdirSync('bench/scenarios', { recursive: true }); writeFileSync(`bench/scenarios/${runId}.json`, JSON.stringify(summary, null, 2)); }
   console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed -> ${outDir}`);

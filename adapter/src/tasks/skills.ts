@@ -9,6 +9,7 @@ import type { BaselineLocomotion } from '../locomotion/baseline.ts';
 import type { Channel, Skill, SkillCtl, SkillFactory, TaskRecord } from './arbiter.ts';
 import type { WorldView } from './goals.ts';
 import { CombatSkill, type AttackLog, type CombatMover } from './combat.ts';
+import type { PlayStyle } from '../playstyle.ts';
 
 export type Mover = Locomotion | BaselineLocomotion;
 
@@ -97,6 +98,8 @@ export interface SkillDeps {
   /** the server told us this entity died (it lingers ~1 s for the death animation) */
   isDead: (id: number) => boolean;
   onAttack?: (a: AttackLog) => void;
+  /** the agent's current play style (read at each swing, so a change applies mid-fight) */
+  style?: () => PlayStyle;
 }
 
 export function makeSkillFactory(bot: Bot, loco: Mover, deps: SkillDeps = { isDead: () => false }): SkillFactory {
@@ -127,7 +130,7 @@ export function makeSkillFactory(bot: Bot, loco: Mover, deps: SkillDeps = { isDe
         return null; // the arbiter runs its steps as child tasks; it never asks for a skill
       case 'defeat':
       case 'away_from':
-        return new CombatSkill(bot, loco as unknown as CombatMover, g.entityId, g.kind === 'defeat' ? 'fight' : 'flee', deps.isDead, deps.onAttack);
+        return new CombatSkill(bot, loco as unknown as CombatMover, g.entityId, g.kind === 'defeat' ? 'fight' : 'flee', deps.isDead, deps.onAttack, deps.style);
     }
   };
 }

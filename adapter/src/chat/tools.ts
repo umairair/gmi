@@ -6,6 +6,8 @@
  * fields, out-of-world coordinates and players who aren't online are rejected.
  */
 
+import { STYLES, type StyleName } from '../playstyle.ts';
+
 export const ROLES = ['companion', 'bodyguard', 'independent', 'rival'] as const;
 export type Role = (typeof ROLES)[number];
 export const REPORTS = ['position', 'health', 'inventory', 'task'] as const;
@@ -18,7 +20,8 @@ export type Action =
   | { tool: 'goto'; args: { x: number; y: number | null; z: number } }
   | { tool: 'eat'; args: Record<string, never> }
   | { tool: 'report'; args: { what: ReportKind } }
-  | { tool: 'set_role'; args: { role: Role } };
+  | { tool: 'set_role'; args: { role: Role } }
+  | { tool: 'set_mode'; args: { mode: StyleName } };
 export type ToolName = Action['tool'];
 
 /** A raw call from the fallback parser or a model: untrusted until `validateCall` accepts it. */
@@ -51,6 +54,7 @@ export const TOOL_DEFS: readonly ToolDef[] = [
   { name: 'eat', description: 'Eat food from your inventory now.', parameters: obj({}) },
   { name: 'report', description: 'Tell the speaker your position, health, inventory or current task (answered from game state).', parameters: obj({ what: { type: 'string', enum: REPORTS } }, ['what']) },
   { name: 'set_role', description: 'Change how you play alongside the speaker: companion (the default, normal mode: hang out, keep them company), bodyguard (stays close and protects them; already includes following), independent (do your own thing), rival (compete).', parameters: obj({ role: { type: 'string', enum: ROLES } }, ['role']) },
+  { name: 'set_mode', description: 'Change your play style, i.e. how skilled and fast your hands are (not your role): human (the default: plays like a normal person), expert (plays like a very strong player: tryhard, pro, sweaty), unrestrained (full machine precision and speed, no holding back).', parameters: obj({ mode: { type: 'string', enum: STYLES } }, ['mode']) },
 ];
 
 /**
@@ -151,6 +155,8 @@ export function validateCall(call: ToolCall, ctx: ToolContext): Validation {
       return (REPORTS as readonly unknown[]).includes(args.what) ? { ok: true, action: { tool: 'report', args: { what: args.what as ReportKind } } } : fail('unknown report');
     case 'set_role':
       return (ROLES as readonly unknown[]).includes(args.role) ? { ok: true, action: { tool: 'set_role', args: { role: args.role as Role } } } : fail('unknown role');
+    case 'set_mode':
+      return (STYLES as readonly unknown[]).includes(args.mode) ? { ok: true, action: { tool: 'set_mode', args: { mode: args.mode as StyleName } } } : fail('unknown mode');
   }
 }
 

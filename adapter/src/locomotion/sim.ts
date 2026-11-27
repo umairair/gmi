@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import type { Bot } from 'mineflayer';
 import { Vec3 } from 'vec3';
 import { isWaterAt, SWIM_EYE } from './physics-fix.ts';
+import { PLAY_STYLES } from '../playstyle.ts';
 import { canSprintWithFood, keysFor, pitchTo, springStep, springStepLinear, wrap, yawTo, DEG, type Spring } from './motion.ts';
 
 const require = createRequire(import.meta.url);
@@ -33,12 +34,11 @@ export interface Drive {
   lookYaw: number | null;
 }
 
-/** Camera dynamics: tuned to read as a hand on a mouse (see motion.springStep). */
-export const CAMERA = { omega: 0.42, maxRate: 38 * DEG, maxAcc: 10 * DEG };
-/** A player who has spotted a threat flicks faster: a 180-degree turn is within 20 degrees in 8 ticks (normal: 11). */
-export const CAMERA_ALERT = { omega: 0.6, maxRate: 45 * DEG, maxAcc: 16 * DEG };
+/** Camera dynamics come from the play style (playstyle.ts); Human's read as a hand on a mouse (see motion.springStep). */
+const HUMAN_CAMERA = PLAY_STYLES.human.camera;
 function turn(cam: Spring, target: number): void {
-  const k = cam.alert || cam.flick ? CAMERA_ALERT : CAMERA;
+  const g = cam.gains ?? HUMAN_CAMERA;
+  const k = cam.alert || cam.flick ? g.alert : g.normal;
   if (cam.flick) cam.flick--;
   springStep(cam, target, k.omega, k.maxRate, k.maxAcc);
 }

@@ -21,6 +21,17 @@ test('fallback: commands, coordinates, typos, multi-step', () => {
   for (const s of ['nice house', 'get some wood', 'go home', 'hey fellow', 'say hi', 'I want you to see this']) assert.deepEqual(parseFallback(s, ctx), [], s);
 });
 
+test('play style by chat: set_mode, kept apart from roles', () => {
+  const mode = (m: string) => [{ tool: 'set_mode', args: { mode: m } }];
+  assert.deepEqual(acts(parseFallback('go expert mode', ctx)), mode('expert'));
+  assert.deepEqual(acts(parseFallback('time to tryhard', ctx)), mode('expert'));
+  assert.deepEqual(acts(parseFallback('ok go all out, no holding back', ctx)), mode('unrestrained'));
+  assert.deepEqual(acts(parseFallback('play like a human again', ctx)), mode('human'));
+  assert.deepEqual(acts(parseFallback('ok back to normal mode', ctx)), [{ tool: 'set_role', args: { role: 'companion' } }], 'normal mode is the role');
+  for (const m of ['creative', 'god', 'Expert', null]) assert.equal(validateCall({ name: 'set_mode', args: { mode: m } }, ctx).ok, false, String(m));
+  assert.equal(validateCall({ name: 'set_mode', args: { mode: 'unrestrained' } }, ctx).ok, true);
+});
+
 test('validator: typed args, online players only, world limits', () => {
   assert.equal(validateCall({ name: 'follow', args: { player: 'me' } }, ctx).ok, true);
   assert.equal(validateCall({ name: 'follow', args: { player: 'ben' } }, ctx).ok, true);

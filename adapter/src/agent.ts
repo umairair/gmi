@@ -19,6 +19,7 @@ import { TaskRuntime, type RespawnEvent } from './tasks/runtime.ts';
 import type { TaskEvent, TaskRecord } from './tasks/arbiter.ts';
 import { currentStep, describeGoal, isMaintained, type StepGoal } from './tasks/goals.ts';
 import { bestFood } from './tasks/skills.ts';
+import type { StyleName } from './playstyle.ts';
 
 export interface AgentOptions {
   host: string;
@@ -124,6 +125,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
   const latest = new Map<string, number>();
   let seq = 0;
 
+  const MODE_LINE: Record<StyleName, string> = { human: 'ok, playing normally', expert: 'ok, tryhard mode', unrestrained: 'ok, no holding back' };
   const TEMPLATE: Partial<Record<Action['tool'], string>> = { follow: 'right behind you', come: 'on my way', stop: 'ok, stopping' };
 
   /**
@@ -186,6 +188,11 @@ export function createAgent(opts: AgentOptions): AgentBot {
           if (bot.players[username]?.entity) addStep({ kind: 'follow', player: username, distance: followDistance() }, '');
           break;
         }
+        case 'set_mode':
+          // a parameter change, not a task: whatever is running carries on in the new style
+          tasks.setPlayStyle(a.args.mode);
+          lines.push(MODE_LINE[a.args.mode]);
+          break;
       }
     }
     if (steps.length) {
@@ -237,7 +244,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
       self: bot.username, speaker: username,
       players: others,
       pos: bot.entity.position.toArray() as [number, number, number], health: bot.health, food: bot.food,
-      inventory: inv, task: running ? describeTask(running) : null, role: bot.role,
+      inventory: inv, task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle,
       inConversation,
     });
     log('chat_plan', { from: username, source: plan.source, ms: plan.ms, actions: plan.actions, rejected: plan.rejected.length });

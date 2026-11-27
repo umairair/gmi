@@ -3,6 +3,7 @@
  * Angles use mineflayer's convention: yaw 0 faces -Z, direction vector = (-sin yaw, -cos yaw);
  * pitch > 0 looks up.
  */
+import type { CameraGains } from '../playstyle.ts';
 
 export const TAU = Math.PI * 2;
 export const DEG = Math.PI / 180;
@@ -54,9 +55,12 @@ const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
  * angular velocity (rad/tick) like a hand's limit on mouse speed; `maxAcc` limits how abruptly a
  * turn starts, which gives the bell-shaped speed profile of a hand-driven mouse movement.
  */
-/** `alert`: the camera uses the faster threat profile (sim.ts CAMERA_ALERT). */
-/** alert: threat profile until cleared; flick: ticks left of it for one quick social turn (someone spoke to us) */
-export interface Spring { angle: number; vel: number; alert?: boolean; flick?: number }
+/**
+ * alert: threat gains until cleared; flick: ticks left of them for one quick social turn (someone
+ * spoke to us); gains: the play style's camera (playstyle.ts), carried on the spring so simulated
+ * rollouts (which copy it) turn exactly like the live camera. Default: Human.
+ */
+export interface Spring { angle: number; vel: number; alert?: boolean; flick?: number; gains?: { normal: CameraGains; alert: CameraGains } }
 
 export function springStep(s: Spring, target: number, omega: number, maxRate: number, maxAcc = Infinity): void {
   const err = wrap(target - s.angle);

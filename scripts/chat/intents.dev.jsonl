@@ -116,3 +116,9 @@
 {"text": "mine some diamonds", "expect": [], "tag": "none"}
 {"text": "kill that zombie", "expect": [], "tag": "none"}
 {"text": "don't follow me", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
+{"text": "switch to expert mode", "expect": [{"tool": "set_mode", "args": {"mode": "expert"}}], "tag": "mode"}
+{"text": "ok tryhard time, these mobs are no joke", "expect": [{"tool": "set_mode", "args": {"mode": "expert"}}], "tag": "mode"}
+{"text": "go all out, no limits", "expect": [{"tool": "set_mode", "args": {"mode": "unrestrained"}}], "tag": "mode"}
+{"text": "unrestrained mode please", "expect": [{"tool": "set_mode", "args": {"mode": "unrestrained"}}], "tag": "mode"}
+{"text": "chill, play like a human again", "expect": [{"tool": "set_mode", "args": {"mode": "human"}}], "tag": "mode"}
+{"text": "be my bodyguard and go expert mode", "expect": [{"tool": "set_role", "args": {"role": "bodyguard"}}, {"tool": "set_mode", "args": {"mode": "expert"}}], "tag": "mode"}

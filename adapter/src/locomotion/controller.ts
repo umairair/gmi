@@ -20,6 +20,7 @@ import { Planner, fallSpeedAfter, goals, isHandOpenable, type PathNode, type Pla
 import { applyCoast, applyDrive, applySwim, majorCollision, Simulator, STAND_EYE, stateWorld, type Body, type Drive, type JumpMode, type World, type BlockLike, type SwimDrive } from './sim.ts';
 import { fixSprintPacket, isWaterAt, patchSwimming } from './physics-fix.ts';
 import { Breath, type BreathStatus } from './breath.ts';
+import { playStyle, type PlayStyle } from '../playstyle.ts';
 
 export type Pace = 'walk' | 'sprint' | 'sprintJump';
 export type LocoState = 'idle' | 'moving' | 'holding' | 'arrived' | 'failed';
@@ -59,8 +60,6 @@ export interface LocoStats {
   planMs: number[]; decisionMs: number[]; fallbacks: number; stuckRecoveries: number;
 }
 
-const TICK_BUDGET_PLAN_MS = 6;
-const TICK_BUDGET_PLAN_IDLE_MS = 18;
 const CLIMBABLE = new Set(['ladder', 'vine', 'weeping_vines', 'twisting_vines', 'cave_vines', 'scaffolding']);
 const DECISION_BUDGET_MS = 5;
 const LOOKAHEADS = [18, 14, 10, 7, 5, 4, 3, 2, 1, 0];
@@ -88,6 +87,8 @@ export class Locomotion extends EventEmitter {
   private sim: Simulator;
   private cam: Spring;
   private pitch: Spring;
+  /** the agent's play style: camera gains (on the spring) and planning budget per tick */
+  private style: PlayStyle = playStyle();
   private tick = 0;
   private lastProgressTick = 0;
   private bestRemaining = Infinity;
@@ -129,7 +130,7 @@ export class Locomotion extends EventEmitter {
     super();
     this.planner = new Planner(bot);
     this.sim = new Simulator(bot);
-    this.cam = { angle: bot.entity?.yaw ?? 0, vel: 0 };
+    this.cam = { angle: bot.entity?.yaw ?? 0, vel: 0, gains: this.style.camera };
     this.pitch = { angle: bot.entity?.pitch ?? 0, vel: 0 };
     // Let our camera model be the only rate limit on what the server sees.
     const phys = bot.physics as unknown as { yawSpeed: number; pitchSpeed: number };
@@ -228,6 +229,9 @@ export class Locomotion extends EventEmitter {
 
   /** Alert (a fight is on): the camera turns with the faster threat profile until cleared. */
   setAlert(on: boolean): void { this.cam.alert = on; }
+
+  /** Play style (playstyle.ts): camera gains and planning budget; takes effect on the next tick. */
+  setPlayStyle(style: PlayStyle): void { this.style = style; this.cam.gains = style.camera; }
 
   destroy(): void {
     this.stop();
@@ -545,7 +549,7 @@ export class Locomotion extends EventEmitter {
     if (this.planner.busy) {
       // nothing else to do while standing still, so think harder; stay light while moving
       const moving = Math.hypot(this.bot.entity.velocity.x, this.bot.entity.velocity.z) > 0.02 || !!this.plan;
-      const r = this.planner.step(moving ? TICK_BUDGET_PLAN_MS : TICK_BUDGET_PLAN_IDLE_MS);
+      const r = this.planner.step(moving ? this.style.planBudgetMs.moving : this.style.planBudgetMs.idle);
       if (r) this.acceptPlan(r);
       if (!this.intent) return; // failed
       // A long search: set off along the best partial route instead of standing still; the full

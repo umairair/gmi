@@ -10,6 +10,7 @@ import { SLOT as COMBAT_SLOT, ThreatReflex, ThreatSensor, type AttackLog } from 
 import { EatReflex } from './reflexes.ts';
 import { bestFood, makeSkillFactory, worldView, type Mover } from './skills.ts';
 import { currentStep, type WorldView } from './goals.ts';
+import { playStyle, type PlayStyle, type StyleName } from '../playstyle.ts';
 
 const COMBAT_TICKS = 60; // hurt in the last 3 s = in a fight
 const STOP_HOLD_TICKS = 100; // after stop, no new meal or fight for 5 s (self-defence after 1 s; breath, in locomotion, is never held)
@@ -65,6 +66,8 @@ export class TaskRuntime extends EventEmitter {
   private wardHurtBy: { id: number; tick: number } | null = null;
   /** the player we guard (bodyguard role): mobs near them are ours to fight too */
   private ward: string | null = null;
+  /** how this agent plays (Human / Expert / Unrestrained): one profile read by every consumer */
+  private style: PlayStyle = playStyle();
   private lastHealth: number;
   private onTick = () => this.tick();
   private onHealth = () => {
@@ -89,7 +92,7 @@ export class TaskRuntime extends EventEmitter {
   constructor(private bot: Bot, private loco: Mover, readonly agentId: string = bot.username) {
     super();
     const isDead = (id: number) => this.dead.has(id);
-    this.arbiter = new Arbiter(agentId, () => worldView(bot, agentId, isDead), makeSkillFactory(bot, loco, { isDead, onAttack: (a: AttackLog) => this.emit('attack', a) }));
+    this.arbiter = new Arbiter(agentId, () => worldView(bot, agentId, isDead), makeSkillFactory(bot, loco, { isDead, onAttack: (a: AttackLog) => this.emit('attack', a), style: () => this.style }));
     this.eat = new EatReflex(this.arbiter);
     this.threat = new ThreatReflex(this.arbiter);
     this.sensor = new ThreatSensor(bot, isDead);
@@ -123,6 +126,14 @@ export class TaskRuntime extends EventEmitter {
     this.bot.clearControlStates();
     if (this.bot.usingHeldItem) try { this.bot.deactivateItem(); } catch { /* not connected */ }
   }
+
+  /** Switch play style: camera and planning (locomotion), reaction and risk (threat reflex), melee timing and aim (combat skill). Kept through death. */
+  setPlayStyle(name: StyleName): void {
+    this.style = playStyle(name);
+    this.threat.style = this.style;
+    if ('setPlayStyle' in this.loco) this.loco.setPlayStyle(this.style);
+  }
+  get playStyle(): StyleName { return this.style.name; }
 
   /** Guard a player (bodyguard role) or nobody (null). Kept through death; it is a role, not a task. */
   guard(player: string | null): void { this.ward = player; this.wardHurtBy = null; }

@@ -10,6 +10,7 @@
  */
 import { addressedToOther, parseFallback, strictCommand } from './fallback.ts';
 import { PLAN_TOOL, expandPlanCalls, planSay, validateCalls, type Action, type ModelTool, type Role, type ToolCall, type ToolContext } from './tools.ts';
+import type { StyleName } from '../playstyle.ts';
 
 export interface ModelMessage { role: 'user' | 'assistant'; content: string }
 export interface ModelRequest { system: string; messages: ModelMessage[]; tools: readonly ModelTool[]; maxTokens: number; signal: AbortSignal }
@@ -37,6 +38,8 @@ export interface ChatContext extends ToolContext {
   inventory: Record<string, number>;
   task: string | null;
   role: Role;
+  /** play style (Human default) */
+  mode?: StyleName;
   /** whether this player and the agent exchanged lines recently (so un-named lines are meant for us) */
   inConversation: boolean;
 }
@@ -182,7 +185,7 @@ export class ChatGateway {
 
   private buildRequest(line: string, ctx: ChatContext, signal: AbortSignal): ModelRequest {
     const state = {
-      you: { name: ctx.self, pos: ctx.pos.map(Math.floor), health: Math.round(ctx.health), food: ctx.food, role: ctx.role, task: ctx.task, inventory: ctx.inventory },
+      you: { name: ctx.self, pos: ctx.pos.map(Math.floor), health: Math.round(ctx.health), food: ctx.food, role: ctx.role, mode: ctx.mode ?? 'human', task: ctx.task, inventory: ctx.inventory },
       players_online: ctx.players, speaker: ctx.speaker,
     };
     const messages: ModelMessage[] = [...this.history, { role: 'user', content: `[game state] ${JSON.stringify(state)}\n${ctx.speaker}: ${line}` }];

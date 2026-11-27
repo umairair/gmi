@@ -4,6 +4,7 @@ import { Vec3 } from 'vec3';
 import { Arbiter, PRIORITY } from './arbiter.ts';
 import { chooseTarget, reachTo, sweepRisk, SLOT, ThreatReflex, type Threat } from './combat.ts';
 import type { WorldView } from './goals.ts';
+import { PLAY_STYLES, STYLES, playStyle } from '../playstyle.ts';
 
 const z = (id: number, dist: number, over: Partial<Threat> = {}): Threat => ({ id, name: 'zombie', dist, dy: 0, visible: true, ...over });
 
@@ -40,8 +41,44 @@ function rig() {
   const w: WorldView = { agentId: 'a', pos: [0, 0, 0], food: 20, health: 20, inventory: {}, playerPos: () => null, entityPos: (id) => (alive.has(id) ? [3, 0, 0] : null) };
   const alive = new Set<number>([1, 2]);
   const arb = new Arbiter('a', () => w, () => ({ channels: ['move', 'look', 'hands'], start() {}, suspend() {}, cancel() {} }));
-  return { arb, alive, reflex: new ThreatReflex(arb) };
+  const reflex = new ThreatReflex(arb);
+  reflex.style = { ...playStyle('human'), reactionTicks: 0 }; // the logic under test, without the reaction delay
+  return { arb, alive, reflex };
 }
+
+test('reaction time: a newly perceived mob is engaged reactionTicks later, per play style; one seen during a stop hold is already noticed', () => {
+  const quiet = { health: 20, hurtBy: null, hurtRecently: false };
+  const engagedAfter = (name: (typeof STYLES)[number]) => {
+    const { arb, reflex } = rig();
+    reflex.style = playStyle(name);
+    for (let t = 1; t <= 20; t++) { reflex.tick({ ...quiet, threats: [z(1, 6)] }); if (arb.find((x) => x.slot === SLOT)) return t; }
+    return null;
+  };
+  assert.deepEqual(STYLES.map(engagedAfter), STYLES.map((n) => PLAY_STYLES[n].reactionTicks + 1));
+  assert.ok(PLAY_STYLES.human.reactionTicks > PLAY_STYLES.expert.reactionTicks && PLAY_STYLES.expert.reactionTicks > PLAY_STYLES.unrestrained.reactionTicks);
+  // seen during a hold: when the hold ends it is fought at once, not after a fresh reaction
+  const { arb, reflex } = rig();
+  reflex.style = playStyle('human');
+  reflex.hold(10);
+  for (let t = 1; t < 10; t++) reflex.tick({ ...quiet, threats: [z(1, 6)] }); // hold(10) covers 9 ticks
+  assert.equal(arb.find((x) => x.slot === SLOT), undefined);
+  reflex.tick({ ...quiet, threats: [z(1, 6)] });
+  assert.ok(arb.find((x) => x.slot === SLOT), 'engaged on the first tick after the hold');
+  // a mob that leaves perception and comes back is noticed afresh
+  arb.stop();
+  reflex.tick({ ...quiet, threats: [] });
+  reflex.tick({ ...quiet, threats: [z(1, 6)] });
+  assert.equal(arb.find((x) => x.slot === SLOT), undefined);
+});
+
+test('play styles are parameter sets of one shape, and the camera only gets faster from Human to Unrestrained', () => {
+  const keys = (o: object) => JSON.stringify(Object.keys(o).sort());
+  for (const n of STYLES) assert.equal(keys(PLAY_STYLES[n]), keys(PLAY_STYLES.human), n);
+  for (const k of ['normal', 'alert'] as const) {
+    const [h, e, u] = STYLES.map((n) => PLAY_STYLES[n].camera[k]);
+    assert.ok(h!.maxRate < e!.maxRate && e!.maxRate < u!.maxRate, k);
+  }
+});
 
 test('threat reflex: one fight at a time, flees at low health, holds after stop except self-defence', () => {
   const { arb, alive, reflex } = rig();

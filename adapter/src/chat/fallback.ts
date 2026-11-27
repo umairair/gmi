@@ -74,6 +74,9 @@ function parseClause(c: string, ctx: ToolContext, lastPlayer: string | null, pre
   if (/\b(bodyguard|protect|guard|keep me safe|defend me|cover me)\b/.test(c)) return { name: 'set_role', args: { role: 'bodyguard' } };
   if (/\b(rival|compete|competition|race me|versus)\b/.test(c)) return { name: 'set_role', args: { role: 'rival' } };
   if (/\b((do|go do) your (own )?thing|on your own|independent|go explore)\b/.test(c)) return { name: 'set_role', args: { role: 'independent' } };
+  if (/\b(unrestrained|no limits|no holding back|full power|go all out|all out|superhuman|max(imum)? (skill|power)|god mode)\b/.test(c)) return { name: 'set_mode', args: { mode: 'unrestrained' } };
+  if (/\b(expert|tryhard|try hard|sweaty|sweat mode|pro mode|play like a pro|go pro)\b/.test(c)) return { name: 'set_mode', args: { mode: 'expert' } };
+  if (/\b(human mode|play like a (human|person|normal player)|act human)\b/.test(c)) return { name: 'set_mode', args: { mode: 'human' } };
   if (/\b(companion|buddy|keep me company|hang out|normal mode)\b/.test(c)) return { name: 'set_role', args: { role: 'companion' } };
 
   if (/\b(where (are|r) (you|u)|where you are|wya|coords|coordinates|location)\b/.test(c)) return { name: 'report', args: { what: 'position' } };
