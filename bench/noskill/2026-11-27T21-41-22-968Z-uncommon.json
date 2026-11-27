@@ -1,0 +1,161 @@
+{
+  "run": "2026-11-27T21-41-22-968Z-uncommon",
+  "set": "uncommon",
+  "commit": "4aa5b46",
+  "dirty": false,
+  "provider": "anthropic:claude-opus-5-5",
+  "passed": 0,
+  "total": 1,
+  "spentUsd": 0.0329,
+  "results": [
+    {
+      "id": "splash_slowness_pig",
+      "line": "chuck the slowness potion at the pig by the hay bale",
+      "pass": false,
+      "outputTokens": 375,
+      "inputTokens": 6350,
+      "modelCalls": 1,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [
+        "throw slowness at pig"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 9.1,
+      "target": true,
+      "other": "Found no elements matching active_effects",
+      "sol": "following entity data: [{duration: 77, show_icon: 1b, id: \"minecraft:slowness\"}]",
+      "swiftnessKept": true,
+      "slownessGone": true,
+      "splash": [
+        {
+          "burst": [
+            3038,
+            141,
+            3105
+          ],
+          "sol": [
+            3035.5,
+            141,
+            3109.2
+          ],
+          "pitch": -4.9
+        }
+      ],
+      "planMs": 3621,
+      "perceiveMs": 15,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "splash_potion",
+                  "to": "hand"
+                },
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 87231
+                  },
+                  "distance": 6
+                },
+                {
+                  "op": "look",
+                  "at": {
+                    "entity": 87231
+                  }
+                },
+                {
+                  "op": "wait",
+                  "ticks": 5
+                },
+                {
+                  "op": "use",
+                  "ticks": 1,
+                  "offhand": false
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "not",
+                "of": {
+                  "test": "has",
+                  "item": "splash_potion",
+                  "count": 2
+                }
+              }
+            },
+            "label": "throw slowness at pig"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run throw slowness at pig:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 87213,
+            "type": "player",
+            "pos": [
+              3032.5,
+              141,
+              3115.5
+            ],
+            "dist": 3,
+            "name": "Tester",
+            "facing": "north"
+          },
+          {
+            "id": 87231,
+            "type": "pig",
+            "pos": [
+              3038.5,
+              141,
+              3104.5
+            ],
+            "dist": 10
+          },
+          {
+            "id": 87232,
+            "type": "pig",
+            "pos": [
+              3025.5,
+              141,
+              3104.5
+            ],
+            "dist": 10.6
+          }
+        ],
+        "blocks": [
+          {
+            "block": "hay_block",
+            "pos": [
+              3039,
+              141,
+              3104
+            ],
+            "dist": 10.7
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    }
+  ]
+}
