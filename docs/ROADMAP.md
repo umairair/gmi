@@ -36,7 +36,7 @@ run ID or document that shows it. Implemented-but-unrun is unticked.
 during Alpha because it sets the bar. Within a gate, follow dependencies; otherwise pick the
 milestone that unblocks founder playtesting soonest.
 
-Active milestone: A4
+Active milestone: A5
 
 <!-- roadmap:milestones -->
 
@@ -63,7 +63,7 @@ terminal setup is acceptable.
   - [x] Continuity: SessionStart/Stop hooks, STATUS handoff, commit-and-push rule, this roadmap. (auto)
   - [ ] Agent independence: canonical provider-neutral `AGENTS.md`, portable workflows in `.agents/skills/`, `npm run resume` / `npm run handoff` usable by any agent; Claude Code keeps its hooks and skills through a thin adapter; a cold-start agent given only the repo and "Continue the current mission" finds the active milestone and next action. (auto) [P1]
   - [x] Fresh clone reproduces: a clean clone passes `npm run setup && npm run check` with no machine-specific edits. (auto)
-  - [ ] General scenario harness for non-movement behaviour: controlled inventory, mobs, time of day, hunger, pass/fail predicates, same artifact format. (auto) [P0]
+  - [x] General scenario harness for non-movement behaviour: controlled inventory, mobs, time of day, hunger, pass/fail predicates, same artifact format. (auto) [P0] Evidence: `npm run scenarios` (`scripts/scenarios/run.ts`): inventory/armour via `give`/`item replace`, summoned mobs, `time set`, hunger drain, deaths/respawn points, per-scenario predicates over task events and tick samples, artifacts in the movement harness format (`artifacts/scenarios/<run>/`, `bench/scenarios/<run>.json`); 19 scenarios, saved runs `bench/scenarios/2026-11-27T*` (T1-T3), latest `...04-00-05-159Z-t3night.json` and `...04-05-41-407Z-t3regress.json` at 5f52df0.
   - [ ] Smoke passes 5 consecutive runs (current known flake: spreadplayers separation). (auto) [P1]
 - **Verification:** `npm run doctor && npm run check && npm run smoke`; `npm run movement -- --reps 2`.
 - **Quality bar (subjective):** n/a.
@@ -110,21 +110,21 @@ terminal setup is acceptable.
 - **Known limitations:** —
 
 ### A3 — Survival reflexes
-- **Status:** In progress
+- **Status:** Verified
 - **Objective:** Stays alive under normal survival rules without waiting for a language model: eats, avoids hazards, fights or flees mobs, handles night, respawns and recovers.
 - **Acceptance criteria:**
   - [x] Eats from inventory when food <= 14 and not in combat; never starves with food available. (auto) Evidence 3815072, `bench/scenarios/2026-11-27T02-30-59-892Z-t1.json`: `eat_follow` 5/5 (3 meals each, waits for the leader's pause, sword back in hand, food 20 at the end) and `eat_goto` 5/5 (food <= 6 mid-route: stops, eats to 20, arrives), 0 hp; not-in-combat and no-food cases in `adapter/src/tasks/arbiter.test.ts`.
   - [x] Zombie/skeleton/spider/creeper encounters: survives >= 90% of 20 scripted encounters with starting iron sword and armour; backs off from creepers. (auto) [P0] Evidence 7ee806a, `bench/scenarios/2026-11-27T03-05-34-766Z-t2.json`: 20/20 (`fight_zombie`, `fight_skeleton` with bow, `fight_spider`, `fight_creeper` 5/5 each; one mob 10 blocks behind the agent at night, mob killed, agent alive, hp loss <= 2.5), 0 creeper explosions; after every non-lethal creeper hit the agent moved 6-7.6 blocks away within 2 s (measured from the run's traces). Single mobs on open ground; groups, caves and baby zombies are untested.
-  - [ ] No deaths from lava, falls or drowning across all navigation and survival scenarios. (auto) [P0]
-  - [ ] On death: respawns, tells the team briefly, resumes or abandons its task sensibly. (auto) [P1]
-  - [ ] Reflex reaction (damage -> response) p95 <= 150 ms, independent of model availability. (auto) [P1]
+  - [x] No deaths from lava, falls or drowning across all navigation and survival scenarios. (auto) [P0] Evidence: movement `bench/movement/2026-11-27T00-56-24-726Z-full5.json` (165 runs incl. `hazards` lava pools and 1-wide lava bridge, `gaps`, cliffs, pool and breath scenarios: 0 hp lost in any run) and, after the follow change in a3aea4c, `bench/movement/2026-11-27T04-10-33-091Z-t3hazards.json` at 5f52df0 (15/15 hazard, cliff, swim, breath and follow scenarios, 0 hp lost; the harness fails any run with hp loss or lava contact). Survival: `bench/scenarios/2026-11-27T04-00-05-159Z-t3night.json` hazard fights 20/20 (zombie/creeper in the 3-wide lane between lava pools, zombie/creeper/skeleton on an 8-block cliff edge: 0 lava ticks, never below the edge) and 0 deaths in every other saved scenario run except the deliberate ones in `death_respawn`. Not covered: caves with lava, mobs knocking it off pillars, water in combat.
+  - [x] On death: respawns, tells the team briefly, resumes or abandons its task sensibly. (auto) [P1] Evidence a3aea4c, `bench/scenarios/2026-11-27T03-36-36-763Z-t3death.json` `death_respawn` 5/5, 4 cases each: killed by a zombie while following, respawn in sight -> "ugh, died to a zombie (my stuff's at x y z). Coming back to you", follow resumed, caught up in 126 ticks; killed on an errand -> resumed and arrived; killed twice on one errand -> given up ("That's twice..."); respawn ~600 blocks away -> follow abandoned, asks for coords. Rules: `planAfterRespawn` in `adapter/src/tasks/runtime.ts` (unit tested). Items are not recovered yet (A6/A9).
+  - [x] Reflex reaction (damage -> response) p95 <= 150 ms, independent of model availability. (auto) [P1] Measured, `bench/scenarios/2026-11-27T03-36-36-763Z-t3death.json` `ambush` 5/5 (10 hits by a zombie it couldn't see, behind a wall): from the hurt packet to the combat task starting 47-55.5 ms, to its sent yaw turning toward the attacker 102-107 ms (2 ticks), max = p95 106.3 ms; then it went round the wall and killed it (10/10). No model is on this path. Wall clock in the bot process on localhost; network latency to a remote server comes on top.
   - [x] Never attacks a teammate, including friendly-fire during melee. (auto) [P0] Evidence 7ee806a, `bench/scenarios/2026-11-27T03-05-34-766Z-t2.json` `friendly_fire` 5/5: a zombie pinned one block from the tester (inside the sweep zone the whole fight), zombie killed, 0 hits on the tester, 0 attacks aimed at players, 11/11 strikes under the sweep guard. Control with the guard disabled (local run `ffcontrol`, not committed): 0/3, 3 sweep hits on the tester per run, so the scenario detects friendly fire. Players are never targets (`CombatSkill` refuses them; `adapter/src/tasks/combat.test.ts`).
   - [ ] Founder: combat and danger handling feel competent, not suicidal or cowardly. (founder) [P1]
 - **Verification:** survival scenarios in the general harness; reaction-time metric from traces.
 - **Quality bar (subjective):** self-preservation reads as experience, not panic.
 - **Dependencies:** A0 general harness, A4 arbiter.
-- **Evidence:** eating reflex (`adapter/src/tasks/reflexes.ts`, S1 T1, see the eating criterion); hunger-aware sprinting, death cancels movement (commit 3c253f7); breath/drowning reflex (`breath.ts`, A1 evidence).
-- **Known limitations:** —
+- **Evidence:** eating reflex (`adapter/src/tasks/reflexes.ts`, S1 T1, see the eating criterion); hunger-aware sprinting, death cancels movement (commit 3c253f7); breath/drowning reflex (`breath.ts`, A1 evidence). End to end (S1 T3, 5f52df0): `bench/scenarios/2026-11-27T04-00-05-159Z-t3night.json` `night_follow` 4/4 (following at night: zombie + skeleton + spider at once, then hunger, then a creeper with a zombie; 5/5 mobs killed, 0 explosions, 0 hits on the tester, ate, follow resumed after every interruption, < 2.2 blocks from the tester at the end, no target flip-flop under 9 ticks); T1/T2 scenarios re-run with the T3 changes: `...04-05-41-407Z-t3regress.json` 16/16.
+- **Known limitations:** single mobs or small groups (<= 3) on open ground; no shields, bows, or item recovery after death; a creeper preempts other targets inside 6 blocks, so a zombie gets free hits meanwhile.
 
 ### A4 — Action arbiter and task lifecycle
 - **Status:** In progress
@@ -132,36 +132,37 @@ terminal setup is acceptable.
 - **Acceptance criteria:**
   - [x] Locomotion is the single writer of movement keys and camera. (auto)
   - [ ] Typed task/skill interface with priorities, control leases and cancellation tokens covering movement, combat, eating, mining, building. (auto) [P0]
-  - [x] Reflex interrupts a task and the task resumes from where it was in >= 95% of 20 runs. (auto) Combat interrupts (46bd8e8): `bench/scenarios/2026-11-27T03-11-46-836Z-t2follow.json` `fight_follow` 3/3, 9/9 fights (zombie, skeleton, spider in turn) suspended the follow and it resumed within 2 ticks, caught up within 41 ticks. Evidence 3815072, `bench/scenarios/2026-11-27T02-30-59-892Z-t1.json`: 20/20 interruption episodes resumed within 2 ticks of the meal ending (15 in 5 `eat_follow` runs: follow suspended by the eating reflex, then caught up; 5 in 5 `eat_goto` runs: a goto suspended mid-route, then arrived at the same goal). Counted as 20 interruption trials over 10 runs; re-run with combat interrupts in T2.
+  - [x] Reflex interrupts a task and the task resumes from where it was in >= 95% of 20 runs. (auto) Re-checked with chained multi-mob fights and death: `night_follow` 12/12 episodes (5f52df0, `bench/scenarios/2026-11-27T04-00-05-159Z-t3night.json`), `death_respawn` (pause at death, resume after respawn). Combat interrupts (46bd8e8): `bench/scenarios/2026-11-27T03-11-46-836Z-t2follow.json` `fight_follow` 3/3, 9/9 fights (zombie, skeleton, spider in turn) suspended the follow and it resumed within 2 ticks, caught up within 41 ticks. Evidence 3815072, `bench/scenarios/2026-11-27T02-30-59-892Z-t1.json`: 20/20 interruption episodes resumed within 2 ticks of the meal ending (15 in 5 `eat_follow` runs: follow suspended by the eating reflex, then caught up; 5 in 5 `eat_goto` runs: a goto suspended mid-route, then arrived at the same goal). Counted as 20 interruption trials over 10 runs; re-run with combat interrupts in T2.
   - [x] `stop` releases all controls within 1 tick in every state; disconnect leaves neutral controls. (auto) Evidence 3815072, `bench/scenarios/2026-11-27T02-36-33-928Z-t1stop.json`: `stop_now` 3/3 (travelling, following, mid-meal: no key pressed in the stop tick or the 10 after, no item in use, no task left), `disconnect` 3/3 (neutral controls and no tasks after `end`). Re-verified with a fighting state: `bench/scenarios/2026-11-27T03-08-35-535Z-t2stop.json` `stop_now` 3/3 (travelling, following, eating, fighting).
   - [x] Stale or superseded commands are rejected (generation counter), tested. (auto) Evidence: `adapter/src/tasks/arbiter.test.ts` (supersede via slot, stale generation rejected, late callbacks from cancelled/suspended skills ignored), `npm run check` at 3815072.
   - [ ] Tasks are goals with completion predicates (desired inventory/world state), decomposable into subgoals, with state that can be persisted and resumed; a skill that ran is not a completed goal. (auto) [P0]
   - [x] Multi-agent ready: tasks, leases, goals and events carry an agent id; a goal's desired state is separate from its assignee; two agents in one process run independent tasks with their own controllers without interference (test). Rules: ARCHITECTURE "Multi-agent coordination". (auto) Evidence 3815072: task records carry `agentId` and a nullable `assignee` separate from the goal; ids are per agent; unit test "two agents in one process"; in-world `bench/scenarios/2026-11-27T02-36-33-928Z-t1stop.json` `disconnect` 3/3: two agents (own Locomotion + TaskRuntime) follow the tester at once, one disconnects, the other's follow keeps running. Leases are per-agent channel grants; cross-agent leases (claims) arrive with A7.
   - [ ] Execution reads a play-style profile (Human default; Expert and Unrestrained as parameter sets) for reaction delay, camera/aim limits, precision and deliberation; one code path, profiles differ only in parameters. (auto) [P1]
-- **Mission budget:** 3 missions for slice S1 from 2026-11-26, then reassess (rules 9-10). T1: task core (goals with completion predicates, priorities, leases, cancellation, generation counter, agent ids) with the eating reflex interrupting and resuming a follow; `stop` within 1 tick; first general-harness scenario (inventory, hunger). T2: night and mobs (melee, creeper back-off, harness mobs and time). T3: death/respawn, hazards, looking at threats, the end-to-end night scenario and a founder playtest. Charter in STATUS.
+- **Mission budget:** S1's 3 missions are spent (reassessed 2026-11-27 in STATUS). The two open P0s stay open and are re-budgeted to the slices whose skills they need: goal decomposition and persistence to S2 (multi-step plans from chat), mining/building in the typed interface to S3. The play-style profile (P1) gets 1 mission inside S2 (modes change through chat). Earlier plan: T1: task core (goals with completion predicates, priorities, leases, cancellation, generation counter, agent ids) with the eating reflex interrupting and resuming a follow; `stop` within 1 tick; first general-harness scenario (inventory, hunger). T2: night and mobs (melee, creeper back-off, harness mobs and time). T3: death/respawn, hazards, looking at threats, the end-to-end night scenario and a founder playtest. Charter in STATUS.
 - **Verification:** unit tests + interruption scenarios.
 - **Quality bar (subjective):** no visible fighting between behaviours (stutter, flip-flop).
 - **Dependencies:** A1.
 - **Evidence:** `adapter/src/locomotion/controller.ts` single owner of keys/camera. S1 T1 (3815072): `adapter/src/tasks/` (goals as data with world-state predicates, per-agent arbiter granting move/look/hands channels by priority, cancellation tokens, generations, snapshot/restore, eating reflex); chat come/follow/goto/stop go through it (`npm run smoke` passed at 74ebc52). Scenario harness `npm run scenarios`.
-- **Known limitations:** skills exist for movement and eating only (combat T2; mining and building S3); goal decomposition is data only (`parentId`, `splitGoal`), no subgoal execution yet; persistence is snapshot/restore in memory, not written to disk (A9 store); channel grants are the only leases (no expiry yet).
+- **Known limitations:** skills exist for movement, eating and combat (mining and building S3); tasks pause at death and are resumed or dropped after respawn (`planAfterRespawn`); goal decomposition is data only (`parentId`, `splitGoal`), no subgoal execution yet; persistence is snapshot/restore in memory, not written to disk (A9 store); channel grants are the only leases (no expiry yet).
 
 ### A5 — Natural-language chat and roles
 - **Status:** Not started
 - **Objective:** Minecraft chat is a first-class interface: understands ordinary requests, replies briefly and in character, switches roles (companion, bodyguard, rival, independent) by conversation, and is clearly disclosed as AI.
 - **Acceptance criteria:**
-  - [ ] Provider-agnostic model gateway with a deterministic offline fallback; API key from env/keychain, never logged. (auto)
-  - [ ] Language output maps only to validated skills with typed arguments; no code execution from chat, model or world content (adversarial test set of >= 30 injection attempts all refused). (auto)
-  - [ ] Intent accuracy >= 90% on a held-out set of >= 100 realistic chat lines (paraphrases, typos, multi-step). (auto)
-  - [ ] Chat request -> first visible action p50 <= 1.5 s, p95 <= 3 s with the chosen provider; reflexes never wait on it. (auto)
-  - [ ] Model outage: keeps playing safely, tells the player once, recovers when the provider returns. (auto)
-  - [ ] Role change by natural language persists until changed, and alters behaviour observably (e.g. bodyguard positioning). (auto)
-  - [ ] Disclosure: identifies as AI when asked and in its join message; never claims to be human. (auto)
-  - [ ] Runtime budget cap per session enforced; founder-approved provider and budget recorded. (review)
-  - [ ] Founder: conversation is brief, useful and not performative; no endless narration. (founder)
+  - [ ] Provider-agnostic model gateway with a deterministic offline fallback; API key from env/keychain, never logged. (auto) [P0]
+  - [ ] Language output maps only to validated skills with typed arguments; no code execution from chat, model or world content (adversarial test set of >= 30 injection attempts all refused). (auto) [P0]
+  - [ ] Intent accuracy >= 90% on a held-out set of >= 100 realistic chat lines (paraphrases, typos, multi-step). (auto) [P0]
+  - [ ] Chat request -> first visible action p50 <= 1.5 s, p95 <= 3 s with the chosen provider; reflexes never wait on it. (auto) [P0]
+  - [ ] Model outage: keeps playing safely, tells the player once, recovers when the provider returns. (auto) [P0]
+  - [ ] Role change by natural language persists until changed, and alters behaviour observably (e.g. bodyguard positioning). (auto) [P1]
+  - [ ] Disclosure: identifies as AI when asked and in its join message; never claims to be human. (auto) [P0]
+  - [ ] Runtime budget cap per session enforced; founder-approved provider and budget recorded. (review) [P0]
+  - [ ] Founder: conversation is brief, useful and not performative; no endless narration. (founder) [P1]
 - **Verification:** intent and injection test sets in repo; latency from logs; outage scenario.
 - **Quality bar (subjective):** talks like a teammate in game chat, not an assistant.
 - **Dependencies:** A4. Founder approval of provider/budget (external).
 - **Evidence:** only a keyword parser (`adapter/src/commands.ts`), 5 intents.
+- **Mission budget:** 3 missions for slice S2 from 2026-11-27, then reassess (rules 9-10); plus 1 for the A4 play-style profile (P1) and A4's goal decomposition/persistence P0 carried into S2. Charter in STATUS.
 - **Known limitations:** —
 
 ### A6 — Core gameplay skills
@@ -587,8 +588,8 @@ is finite; when met, set the next target here with a criteria-changes entry.
 
 ## Sequencing: vertical slices
 Milestones define done; slices define order. Each slice is a complete, observable gameplay experience the founder can play, built by closing the named criteria across milestones; real play then shows which systems need more work (promote backlog items, add criteria). Slices after A1:
-- **S1 — "Survive the night with me"** (Active: A4). The agent follows the player through a real night: eats when hungry, fights or flees zombies, skeletons, spiders and creepers, avoids hazards, dies and recovers sensibly, then resumes following. Closes: A0 general harness; A4 task interface, leases, reflex interrupt/resume, stop; A3 eating, mob encounters, hazard deaths, reflex latency, no friendly fire; A2 looks at threats. Before S1 ends, ask the founder to approve a model provider and budget so S2 isn't blocked.
-- **S2 — "Talk to me"** (Active: A5). Natural-language requests and roles through a provider-agnostic model gateway mapped to validated skills, with an offline fallback; it plans multi-step tasks from chat. Closes A5; A2 facing whoever talks.
+- **S1 — "Survive the night with me"** (A4; budget spent 2026-11-27, founder playtest pending). The agent follows the player through a real night: eats when hungry, fights or flees zombies, skeletons, spiders and creepers, avoids hazards, dies and recovers sensibly, then resumes following. Closes: A0 general harness; A4 task interface, leases, reflex interrupt/resume, stop; A3 eating, mob encounters, hazard deaths, reflex latency, no friendly fire; A2 looks at threats. Before S1 ends, ask the founder to approve a model provider and budget so S2 isn't blocked.
+- **S2 — "Talk to me"** (Active: A5, from 2026-11-27). Natural-language requests and roles through a provider-agnostic model gateway mapped to validated skills, with an offline fallback; it plans multi-step tasks from chat. Closes A5; A2 facing whoever talks.
 - **S3 — "Let's get iron"** (Active: A6). From an empty inventory, gathers, crafts and mines to an iron pickaxe with the player, digging and placing while travelling; shares items. Closes A6 core skills and A7 "let's mine".
 - **S4 — "Protect me / do your own thing"** (Active: A7, then A8, A9). Bodyguard trips, independent initiative (Dragon Run stages 1-2) and remembered bases, plus the first team task: a second AI player joins and two agents split a gathering request faster than one (A7). Then A10 stability and the Gate A session.
 After Gate A (capability before packaging; B1-B8 product work interleaves as dependencies allow; C1 research runs during Alpha):
