@@ -19,7 +19,7 @@ earlier program scenarios as regression) and `bench/scenarios/2026-11-27T12-24-1
 |---|---|---|---|
 | Move forward/back/strafe | `keys` (held N ticks, fall guard on) | Exercised | program_basics (forward 15 ticks), give_items (back) |
 | Jump | `keys jump` | Exercised | program_basics (3 jumps) |
-| Sneak | `keys sneak` | Exercised | body_inputs (the other player sees the crouch flag); no edge-sneak in our physics model |
+| Sneak | `keys sneak`, `input` frames | Exercised | body_inputs (the other player sees the crouch flag); input_bridge (sneak holds us at an edge: prismarine stops 0.14 past it, vanilla 0.3) |
 | Sprint | `keys sprint` | Exercised | body_inputs (the other player sees the sprint flag) |
 | Look at point/entity/player | `look` | Exercised | give_items, every block primitive aims first |
 | Look by angle | `turn` | Exercised | program_basics |
@@ -73,11 +73,21 @@ except in `get`).
 
 ## Universal-control audit (2026-11-27, founder direction; ROADMAP A11 "Input combinations", "Uncommon mechanics")
 Every vanilla input has a primitive (above), but two things still bound what the model can do:
-- **Inputs can't combine on one tick.** A program runs one step at a time, so it can't hold keys
-  while it looks, attacks or uses: no sprint-jump critical hit, no strafing while drawing a bow, no
-  sneak-backwards bridging, no rocket while gliding (`glide` is a single step), no mining while walking.
-  Fix: one `input` step, a list of tick frames (movement keys, a look target or angles, attack and use
-  held or tapped), run by the interpreter with the fall guard still on. Existing steps stay as shortcuts.
+- **Inputs combine on one tick (done 2026-11-27, 2bdc089-bd9aa36).** The `input` step is a list of tick
+  frames (movement keys, `look` a target or `turn` angles, `attack` clicked on the frame's first tick,
+  `use` held: a block in hand goes on the face under the crosshair every 4 ticks, any other item is
+  drawn/raised/eaten until a frame without use; `until` a condition), run by the interpreter with the
+  fall guard on; `falling` is a condition (the last move went down: what makes a hit critical).
+  In-world, judged from the server: `input_crit` (cow 10 -> 4 with a wooden sword: a critical),
+  `input_bow_strafe` (2.75 blocks sideways with the bow drawn, cow hit), `input_bridge` (5 blocks
+  backwards over a pit, never fell), 9/9 at bd9aa36 (`bench/scenarios/2026-11-27T20-28-25-938Z.json`).
+  Composed by the live model from the tool description (`npm run noskill -- --set inputs`, lines
+  written with their scenes, not blind): Opus 5.5 3/3, Haiku 5.5 1/3 at bd9aa36
+  (`bench/noskill/2026-11-27T20-29-38-191Z-inputs.json`, `...20-30-18-331Z-inputs.json`); Haiku hits
+  the critical but looses arrows mid-strafe and bridges too briefly. Limits: no lead for our own motion
+  on arrows (a shot on the move at 10 blocks misses; stand a few ticks first); the pitch spring takes
+  ~25 ticks for an 85-degree look down; our sneak stops 0.14 past an edge (prismarine physics; vanilla
+  0.3), enough for a bridge at 84-86 degrees; rockets while gliding and mining while walking not run.
 - **Uncommon mechanics are covered by shared primitives but never run:** throwables (snowball, egg,
   ender pearl, splash potion: `look` + `use`), crossbow (load by holding `use`, then fire), trident
   (throw, riptide), buckets (water, lava, powder snow, fish: `use_on`), redstone (dust, repeater delay,

@@ -1,0 +1,572 @@
+{
+  "run": "2026-11-27T20-24-36-634Z-inputs",
+  "set": "inputs",
+  "commit": "2bdc089",
+  "dirty": true,
+  "provider": "anthropic:claude-opus-5-5",
+  "passed": 2,
+  "total": 3,
+  "spentUsd": 0.10631,
+  "results": [
+    {
+      "id": "crit_cow",
+      "line": "land a critical hit on that cow with your sword, just one hit",
+      "pass": true,
+      "outputTokens": 286,
+      "inputTokens": 6178,
+      "modelCalls": 1,
+      "doneS": 3.4,
+      "skillUsed": null,
+      "learned": [
+        "crit hit the cow"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 4,
+      "cowHealth": 4,
+      "planMs": 2386,
+      "perceiveMs": 5.4,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "wooden_sword",
+                  "to": "hand"
+                },
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 1314
+                  },
+                  "distance": 2.5
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 1,
+                      "keys": [
+                        "forward",
+                        "sprint",
+                        "jump"
+                      ],
+                      "look": {
+                        "entity": 1314
+                      },
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    },
+                    {
+                      "ticks": 12,
+                      "keys": [
+                        "forward"
+                      ],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": false,
+                      "offhand": false,
+                      "until": {
+                        "test": "falling"
+                      }
+                    },
+                    {
+                      "ticks": 1,
+                      "keys": [],
+                      "look": {
+                        "entity": 1314
+                      },
+                      "turn": null,
+                      "attack": true,
+                      "use": false,
+                      "offhand": false,
+                      "until": null
+                    }
+                  ]
+                }
+              ],
+              "maxTicks": 200,
+              "check": {
+                "test": "near",
+                "target": {
+                  "entity": 1314
+                },
+                "within": 4
+              }
+            },
+            "label": "crit hit the cow"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run crit hit the cow:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1307,
+            "type": "player",
+            "pos": [
+              3034.5,
+              141,
+              3111.5
+            ],
+            "dist": 4,
+            "name": "Tester",
+            "facing": "west"
+          },
+          {
+            "id": 1314,
+            "type": "cow",
+            "pos": [
+              3030.5,
+              141,
+              3115.5
+            ],
+            "dist": 4
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "bow_strafe",
+      "line": "shoot that cow with your bow while strafing sideways, like in a pvp fight",
+      "pass": true,
+      "outputTokens": 1237,
+      "inputTokens": 13820,
+      "modelCalls": 2,
+      "doneS": 39.5,
+      "skillUsed": null,
+      "learned": [
+        "collect arrows, strafe-shoot cow"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [
+        "asked \"shoot that cow with your bow while strafing sideways, like in a pvp fight\": run strafe-shoot cow with bow failed: check_failed at its check, just now"
+      ],
+      "reason": "met",
+      "timeS": 43.1,
+      "cowHealth": 0,
+      "movedWhileDrawing": 4.93,
+      "planMs": 4393,
+      "perceiveMs": 9.7,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "bow",
+                  "to": "hand"
+                },
+                {
+                  "op": "repeat",
+                  "do": [
+                    {
+                      "op": "input",
+                      "frames": [
+                        {
+                          "ticks": 22,
+                          "keys": [
+                            "left"
+                          ],
+                          "look": {
+                            "entity": 1320
+                          },
+                          "turn": null,
+                          "attack": false,
+                          "use": true,
+                          "offhand": false,
+                          "until": null
+                        },
+                        {
+                          "ticks": 3,
+                          "keys": [],
+                          "look": {
+                            "entity": 1320
+                          },
+                          "turn": null,
+                          "attack": false,
+                          "use": true,
+                          "offhand": false,
+                          "until": null
+                        },
+                        {
+                          "ticks": 1,
+                          "keys": [],
+                          "look": {
+                            "entity": 1320
+                          },
+                          "turn": null,
+                          "attack": false,
+                          "use": false,
+                          "offhand": false,
+                          "until": null
+                        },
+                        {
+                          "ticks": 22,
+                          "keys": [
+                            "right"
+                          ],
+                          "look": {
+                            "entity": 1320
+                          },
+                          "turn": null,
+                          "attack": false,
+                          "use": true,
+                          "offhand": false,
+                          "until": null
+                        },
+                        {
+                          "ticks": 3,
+                          "keys": [],
+                          "look": {
+                            "entity": 1320
+                          },
+                          "turn": null,
+                          "attack": false,
+                          "use": true,
+                          "offhand": false,
+                          "until": null
+                        },
+                        {
+                          "ticks": 1,
+                          "keys": [],
+                          "look": {
+                            "entity": 1320
+                          },
+                          "turn": null,
+                          "attack": false,
+                          "use": false,
+                          "offhand": false,
+                          "until": null
+                        }
+                      ]
+                    }
+                  ],
+                  "times": 8,
+                  "until": {
+                    "test": "not",
+                    "of": {
+                      "test": "sees",
+                      "type": "cow",
+                      "within": 30
+                    }
+                  }
+                }
+              ],
+              "maxTicks": 800,
+              "check": {
+                "test": "not",
+                "of": {
+                  "test": "sees",
+                  "type": "cow",
+                  "within": 30
+                }
+              }
+            },
+            "label": "strafe-shoot cow with bow"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run strafe-shoot cow with bow:check_failed",
+        "done:run collect arrows, strafe-shoot cow:skill_done"
+      ],
+      "replans": [
+        "check_failed"
+      ],
+      "said": [
+        "on it",
+        "out of arrows, grabbing them back first",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1317,
+            "type": "item",
+            "pos": [
+              3030.5,
+              141,
+              3115.2
+            ],
+            "dist": 3.7,
+            "name": "beef"
+          },
+          {
+            "id": 1316,
+            "type": "item",
+            "pos": [
+              3029.8,
+              141,
+              3115.3
+            ],
+            "dist": 3.8,
+            "name": "leather"
+          },
+          {
+            "id": 1307,
+            "type": "player",
+            "pos": [
+              3036.5,
+              141,
+              3109.5
+            ],
+            "dist": 6.3,
+            "name": "Tester",
+            "facing": "west"
+          },
+          {
+            "id": 1320,
+            "type": "cow",
+            "pos": [
+              3030.5,
+              141,
+              3121.5
+            ],
+            "dist": 10
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "sneak_bridge",
+      "line": "sneak-bridge backwards out over that pit behind you, at least 4 blocks, don't fall in",
+      "pass": false,
+      "outputTokens": 1168,
+      "inputTokens": 13568,
+      "modelCalls": 2,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [
+        "asked \"sneak-bridge backwards out over that pit behind you, at least 4 blocks, don't fall in\": run sneak-bridge north over pit failed: check_failed at its check, just now"
+      ],
+      "reason": "idle_unmet",
+      "timeS": 22,
+      "laid": 0,
+      "at": [
+        30.5,
+        1,
+        30.9
+      ],
+      "planMs": 5103,
+      "perceiveMs": 12.1,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "cobblestone",
+                  "to": "hand"
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3030,
+                    141,
+                    3111
+                  ],
+                  "range": 0.5
+                },
+                {
+                  "op": "turn",
+                  "yaw": 0,
+                  "pitch": 85
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 120,
+                      "keys": [
+                        "back",
+                        "sneak"
+                      ],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": {
+                        "test": "block",
+                        "pos": [
+                          3030,
+                          140,
+                          3106
+                        ],
+                        "is": "cobblestone"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "op": "keys",
+                  "keys": [
+                    "sneak"
+                  ],
+                  "ticks": 5
+                }
+              ],
+              "maxTicks": 400,
+              "check": {
+                "test": "block",
+                "pos": [
+                  3030,
+                  140,
+                  3107
+                ],
+                "is": "cobblestone"
+              }
+            },
+            "label": "sneak-bridge north over pit"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run sneak-bridge north over pit:check_failed"
+      ],
+      "replans": [
+        "check_failed"
+      ],
+      "said": [
+        "on it",
+        "I can't make it (check_failed)"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1307,
+            "type": "player",
+            "pos": [
+              3034.5,
+              141,
+              3113.5
+            ],
+            "dist": 4.5,
+            "name": "Tester",
+            "facing": "west"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "deep_hole",
+              "y": 134,
+              "at": [
+                [
+                  3030,
+                  134,
+                  3110
+                ],
+                [
+                  3029,
+                  134,
+                  3110
+                ],
+                [
+                  3031,
+                  134,
+                  3110
+                ],
+                [
+                  3030,
+                  134,
+                  3109
+                ],
+                [
+                  3028,
+                  134,
+                  3110
+                ],
+                [
+                  3029,
+                  134,
+                  3109
+                ],
+                [
+                  3031,
+                  134,
+                  3109
+                ],
+                [
+                  3032,
+                  134,
+                  3110
+                ],
+                [
+                  3028,
+                  134,
+                  3109
+                ],
+                [
+                  3032,
+                  134,
+                  3109
+                ],
+                [
+                  3030,
+                  134,
+                  3108
+                ],
+                [
+                  3029,
+                  134,
+                  3108
+                ]
+              ],
+              "count": 35,
+              "x_range": [
+                3028,
+                3032
+              ],
+              "z_range": [
+                3104,
+                3110
+              ],
+              "depth": 6
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

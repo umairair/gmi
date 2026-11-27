@@ -1,0 +1,217 @@
+{
+  "run": "2026-11-27T20-27-49-078Z-inputs",
+  "set": "inputs",
+  "commit": "2bdc089",
+  "dirty": true,
+  "provider": "anthropic:claude-opus-5-5",
+  "passed": 1,
+  "total": 1,
+  "spentUsd": 0.01519,
+  "results": [
+    {
+      "id": "sneak_bridge",
+      "line": "sneak-bridge backwards out over that pit behind you, at least 4 blocks, don't fall in",
+      "pass": true,
+      "outputTokens": 532,
+      "inputTokens": 6249,
+      "modelCalls": 1,
+      "doneS": 11.4,
+      "skillUsed": null,
+      "learned": [
+        "sneak-bridge north over pit"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 15,
+      "laid": 5,
+      "at": [
+        30.5,
+        1,
+        26.9
+      ],
+      "planMs": 4630,
+      "perceiveMs": 13.8,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "equip",
+                  "item": "cobblestone",
+                  "to": "hand"
+                },
+                {
+                  "op": "turn",
+                  "yaw": 0,
+                  "pitch": 85
+                },
+                {
+                  "op": "input",
+                  "frames": [
+                    {
+                      "ticks": 200,
+                      "keys": [
+                        "back",
+                        "sneak"
+                      ],
+                      "look": null,
+                      "turn": null,
+                      "attack": false,
+                      "use": true,
+                      "offhand": false,
+                      "until": {
+                        "test": "block",
+                        "pos": [
+                          3030,
+                          140,
+                          3106
+                        ],
+                        "is": "cobblestone"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "maxTicks": 400,
+              "check": {
+                "test": "all",
+                "of": [
+                  {
+                    "test": "block",
+                    "pos": [
+                      3030,
+                      140,
+                      3107
+                    ],
+                    "is": "cobblestone"
+                  },
+                  {
+                    "test": "block",
+                    "pos": [
+                      3030,
+                      140,
+                      3106
+                    ],
+                    "is": "cobblestone"
+                  }
+                ]
+              }
+            },
+            "label": "sneak-bridge north over pit"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run sneak-bridge north over pit:skill_done"
+      ],
+      "replans": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 1383,
+            "type": "player",
+            "pos": [
+              3034.5,
+              141,
+              3113.5
+            ],
+            "dist": 4.5,
+            "name": "Tester",
+            "facing": "west"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "deep_hole",
+              "y": 134,
+              "at": [
+                [
+                  3030,
+                  134,
+                  3110
+                ],
+                [
+                  3029,
+                  134,
+                  3110
+                ],
+                [
+                  3031,
+                  134,
+                  3110
+                ],
+                [
+                  3030,
+                  134,
+                  3109
+                ],
+                [
+                  3028,
+                  134,
+                  3110
+                ],
+                [
+                  3029,
+                  134,
+                  3109
+                ],
+                [
+                  3031,
+                  134,
+                  3109
+                ],
+                [
+                  3032,
+                  134,
+                  3110
+                ],
+                [
+                  3028,
+                  134,
+                  3109
+                ],
+                [
+                  3032,
+                  134,
+                  3109
+                ],
+                [
+                  3030,
+                  134,
+                  3108
+                ],
+                [
+                  3029,
+                  134,
+                  3108
+                ]
+              ],
+              "count": 35,
+              "x_range": [
+                3028,
+                3032
+              ],
+              "z_range": [
+                3104,
+                3110
+              ],
+              "depth": 6
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+{
+  "run": "2026-11-27T20-28-25-938Z",
+  "commit": "bd9aa36",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "input_crit",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "cowHealth": 4,
+      "critical": true,
+      "hit": true,
+      "hpLoss": 0,
+      "timeS": 2.75,
+      "tickIntervalP95Ms": 51.6
+    },
+    {
+      "scenario": "input_crit",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:skill_done",
+      "cowHealth": 4,
+      "critical": true,
+      "hit": true,
+      "hpLoss": 0,
+      "timeS": 2.7,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "input_crit",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:skill_done",
+      "cowHealth": 4,
+      "critical": true,
+      "hit": true,
+      "hpLoss": 0,
+      "timeS": 2.7,
+      "tickIntervalP95Ms": 50.9
+    },
+    {
+      "scenario": "input_bow_strafe",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "movedWhileDrawing": 2.77,
+      "arrows": 3,
+      "cowHealth": 0,
+      "hpLoss": 0,
+      "timeS": 4.55,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "input_bow_strafe",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:skill_done",
+      "movedWhileDrawing": 2.77,
+      "arrows": 3,
+      "cowHealth": 2,
+      "hpLoss": 0,
+      "timeS": 4.55,
+      "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "input_bow_strafe",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:skill_done",
+      "movedWhileDrawing": 2.75,
+      "arrows": 3,
+      "cowHealth": 2,
+      "hpLoss": 0,
+      "timeS": 4.6,
+      "tickIntervalP95Ms": 52.4
+    },
+    {
+      "scenario": "input_bridge",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "blocksLaid": 5,
+      "fell": false,
+      "blocksOut": 4.8,
+      "cobbleLeft": 11,
+      "hpLoss": 0,
+      "timeS": 8.4,
+      "tickIntervalP95Ms": 51.8
+    },
+    {
+      "scenario": "input_bridge",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:skill_done",
+      "blocksLaid": 4,
+      "fell": false,
+      "blocksOut": 4.6,
+      "cobbleLeft": 12,
+      "hpLoss": 0,
+      "timeS": 8.4,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "input_bridge",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:skill_done",
+      "blocksLaid": 4,
+      "fell": false,
+      "blocksOut": 4.6,
+      "cobbleLeft": 12,
+      "hpLoss": 0,
+      "timeS": 8.4,
+      "tickIntervalP95Ms": 51.2
+    }
+  ]
+}
