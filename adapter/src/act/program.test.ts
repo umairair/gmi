@@ -182,6 +182,11 @@ test('validator: window clicks, workstation buttons, anvil names, trades, swap h
   rejected({ body: [{ op: 'rename', text: '/op me' }] }, /letters/);
   assert.deepEqual(ok({ body: [{ op: 'sign', pos: [1, 2, 3], lines: 'Wheat\nfarm' }] }).body[0], { op: 'sign', pos: [1, 2, 3], lines: ['Wheat', 'farm'] });
   rejected({ body: [{ op: 'sign', pos: [1, 2, 3], lines: ['a', 'b', 'c', 'd', 'e'] }] }, /4 lines/);
+  assert.deepEqual(ok({ body: [{ op: 'beacon', primary: 'haste' }] }).body[0], { op: 'beacon', primary: 'haste', secondary: null });
+  rejected({ body: [{ op: 'beacon', primary: 'invisibility' }] }, /one of/);
+  assert.deepEqual(ok({ body: [{ op: 'write_book', pages: 'Day one' }] }).body[0], { op: 'write_book', pages: ['Day one'], title: null });
+  rejected({ body: [{ op: 'write_book', pages: ['ok'], title: ' ' }] }, /plain words/);
+  assert.deepEqual(ok({ body: [{ op: 'glide' }] }).body[0], { op: 'glide', ticks: 400 });
   rejected({ body: [{ op: 'trade', target: { player: 'Ana' } }] }, /entity id/);
   // an exact id is kept for what is held or placed; `get` still means what mining gives
   const exact = { ...ctx, exact: knownItem };

@@ -1,0 +1,79 @@
+{
+  "run": "2026-11-27T12-24-17-209Z",
+  "commit": "246d352",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "program_basics",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "placed": true,
+      "mined": true,
+      "doorOpen": true,
+      "moved": true,
+      "z": 3095.63,
+      "hpLoss": 0,
+      "timeS": 7.15,
+      "tickIntervalP95Ms": 51.5
+    },
+    {
+      "scenario": "body_inputs",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "split": true,
+      "swapped": true,
+      "offhand": true,
+      "sneak": true,
+      "sprint": true,
+      "ate": true,
+      "foodBefore": 17,
+      "food": 20,
+      "inv": "Sol_Bench has the following entity data: [{count: 6, Slot: 1b, id: \"minecraft:cobblestone\"}, {count: 3, Slot: 2b, id: \"minecraft:bread\"}, {count: 4, Slot: 20b, id: \"minecraft:cobblestone\"}]",
+      "off": "Sol_Bench has the following entity data: {count: 1, id: \"minecraft:iron_sword\"}",
+      "hpLoss": 0,
+      "timeS": 5.75,
+      "tickIntervalP95Ms": 51.8
+    },
+    {
+      "scenario": "boat_steer",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "boatMoved": 12.8,
+      "stillRiding": false,
+      "boatPos": "ity data: [3010.5d, 140.52288428572132d, 3106.271820668845d]",
+      "hpLoss": 0,
+      "timeS": 2,
+      "tickIntervalP95Ms": 67.2
+    },
+    {
+      "scenario": "write_book",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "signed": true,
+      "inv": "onents: {\"minecraft:written_book_content\": {pages: [{raw: \"Day one\"}, {raw: \"Found iron\"}], author: \"Sol_Bench\", title: {raw: \"Log\"}, resolved: 1b}}, count: 1, Slot: 0b, id: \"minecraft:written_book\"}]",
+      "hpLoss": 0,
+      "timeS": 1.4,
+      "tickIntervalP95Ms": 52
+    },
+    {
+      "scenario": "elytra_glide",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "flew": true,
+      "glidedOut": 31.1,
+      "health": 20,
+      "hpLoss": 0,
+      "timeS": 4.55,
+      "tickIntervalP95Ms": 51.8
+    }
+  ]
+}

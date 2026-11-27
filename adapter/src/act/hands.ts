@@ -13,12 +13,13 @@
 import type { Bot } from 'mineflayer';
 import type { Block } from 'prismarine-block';
 import type { Entity } from 'prismarine-entity';
+import { createRequire } from 'node:module';
 import { Vec3 } from 'vec3';
 import { countOf, FAMILIES } from '../tasks/acquire.ts';
 import { equipFor, GatherSkill, inventory, lineOfSight } from '../tasks/gather.ts';
 import type { SkillCtl } from '../tasks/arbiter.ts';
 import { CombatSkill, type CombatMover } from '../tasks/combat.ts';
-import { DEG } from '../locomotion/motion.ts';
+import { DEG, pitchTo, yawTo } from '../locomotion/motion.ts';
 import { aimAt, eyeOf, syncInventory, walkTo, type WorkMover } from './body.ts';
 import { ProgramFailure, type ProgramEnv } from './interpreter.ts';
 import type { EventSpec, Pred, Prim, Target } from './program.ts';
@@ -35,7 +36,7 @@ const MAX_SAYS = 5;
 /** locomotion as programs use it: the gather mover plus raw keys and following an entity */
 export interface ProgramMover extends WorkMover {
   approach(entity: Entity, opts?: { distance?: number }): void;
-  drive?(keys: Partial<Record<'forward' | 'back' | 'left' | 'right' | 'jump' | 'sneak' | 'sprint', boolean>> | null): void;
+  drive?(keys: Partial<Record<'forward' | 'back' | 'left' | 'right' | 'jump' | 'sneak' | 'sprint', boolean>> | null, opts?: { mayFall?: boolean }): void;
 }
 
 type Window = Awaited<ReturnType<Bot['openContainer']>>;
@@ -43,8 +44,15 @@ type Furnace = Awaited<ReturnType<Bot['openFurnace']>>;
 /** a workstation's window (anvil, enchanting table, brewing stand, smithing table, grindstone, stonecutter, loom...) */
 type Station = Awaited<ReturnType<Bot['openBlock']>>;
 /** blocks whose window `open` opens: storage, the furnaces, and the workstations */
-const WINDOWED = /chest|barrel|shulker_box|furnace|smoker|hopper|dispenser|dropper|crafter|anvil|enchanting_table|brewing_stand|smithing_table|grindstone|stonecutter|loom|cartography_table|crafting_table|beacon/;
-const STATION = /anvil|enchanting_table|brewing_stand|smithing_table|grindstone|stonecutter|loom|cartography_table|crafting_table|beacon/;
+const WINDOWED = /chest|barrel|shulker_box|furnace|smoker|hopper|dispenser|dropper|crafter|anvil|enchanting_table|brewing_stand|smithing_table|grindstone|stonecutter|loom|cartography_table|crafting_table|beacon|lectern/;
+const STATION = /anvil|enchanting_table|brewing_stand|smithing_table|grindstone|stonecutter|loom|cartography_table|crafting_table|beacon|lectern|crafter/;
+/** mounts the rider's client moves (a minecart is moved by the server: steer it with `moveVehicle`) */
+const LAND_MOUNT = /^(horse|donkey|mule|skeleton_horse|zombie_horse|camel|pig|strider)$/;
+const requireCjs = createRequire(import.meta.url);
+const { Physics, PlayerState } = requireCjs('prismarine-physics') as {
+  Physics: (reg: unknown, world: unknown) => { playerHalfWidth: number; playerHeight: number; stepHeight: number; movementSpeedAttribute: string; simulatePlayer(s: unknown, w: unknown): void };
+  PlayerState: new (bot: Bot, control: object) => { pos: Vec3; vel: Vec3; onGround: boolean; yaw: number; pitch: number; control: object; attributes: unknown; isInWater: boolean; isInLava: boolean; jumpTicks: number; jumpQueued: boolean };
+};
 const CLICK: Record<string, [number, number]> = { left: [0, 0], right: [1, 0], shift: [0, 1], drop: [0, 4] };
 
 /** the entity we ride (mineflayer tracks it on the bot, untyped) */
@@ -182,13 +190,13 @@ export class BotHands implements ProgramEnv {
       case 'wait': return wait(p.ticks);
       case 'look': {
         const at = () => this.aimPoint(p.at) ?? fail('target_not_seen');
-        await aimAt(bot, loco, at, stopped, 30);
+        await this.aim(at, stopped, 30);
         return;
       }
       case 'turn': {
         const yaw = Math.PI - p.yaw * DEG, pitch = -p.pitch * DEG; // Minecraft degrees -> mineflayer radians
         const dir = new Vec3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-        await aimAt(bot, loco, eyeOf(bot).plus(dir.scaled(8)), stopped, 30);
+        await this.aim(eyeOf(bot).plus(dir.scaled(8)), stopped, 30);
         return;
       }
       case 'keys': {
@@ -199,6 +207,7 @@ export class BotHands implements ProgramEnv {
           const l = (p.keys.includes('left') ? 1 : 0) - (p.keys.includes('right') ? 1 : 0);
           const boat = vehicleOf(bot)!;
           if (/_boat$|_raft$/.test(boat.name ?? '')) { await this.rowBoat(boat, f, l, p.ticks, stopped); return; }
+          if (LAND_MOUNT.test(boat.name ?? '')) { await this.rideMount(boat, f, l, p.ticks, stopped); return; }
           for (let i = 0; i < p.ticks && !stopped(); i++) { bot.moveVehicle(l, f); await this.ticksPass(1); }
           bot.moveVehicle(0, 0);
           return;
@@ -329,7 +338,7 @@ export class BotHands implements ProgramEnv {
           const feet = () => { const w = this.where(to) ?? fail('target_not_seen'); return 'pos' in to ? w.offset(0, 0.2, 0) : w.offset(0, 0.3, 0); };
           const d = feet().distanceTo(bot.entity.position);
           if (d > 4.5) fail('too_far_to_throw');
-          await aimAt(bot, loco, feet, stopped, 30);
+          await this.aim(feet, stopped, 30);
         }
         let left = p.count === 'all' ? Infinity : p.count;
         for (const it of items) {
@@ -422,6 +431,49 @@ export class BotHands implements ProgramEnv {
           if (t.tradeDisabled) fail('sold_out');
           try { await bot.trade(v, p.index, p.count); } catch (err) { fail(/not enough|missing|requires/i.test((err as Error).message) ? 'cant_pay' : 'trade_failed'); }
         } finally { try { v.close(); } catch { /* gone */ } }
+        return;
+      }
+      case 'write_book': {
+        const book = bot.inventory.items().find((i) => i.name === 'writable_book') ?? fail('no_writable_book');
+        try {
+          if (p.title) await (bot as unknown as { signBook(s: number, p: string[], a: string, t: string): Promise<void> }).signBook(book.slot, p.pages, bot.username, p.title);
+          else await bot.writeBook(book.slot, p.pages);
+        } catch { fail('book_not_written'); }
+        return;
+      }
+      case 'glide': {
+        const torso = bot.inventory.slots[bot.getEquipmentDestSlot('torso')];
+        if (torso?.name !== 'elytra') { const e = this.item('elytra') ?? fail('no_elytra'); await bot.equip(e, 'torso'); }
+        if (bot.entity.onGround) {
+          // take off: walk forward off the edge we face (the fall guard lets a glider go), then open the wings once falling
+          if (!loco.drive) fail('unsupported');
+          loco.drive!({ forward: true }, { mayFall: true });
+          try { for (let i = 0; i < 40 && !(bot.entity.velocity.y < -0.3 && !bot.entity.onGround) && !stopped(); i++) await this.ticksPass(1); } finally { loco.drive!(null); }
+          if (bot.entity.onGround) fail('nothing_to_glide_off');
+        }
+        // vanilla opens the wings on a jump press in the air and tells the server; it answers with
+        // the flying flag (mineflayer's elytraFly names the action start_elytra_flying, which
+        // 1.21.11 calls start_fall_flying)
+        (bot as unknown as { _client: { write(n: string, d: object): void } })._client.write('entity_action', { entityId: bot.entity.id, actionId: 'start_fall_flying', jumpBoost: 0 });
+        for (let i = 0; i < 10 && !(bot.entity as unknown as { elytraFlying?: boolean }).elytraFlying && !stopped(); i++) await this.ticksPass(1);
+        if (!(bot.entity as unknown as { elytraFlying?: boolean }).elytraFlying && !stopped()) fail('cant_glide');
+        // glide the way we face, nose kept so we sink slower than 0.5 a tick (vanilla then keeps
+        // resetting the fall distance, so the landing doesn't hurt), as a player feathers the glide
+        let pitch = bot.entity.pitch; // mineflayer: up is positive
+        for (let i = 0; i < p.ticks && !bot.entity.onGround && !(bot.entity as unknown as { isInWater?: boolean }).isInWater && !stopped(); i++) {
+          const vy = bot.entity.velocity.y;
+          pitch = Math.max(-30 * DEG, Math.min(20 * DEG, pitch + (vy < -0.45 ? 4 : -1) * DEG));
+          bot.entity.pitch = pitch; // the camera is ours while gliding; locomotion's spring would lag a feathered glide
+          this.loco.lookAt?.(null);
+          await this.ticksPass(1);
+        }
+        return;
+      }
+      case 'beacon': {
+        if (!this.window || this.opened !== 'beacon') fail('no_beacon_open');
+        const id = (n: string) => bot.registry.effectsByName[n.split('_').map((w) => w[0]!.toUpperCase() + w.slice(1)).join('')]?.id;
+        (bot as unknown as { _client: { write(n: string, d: object): void } })._client.write('set_beacon_effect', { primary_effect: id(p.primary), secondary_effect: p.secondary ? id(p.secondary) : undefined });
+        await this.ticksPass(3);
         return;
       }
       case 'sign': {
@@ -550,6 +602,63 @@ export class BotHands implements ProgramEnv {
     }
   }
 
+  /**
+   * Ride a horse (donkey, mule, camel, a pig with a carrot on a stick, a strider): like a boat,
+   * the rider's client moves it and the server re-runs the move with its own collisions. It walks
+   * where we look at its own speed (the server's movement-speed attribute; a pig gets vanilla's
+   * 0.225 of it), with ordinary walking physics sized to its body and a 1-block step. Deliberate
+   * limits: no charged horse jump, no camel dash; a pig's carrot boost is not modelled.
+   */
+  private async rideMount(mount: Entity, forward: number, left: number, ticks: number, stopped: () => boolean): Promise<void> {
+    const bot = this.bot, client = (bot as unknown as { _client: { write(n: string, d: object): void; on(e: string, f: (p: { x: number; y: number; z: number }) => void): void; removeListener(e: string, f: unknown): void } })._client;
+    const phys = Physics(bot.registry, bot.world);
+    phys.playerHalfWidth = ((mount as unknown as { width?: number }).width ?? 1.4) / 2;
+    phys.playerHeight = (mount as unknown as { height?: number }).height ?? 1.6;
+    phys.stepHeight = 1;
+    const attrs = (mount as unknown as { attributes?: Record<string, { value: number }> }).attributes ?? {};
+    const base = attrs[phys.movementSpeedAttribute]?.value ?? attrs['generic.movement_speed']?.value ?? 0.225;
+    const speed = mount.name === 'pig' ? base * 0.225 : base;
+    const body = new PlayerState(bot, {});
+    body.pos = mount.position.clone(); body.vel = new Vec3(0, 0, 0); body.onGround = true; body.isInWater = false; body.isInLava = false; body.jumpTicks = 0; body.jumpQueued = false;
+    body.attributes = { [phys.movementSpeedAttribute]: { value: speed, modifiers: [] } };
+    const corrected = (pk: { x: number; y: number; z: number }) => { body.pos.set(pk.x, pk.y, pk.z); body.vel.set(0, 0, 0); };
+    client.on('vehicle_move', corrected);
+    try {
+      for (let i = 0; i < ticks + 10 && !stopped() && vehicleOf(bot) === mount; i++) {
+        const held = i < ticks;
+        body.yaw = bot.entity.yaw; body.pitch = 0; // it goes where the rider looks
+        body.control = { forward: held && forward > 0, back: held && forward < 0, left: held && left > 0, right: held && left < 0, jump: false, sprint: false, sneak: false };
+        client.write('player_input', { inputs: { forward: held && forward > 0, backward: held && forward < 0, left: held && left > 0, right: held && left < 0 } });
+        phys.simulatePlayer(body, bot.world);
+        const yawDeg = ((-body.yaw * 180) / Math.PI + 180) % 360;
+        client.write('vehicle_move', { x: body.pos.x, y: body.pos.y, z: body.pos.z, yaw: yawDeg, pitch: 0, onGround: body.onGround });
+        mount.position.set(body.pos.x, body.pos.y, body.pos.z);
+        mount.yaw = body.yaw;
+        bot.entity.position.set(body.pos.x, body.pos.y + phys.playerHeight * 0.85, body.pos.z);
+        await this.ticksPass(1);
+        if (!held && body.vel.x ** 2 + body.vel.z ** 2 < 1e-4) break;
+      }
+    } finally {
+      client.write('player_input', { inputs: {} });
+      client.removeListener('vehicle_move', corrected);
+    }
+  }
+
+  /**
+   * Turn the camera onto a point. On foot through locomotion's spring; riding (mineflayer's
+   * physics tick, which the spring runs on, is off then) straight there, and the server is told,
+   * as the vanilla client sends its rotation while it rides (a minecart goes the way we face).
+   */
+  private async aim(p: Vec3 | (() => Vec3), stopped: () => boolean, maxTicks?: number): Promise<void> {
+    const bot = this.bot;
+    if (!vehicleOf(bot)) return aimAt(bot, this.loco, p, stopped, maxTicks);
+    const q = typeof p === 'function' ? p() : p, eye = eyeOf(bot);
+    bot.entity.yaw = yawTo(eye.x, eye.z, q.x, q.z);
+    bot.entity.pitch = pitchTo(q.x - eye.x, q.y - eye.y, q.z - eye.z);
+    (bot as unknown as { _client: { write(n: string, d: object): void } })._client.write('look', { yaw: 180 - (bot.entity.yaw * 180) / Math.PI, pitch: (-bot.entity.pitch * 180) / Math.PI, flags: { onGround: false, hasHorizontalCollision: false } });
+    await this.ticksPass(1);
+  }
+
   /** close the window we opened, if any */
   private shut(): void {
     if (this.window) { try { this.bot.closeWindow(this.window as Parameters<Bot['closeWindow']>[0]); } catch { /* gone */ } this.window = null; }
@@ -638,7 +747,7 @@ export class BotHands implements ProgramEnv {
   }
 
   private async faceEntity(e: Entity, stopped: () => boolean): Promise<void> {
-    await aimAt(this.bot, this.loco, () => e.position.offset(0, ((e as unknown as { height?: number }).height ?? 1.8) * 0.85, 0), stopped, 12);
+    await this.aim(() => e.position.offset(0, ((e as unknown as { height?: number }).height ?? 1.8) * 0.85, 0), stopped, 12);
   }
 
   /** the block at `pos` if it is in reach and in sight; aims at it */
@@ -647,7 +756,7 @@ export class BotHands implements ProgramEnv {
     const b = this.bot.blockAt(v) ?? fail('not_loaded');
     await this.walkInReach(v, stopped);
     if (!lineOfSight(this.bot, eyeOf(this.bot), v)) fail('not_in_sight');
-    await aimAt(this.bot, this.loco, v.offset(0.5, 0.5, 0.5), stopped);
+    await this.aim(v.offset(0.5, 0.5, 0.5), stopped);
     return b;
   }
 
@@ -731,7 +840,7 @@ export class BotHands implements ProgramEnv {
     if (bot.heldItem?.type !== it.type) await bot.equip(it, 'hand');
     if (jumpPlace) {
       const top = { ref: below!, face: new Vec3(0, 1, 0) };
-      await aimAt(bot, this.loco, facePoint(top), stopped);
+      await this.aim(facePoint(top), stopped);
       const jump = (on: boolean) => this.jump(on);
       jump(true);
       try {
@@ -741,7 +850,7 @@ export class BotHands implements ProgramEnv {
       bot.lookAt(facePoint(top), true);
       await placeOn(top);
     } else {
-      await aimAt(bot, this.loco, facePoint(sup!), stopped);
+      await this.aim(facePoint(sup!), stopped);
       await placeOn(sup!);
     }
     this.o.onWork?.({ kind: 'placed', block: it.name, pos: [pos.x, pos.y, pos.z] });
@@ -772,7 +881,7 @@ export class BotHands implements ProgramEnv {
       if (bot.blockAt(cell.offset(0, 2, 0))?.boundingBox === 'block') fail('no_headroom');
       if (bot.heldItem?.type !== it.type) await bot.equip(it, 'hand');
       const top = below!.position.offset(0.5, 1, 0.5);
-      await aimAt(bot, this.loco, top, stopped, 20);
+      await this.aim(top, stopped, 20);
       this.jump(true);
       try {
         for (let i = 0; i < 12 && bot.entity.position.y < cell.y + 1.02 && !stopped(); i++) await this.ticksPass(1);

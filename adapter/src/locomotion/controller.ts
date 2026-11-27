@@ -106,6 +106,7 @@ export class Locomotion extends EventEmitter {
   private lookPoint: Vec3 | null = null;
   /** raw keys held by `drive` (no intent while set) */
   private manual: Body['control'] | null = null;
+  private manualMayFall = false;
   private failCount = 0;
   private bestGoalDist = Infinity; // closest we've got to the goal across partial plans
   private partialStalls = 0;
@@ -237,9 +238,11 @@ export class Locomotion extends EventEmitter {
    * Hold these movement keys every tick (a program's raw input, A11), relative to where the camera
    * faces, until `drive(null)` or a new intent. The fall guard still applies: a key set that would
    * take us into lava, against a hazard or off a drop of more than 3 blocks is released (emits
-   * 'guard' with chosen 'manual_release'); breath still outranks it.
+   * 'guard' with chosen 'manual_release'); breath still outranks it. `mayFall` lifts the guard
+   * for this key set (stepping off a tower to glide with an elytra).
    */
-  drive(keys: Partial<Body['control']> | null): void {
+  drive(keys: Partial<Body['control']> | null, opts: { mayFall?: boolean } = {}): void {
+    this.manualMayFall = Boolean(keys && opts.mayFall);
     if (keys) { this.intent = null; this.plan = null; this.decision = null; this.planner.cancel(); this.state = 'holding'; }
     else if (this.manual) { this.releaseKeys(); this.state = 'idle'; }
     this.manual = keys ? { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false, ...keys } : null;
@@ -269,7 +272,7 @@ export class Locomotion extends EventEmitter {
   private manualTick(keys: Body['control']): void {
     this.idleLook();
     const yaw = this.bot.entity.yaw;
-    if (Object.values(keys).some(Boolean) && this.danger(keys, 3, yaw, null)) {
+    if (!this.manualMayFall && Object.values(keys).some(Boolean) && this.danger(keys, 3, yaw, null)) {
       this.releaseKeys();
       this.guardTicks++;
       this.emit('guard', { chosen: 'manual_release' });

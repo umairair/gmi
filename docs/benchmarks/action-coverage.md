@@ -11,9 +11,9 @@ chest_take, program_basics, sleep_bed, 3/3 each), `bench/smoke/smoke-2026-11-27T
 (chat_give, chat_store). "noskill" rows: a live model (Haiku 5.5) wrote the program and it passed its
 world-state check, `bench/noskill/` (table `docs/benchmarks/noskill.md`), 625cb5d-d38e392, and 701df51-8ce4171 (kill, pillar, set 4).
 Part 3 (2026-11-27, 1 rep each, judged from the server's view via RCON or the other player's view):
-`bench/scenarios/2026-11-27T12-04-57-281Z.json` (19/19: the 14 new scenarios below plus the five
-earlier program scenarios as regression) and `bench/scenarios/2026-11-27T12-08-56-418Z.json`
-(furnace_take, sign_write, 2/2).
+`bench/scenarios/2026-11-27T12-17-28-375Z.json` (27/27: the 22 new scenarios below plus the five
+earlier program scenarios as regression) and `bench/scenarios/2026-11-27T12-24-17-209Z.json`
+(write_book, elytra_glide, and program_basics, body_inputs, boat_steer again after a locomotion change; 5/5).
 
 | Input / interaction | Primitive | Status | Where exercised / what is missing |
 |---|---|---|---|
@@ -45,9 +45,14 @@ earlier program scenarios as regression) and `bench/scenarios/2026-11-27T12-08-5
 | Grindstone | `open`, `put`, `click` | Exercised | grindstone_clean (sharpness removed) |
 | Stonecutter | `open`, `put`, `button{item}` (tries the options until the output is that item), `click` | Exercised | stonecutter_bricks (4 stone -> 4 stone bricks) |
 | Loom | `open`, `put` banner and dye, `button{id}` (pattern), `click` | Exercised | loom_banner (a red pattern on a white banner) |
-| Cartography table, beacon, lectern, crafter | `open` + `put`/`click`/`button` (generic) | Implemented | not run |
+| Cartography table | `open`, `put`, `click` | Exercised | cartography_zoom (a map made with `use` on an empty map, zoomed out with paper) |
+| Lectern | `use_on` with a book places it; `open`, `button{id}` (1 back, 2 next, 3 take) | Exercised | lectern_read (a written book placed, turned to page 2) |
+| Crafter | `open`, `put` into its grid | Exercised | crafter_fill (planks into slots 0 and 4) |
+| Beacon | `open`, `put` the payment, `beacon{primary,secondary}` (the Done button) | Exercised | beacon_power (haste on a 3x3 iron pyramid, one ingot paid) |
+| Book and quill | `write_book{pages,title}` (sign with a title) | Exercised | write_book (two pages, signed "Log") |
+| Elytra | `glide{ticks}` (steps off the edge ahead past the fall guard, opens the wings, feathers the pitch to sink under 0.5 a tick) | Exercised | elytra_glide (off a 16-block tower, 30 blocks out, no damage; the other player sees the flying flag); no rockets, no steering beyond where it faces |
 | Trade (villager) | `trade{target,index,count}` (opens it, selects the offer, pays, takes the result) | Exercised | trade_villager (1 emerald -> 6 bread, twice); wandering traders not handled (mineflayer opens villagers only) |
-| Ride (boat, minecart, horse) | `mount`, `dismount` (sneak), `keys` steer | Partial | boat_steer (mount, row 12.8 blocks down a channel by the server's count, get out); noskill board_boat, ride_pig_by_hay (mount). A boat is client-simulated: we row it as the vanilla client does on still water (no beaching, currents or ice). Horses, pigs, striders, camels are client-simulated too and **not steerable yet**; minecarts are server-moved (`moveVehicle`), not run |
+| Ride (boat, minecart, horse) | `mount`, `dismount` (sneak), `keys` steer | Exercised | boat_steer (row 12.8 blocks down a channel), ride_horse (28.8 blocks across the field), minecart_ride (pushed 2.9 blocks along rails), each by the server's count and ending out of the vehicle; noskill board_boat, ride_pig_by_hay (mount). Boats and mounts are client-simulated, so we move them as the vanilla client does (boat: still water only, no beaching, currents or ice; mounts: walking physics at the mount's speed, 1-block step, no charged horse jump or camel dash). Pig (with a carrot on a stick), strider, camel, donkey, mule use the horse code, not run |
 | Entities: breed, shear, leash, milk, armour stand, item frame, name tag | `interact{target,item}` (interact-at, then interact, as the vanilla client; a position holding an entity means that entity) | Exercised | tag_swing_get (a name tag on a cow); noskill breed_cows_in_pen, feed_sheep_if_wheat, shear_white_sheep, leash, milk_cow_into_hay_chest, helmet_on_right_armor_stand, clock_in_top_frame |
 | Signs | `sign{pos,lines}` (right-click to edit, the side we face) | Exercised | sign_write (a placed sign's front, a standing sign's back) |
 | Sleep / wake | `sleep`, `wake` | Exercised | sleep_bed |
@@ -55,7 +60,12 @@ earlier program scenarios as regression) and `bench/scenarios/2026-11-27T12-08-5
 | Chat | `say` (sanitized, rate-limited) | Exercised | program_basics |
 | A skill as one step | `get` (gather/mine/craft) | Exercised | tag_swing_get (`get` 4 sticks crafts them from planks) |
 
-Fixed on the way (part 3): mineflayer stops its physics tick while riding, so every program wait
+Not covered (deliberately): creative-only inputs (pick block, creative inventory), spectator,
+the recipe book and advancement screens (client-side views), horse inventory (saddle and armour
+through the mount's screen), bundles' scroll selection. Revisit when a request needs one.
+
+Fixed on the way (part 3): mineflayer's `elytraFly` names the action `start_elytra_flying`
+(1.21.11: `start_fall_flying`) and its container opener refuses crafters; mineflayer stops its physics tick while riding, so every program wait
 after a `mount` hung and the tick limit never ran out (programs now keep a 20 Hz clock while
 riding); mineflayer's `dismount` sends jump (1.21.2+ gets out on sneak) and never noticed getting
 out of a boat (`fixDismount`); `stone` in a program meant cobblestone (exact item ids are kept now,

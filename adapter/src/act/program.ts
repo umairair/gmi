@@ -21,6 +21,8 @@ export const KEYS = ['forward', 'back', 'left', 'right', 'jump', 'sneak', 'sprin
 export type Key = (typeof KEYS)[number];
 export const SLOTS = ['hand', 'off-hand', 'head', 'torso', 'legs', 'feet'] as const;
 export type EquipSlot = (typeof SLOTS)[number];
+export const BEACON_POWERS = ['speed', 'haste', 'resistance', 'jump_boost', 'strength', 'regeneration'] as const;
+export type BeaconPower = (typeof BEACON_POWERS)[number];
 export const CLICKS = ['left', 'right', 'shift', 'drop', 'swap'] as const;
 export type ClickButton = (typeof CLICKS)[number];
 /** a count, or every one we have (or that the container has) */
@@ -80,6 +82,12 @@ export type Prim =
   | { op: 'rename'; text: string }
   /** trade with a villager: offer `index` of its list, `count` times */
   | { op: 'trade'; target: Target; index: number; count: number }
+  /** choose the open beacon's powers (pays with the item in its slot, as the vanilla Done button) */
+  | { op: 'beacon'; primary: BeaconPower; secondary: BeaconPower | null }
+  /** write pages in a book and quill we carry; with a title, sign it (it becomes a written book) */
+  | { op: 'write_book'; pages: string[]; title: string | null }
+  /** glide with the elytra (worn, or put on): from the ground it steps off the edge ahead first; glides where we look until we land or `ticks` pass */
+  | { op: 'glide'; ticks: number }
   /** write on a sign (up to 4 lines): right-click it to edit, as a player does (the side we face) */
   | { op: 'sign'; pos: Vec; lines: string[] }
   /** swap the items in the main hand and off-hand (the F key) */
@@ -263,7 +271,7 @@ const PRIM_FIELDS: Record<Prim['op'], readonly string[]> = {
   hotbar: ['slot'], equip: ['item', 'to'], attack: ['target'], kill: ['target'], use: ['ticks', 'offhand'], use_on: ['pos'], interact: ['target', 'item'],
   collect: ['item', 'within'], mount: ['target'], dismount: [], mine: ['pos'], place: ['item', 'pos'], pillar: ['item', 'height'], drop: ['item', 'count', 'to'], open: ['pos'], close: ['pos'],
   deposit: ['item', 'count'], withdraw: ['item', 'count'], click: ['slot', 'button', 'hotbar'], put: ['item', 'slot', 'count'], button: ['id', 'item'], rename: ['text'],
-  trade: ['target', 'index', 'count'], sign: ['pos', 'lines'], swap_hands: [], fish: ['ticks'], craft: ['item', 'count'], sleep: ['pos'], wake: [], say: ['text'], get: ['item', 'count'],
+  trade: ['target', 'index', 'count'], sign: ['pos', 'lines'], beacon: ['primary', 'secondary'], write_book: ['pages', 'title'], glide: ['ticks'], swap_hands: [], fish: ['ticks'], craft: ['item', 'count'], sleep: ['pos'], wake: [], say: ['text'], get: ['item', 'count'],
 };
 const FLOW_FIELDS: Record<Flow['op'], readonly string[]> = {
   seq: ['do'], repeat: ['do', 'times', 'until'], if: ['cond', 'then', 'else'], wait_until: ['cond', 'ticks'], wait_for: ['event', 'ticks'], fail: ['reason'],
@@ -358,6 +366,15 @@ function node(v: unknown, ctx: ProgramContext, st: { nodes: number; preds: numbe
       const lines = (raw as unknown[]).map((l, i) => { const t = str(l, 30, `${w}.lines[${i}]`); if (!PLAIN.test(t)) bad(`${w}.lines: letters, digits and simple punctuation`); return t; });
       return { op: 'sign', pos: vec(o.pos, `${w}.pos`), lines };
     }
+    case 'write_book': {
+      const raw = typeof o.pages === 'string' ? [o.pages] : o.pages;
+      if (!Array.isArray(raw) || !raw.length || raw.length > 8) bad(`${w}.pages: 1 to 8 pages`);
+      const pages = (raw as unknown[]).map((p, i) => { const t = str(p, 256, `${w}.pages[${i}]`); if (!PLAIN.test(t.replace(/\n/g, ' '))) bad(`${w}.pages: letters, digits and simple punctuation`); return t; });
+      const title = opt('title', null as string | null, (x) => { const t = str(x, 32, `${w}.title`); if (!t.trim() || !PLAIN.test(t)) bad(`${w}.title: a few plain words`); return t; });
+      return { op: 'write_book', pages, title };
+    }
+    case 'glide': return { op: 'glide', ticks: opt('ticks', 400, (x) => waitTicks(x, `${w}.ticks`)) };
+    case 'beacon': return { op: 'beacon', primary: oneOf(o.primary, BEACON_POWERS, `${w}.primary`), secondary: opt('secondary', null as BeaconPower | null, (x) => oneOf(x, BEACON_POWERS, `${w}.secondary`)) };
     case 'swap_hands': return { op: 'swap_hands' };
     case 'fish': return { op: 'fish', ticks: opt('ticks', 1200, (x) => waitTicks(x, `${w}.ticks`)) };
     case 'craft': return { op: 'craft', item: itemName(o.item, ctx, `${w}.item`), count: opt('count', 1, (x) => int(x, 1, 64, `${w}.count`)) };

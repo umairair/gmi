@@ -1,6 +1,6 @@
 {
-  "run": "2026-11-27T12-04-57-281Z",
-  "commit": "c4ba6a5",
+  "run": "2026-11-27T12-17-28-375Z",
+  "commit": "246d352",
   "dirty": true,
   "style": "human",
   "mcVersion": "1.21.11",
@@ -16,7 +16,7 @@
       "agentLeft": 4,
       "hpLoss": 0,
       "timeS": 7.15,
-      "tickIntervalP95Ms": 51.6
+      "tickIntervalP95Ms": 51.8
     },
     {
       "scenario": "chest_store",
@@ -26,8 +26,8 @@
       "agentLeft": 0,
       "chest": "3018, 141, 3093 has the following block data: [{count: 12, Slot: 0b, id: \"minecraft:wheat\"}]",
       "hpLoss": 0,
-      "timeS": 3.15,
-      "tickIntervalP95Ms": 51.5
+      "timeS": 3.2,
+      "tickIntervalP95Ms": 51.8
     },
     {
       "scenario": "chest_take",
@@ -51,8 +51,8 @@
       "moved": true,
       "z": 3095.41,
       "hpLoss": 0,
-      "timeS": 7.15,
-      "tickIntervalP95Ms": 51.3
+      "timeS": 7.05,
+      "tickIntervalP95Ms": 51.5
     },
     {
       "scenario": "sleep_bed",
@@ -81,7 +81,7 @@
       "off": "Sol_Bench has the following entity data: {count: 1, id: \"minecraft:iron_sword\"}",
       "hpLoss": 0,
       "timeS": 6.35,
-      "tickIntervalP95Ms": 51.4
+      "tickIntervalP95Ms": 51.6
     },
     {
       "scenario": "craft_prim",
@@ -92,7 +92,7 @@
       "sticks": 2,
       "hpLoss": 0,
       "timeS": 2.8,
-      "tickIntervalP95Ms": 51.4
+      "tickIntervalP95Ms": 51.5
     },
     {
       "scenario": "shield_bow",
@@ -103,8 +103,8 @@
       "bowDrawn": true,
       "arrows": 3,
       "hpLoss": 0,
-      "timeS": 5.1,
-      "tickIntervalP95Ms": 51.5
+      "timeS": 5.05,
+      "tickIntervalP95Ms": 51.6
     },
     {
       "scenario": "boat_steer",
@@ -116,7 +116,77 @@
       "boatPos": "ity data: [3010.5d, 140.52288428572132d, 3106.271820668845d]",
       "hpLoss": 0,
       "timeS": 2,
-      "tickIntervalP95Ms": 52
+      "tickIntervalP95Ms": 51.7
+    },
+    {
+      "scenario": "ride_horse",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "horseMoved": 28.8,
+      "stillRiding": false,
+      "horsePos": "ollowing entity data: [3010.5d, 141.0d, 3121.2952342462027d]",
+      "hpLoss": 0,
+      "timeS": 1.6,
+      "tickIntervalP95Ms": 51.7
+    },
+    {
+      "scenario": "minecart_ride",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "cartMoved": 2.9,
+      "stillRiding": false,
+      "hpLoss": 0,
+      "timeS": 1.95,
+      "tickIntervalP95Ms": 51.9
+    },
+    {
+      "scenario": "lectern_read",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "bookOn": true,
+      "page": 1,
+      "hpLoss": 0,
+      "timeS": 2.4,
+      "tickIntervalP95Ms": 51.5
+    },
+    {
+      "scenario": "cartography_zoom",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "map": true,
+      "paperUsed": true,
+      "inventory": "Sol_Bench has the following entity data: [{components: {\"minecraft:map_id\": 3}, count: 1, Slot: 8b, id: \"minecraft:filled_map\"}]",
+      "hpLoss": 0,
+      "timeS": 2.95,
+      "tickIntervalP95Ms": 51.5
+    },
+    {
+      "scenario": "crafter_fill",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "inCrafter": 3,
+      "crafter": "3010, 141, 3092 has the following block data: [{count: 1, Slot: 0b, id: \"minecraft:oak_planks\"}, {count: 2, Slot: 4b, id: \"minecraft:oak_planks\"}]",
+      "inventory": "Sol_Bench has the following entity data: [{count: 1, Slot: 0b, id: \"minecraft:oak_planks\"}]",
+      "hpLoss": 0,
+      "timeS": 2.15,
+      "tickIntervalP95Ms": 51.5
+    },
+    {
+      "scenario": "beacon_power",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "haste": true,
+      "paid": true,
+      "beacon": "3010, 142, 3093 has the following block data: {components: {}, x: 3010, Levels: 1, y: 142, z: 3093, id: \"minecraft:beacon\", primary_effect: \"minecraft:haste\"}",
+      "hpLoss": 0,
+      "timeS": 1.7,
+      "tickIntervalP95Ms": 51.6
     },
     {
       "scenario": "tag_swing_get",
@@ -127,8 +197,31 @@
       "pigHp": 5.4131207,
       "sticks": 4,
       "hpLoss": 0,
-      "timeS": 2.8,
+      "timeS": 2.85,
+      "tickIntervalP95Ms": 51.6
+    },
+    {
+      "scenario": "furnace_take",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "iron": 3,
+      "hpLoss": 0,
+      "timeS": 1.95,
       "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "sign_write",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "front": true,
+      "backSide": true,
+      "placed": "010, 141, 3092 has the following block data: {has_glowing_text: 0b, color: \"black\", messages: [\"Wheat\", \"farm\", \"\", \"\"]}",
+      "other": " \"black\", messages: [\"Back\", \"\", \"\", \"\"]}, components: {}, is_waxed: 0b, x: 3012, y: 141, z: 3092, id: \"minecraft:sign\", front_text: {has_glowing_text: 0b, color: \"black\", messages: [\"\", \"\", \"\", \"\"]}}",
+      "hpLoss": 0,
+      "timeS": 4.55,
+      "tickIntervalP95Ms": 51.5
     },
     {
       "scenario": "anvil_rename",
@@ -138,8 +231,8 @@
       "named": true,
       "inventory": "Sol_Bench has the following entity data: [{components: {\"minecraft:custom_name\": \"Blade\"}, count: 1, Slot: 8b, id: \"minecraft:iron_sword\"}]",
       "hpLoss": 0,
-      "timeS": 2.3,
-      "tickIntervalP95Ms": 51.5
+      "timeS": 2.35,
+      "tickIntervalP95Ms": 51.9
     },
     {
       "scenario": "enchant_pickaxe",
@@ -147,10 +240,10 @@
       "pass": true,
       "reason": "done:skill_done",
       "enchanted": true,
-      "inventory": "Sol_Bench has the following entity data: [{count: 2, Slot: 7b, id: \"minecraft:lapis_lazuli\"}, {components: {\"minecraft:enchantments\": {\"minecraft:unbreaking\": 1}}, count: 1, Slot: 8b, id: \"minecraft:iron_pickaxe\"}]",
+      "inventory": "Sol_Bench has the following entity data: [{count: 2, Slot: 7b, id: \"minecraft:lapis_lazuli\"}, {components: {\"minecraft:enchantments\": {\"minecraft:efficiency\": 1, \"minecraft:unbreaking\": 1}}, count: 1, Slot: 8b, id: \"minecraft:iron_pickaxe\"}]",
       "hpLoss": 0,
       "timeS": 2.75,
-      "tickIntervalP95Ms": 51.7
+      "tickIntervalP95Ms": 51.5
     },
     {
       "scenario": "smithing_netherite",
@@ -172,7 +265,7 @@
       "inventory": "Sol_Bench has the following entity data: [{count: 1, Slot: 8b, id: \"minecraft:iron_sword\"}]",
       "hpLoss": 0,
       "timeS": 2.15,
-      "tickIntervalP95Ms": 51.1
+      "tickIntervalP95Ms": 51.4
     },
     {
       "scenario": "stonecutter_bricks",
@@ -182,7 +275,7 @@
       "bricks": true,
       "inventory": "Sol_Bench has the following entity data: [{count: 4, Slot: 8b, id: \"minecraft:stone_bricks\"}]",
       "hpLoss": 0,
-      "timeS": 2.9,
+      "timeS": 2.95,
       "tickIntervalP95Ms": 51.4
     },
     {
@@ -204,8 +297,8 @@
       "awkward": 3,
       "inventory": "aft:awkward\"}}, count: 1, Slot: 6b, id: \"minecraft:potion\"}, {components: {\"minecraft:potion_contents\": {potion: \"minecraft:awkward\"}}, count: 1, Slot: 7b, id: \"minecraft:potion\"}, {components: {\"minecraft:potion_contents\": {potion: \"minecraft:awkward\"}}, count: 1, Slot: 8b, id: \"minecraft:potion\"}]",
       "hpLoss": 0,
-      "timeS": 23,
-      "tickIntervalP95Ms": 51.6
+      "timeS": 22.95,
+      "tickIntervalP95Ms": 51.5
     },
     {
       "scenario": "trade_villager",
@@ -216,7 +309,7 @@
       "emerald": 1,
       "hpLoss": 0,
       "timeS": 1.6,
-      "tickIntervalP95Ms": 51.3
+      "tickIntervalP95Ms": 51.6
     },
     {
       "scenario": "fish_pool",
@@ -224,10 +317,10 @@
       "pass": true,
       "reason": "done:skill_done",
       "caught": [
-        "cod"
+        "tripwire_hook"
       ],
       "hpLoss": 0,
-      "timeS": 29.05,
+      "timeS": 32.75,
       "tickIntervalP95Ms": 51.5
     }
   ]

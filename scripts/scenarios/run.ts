@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,iron_pickaxe,give_items,chest_store,chest_take,program_basics,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,iron_pickaxe,give_items,chest_store,chest_take,program_basics,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -640,7 +640,7 @@ async function chestItems(c: Ctx, at: [number, number, number]): Promise<string>
 }
 
 /** a workstation two blocks in front of the agent: open it, then the body; judged from the server's view of the inventory */
-function stationScenario(name: string, block: string, items: Array<[string, number]>, body: (at: [number, number, number]) => Program['body'], judge: (nbt: string, c: Ctx) => { ok: boolean; extra: Record<string, unknown> }, o: { xp?: number; timeoutS?: number } = {}): Scenario {
+function stationScenario(name: string, block: string, items: Array<[string, number]>, body: (at: [number, number, number]) => Program['body'], judge: (nbt: string, c: Ctx, at: [number, number, number]) => { ok: boolean; extra: Record<string, unknown> } | Promise<{ ok: boolean; extra: Record<string, unknown> }>, o: { xp?: number; timeoutS?: number; before?: Program['body'] } = {}): Scenario {
   const at = (a: Arena) => world(a, 10, 1, 12);
   return programScenario(name, o.timeoutS ?? 60, {
     async setup(c, a) {
@@ -650,10 +650,10 @@ function stationScenario(name: string, block: string, items: Array<[string, numb
       await c.cmd(`xp set ${c.agent.username} 0 levels`);
       if (o.xp) await c.cmd(`xp add ${c.agent.username} ${o.xp} levels`);
     },
-    program: (_c, a) => ({ maxTicks: (o.timeoutS ?? 60) * 16, check: null, body: [{ op: 'open', pos: at(a) }, ...body(at(a)), { op: 'close', pos: null }] }),
-    judge: async (c, _a, end) => {
+    program: (_c, a) => ({ maxTicks: (o.timeoutS ?? 60) * 16, check: null, body: [...(o.before ?? []), { op: 'open', pos: at(a) }, ...body(at(a)), { op: 'close', pos: null }] }),
+    judge: async (c, a, end) => {
       const nbt = await c.cmd(`data get entity ${c.agent.username} Inventory`);
-      const r = judge(nbt, c);
+      const r = await judge(nbt, c, at(a));
       return { pass: end?.type === 'done' && r.ok, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { ...r.extra, inventory: nbt.slice(-300) } };
     },
   });
@@ -906,6 +906,122 @@ const PROGRAM_SCENARIOS: Scenario[] = [
       return { pass: end?.type === 'done' && moved >= 3 && !riding, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { boatMoved: moved, stillRiding: riding, boatPos: pos.slice(-60) } };
     },
   }),
+  // ride a tame, saddled horse south across the field and get off
+  programScenario('ride_horse', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      horseId = await summon(c, 'horse', new Vec3(...world(a, 10, 1, 12)).offset(0.5, 0, 0.5), '{Tame:1b,PersistenceRequired:1b,Rotation:[0f,0f],equipment:{saddle:{id:"minecraft:saddle",count:1}}}');
+      await setInventory(c, [['bread', 1]]);
+      horseZ0 = c.agent.entities[horseId]?.position.z ?? 0;
+    },
+    program: () => ({ maxTicks: 900, check: null, body: [
+      { op: 'mount', target: { entity: horseId } }, { op: 'turn', yaw: 0, pitch: 0 }, { op: 'keys', keys: ['forward'], ticks: 60 }, { op: 'dismount' },
+    ] }),
+    judge: async (c, a, end) => {
+      const [x, y, z] = world(a, 10, 1, 18);
+      const pos = await c.cmd(`data get entity @e[type=minecraft:horse,limit=1,sort=nearest,x=${x},y=${y},z=${z}] Pos`);
+      const hz = Number(/\[[-\d.]+d, [-\d.]+d, ([-\d.]+)d\]/.exec(pos)?.[1] ?? NaN), moved = +(hz - horseZ0).toFixed(1);
+      const riding = /RootVehicle/.test(await c.cmd(`data get entity ${c.agent.username}`));
+      return { pass: end?.type === 'done' && moved >= 4 && !riding, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { horseMoved: moved, stillRiding: riding, horsePos: pos.slice(-60) } };
+    },
+  }),
+  // a minecart down a line of rails, pushed with the forward key (the server moves minecarts)
+  programScenario('minecart_ride', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      const [x, y, z] = world(a, 10, 1, 12);
+      await c.cmd(`fill ${x} ${y} ${z} ${x} ${y} ${z + 14} minecraft:rail[shape=north_south]`);
+      cartId = await summon(c, 'minecart', new Vec3(x + 0.5, y, z + 0.5), '{}');
+      await setInventory(c, [['bread', 1]]);
+      cartZ0 = c.agent.entities[cartId]?.position.z ?? 0;
+    },
+    program: () => ({ maxTicks: 900, check: null, body: [
+      { op: 'mount', target: { entity: cartId } }, { op: 'turn', yaw: 0, pitch: 0 }, { op: 'keys', keys: ['forward'], ticks: 60 }, { op: 'wait', ticks: 20 }, { op: 'dismount' },
+    ] }),
+    judge: async (c, a, end) => {
+      const [x, y, z] = world(a, 10, 1, 18);
+      const pos = await c.cmd(`data get entity @e[type=minecraft:minecart,limit=1,sort=nearest,x=${x},y=${y},z=${z}] Pos`);
+      const mz = Number(/\[[-\d.]+d, [-\d.]+d, ([-\d.]+)d\]/.exec(pos)?.[1] ?? NaN), moved = +(mz - cartZ0).toFixed(1);
+      const riding = /RootVehicle/.test(await c.cmd(`data get entity ${c.agent.username}`));
+      return { pass: end?.type === 'done' && moved >= 2 && !riding, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { cartMoved: moved, stillRiding: riding } };
+    },
+  }),
+  // a written book on a lectern, turned to page 2
+  programScenario('lectern_read', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      await c.cmd(`setblock ${world(a, 10, 1, 12).join(' ')} minecraft:lectern[facing=north]`);
+      await setInventory(c, [['written_book[written_book_content={title:"Notes",author:"Tester",pages:["one","two","three"]}]', 1]]);
+    },
+    program: (_c, a) => ({ maxTicks: 600, check: null, body: [
+      { op: 'equip', item: 'written_book', to: 'hand' }, { op: 'use_on', pos: world(a, 10, 1, 12) }, { op: 'wait', ticks: 5 },
+      { op: 'open', pos: world(a, 10, 1, 12) }, { op: 'button', id: 2, item: null }, { op: 'close', pos: null },
+    ] }),
+    judge: async (c, a, end) => {
+      const b = await c.cmd(`data get block ${world(a, 10, 1, 12).join(' ')}`);
+      const onIt = /Book/.test(b), page = Number(/Page: (\d+)/.exec(b)?.[1] ?? -1);
+      return { pass: end?.type === 'done' && onIt && page === 1, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { bookOn: onIt, page } };
+    },
+  }),
+  // make a map (use an empty one), then zoom it out at a cartography table with paper
+  stationScenario('cartography_zoom', 'cartography_table', [['map', 1], ['paper', 1]], () => [
+    { op: 'put', item: 'filled_map', slot: 0, count: 1 }, { op: 'put', item: 'paper', slot: 1, count: 1 }, { op: 'wait', ticks: 3 }, { op: 'click', slot: 2, button: 'shift', hotbar: null },
+  ], (nbt) => ({ ok: /filled_map/.test(nbt) && !/paper/.test(nbt) && /map_post_processing|"minecraft:map_id"/.test(nbt), extra: { map: /filled_map/.test(nbt), paperUsed: !/paper/.test(nbt) } }),
+  { before: [{ op: 'equip', item: 'map', to: 'hand' }, { op: 'use', ticks: 0, offhand: false }, { op: 'wait', ticks: 10 }] }),
+  // put planks in a crafter's grid (a container players fill by hand)
+  stationScenario('crafter_fill', 'crafter', [['oak_planks', 4]], () => [{ op: 'put', item: 'oak_planks', slot: 0, count: 1 }, { op: 'put', item: 'oak_planks', slot: 4, count: 2 }],
+    async (_nbt, c, at) => { const b = await c.cmd(`data get block ${at.join(' ')} Items`); const n = countIn(b, 'oak_planks'); return { ok: n === 3 && inv(c.agent, 'oak_planks') === 1, extra: { inCrafter: n, crafter: b.slice(-160) } }; }),
+  // a beacon on a 3x3 iron pyramid: pay an iron ingot, choose haste
+  programScenario('beacon_power', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      const [x, y, z] = world(a, 10, 1, 13);
+      await c.cmd(`fill ${x - 1} ${y} ${z - 1} ${x + 1} ${y} ${z + 1} minecraft:iron_block`);
+      await c.cmd(`setblock ${x} ${y + 1} ${z} minecraft:beacon`);
+      await setInventory(c, [['iron_ingot', 1]]);
+      await c.agent.waitForTicks(85); // a beacon checks its pyramid every 80 ticks
+    },
+    program: (_c, a) => ({ maxTicks: 600, check: null, body: [
+      { op: 'open', pos: world(a, 10, 2, 13) }, { op: 'put', item: 'iron_ingot', slot: 0, count: 1 }, { op: 'beacon', primary: 'haste', secondary: null }, { op: 'close', pos: null },
+    ] }),
+    judge: async (c, a, end) => {
+      const b = await c.cmd(`data get block ${world(a, 10, 2, 13).join(' ')}`);
+      const haste = /primary_effect: "minecraft:haste"/.test(b), paid = inv(c.agent, 'iron_ingot') === 0;
+      return { pass: end?.type === 'done' && haste && paid, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { haste, paid, beacon: b.slice(-160) } };
+    },
+  }),
+  // write two pages in a book and quill and sign it
+  programScenario('write_book', 60, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 20]));
+      await setInventory(c, [['writable_book', 1]]);
+    },
+    program: () => ({ maxTicks: 600, check: null, body: [{ op: 'write_book', pages: ['Day one', 'Found iron'], title: 'Log' }] }),
+    judge: async (c, _a, end) => {
+      const nbt = await c.cmd(`data get entity ${c.agent.username} Inventory`);
+      const ok = /written_book/.test(nbt) && /Log/.test(nbt) && /Found iron/.test(nbt);
+      return { pass: end?.type === 'done' && ok, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { signed: ok, inv: nbt.slice(-200) } };
+    },
+  }),
+  // step off a 16-block tower wearing an elytra and glide down (the other player sees the flying flag)
+  programScenario('elytra_glide', 60, {
+    async setup(c, a) {
+      const [x, y, z] = world(a, 10, 0, 6);
+      await c.cmd(`fill ${x} ${y} ${z} ${x} ${y + 15} ${z} minecraft:stone`);
+      await place(c, c.agent, v(a, [10, 17, 6]), v(a, [10, 17, 20]));
+      await place(c, c.tester, v(a, [16, 1, 14]), v(a, [10, 1, 10]));
+      await setInventory(c, [['elytra', 1]]);
+      seenFlags = 0;
+    },
+    program: () => ({ maxTicks: 900, check: null, body: [
+      { op: 'equip', item: 'elytra', to: 'torso' }, { op: 'turn', yaw: 0, pitch: 20 }, { op: 'glide', ticks: 300 },
+    ] }),
+    onTick: (c) => { const e = c.tester.players[c.agent.username]?.entity; const f = (e?.metadata as unknown[] | undefined)?.[0]; if (typeof f === 'number') seenFlags |= f; },
+    judge: (c, a, end) => {
+      const flew = (seenFlags & 0x80) !== 0, out = +(c.agent.entity.position.z - world(a, 10, 17, 6)[2]).toFixed(1);
+      return { pass: end?.type === 'done' && flew && out >= 8 && c.agent.health > 0, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { flew, glidedOut: out, health: c.agent.health } };
+    },
+  }),
   // a name tag on a cow, one sword swing at a pig, and a skill (`get` sticks) as one step
   programScenario('tag_swing_get', 60, {
     async setup(c, a) {
@@ -957,7 +1073,7 @@ const PROGRAM_SCENARIOS: Scenario[] = [
   ...STATIONS(),
 ];
 let slept = false;
-let seenFlags = 0, foodBefore = 20, seenHands = 0, boatId = 0, boatZ0 = 0, cowId = 0, pigId = 0;
+let seenFlags = 0, foodBefore = 20, seenHands = 0, boatId = 0, boatZ0 = 0, cowId = 0, pigId = 0, horseId = 0, horseZ0 = 0, cartId = 0, cartZ0 = 0;
 
 const SCENARIOS: Scenario[] = [
   ...PROGRAM_SCENARIOS,
