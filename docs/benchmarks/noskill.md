@@ -31,6 +31,9 @@ lines. About $0.0035 per 12-request run.
 | holdout6 | `bench/noskill/2026-11-27T13-37-22-483Z-holdout6.json` | 12d256e | 18/20 | tuned (ground perception, boat goto, any container and "everything" for store/take, `slot_full`, replan on refused steps); misses: filling a 2-deep hole (`not_in_sight` placing into its bottom layer, 3 attempts), bonemeal used once (the sapling needs several: model judgement). Perception p50 ~14 ms with the ground scan |
 | **holdout7 (scoring)** | `bench/noskill/2026-11-27T13-57-14-495Z-holdout7.json` | 3f03caa | **13/20 (first run, scored)** | second set blind to the brief (445ae43; scenes checked with `--dry` first). Misses: an empty model answer (1024 output tokens cut off an 8-cell till-and-plant program), a chest minecart (interact opened no window), `store` refused a chiseled bookshelf with no replan, smoker (no fuel put, then the replan asked for beef it had already loaded: container contents not perceived), a 2x2 wall gap (only 2 cobblestone of the wall listed: half filled), `open` on an already-open trapdoor (a no-op "done"), a minecart mounted but never pushed |
 | holdout7 | `bench/noskill/2026-11-27T14-06-16-948Z-holdout7.json` | 3f03caa (dirty: e712240's fixes, with a cube scan later replaced by a flood fill) | 5/7 of the misses | tuned (2048 tokens, replan on a non-container store, entity container windows, minecart goto, `already_open`, structure extent); misses: tilling at the wrong y (one below the grass; its replan timed out at 7 s), the chiseled bookshelf (`open` then `put`; a book goes in by using it on a face slot, which needs a cursor-aimed use: logged). The wall and fence cases 2/2 after the flood fill (artifacts only) |
+| **holdout8 (scoring)** | `bench/noskill/2026-11-27T15-46-13-566Z-holdout8.json` | c760fa7 | **13/20 (first run, scored; 14/20 with its scene bug fixed)** | third set blind to the brief (82e8b56, `--dry` first). Misses: seeds refused `would_place_in_self` while it stood on the crop cell; the wrong one of two furnaces (shift-clicked the chicken out; contents unknown); a 1x2 hole in a wall (the fill didn't join the wall across it: only the top filled); wool sheared but left on the ground; stonecutter output clicked at slot 2 (it is 1); a minecart pushed backwards (stale yaw: mineflayer doesn't send it while riding) and its rider's position never updated; scene bug: the writer's gravel at y=0 fell (the field is one grass layer over air), so the floor case failed with the floor right |
+| holdout8 | `bench/noskill/2026-11-27T15-59-18-013Z-holdout8.json` | 09220a5 | 20/20 | tuned (non-colliding blocks in our own cell, shearing collects, minecart aim and rider position, wall bridging, window contents in failures, store/take at a furnace, furnace withdraw by slot) |
+| holdout7 | `bench/noskill/2026-11-27T16-05-44-915Z-holdout7.json`, `...16-19-09-208Z-holdout7.json` | 09220a5, 5baef27 (dirty: docs) | 13/20, 13/20 | regression checks after set 8's fixes; the misses differ between the two runs (only the bookshelf and the ladder fail both): model variance. Fixed after the first: the 2x2 gap (bridging two cells), model refusals from false game facts (horse leads, stonecutter stairs), a smoker replan not knowing it had loaded it (remembered contents); each then passed in case reruns (artifacts only). Still open: the ladder (it aims at a ladder or mid-air cell; 1 of 3 reruns passed) |
 
 **Status (not met):** the criterion is >= 8/10 (80%). The blind first runs give 50% (holdout2),
 75% (holdout3, with its check fixed), 50% (holdout4) and 33% (holdout5; at most 50% with its two
@@ -50,6 +53,13 @@ makes succeeds. Both are worth knowing, so from set 6 on:
   a fresh view, as a player who sees an attempt fail tries another way (a step that does nothing now
   fails, e.g. `slot_empty`, so the replan has something to go on). Implemented 7addaa7; verified
   with a scripted model in `npm run smoke` (`replan_once`); not yet seen on a live failure.
+**Third scoring set (set 8, 2026-11-27): 13/20 = 65% first run** (70% with its scene bug fixed),
+level with set 7 and under the 80% bar; 20/20 tuned. Its six real misses were all interface or
+perception gaps in general code (none the model's judgement), each fixed and passed. Run-to-run
+variance on Haiku 5.5 is about +-3 in 20: set 7, tuned to 18/20 counting reruns, scored 13/20 on two
+full reruns with different misses (the y of a crop, an omitted deposit or goto, refusals from
+false game facts, a short wait). So the first-run score now sits about where the model's own
+noise leaves it: each set still finds 4-6 general gaps, and 2-4 misses in 20 are the model's.
 **Second scoring set (set 7, 2026-11-27): 13/20 = 65% first run** (no check bugs found), up from
 55% but under the 80% bar; 18/20 counting the tuned reruns. Its misses: two interface gaps (entity
 containers, minecart pushing), three cases of the model's view or output being short (structure extent,
@@ -58,7 +68,7 @@ token cut-off, container contents), and two model mistakes that a step failing w
 under the 80% bar; 18/20 tuned. Its misses were mostly perception (the ground) and interface gaps,
 now fixed in general code; the next scoring set (7) measures whether the fixes generalise.
 Open across the sets: placing into the bottom of a hole (`not_in_sight`); furnaces (waits for 1 of 3;
-forgets fuel; what it loaded is not perceived afterwards, so a replan thinks the items are gone); model
+forgets fuel; what it loaded is now remembered and shown, 5baef27); getting onto a tower by its ladder; model
 noise (malformed step JSON, now replanned once; a clarifying question instead of acting; an off-by-one
 y; a replan timing out at 7 s; thinking cut off, now at 2048 tokens); single-try actions that need
 repeating (bonemeal; set 7 passed it); the chiseled bookshelf (needs a cursor-aimed use on a face slot).
