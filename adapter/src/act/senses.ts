@@ -140,7 +140,7 @@ export class Senses {
   private cds = new Map<string, number>();
   private off: Array<() => void> = [];
 
-  constructor(private bot: Bot, private o: { onNotable?: (n: Noticed) => void; now?: () => number } = {}) {
+  constructor(private bot: Bot, private o: { onNotable?: (n: Noticed) => void; onPlayer?: (name: string, what: string) => void; now?: () => number } = {}) {
     const on = <A extends unknown[]>(em: { on(e: string, f: (...a: A) => void): void; removeListener(e: string, f: (...a: A) => void): void }, ev: string, f: (...a: A) => void) => { em.on(ev, f); this.off.push(() => em.removeListener(ev, f)); };
     const b = bot as unknown as { on(e: string, f: (...a: unknown[]) => void): void; removeListener(e: string, f: (...a: unknown[]) => void): void };
     on(b, 'blockUpdate', (old, nw) => this.block(old as Block | null, nw as Block | null));
@@ -267,7 +267,9 @@ export class Senses {
   }
 
   private hurt(e: Entity): void {
-    if (!this.bot.entity || e === this.bot.entity || e.position.distanceTo(this.bot.entity.position) > 24) return;
+    if (!this.bot.entity) return;
+    if (e === this.bot.entity) { this.hitBy(); return; }
+    if (e.position.distanceTo(this.bot.entity.position) > 24) return;
     const now = this.now(), key = `hurt:${e.id}`;
     if (now - (this.lastKey.get(key) ?? -Infinity) < 5000 || !this.seen(e.position.offset(0, 1, 0))) return;
     // who hit it: a player beside it who just swung
@@ -276,6 +278,20 @@ export class Senses {
     if (by === this.bot.entity) return; // its own hit
     this.lastKey.set(key, now);
     this.add(by ? `${this.what(by)} hit ${this.what(e)}` : `${this.what(e)} got hurt, ${direction(eyeOf(this.bot), e.position)}`);
+  }
+
+  /** a player beside it who just swung hit it: worth remembering about them */
+  private hitBy(): void {
+    const now = this.now();
+    for (const p of Object.values(this.bot.entities)) {
+      if (p.type !== 'player' || p === this.bot.entity || now - (this.swings.get(p.id) ?? -Infinity) > 700 || p.position.distanceTo(this.bot.entity.position) > 4.5) continue;
+      const key = `hitme:${p.id}`;
+      if (now - (this.lastKey.get(key) ?? -Infinity) < 10_000) return;
+      this.lastKey.set(key, now);
+      this.add(`${this.what(p)} hit you`);
+      if (p.username) this.o.onPlayer?.(p.username, 'hit you');
+      return;
+    }
   }
 
   private dead(e: Entity): void {

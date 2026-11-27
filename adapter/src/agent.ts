@@ -151,7 +151,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
   const kind = opts.locomotion ?? (process.env.LOCO === 'baseline' ? 'baseline' : 'ours');
 
   bot.once('spawn', () => {
-    bot.senses = new Senses(bot, { onNotable: (n) => bot.mind?.notice(n.what, /died/.test(n.what)) });
+    bot.senses = new Senses(bot, { onNotable: (n) => bot.mind?.notice(n.what, /died/.test(n.what)), onPlayer: (name, what) => memory.dealt(name, what) });
     const remember = setInterval(() => { try { memory.update(bot); } catch (err) { log('error', { where: 'memory', message: (err as Error).message.slice(0, 120) }); } }, 1000);
     bot.once('end', () => { clearInterval(remember); bot.senses?.stop(); memory.save(); });
     bot.locomotion = kind === 'baseline' ? new BaselineLocomotion(bot) : new Locomotion(bot);
@@ -161,6 +161,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
       log('task', { type: e.type, id: e.task.id, source: e.task.source, goal: describeGoal(e.task.goal), reason: e.task.reason, by: e.by });
       learnFrom(e);
       if ((e.type === 'done' || e.type === 'failed') && !e.task.parentId && e.task.source !== 'reflex') {
+        if (e.task.source === 'player' && e.task.requester) memory.dealt(e.task.requester, `asked you to ${describeGoal(e.task.goal)}: ${e.type === 'done' ? 'done' : `failed (${e.task.reason ?? 'unknown'})`}`);
         finished.push({ at: Date.now(), what: `${describeGoal(e.task.goal)}${e.task.source === 'player' && e.task.requester ? ` (for ${e.task.requester})` : ''}`, result: e.type === 'done' ? 'done' : `failed (${e.task.reason ?? 'unknown'})` });
         if (finished.length > 6) finished.shift();
       }

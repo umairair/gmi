@@ -164,3 +164,17 @@ test('senses: a mob it hits itself is not news; one hurt by something else is', 
   assert.deepEqual(s.recent().map((n) => n.what), ['the zombie got hurt, 3 m east']);
   s.stop();
 });
+
+test('people: where it last saw a player and what passed between them, recalled by name', () => {
+  const { bot } = world();
+  let now = 0;
+  const mem = new WorldMemory('Sol_AI', null, () => {}, () => now);
+  (bot.entities as any)[3] = mob(3, 'player', new Vec3(3.5, 64, 0.5), { username: 'umairforce', type: 'player' });
+  mem.update(bot, true);
+  mem.dealt('umairforce', 'asked you to get 3 oak_log: done');
+  delete (bot.entities as any)[3];
+  now = 120_000;
+  const p = inspect(bot, { kind: 'Umairforce' }, { memory: mem });
+  assert.deepEqual(p.last_seen, { pos: [3, 64, 0], seen: '2 min ago' });
+  assert.deepEqual(p.between_you, [{ what: 'asked you to get 3 oak_log: done', when: '2 min ago' }]);
+});

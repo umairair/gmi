@@ -1,6 +1,7 @@
 /**
  * What it saw and where (ROADMAP A9 "Remembers what it saw"): resources (ores), the blocks a player
- * comes back to (chests, workstations, beds, spawners, portals) and where it died, kept per world
+ * comes back to (chests, workstations, beds, spawners, portals), where it died, and the players it
+ * met (where it last saw them, what they asked and how it ended, who hit it), kept per world
  * with when it saw them and which agent saw them (so teammates can share it later). Only from its own
  * sight: `update` records what is in line of sight now and forgets a remembered block it can see is
  * gone. Recalled through `inspect`, always labelled remembered with its age, never shown as current.
@@ -19,6 +20,8 @@ export const REMEMBERED = (name: string) => /(_ore$|^ancient_debris$|^budding_am
 
 export interface Seen { block: string; pos: [number, number, number]; dim: string; first: number; last: number; by: string }
 export interface Death { pos: [number, number, number]; dim: string; at: number; cause: string | null; by: string }
+/** a player it has met: where it last saw them, and what passed between them (asked, done, hit), newest last */
+export interface Person { last?: { pos: [number, number, number]; dim: string; at: number }; dealings: Array<{ at: number; what: string }> }
 
 const MAX = 3000, RESCAN_MS = 8000, SAVE_MS = 30_000, MOVED = 3;
 const key = (dim: string, p: readonly number[]) => `${dim}|${p.join(',')}`;
@@ -33,6 +36,7 @@ export const worldId = (host: string, port: number) => `${host}_${port}`.replace
 export class WorldMemory {
   private seen = new Map<string, Seen>();
   deaths: Death[] = [];
+  people: Record<string, Person> = {};
   private lastScan = { at: -Infinity, pos: null as Vec3 | null };
   private dirty = false;
   private lastSave = 0;
@@ -41,9 +45,10 @@ export class WorldMemory {
   constructor(readonly agent: string, private file: string | null = null, private log: (event: string, data?: Record<string, unknown>) => void = () => {}, private now: () => number = Date.now) {
     if (file && existsSync(file)) {
       try {
-        const j = JSON.parse(readFileSync(file, 'utf8')) as { seen?: Seen[]; deaths?: Death[] };
+        const j = JSON.parse(readFileSync(file, 'utf8')) as { seen?: Seen[]; deaths?: Death[]; people?: Record<string, Person> };
         for (const s of j.seen ?? []) this.seen.set(key(s.dim, s.pos), s);
         this.deaths = j.deaths ?? [];
+        this.people = j.people ?? {};
       } catch (err) { log('memory_unreadable', { message: (err as Error).message.slice(0, 120) }); }
     }
   }
@@ -79,12 +84,26 @@ export class WorldMemory {
       if (!b || b.name === s.block || !lineOfSight(bot, eye, v)) continue;
       this.seen.delete(k); this.dirty = true;
     }
+    // the players in sight: where it last saw each
+    for (const e of Object.values(bot.entities)) {
+      if (e.type !== 'player' || e === bot.entity || !e.username || e.position.distanceTo(eye) > 24 || !lineOfSight(bot, eye, e.position.offset(0, 1, 0).floored())) continue;
+      (this.people[e.username] ??= { dealings: [] }).last = { pos: [Math.floor(e.position.x), Math.floor(e.position.y), Math.floor(e.position.z)], dim, at: now };
+      this.dirty = true;
+    }
     while (this.seen.size > MAX) this.seen.delete(this.seen.keys().next().value!);
     if (this.dirty && now - this.lastSave > SAVE_MS) this.save();
   }
 
+  /** something that passed between it and a player ("asked you to get 3 logs: done", "hit you") */
+  dealt(player: string, what: string): void {
+    const p = (this.people[player] ??= { dealings: [] });
+    p.dealings.push({ at: this.now(), what: what.slice(0, 120) });
+    if (p.dealings.length > 12) p.dealings.shift();
+    this.dirty = true;
+  }
+
   /** forget everything it saw (an independent benchmark scene) */
-  clear(): void { this.seen.clear(); this.deaths = []; this.dirty = true; this.lastScan = { at: -Infinity, pos: null }; }
+  clear(): void { this.seen.clear(); this.deaths = []; this.people = {}; this.dirty = true; this.lastScan = { at: -Infinity, pos: null }; }
 
   died(pos: [number, number, number], dim: string, cause: string | null): void {
     this.deaths.push({ pos, dim, at: this.now(), cause, by: this.agent });
@@ -119,7 +138,7 @@ export class WorldMemory {
     this.dirty = false;
     try {
       mkdirSync(dirname(this.file), { recursive: true });
-      writeFileSync(`${this.file}.tmp`, JSON.stringify({ seen: [...this.seen.values()], deaths: this.deaths }));
+      writeFileSync(`${this.file}.tmp`, JSON.stringify({ seen: [...this.seen.values()], deaths: this.deaths, people: this.people }));
       renameSync(`${this.file}.tmp`, this.file);
     } catch (err) { this.log('memory_save_failed', { message: (err as Error).message.slice(0, 120) }); }
   }
