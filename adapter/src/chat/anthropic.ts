@@ -1,6 +1,7 @@
 /**
- * Anthropic Messages API provider for the chat gateway (founder-approved: Claude Haiku 5.5 for chat,
- * TASTE 2026-11-26). Holds its own key; the gateway never sees it. No SDK retries: the gateway owns
+ * Anthropic Messages API provider for the chat gateway. Default model Claude Opus 5.5 (founder,
+ * TASTE 2026-11-27: "make it use stronger models"); Haiku 5.5 / Sonnet 5.5 / Fable 5.2 via
+ * `AI_PLAYER_CHAT_MODEL`. Holds its own key; the gateway never sees it. No SDK retries: the gateway owns
  * timeouts, outage backoff and the fallback, so a failed call returns control to it at once.
  *
  * Key: `AI_PLAYER_ANTHROPIC_API_KEY`, from the environment or the gitignored `.env.local` at the
@@ -13,11 +14,25 @@ import type { ModelProvider, ModelRequest, ModelResponse } from './gateway.ts';
 
 export const KEY_VAR = 'AI_PLAYER_ANTHROPIC_API_KEY';
 
+export const DEFAULT_MODEL = 'claude-opus-5-5';
+
 /** List prices, USD per million tokens (Anthropic pricing, cached 2026-11-03), for the budget cap. */
 export const PRICES: Record<string, { inputPerMTok: number; outputPerMTok: number }> = {
   'claude-haiku-5-5': { inputPerMTok: 0.1, outputPerMTok: 0.5 },
   'claude-sonnet-5-5': { inputPerMTok: 2, outputPerMTok: 10 },
+  'claude-opus-5-5': { inputPerMTok: 4, outputPerMTok: 20 },
+  'claude-fable-5-2': { inputPerMTok: 8, outputPerMTok: 40 },
 };
+
+/**
+ * How each model turns its thinking pass off (the mind loop's `think: false`): Haiku 5.5 takes
+ * `disabled`; Sonnet 5.5 rejects that and takes `between_tools`; Opus 5.5 and Fable 5.2 always think,
+ * so low effort is the only lever (absent: thinking stays on).
+ */
+const THINK_OFF: Record<string, 'disabled' | 'between_tools'> = { 'claude-haiku-5-5': 'disabled', 'claude-sonnet-5-5': 'between_tools' };
+/** Models with a server-side refusal fallback ("default" routes by refusal category); Haiku 5.5 has none. */
+const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+const HAS_FALLBACK = new Set(['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2']);
 
 export type Effort = 'low' | 'medium' | 'high';
 
@@ -25,8 +40,8 @@ export interface AnthropicOptions {
   apiKey: string;
   model?: string;
   effort?: Effort;
-  /** test seam: a client with the SDK's `messages.create` shape */
-  client?: Pick<Anthropic, 'messages'>;
+  /** test seam: a client with the SDK's `beta.messages.create` shape */
+  client?: Pick<Anthropic, 'beta'>;
 }
 
 /** The key from the environment, else from `<root>/.env.local`; null when neither has it. Never logs it. */
@@ -41,12 +56,12 @@ export function loadApiKey(root = process.cwd(), env: NodeJS.ProcessEnv = proces
 export class AnthropicProvider implements ModelProvider {
   readonly name: string;
   readonly price: { inputPerMTok: number; outputPerMTok: number };
-  private client: Pick<Anthropic, 'messages'>;
+  private client: Pick<Anthropic, 'beta'>;
   private model: string;
   private effort: Effort;
 
   constructor(o: AnthropicOptions) {
-    this.model = o.model ?? 'claude-haiku-5-5';
+    this.model = o.model ?? DEFAULT_MODEL;
     const price = PRICES[this.model];
     if (!price) throw new Error(`no price for ${this.model}; add it to PRICES so the budget cap can work`);
     this.price = price;
@@ -56,10 +71,14 @@ export class AnthropicProvider implements ModelProvider {
   }
 
   async complete(req: ModelRequest): Promise<ModelResponse> {
-    const res = await this.client.messages.create({
+    const off = req.think === false ? THINK_OFF[this.model] : undefined;
+    const fallback = HAS_FALLBACK.has(this.model);
+    const res = await this.client.beta.messages.create({
       model: this.model,
+      // a refusal on the big models is retried server-side on the model its category routes to
+      ...(fallback ? { betas: [FALLBACK_BETA], fallbacks: 'default' as const } : {}),
       max_tokens: req.maxTokens,
-      // tools then system are the same on every call: one cache breakpoint after them (Haiku 5.5 caches >= 512 tokens)
+      // tools then system are the same on every call: one cache breakpoint after them
       system: [{ type: 'text', text: req.system, cache_control: { type: 'ephemeral' } }],
       messages: req.messages.map((m) => ({
         role: m.role,
@@ -67,13 +86,14 @@ export class AnthropicProvider implements ModelProvider {
           ? [{ type: 'text' as const, text: m.content }, ...m.images.map((data) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: 'image/png' as const, data } }))]
           : m.content,
       })),
+      // forced tool_choice is a 400 on Sonnet/Opus 5.5 and Fable 5.2; auto plus the prompt does it.
       // not strict: strict (constrained) decoding cost ~500 ms a call on Haiku 5.5 (median 1355 vs 846 ms,
       // 2026-11-27) and buys nothing here, since every step goes through the validator anyway
-      tools: req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters as Anthropic.Tool.InputSchema })),
+      tools: req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters as Anthropic.Beta.BetaTool.InputSchema })),
       tool_choice: { type: 'auto' },
       output_config: { effort: this.effort },
-      // Haiku 5.5 thinks adaptively by default; disabled is allowed at effort high or below
-      ...(req.think === false ? { thinking: { type: 'disabled' as const } } : {}),
+      // every current model thinks adaptively by default; turning it off is per model (THINK_OFF)
+      ...(off ? { thinking: { type: off } } : {}),
     }, { signal: req.signal });
     const cached = res.usage.cache_read_input_tokens ?? 0;
     const usage = { inputTokens: res.usage.input_tokens + cached + (res.usage.cache_creation_input_tokens ?? 0), cachedInputTokens: cached, outputTokens: res.usage.output_tokens };

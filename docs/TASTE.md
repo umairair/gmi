@@ -35,6 +35,9 @@ Asked "Approve Haiku 5.5 + Sonnet 5.5 with a $20/month dev cap?" (the S2 `[decis
 - The key: the founder creates it and sets the cap in the Anthropic Console; agents never create, read aloud, log or commit it. It goes in the gitignored `.env.local` at the repo root as `AI_PLAYER_ANTHROPIC_API_KEY=...`, which the adapter loads. Not `ANTHROPIC_API_KEY`: that name would switch Claude Code (and the runner's sessions) to API billing, and the runner strips it from sessions anyway. Until the file exists, use the mock/keyword fallback and don't block on it.
 - Next session: remove the answered `[decision]` line in STATUS and do S2 T2 with this.
 
+## Founder instruction: stronger runtime models (2026-11-27)
+"make it use stronger models now from the claude api": the bot's chat and mind loop default to Claude Opus 5.5 (`claude-opus-5-5`, low effort), replacing the Haiku 5.5 default approved 2026-11-26. Haiku 5.5, Sonnet 5.5 and Fable 5.2 stay selectable with `AI_PLAYER_CHAT_MODEL`. The per-play-hour budget for the stronger model is still the founder's call (STATUS `[decision]`).
+
 ## Founder instruction: runner model (2026-11-26)
 "change it to use opus 5.5 high every time": runner sessions are pinned to `--model claude-opus-5-5 --effort high` (`scripts/agent/runner.ts`), not the CLI default. Change only on founder say-so.
 
