@@ -1,7 +1,11 @@
 /**
  * In-world smoke test against the disposable local server.
  * Starts the server if needed, joins the agent plus a scripted "Tester" player, and checks:
- *   join -> greet -> "come here" arrival -> "follow me" catch-up -> "stop" cancellation.
+ *   join (with its AI join line) -> greet -> "come here" arrival -> "follow me" catch-up -> "stop"
+ *   cancellation -> "are you a bot?" disclosure -> a two-step line ("come here then go to x z") run
+ *   in order -> a model outage (told once, keeps obeying through the fallback) and recovery.
+ * Chat goes through a scripted model (the keyword parser behind the model interface, switchable
+ * down/up) so the model path and the outage run without a network or a key.
  * Writes a machine-readable result to artifacts/smoke-<timestamp>.json. Exit code 0 = all passed.
  */
 import { spawnSync } from 'node:child_process';
@@ -11,6 +15,8 @@ import mineflayer, { type Bot } from 'mineflayer';
 import { Rcon } from 'rcon-client';
 import { assertServerFree } from './harness-guard.ts';
 import { createAgent } from '../adapter/src/agent.ts';
+import { ScriptedProvider } from '../adapter/src/chat/gateway.ts';
+import { parseFallback } from '../adapter/src/chat/fallback.ts';
 
 const VERSION = '1.21.11';
 const PORT = Number(process.env.MC_PORT ?? 25565);
@@ -62,16 +68,30 @@ async function main() {
     throw new Error(`could not place ${name} near ${x} ${z}`);
   };
 
+  // the "model": the keyword parser's calls plus a short reply, or an error while it is down
+  let modelUp = true;
+  const model = new ScriptedProvider((req) => {
+    if (!modelUp) throw new Error('scripted outage');
+    const last = req.messages.at(-1)!.content.split('\n').at(-1)!;
+    const line = last.slice(last.indexOf(': ') + 2);
+    const calls = parseFallback(line, { self: AGENT, speaker: TESTER, players: [TESTER] });
+    return { text: calls.length ? 'on it' : `hey ${TESTER}`, calls, usage: { inputTokens: 500, outputTokens: 20 } };
+  });
+  const said: Array<{ t: number; m: string }> = [];
   const agent = createAgent({
+    chatProvider: model,
     locomotion: process.env.LOCO === 'baseline' ? 'baseline' : 'ours',
     host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION,
     log: (event, data) => events.push({ t: Date.now(), event, ...data }),
   });
   const tester = mineflayer.createBot({ host: '127.0.0.1', port: PORT, username: TESTER, version: VERSION, auth: 'offline' });
 
+  tester.on('chat', (u, m) => { if (u === AGENT) said.push({ t: Date.now(), m }); });
   let t0 = Date.now();
   await Promise.all([spawned(agent), spawned(tester)]);
   checks.push({ name: 'join', pass: true, ms: Date.now() - t0, detail: { list: await cmd('list') } });
+  const joinLine = await waitFor(() => said.some((x) => /an AI player/.test(x.m)), 5000);
+  checks.push({ name: 'join_says_ai', pass: joinLine !== null, ms: joinLine ?? 5000, detail: { said: said.map((x) => x.m) } });
   // Players keep their logout position between runs; re-anchor the tester so every run starts on the same terrain.
   await spreadTo(TESTER, ANCHOR.x, ANCHOR.z);
   await sleep(1500); // let chunks arrive
@@ -121,6 +141,54 @@ async function main() {
   tester.chat('stop');
   const stopped = await waitFor(() => agent.locomotion.state !== 'moving' && agent.entity.velocity.x === 0 && agent.entity.velocity.z === 0, 3000);
   checks.push({ name: 'stop_cancels', pass: stopped !== null, ms: Date.now() - t0 });
+
+  // Disclosure: asked directly, it says it is an AI.
+  let n = said.length;
+  t0 = Date.now();
+  tester.chat('wait are you a bot?');
+  const disclosed = await waitFor(() => said.slice(n).some((x) => /\bAI\b/.test(x.m)), 5000);
+  checks.push({ name: 'disclosure', pass: disclosed !== null, ms: Date.now() - t0, detail: { said: said.slice(n).map((x) => x.m) } });
+
+  // Two steps in one line: come to the tester, then go to a point 10 blocks on; in that order.
+  await spreadTo(AGENT, Math.floor(tester.entity.position.x) + 12, Math.floor(tester.entity.position.z));
+  await sleep(1500);
+  const tq = tester.entity.position;
+  const target = { x: Math.floor(tq.x) - 10, z: Math.floor(tq.z) };
+  const atTarget = () => Math.hypot(agent.entity.position.x - (target.x + 0.5), agent.entity.position.z - (target.z + 0.5)) <= 1.8;
+  const evStart = events.length;
+  t0 = Date.now();
+  tester.chat(`come here then go to ${target.x} ${target.z}`);
+  type TaskLog = { event?: string; type?: string; goal?: string };
+  const taskLog = () => (events.slice(evStart) as TaskLog[]).filter((e) => e.event === 'task');
+  const seqDone = await waitFor(() => atTarget() && taskLog().some((e) => e.type === 'done' && e.goal?.startsWith(`go to ${target.x}`)), 45000);
+  const seqEvents = taskLog().map((e) => `${e.type} ${e.goal}`);
+  // the "come" step finished before the "go to" step started
+  const iCame = seqEvents.indexOf(`done go to ${TESTER}`), iGo = seqEvents.findIndex((e) => e.startsWith(`started go to ${target.x}`));
+  const cameFirst = iCame >= 0 && iGo > iCame;
+  checks.push({ name: 'two_step_line', pass: seqDone !== null && cameFirst, ms: Date.now() - t0, detail: { cameFirst, endDistToTarget: +Math.hypot(agent.entity.position.x - target.x - 0.5, agent.entity.position.z - target.z - 0.5).toFixed(2), tasks: seqEvents } });
+
+  // Outage: the model goes down. The agent says so once, keeps obeying through the fallback, and
+  // says it is back when a call succeeds again (after the gateway's 5 s backoff).
+  const DOWN = /can't reach my thinking/, BACK = /thinking straight again/;
+  n = said.length;
+  modelUp = false;
+  t0 = Date.now();
+  tester.chat('could you come over here');
+  const cameInOutage = await waitFor(() => dist(agent, tester) <= 4, 30000);
+  tester.chat('hey can you follow me please');
+  await sleep(1500);
+  const followingInOutage = agent.tasks.arbiter.tasks().some((t) => t.goal.kind === 'follow');
+  const downNotices = said.slice(n).filter((x) => DOWN.test(x.m)).length;
+  modelUp = true;
+  await sleep(6000);
+  const callsBefore = model.calls;
+  tester.chat('could you stop for a sec');
+  const recovered = await waitFor(() => said.slice(n).some((x) => BACK.test(x.m)), 5000);
+  const stoppedAfter = await waitFor(() => !agent.tasks.arbiter.tasks().length, 3000);
+  checks.push({
+    name: 'model_outage', pass: cameInOutage !== null && followingInOutage && downNotices === 1 && recovered !== null && stoppedAfter !== null && model.calls > callsBefore,
+    ms: Date.now() - t0, detail: { cameInOutage: cameInOutage !== null, followingInOutage, downNotices, recovered: recovered !== null, stoppedAfter: stoppedAfter !== null, said: said.slice(n).map((x) => x.m) },
+  });
 
   agent.quit();
   tester.quit();

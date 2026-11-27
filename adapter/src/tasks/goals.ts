@@ -91,7 +91,7 @@ export function describeGoal(g: GoalSpec): string {
   switch (g.kind) {
     case 'follow': return `follow ${g.player}`;
     case 'near_player': return `go to ${g.player}`;
-    case 'at': return `go to ${g.pos.join(' ')}`;
+    case 'at': return `go to ${g.pos.map(Math.floor).join(' ')}`;
     case 'fed': return `eat (food >= ${g.atLeast})`;
     case 'have': return `have ${g.count} ${g.item}`;
     case 'defeat': return `fight the ${g.mob}`;
