@@ -69,7 +69,7 @@ terminal setup is acceptable.
 - **Quality bar (subjective):** n/a.
 - **Dependencies:** none.
 - **Evidence:** STATUS "Verified results" 2026-11-26 (check clean, smoke passing, movement run `bench/movement/2026-11-26T10-43-05-116Z-full4.json`). Fresh clone: 2026-11-26, `git clone` of `origin` at d8685e8 into an empty directory, `env -i` with only Node and Java on PATH (no Rust, no Homebrew), `npm run setup && npm run check` exit 0 (19/19 TS tests, cargo fmt/clippy/test clean; EULA and server config correctly left to the founder).
-- **Known limitations:** harness is movement-only; one smoke flake; no CI (local runs only); fresh-clone run was on the same Mac (Linux and a second machine untested); non-Claude agents not exercised firsthand (none installed, by founder instruction).
+- **Known limitations:** behaviour harness (`npm run scenarios`, S1 T1) has controlled inventory, hunger and task-event predicates; mobs and time of day arrive in T2 (criterion stays open until then); one smoke flake; no CI (local runs only); fresh-clone run was on the same Mac (Linux and a second machine untested); non-Claude agents not exercised firsthand (none installed, by founder instruction).
 
 ### A1 — Human-like locomotion
 - **Status:** Verified
@@ -110,20 +110,20 @@ terminal setup is acceptable.
 - **Known limitations:** —
 
 ### A3 — Survival reflexes
-- **Status:** Not started
+- **Status:** In progress
 - **Objective:** Stays alive under normal survival rules without waiting for a language model: eats, avoids hazards, fights or flees mobs, handles night, respawns and recovers.
 - **Acceptance criteria:**
-  - [ ] Eats from inventory when food <= 14 and not in combat; never starves with food available. (auto)
-  - [ ] Zombie/skeleton/spider/creeper encounters: survives >= 90% of 20 scripted encounters with starting iron sword and armour; backs off from creepers. (auto)
-  - [ ] No deaths from lava, falls or drowning across all navigation and survival scenarios. (auto)
-  - [ ] On death: respawns, tells the team briefly, resumes or abandons its task sensibly. (auto)
-  - [ ] Reflex reaction (damage -> response) p95 <= 150 ms, independent of model availability. (auto)
-  - [ ] Never attacks a teammate, including friendly-fire during melee. (auto)
-  - [ ] Founder: combat and danger handling feel competent, not suicidal or cowardly. (founder)
+  - [x] Eats from inventory when food <= 14 and not in combat; never starves with food available. (auto) Evidence 3815072, `bench/scenarios/2026-11-27T02-30-59-892Z-t1.json`: `eat_follow` 5/5 (3 meals each, waits for the leader's pause, sword back in hand, food 20 at the end) and `eat_goto` 5/5 (food <= 6 mid-route: stops, eats to 20, arrives), 0 hp; not-in-combat and no-food cases in `adapter/src/tasks/arbiter.test.ts`.
+  - [ ] Zombie/skeleton/spider/creeper encounters: survives >= 90% of 20 scripted encounters with starting iron sword and armour; backs off from creepers. (auto) [P0]
+  - [ ] No deaths from lava, falls or drowning across all navigation and survival scenarios. (auto) [P0]
+  - [ ] On death: respawns, tells the team briefly, resumes or abandons its task sensibly. (auto) [P1]
+  - [ ] Reflex reaction (damage -> response) p95 <= 150 ms, independent of model availability. (auto) [P1]
+  - [ ] Never attacks a teammate, including friendly-fire during melee. (auto) [P0]
+  - [ ] Founder: combat and danger handling feel competent, not suicidal or cowardly. (founder) [P1]
 - **Verification:** survival scenarios in the general harness; reaction-time metric from traces.
 - **Quality bar (subjective):** self-preservation reads as experience, not panic.
 - **Dependencies:** A0 general harness, A4 arbiter.
-- **Evidence:** groundwork only: hunger-aware sprinting, death cancels movement (commit 3c253f7); breath/drowning reflex (`breath.ts`, A1 evidence).
+- **Evidence:** eating reflex (`adapter/src/tasks/reflexes.ts`, S1 T1, see the eating criterion); hunger-aware sprinting, death cancels movement (commit 3c253f7); breath/drowning reflex (`breath.ts`, A1 evidence).
 - **Known limitations:** —
 
 ### A4 — Action arbiter and task lifecycle
@@ -132,18 +132,18 @@ terminal setup is acceptable.
 - **Acceptance criteria:**
   - [x] Locomotion is the single writer of movement keys and camera. (auto)
   - [ ] Typed task/skill interface with priorities, control leases and cancellation tokens covering movement, combat, eating, mining, building. (auto) [P0]
-  - [ ] Reflex interrupts a task and the task resumes from where it was in >= 95% of 20 runs. (auto) [P0]
-  - [ ] `stop` releases all controls within 1 tick in every state; disconnect leaves neutral controls. (auto) [P0]
-  - [ ] Stale or superseded commands are rejected (generation counter), tested. (auto) [P1]
+  - [x] Reflex interrupts a task and the task resumes from where it was in >= 95% of 20 runs. (auto) Evidence 3815072, `bench/scenarios/2026-11-27T02-30-59-892Z-t1.json`: 20/20 interruption episodes resumed within 2 ticks of the meal ending (15 in 5 `eat_follow` runs: follow suspended by the eating reflex, then caught up; 5 in 5 `eat_goto` runs: a goto suspended mid-route, then arrived at the same goal). Counted as 20 interruption trials over 10 runs; re-run with combat interrupts in T2.
+  - [x] `stop` releases all controls within 1 tick in every state; disconnect leaves neutral controls. (auto) Evidence 3815072, `bench/scenarios/2026-11-27T02-36-33-928Z-t1stop.json`: `stop_now` 3/3 (travelling, following, mid-meal: no key pressed in the stop tick or the 10 after, no item in use, no task left), `disconnect` 3/3 (neutral controls and no tasks after `end`). States that exist today; `stop_now` gains combat in T2 (re-verify then).
+  - [x] Stale or superseded commands are rejected (generation counter), tested. (auto) Evidence: `adapter/src/tasks/arbiter.test.ts` (supersede via slot, stale generation rejected, late callbacks from cancelled/suspended skills ignored), `npm run check` at 3815072.
   - [ ] Tasks are goals with completion predicates (desired inventory/world state), decomposable into subgoals, with state that can be persisted and resumed; a skill that ran is not a completed goal. (auto) [P0]
-  - [ ] Multi-agent ready: tasks, leases, goals and events carry an agent id; a goal's desired state is separate from its assignee; two agents in one process run independent tasks with their own controllers without interference (test). Rules: ARCHITECTURE "Multi-agent coordination". (auto) [P1]
+  - [x] Multi-agent ready: tasks, leases, goals and events carry an agent id; a goal's desired state is separate from its assignee; two agents in one process run independent tasks with their own controllers without interference (test). Rules: ARCHITECTURE "Multi-agent coordination". (auto) Evidence 3815072: task records carry `agentId` and a nullable `assignee` separate from the goal; ids are per agent; unit test "two agents in one process"; in-world `bench/scenarios/2026-11-27T02-36-33-928Z-t1stop.json` `disconnect` 3/3: two agents (own Locomotion + TaskRuntime) follow the tester at once, one disconnects, the other's follow keeps running. Leases are per-agent channel grants; cross-agent leases (claims) arrive with A7.
   - [ ] Execution reads a play-style profile (Human default; Expert and Unrestrained as parameter sets) for reaction delay, camera/aim limits, precision and deliberation; one code path, profiles differ only in parameters. (auto) [P1]
 - **Mission budget:** 3 missions for slice S1 from 2026-11-26, then reassess (rules 9-10). T1: task core (goals with completion predicates, priorities, leases, cancellation, generation counter, agent ids) with the eating reflex interrupting and resuming a follow; `stop` within 1 tick; first general-harness scenario (inventory, hunger). T2: night and mobs (melee, creeper back-off, harness mobs and time). T3: death/respawn, hazards, looking at threats, the end-to-end night scenario and a founder playtest. Charter in STATUS.
 - **Verification:** unit tests + interruption scenarios.
 - **Quality bar (subjective):** no visible fighting between behaviours (stutter, flip-flop).
 - **Dependencies:** A1.
-- **Evidence:** `adapter/src/locomotion/controller.ts` single owner of keys/camera; follow/come/goto/stop routed through it.
-- **Known limitations:** only movement goals exist; no general task model. Two locomotion controllers in one process untested.
+- **Evidence:** `adapter/src/locomotion/controller.ts` single owner of keys/camera. S1 T1 (3815072): `adapter/src/tasks/` (goals as data with world-state predicates, per-agent arbiter granting move/look/hands channels by priority, cancellation tokens, generations, snapshot/restore, eating reflex); chat come/follow/goto/stop go through it (`npm run smoke` passed at 74ebc52). Scenario harness `npm run scenarios`.
+- **Known limitations:** skills exist for movement and eating only (combat T2; mining and building S3); goal decomposition is data only (`parentId`, `splitGoal`), no subgoal execution yet; persistence is snapshot/restore in memory, not written to disk (A9 store); channel grants are the only leases (no expiry yet).
 
 ### A5 — Natural-language chat and roles
 - **Status:** Not started

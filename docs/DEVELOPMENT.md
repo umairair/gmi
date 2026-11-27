@@ -33,6 +33,7 @@ npm run smoke           # in-world scenario: join, greet, come here, follow, sto
 npm run bot             # run the agent (Sol_AI) for a manual playtest (LOCO=baseline: stock pathfinder)
 npm run movement        # movement scenario harness (ours vs baseline) -> artifacts/movement/<run>/
 npm run arena -- --player <Name> --arena forest   # teleport yourself + bot into a test arena
+npm run scenarios       # behaviour scenarios (tasks, eating, stop) -> artifacts/scenarios/<run>/
 npm run record-human -- --player <Name> --arena flat --save   # record your own run for comparison
 npm run check           # roadmap check + tsc + TS tests + cargo fmt/clippy/test
 npm run roadmap         # release-gate readiness computed from docs/ROADMAP.md
@@ -43,6 +44,8 @@ Server state lives in `.local/` (gitignored); the RCON password is generated int
 Founder playtest: start the server, `npm run bot`, then in the Minecraft launcher pick release 1.21.11 → Multiplayer → Direct Connect `localhost`. Chat `come here`, `follow me`, `stop`, `go to x y z` / `go to x z`.
 
 Movement harness: `npm run movement -- --impl ours,baseline --scenario flat,forest --reps 3 [--save-summary]`. Arenas are built by RCON in the disposable world (x=3000, y=140); traces include per-tick pose, controls, server-visible camera and tick cost. `LOCO_TRACE=1` adds every simulated candidate per decision. `npx tsx scripts/movement/report.ts bench/movement/<run>.json` prints the comparison table. One harness run at a time (lock file); harnesses refuse while other players are online. Rough wall time (M4 Pro): scenarios run 3-35 s each plus a few seconds of arena setup, so one scenario at 5 reps is about 1-3 min and the full suite (23 scenarios) at 5 reps about 40 min; run single scenarios to reproduce a claim cheaply.
+
+Behaviour harness: `npm run scenarios -- --scenario eat_follow,eat_goto,stop_now,disconnect --reps 3 [--save-summary]` (same server, arenas, lock and player check as the movement harness; controlled inventory and hunger; pass/fail from task events and tick samples; summaries in `bench/scenarios/`). Rough wall time: `eat_follow` ~50 s, `eat_goto` ~25 s, `stop_now` ~15 s, `disconnect` ~10 s per rep.
 
 ## Session runner (unattended missions on the founder's Mac)
 One-time: sign the Claude Code CLI in with the founder's Claude Max account (`~/.local/bin/claude auth login`; the desktop app's login is separate). Then:

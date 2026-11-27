@@ -37,9 +37,9 @@ Conceptual responsibilities, not mandated services or modules; each becomes code
 | Layer | Responsibility | Real-time? | Exists |
 |---|---|---|---|
 | Execution | locomotion, camera, combat motor, block placement/breaking, item use; physics-simulated, one owner per tick | yes (20 Hz) | locomotion, camera, breath |
-| Reflexes | breath, hazards, eating, threat response; preempt tasks within a tick | yes | breath |
-| Skills | bounded, parameterized, validated actions with completion checks (goto, mine block, craft, smelt, place blueprint section, fight, give item) | per skill | movement goals only |
-| Tasks and goals | goal = desired world/inventory state + completion predicate; hierarchical decomposition into subgoals and skills; leases, interruption, resume, retry and recovery; persisted so long projects survive restarts | event-driven | no (A4) |
+| Reflexes | breath, hazards, eating, threat response; preempt tasks within a tick | yes | breath, eating |
+| Skills | bounded, parameterized, validated actions with completion checks (goto, mine block, craft, smelt, place blueprint section, fight, give item) | per skill | follow, come, goto, eat (`adapter/src/tasks/skills.ts`) |
+| Tasks and goals | goal = desired world/inventory state + completion predicate; hierarchical decomposition into subgoals and skills; leases, interruption, resume, retry and recovery; persisted so long projects survive restarts | event-driven | partial: per-agent arbiter, goals as data, channel grants, interrupt/resume, snapshot/restore (`adapter/src/tasks/`, DECISIONS 2026-11-26); no subgoal execution or disk store yet |
 | Knowledge | version-aware items, blocks, recipes, tools, loot, mob drops, enchantments, progression dependencies (minecraft-data); a planner that derives how to obtain anything from it | no | no |
 | World model and memory | perceived blocks, resources, structures, places, players, relationships; per world, only what was legitimately seen | no | no (A9, needed by S3) |
 | Reasoning | provider-agnostic model gateway: understands requests, decomposes goals, chooses strategies, designs, judges; outputs typed plans that are validated before execution; never inside the tick loop | async, seconds | no (A5) |

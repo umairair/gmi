@@ -1,0 +1,148 @@
+{
+  "run": "2026-11-27T02-36-33-928Z-t1stop",
+  "commit": "3815072",
+  "dirty": true,
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "stop_now",
+      "rep": 0,
+      "pass": true,
+      "reason": "checked",
+      "results": [
+        {
+          "state": "travelling",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        },
+        {
+          "state": "following",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        },
+        {
+          "state": "eating",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 10.5,
+      "tickIntervalP95Ms": 51.7
+    },
+    {
+      "scenario": "stop_now",
+      "rep": 1,
+      "pass": true,
+      "reason": "checked",
+      "results": [
+        {
+          "state": "travelling",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        },
+        {
+          "state": "following",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        },
+        {
+          "state": "eating",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 10.5,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "stop_now",
+      "rep": 2,
+      "pass": true,
+      "reason": "checked",
+      "results": [
+        {
+          "state": "travelling",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        },
+        {
+          "state": "following",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        },
+        {
+          "state": "eating",
+          "pressedAfter": 0,
+          "usingItem": false,
+          "tasksLeft": 0
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 10.5,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "disconnect",
+      "rep": 0,
+      "pass": true,
+      "reason": "checked",
+      "ids": [
+        "Sol_Bench:10",
+        "Sol_Bench2:1"
+      ],
+      "bothMoving": true,
+      "pressedAfterEnd": [],
+      "tasksAfterEnd": 0,
+      "firstStillFollowing": true,
+      "hpLoss": 0,
+      "timeS": 5.55,
+      "tickIntervalP95Ms": 51.1
+    },
+    {
+      "scenario": "disconnect",
+      "rep": 1,
+      "pass": true,
+      "reason": "checked",
+      "ids": [
+        "Sol_Bench:11",
+        "Sol_Bench2:1"
+      ],
+      "bothMoving": true,
+      "pressedAfterEnd": [],
+      "tasksAfterEnd": 0,
+      "firstStillFollowing": true,
+      "hpLoss": 0,
+      "timeS": 5.5,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "disconnect",
+      "rep": 2,
+      "pass": true,
+      "reason": "checked",
+      "ids": [
+        "Sol_Bench:12",
+        "Sol_Bench2:1"
+      ],
+      "bothMoving": true,
+      "pressedAfterEnd": [],
+      "tasksAfterEnd": 0,
+      "firstStillFollowing": true,
+      "hpLoss": 0,
+      "timeS": 5.45,
+      "tickIntervalP95Ms": 51.2
+    }
+  ]
+}
