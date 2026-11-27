@@ -1,0 +1,137 @@
+{
+  "run": "2026-11-27T23-20-16-145Z",
+  "commit": "b52333c",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-27T23-00-09-475Z",
+  "continued": true,
+  "dragon": {
+    "seed": "-848240077258153",
+    "legs": 3,
+    "playedS": 1800,
+    "deaths": [],
+    "nightSamples": 250,
+    "shelteredNightSamples": 250,
+    "shelter": {
+      "playS": 440,
+      "worldTime": 8779,
+      "leg": 1,
+      "pos": [
+        -97,
+        70,
+        189
+      ]
+    },
+    "worldTimeEnd": 36019,
+    "nightShelter": {
+      "playS": 651,
+      "worldTime": 13039,
+      "leg": 2,
+      "pos": [
+        -97,
+        70,
+        189
+      ]
+    },
+    "firstDawn": {
+      "playS": 1203,
+      "worldTime": 24099,
+      "leg": 3,
+      "deathsBefore": 0
+    },
+    "stages": {
+      "night": true,
+      "shelter": true,
+      "ironAndShelter": false,
+      "nightShelteredShare": 1,
+      "atS": {
+        "night": 1203
+      }
+    }
+  },
+  "inventoryStart": {
+    "acacia_log": 4,
+    "wooden_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "acacia_sapling": 2,
+    "stick": 2,
+    "acacia_planks": 26
+  },
+  "inventoryEnd": {
+    "acacia_log": 4,
+    "acacia_planks": 20,
+    "stone_pickaxe": 3,
+    "cobblestone": 124,
+    "wooden_pickaxe": 1,
+    "acacia_sapling": 2,
+    "raw_copper": 4,
+    "dirt": 3,
+    "diorite": 59
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.44683,
+  "usdPerPlayHour": 2.681,
+  "mindUsdPerPlayHour": 2.681,
+  "modelCalls": 25,
+  "callsPerMinute": 2.5,
+  "byPurpose": {
+    "mind": {
+      "calls": 25,
+      "usd": 0.44683,
+      "inputTokens": 188353,
+      "cachedInputTokens": 148700,
+      "outputTokens": 11437
+    }
+  },
+  "mindDecisions": 25,
+  "outcomes": {
+    "acted": 15,
+    "said": 0,
+    "nothing": 10,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 25,
+    "median": 3020,
+    "max": 3845
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "run dig staircase down to stone",
+    "run dig shaft down to stone",
+    "run dig down to stone from ground",
+    "run staircase down east looking for iron",
+    "run staircase down east looking for iron",
+    "run staircase down east looking for iron",
+    "have 3 raw_iron",
+    "have 3 stone_pickaxe, then have 3 raw_iron",
+    "have 3 stone_pickaxe",
+    "have 3 raw_iron",
+    "run staircase down east for iron",
+    "run staircase down east for iron",
+    "run stair down east from here",
+    "run stair down east from here",
+    "run stair down east from here",
+    "have 3 raw_iron"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get iron tools",
+      "reason": "have stone pickaxe and shelter now"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}
