@@ -50,6 +50,9 @@ async function main() {
   // ordinary survival: the day goes on (noon to midnight in 10 minutes), mobs spawn
   for (const c of ['time set 6000', 'gamerule advance_time true', 'gamerule spawn_mobs true', 'gamerule advance_weather false', 'weather clear', 'difficulty easy']) await cmd(c);
 
+  // the code that runs is what was on disk at the start
+  const commit = spawnSync('git', ['rev-parse', '--short', 'HEAD']).stdout.toString().trim();
+  const dirty = spawnSync('git', ['status', '--porcelain']).stdout.toString().trim().length > 0;
   const events: Ev[] = [];
   const t0 = Date.now();
   const at = () => Date.now() - t0;
@@ -107,8 +110,7 @@ async function main() {
   const perHour = (usd: number) => +((usd * 3600) / durationS).toFixed(4);
   const decisions = events.filter((e) => e.event === 'mind_decision') as Array<Ev & { outcome: string }>;
   const result = {
-    run: runId, commit: spawnSync('git', ['rev-parse', '--short', 'HEAD']).stdout.toString().trim(),
-    dirty: spawnSync('git', ['status', '--porcelain']).stdout.toString().trim().length > 0,
+    run: runId, commit, dirty,
     provider: conf.provider.name, durationS: Math.round(durationS),
     spentUsd: spent, usdPerPlayHour: perHour(spent), mindUsdPerPlayHour: perHour(byPurpose.mind?.usd ?? 0),
     modelCalls: calls.length, callsPerMinute: +((calls.length * 60) / durationS).toFixed(2), byPurpose,
