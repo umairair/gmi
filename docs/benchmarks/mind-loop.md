@@ -13,6 +13,15 @@
 | a player's request vs its own task | "come here" ran first in 5/5; its own task stayed live (suspended, not cancelled) 5/5 |
 | spend | $0.0103 for 64 calls in 533 s, about $0.07 per play-hour in this event-dense probe |
 
+**Stronger models (2026-11-27, after the founder made Opus 5.5 the default; commit 975b739, one run each):**
+
+| Run | Model | wake -> first action p50 / max | model call p50 | decisions | spend |
+|---|---|---|---|---|---|
+| `bench/mind/probe-2026-11-27T18-06-50-030Z.json` | Opus 5.5, low effort (thinking can't be turned off) | **2314 ms** / 3003 ms (n = 4) | 1820 ms | 9 (acted 3, said 1, nothing 5) | $0.123 |
+| `bench/mind/probe-2026-11-27T18-09-09-265Z.json` | Sonnet 5.5, between_tools | **1872 ms** / 2858 ms (n = 6) | 1723 ms | 14 (acted 5, said 1, nothing 8) | $0.088 |
+
+Only Haiku 5.5 (above, and 1459 ms in `bench/mind/goals-2026-11-27T18-05-52-929Z.json`) meets A11's 1.5 s bar; both bigger models kept its own task live through "come here". Reflexes never wait on any of them. The choice is the founder's (STATUS `[decision]`).
+
 ## Spend over a play session (A11 "Cost")
 
 `npm run mind:session -- --minutes 10 --save` (second server): the full agent (mind loop, chat, sight) plays in the grove for 10 minutes of real time with the normal day cycle (noon to midnight), mobs on easy, and a player who joins, says hello, asks for "a few logs", says thanks, leaves, comes back and remarks that it's getting dark. Every model call is logged with its purpose; spend uses Haiku 5.5 list prices (cache reads at a tenth).
@@ -21,6 +30,7 @@
 |---|---|---|---|---|---|
 | `bench/mind/session-2026-11-27T15-24-35-580Z.json` | 489e28c (summary says 67bbfb6: its commit was read at the end; the craft-reason fix in 67bbfb6 was not loaded) | $0.0211 | **$0.127** (mind $0.118) | 67 (mind 63, chat 4; 6.7 a minute), input 376k tokens of which 272k cache reads, output 16k | 62 mind decisions (acted 50, said 2, nothing 10), 0 looks, 2 deaths |
 | `bench/mind/session-2026-11-27T16-48-47-802Z.json` | e972f4a (enclose, named failure reasons, chat `done_recently`) | $0.0111 | **$0.067** (mind $0.058) | 34 (mind 30, chat 4; 3.4 a minute), input 204k tokens of which 141k cache reads, output 7k | 30 mind decisions (acted 18, said 1, nothing 11), 0 looks, **0 deaths**: walled itself in at dusk (`enclose`; the first try missed one cell on a transient "must be holding an item", the second held) and stayed in through the night |
+| `bench/mind/session-2026-11-27T18-11-38-301Z.json` | 975b739 plus the goal list in the summary; **Opus 5.5** | $0.512 | **$3.07** (mind $2.76) | 39 (mind 35, chat 4; 3.9 a minute), input 245k tokens of which 181k cache reads, output 9k | 34 mind decisions (acted 12, said 1, nothing 21); its own goal "get stone tools" ("inventory is empty, trees nearby") done at 87 s, then "get iron tools" ("stone tools done, iron is next"): stone pickaxe, axe and sword, furnace, mined raw iron; at night it fought zombies, tried to wall in with sand and died once (3 hp, "backing off"); said "sure, here you go" before the give was done (fixed after: chat's say goes out before its steps) |
 
 **Measured:** about $0.13 per play-hour on Haiku 5.5 in ordinary play, 94% of it the mind loop (~6 decisions a minute, ~5.7k input tokens each, mostly cached). The event-dense probe above extrapolated to $0.07; real play wakes it more often (every finished or failed step of its own work is an event). On Sonnet 5.5 (20x the price) the same session would be about $2.5 per play-hour.
 
@@ -31,3 +41,16 @@
 **Before the tuning** (same probe, commit 685c8f5 plus working changes, not saved): with a thinking pass, wake -> first action p50 1.7-1.9 s (model p50 1.3-1.8 s, 180-370 output tokens). Without the guards it re-asked a running task, retried the same failing `get cobblestone` 5 times in a row (also in the first saved 74949e4 run; the retry guard came in b2baa28, where it stopped after one refusal in 2/2), and narrated ("took some damage...", "night's coming, i'll..."), which led to the deterministic guards (DECISIONS 2026-11-27 mind loop).
 
 **What it chose on its own** (examples from the runs): logs -> crafting table -> wooden pickaxe -> stone; after a death, walked back to where its things dropped (a run at 180966c, not kept); at dusk, stayed by the player; on a field with no stone, one try and then something else.
+
+## Its own goals (A8)
+
+`npm run mind:goals -- --save` (second server, about 80 s, $0.07 on Opus 5.5, $0.003 on Haiku 5.5): a fresh agent alone in the grove, a player comes over and asks "what are you up to?" and "why that?", then "can you bring me 2 logs?", then the bot is restarted with the same state directory. Checks from its goal log (`goals.jsonl`), tasks and chat. Commit 975b739, all clean.
+
+| Run | Model | Result | Its goal and why | Asked what / why | Request, then back | After the restart |
+|---|---|---|---|---|---|---|
+| `bench/mind/goals-2026-11-27T18-03-08-470Z.json` | Opus 5.5 | 10/10 | "get stone tools": empty inventory, trees nearby | "right now: getting 8 log, for my goal: get stone tools" / "my inventory was empty and there are trees right here, so wood first, then stone tools" | give started 1.2 s after the line, done at 3.5 s, own task suspended then the same task running 0.1 s later | same goal, next step a wooden pickaxe |
+| `bench/mind/goals-2026-11-27T18-03-59-091Z.json` | Opus 5.5 | 10/10 | same | same report / same reason | done at 4.2 s, same task resumed | same goal |
+| `bench/mind/goals-2026-11-27T18-04-51-105Z.json` | Opus 5.5 | 10/10 | same | same report / "...so stone tools seemed like the best first step" | done at 3.6 s, same task resumed | same goal |
+| `bench/mind/goals-2026-11-27T18-05-52-929Z.json` | Haiku 5.5 | 10/10 | "gather wood and build basic tools": no tools or materials yet | its own words (goal and progress) / "every basic tool starts with wood..." | done at 4.3 s, same task resumed | same goal |
+
+Over a longer stretch, the Opus 10-minute session above finished its first goal and chose the next with a reason. Limits: short request (a give of logs it held); a goal ending as `dropped` for a better reason not seen in-world (unit-tested, `mind/goals.test.ts`); goals so far are early-game progression.
