@@ -241,9 +241,11 @@ export class BotHands implements ProgramEnv {
       case 'interact': {
         // hold it if we have it; a lead already on an animal has left the inventory, and right-clicking the fence is what ties it
         if (p.item) { const it = this.item(p.item); if (it && bot.heldItem?.type !== it.type) await bot.equip(it, 'hand'); }
-        // right-clicking a block (a lever, a door, a bed) is the same input as on an entity
-        if ('pos' in p.target) { await bot.activateBlock(await this.reachBlock(p.target.pos, stopped)); return; }
-        const ent = this.entity(p.target) ?? fail('target_not_seen');
+        // right-clicking a block (a lever, a door, a bed) is the same input as on an entity; an
+        // empty cell with an entity in it (an item frame, an armour stand) means that entity
+        const inCell = 'pos' in p.target && bot.blockAt(new Vec3(...p.target.pos))?.boundingBox === 'empty' ? this.entityIn(p.target.pos) : null;
+        if ('pos' in p.target && !inCell) { await bot.activateBlock(await this.reachBlock(p.target.pos, stopped)); return; }
+        const ent = inCell ?? this.entity(p.target as Exclude<Target, { pos: unknown }>) ?? fail('target_not_seen');
         await this.reachEntity(ent, stopped);
         // as the vanilla client does: interact-at a point on it (what an armour stand answers), then interact (everything else)
         await bot.activateEntityAt(ent, ent.position.offset(0, ((ent as unknown as { height?: number }).height ?? 1.8) * 0.85, 0));
@@ -404,6 +406,12 @@ export class BotHands implements ProgramEnv {
     const e = 'entity' in t ? bot.entities[t.entity] : 'player' in t ? bot.players[t.player]?.entity : undefined;
     if (!e || e === bot.entity || this.o.isDead?.(e.id)) return null;
     return e.position.distanceTo(bot.entity.position) <= SEE_RANGE ? e : null;
+  }
+
+  /** a perceived non-player entity standing or hanging in this block cell */
+  private entityIn(pos: [number, number, number]): Entity | null {
+    return Object.values(this.bot.entities).find((e) => e !== this.bot.entity && e.type !== 'player' && !this.o.isDead?.(e.id)
+      && Math.floor(e.position.x) === pos[0] && Math.floor(e.position.y) === pos[1] && Math.floor(e.position.z) === pos[2]) ?? null;
   }
 
   private where(t: Target): Vec3 | null {
