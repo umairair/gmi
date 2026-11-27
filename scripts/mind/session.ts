@@ -11,6 +11,13 @@
  * --continue: carry on from an earlier session (ROADMAP A8 "30-minute unattended run", three back to
  * back): the same agent state directory (goals, skills, lessons), and the world, inventory and
  * position as that session left them (no arena rebuild, no reset).
+ *
+ * --seed <seed|random>: the Dragon Run (ROADMAP A8, EVALUATION "The Dragon Run"): a fresh natural
+ * world from that seed on the disposable server MC_SERVER_DIR points at (required, so the playtest
+ * world is never reset), no arena, no setup commands, no player; the world starts at its own dawn
+ * and its clock is never touched. Each leg (this run, then `--continue <state dir>`) records the
+ * stages so far in `<state dir>/dragon.json`: first dawn alive, iron pickaxe, a shelter (walls and
+ * a roof around it), deaths, each with play seconds and world time.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,7 +32,7 @@ import { assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11', PORT = Number(process.env.MC_PORT ?? 25565);
 const AGENT = 'Sol_Play', TESTER = 'Tester';
-const { values: args } = parseArgs({ options: { minutes: { type: 'string', default: '10' }, save: { type: 'boolean', default: false }, continue: { type: 'string', default: '' } } });
+const { values: args } = parseArgs({ options: { minutes: { type: 'string', default: '10' }, save: { type: 'boolean', default: false }, continue: { type: 'string', default: '' }, seed: { type: 'string', default: '' } } });
 type Ev = { t: number; event: string; [k: string]: unknown };
 const spawned = (b: Bot) => new Promise<void>((res, rej) => { b.once('spawn', () => res()); b.once('kicked', (r) => rej(new Error(`kicked: ${String(r)}`))); b.once('error', rej); });
 
@@ -50,14 +57,27 @@ async function main() {
   if (!(minutes > 0 && minutes <= 10)) throw new Error('--minutes must be in (0, 10]: no test run over ~10 minutes (AGENTS.md)');
   const conf = chatProviderFromEnv();
   if (!conf) throw new Error('needs AI_PLAYER_ANTHROPIC_API_KEY (env or .env.local)');
+  const stateDir = args.continue || `artifacts/mind/session-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  const dragonFile = `${stateDir}/dragon.json`;
+  const natural = Boolean(args.seed) || existsSync(dragonFile);
+  if (args.seed && args.continue) throw new Error('--seed starts a fresh world; --continue carries on in the one it made');
+  if (args.seed) {
+    if (!process.env.MC_SERVER_DIR || /(^|\/)\.local\/server\/?$/.test(process.env.MC_SERVER_DIR)) throw new Error('--seed resets the world: point MC_SERVER_DIR (with MC_PORT, MC_RCON_PORT) at a disposable server, not the playtest one');
+    const seed = args.seed === 'random' ? String(Math.floor(Math.random() * 2 ** 52) - 2 ** 51) : args.seed;
+    const env = { ...process.env, MC_SEED: seed };
+    for (const step of ['reset', 'setup']) if (spawnSync('bash', ['scripts/server.sh', step], { stdio: 'inherit', env }).status !== 0) throw new Error(`server ${step} failed`);
+    mkdirSync(stateDir, { recursive: true });
+    writeFileSync(dragonFile, JSON.stringify(freshDragon(seed), null, 2));
+  }
   if (spawnSync('bash', ['scripts/server.sh', 'start'], { stdio: 'inherit' }).status !== 0) throw new Error('server failed to start');
   const rcon = await Rcon.connect({ host: '127.0.0.1', port: Number(process.env.MC_RCON_PORT ?? 25575), password: readFileSync('.local/rcon-password', 'utf8').trim() });
   const cmd = (c: string) => rcon.send(c);
   await assertServerFree(cmd, [AGENT, TESTER]);
   const a = ARENAS.grove!;
-  if (!args.continue) await buildArena(cmd, a);
-  // ordinary survival: the day goes on (noon to midnight in 10 minutes), mobs spawn
-  for (const c of ['time set 6000', 'gamerule advance_time true', 'gamerule spawn_mobs true', 'gamerule advance_weather false', 'weather clear', 'difficulty easy']) await cmd(c);
+  if (!args.continue && !natural) await buildArena(cmd, a);
+  // ordinary survival: the day goes on (noon to midnight in 10 minutes), mobs spawn; a natural world is left as it is
+  if (!natural) for (const c of ['time set 6000', 'gamerule advance_time true', 'gamerule spawn_mobs true', 'gamerule advance_weather false', 'weather clear', 'difficulty easy']) await cmd(c);
+  const dragon: Dragon | null = natural ? JSON.parse(readFileSync(dragonFile, 'utf8')) as Dragon : null;
 
   // the code that runs is what was on disk at the start
   const commit = spawnSync('git', ['rev-parse', '--short', 'HEAD']).stdout.toString().trim();
@@ -65,11 +85,11 @@ async function main() {
   const events: Ev[] = [];
   const t0 = Date.now();
   const at = () => Date.now() - t0;
-  const runId = new Date(t0).toISOString().replace(/[:.]/g, '-');
+  const runId = args.continue ? new Date(t0).toISOString().replace(/[:.]/g, '-') : stateDir.replace(/^.*session-/, '');
   const agent = createAgent({
     host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION,
     chatProvider: conf.provider, chatSecrets: conf.secrets, chatBudgetUsd: 5, mind: true,
-    stateDir: args.continue || `artifacts/mind/session-${runId}`, sightDir: `artifacts/mind/session-${runId}/views`,
+    stateDir, sightDir: `artifacts/mind/session-${runId}/views`,
     log: (event, data) => {
       events.push({ t: Date.now(), event, ...data });
       if (['mind_decision', 'say', 'task', 'look', 'death', 'chat_plan', 'goal'].includes(event)) console.log(`[${(at() / 1000).toFixed(0)} s] ${event} ${JSON.stringify(data).slice(0, 300)}`);
@@ -77,14 +97,36 @@ async function main() {
   });
   await spawned(agent);
   const [sx, sy, sz] = world(a, a.start[0] + 0.5, a.start[1], a.start[2] + 0.5);
-  if (!args.continue) for (const c of [`clear ${AGENT}`, `effect give ${AGENT} minecraft:instant_health 1 5 true`, `effect give ${AGENT} minecraft:saturation 1 20 true`, `tp ${AGENT} ${sx} ${sy} ${sz}`]) await cmd(c);
+  if (!args.continue && !natural) for (const c of [`clear ${AGENT}`, `effect give ${AGENT} minecraft:instant_health 1 5 true`, `effect give ${AGENT} minecraft:saturation 1 20 true`, `tp ${AGENT} ${sx} ${sy} ${sz}`]) await cmd(c);
 
   const held = () => agent.inventory.items().reduce<Record<string, number>>((m, it) => ((m[it.name] = (m[it.name] ?? 0) + it.count), m), {});
   await sleep(1000);
   const inventoryStart = held();
   let tester: Bot | null = null;
   const total = minutes * 60_000;
-  for (const step of SCRIPT) {
+  // the Dragon Run's stages, sampled every 2 s and kept in the state dir across legs
+  let watch: NodeJS.Timeout | undefined;
+  if (dragon) {
+    const playedBefore = dragon.playedS, legs = ++dragon.legs;
+    const now = () => ({ playS: Math.round(playedBefore + at() / 1000), worldTime: agent.time.time, leg: legs });
+    agent.tasks.on('died', () => { dragon.deaths.push(now()); });
+    const sample = () => {
+      if (!agent.entity || agent.health <= 0) return;
+      dragon.playedS = Math.round(playedBefore + at() / 1000);
+      if (!dragon.firstDawn && agent.time.time >= 24000) dragon.firstDawn = { ...now(), deathsBefore: dragon.deaths.length };
+      if (!dragon.ironPickaxe && agent.inventory.items().some((i) => i.name === 'iron_pickaxe')) dragon.ironPickaxe = now();
+      // the first night (dusk 13000 to dawn 23000 of day 0): how much of it it spent sheltered
+      const night = agent.time.time >= 13000 && agent.time.time < 23000;
+      if (sheltered(agent)) {
+        dragon.shelter ??= { ...now(), pos: agent.entity.position.floored().toArray() };
+        if (night) { dragon.shelteredNightSamples++; dragon.nightShelter ??= { ...now(), pos: agent.entity.position.floored().toArray() }; }
+      }
+      if (night) dragon.nightSamples++;
+      writeFileSync(dragonFile, JSON.stringify(dragon, null, 2));
+    };
+    watch = setInterval(sample, 2000);
+  }
+  for (const step of natural ? [] : SCRIPT) {
     const wait = step.at * total - at();
     if (wait > 0) await sleep(wait);
     if (step.do === 'join' && !tester) {
@@ -105,9 +147,11 @@ async function main() {
   const rest = total - at();
   if (rest > 0) await sleep(rest);
   const durationS = at() / 1000;
+  clearInterval(watch);
   const inventoryEnd = held(), healthEnd = agent.health;
+  if (dragon) { dragon.worldTimeEnd = agent.time.time; writeFileSync(dragonFile, JSON.stringify(dragon, null, 2)); }
   agent.quit(); tester?.quit();
-  await cmd('gamerule advance_time false');
+  if (!natural) await cmd('gamerule advance_time false');
   await rcon.end();
 
   const calls = events.filter((e) => e.event === 'model_call') as Array<Ev & { purpose: string; spentUsd: number; inputTokens: number; cachedInputTokens: number; outputTokens: number; ms: number }>;
@@ -123,7 +167,8 @@ async function main() {
   const perHour = (usd: number) => +((usd * 3600) / durationS).toFixed(4);
   const decisions = events.filter((e) => e.event === 'mind_decision') as Array<Ev & { outcome: string }>;
   const result = {
-    run: runId, commit, dirty, stateDir: args.continue || `artifacts/mind/session-${runId}`, continued: Boolean(args.continue),
+    run: runId, commit, dirty, stateDir, continued: Boolean(args.continue),
+    ...(dragon ? { dragon: { ...dragon, stages: dragonStages(dragon) } } : {}),
     inventoryStart, inventoryEnd, healthEnd,
     provider: conf.provider.name, durationS: Math.round(durationS),
     spentUsd: spent, usdPerPlayHour: perHour(spent), mindUsdPerPlayHour: perHour(byPurpose.mind?.usd ?? 0),
@@ -131,7 +176,7 @@ async function main() {
     mindDecisions: decisions.length, outcomes: Object.fromEntries(['acted', 'said', 'nothing', 'skipped'].map((o) => [o, decisions.filter((d) => d.outcome === o).length])),
     looks: events.filter((e) => e.event === 'look').length, inspects: events.filter((e) => e.event === 'inspect').map((e) => e.q),
     // ROADMAP A11 "Inspect on demand": how big the mind's default observation is (JSON characters), from this session's experience log
-    observationChars: observationSize(`${args.continue || `artifacts/mind/session-${runId}`}/experience.jsonl`, t0),
+    observationChars: observationSize(`${stateDir}/experience.jsonl`, t0),
     deaths: events.filter((e) => e.event === 'died').length,
     ownTasks: events.filter((e) => e.event === 'task' && e.type === 'started' && e.source === 'self').map((e) => e.goal),
     // its own goals (A8): every choice and end, with the reason it gave
@@ -145,6 +190,39 @@ async function main() {
   writeFileSync(`artifacts/mind/session-${runId}.json`, JSON.stringify({ ...result, events }, null, 2));
   if (args.save) { mkdirSync('bench/mind', { recursive: true }); writeFileSync(`bench/mind/session-${runId}.json`, JSON.stringify(result, null, 2)); }
   process.exit(0);
+}
+
+type Stamp = { playS: number; worldTime: number; leg: number };
+type Dragon = {
+  seed: string; legs: number; playedS: number; worldTimeEnd?: number; deaths: Stamp[];
+  firstDawn?: Stamp & { deathsBefore: number }; ironPickaxe?: Stamp; shelter?: Stamp & { pos: number[] }; nightShelter?: Stamp & { pos: number[] };
+  nightSamples: number; shelteredNightSamples: number;
+};
+const freshDragon = (seed: string): Dragon => ({ seed, legs: 0, playedS: 0, deaths: [], nightSamples: 0, shelteredNightSamples: 0 });
+/**
+ * EVALUATION "The Dragon Run" stages 1 (first night survived: alive at the first dawn, no death
+ * before it) and 2 (an iron pickaxe, and a shelter: sheltered for at least half of the first night;
+ * walls and a roof in daytime, a mining tunnel say, don't count on their own)
+ */
+function dragonStages(d: Dragon): { night: boolean; shelter: boolean; ironAndShelter: boolean; nightShelteredShare: number | null; atS: { night?: number; ironAndShelter?: number } } {
+  const night = Boolean(d.firstDawn && d.firstDawn.deathsBefore === 0);
+  const nightShelteredShare = d.nightSamples ? +(d.shelteredNightSamples / d.nightSamples).toFixed(2) : null;
+  const shelter = Boolean(d.firstDawn && d.nightShelter && (nightShelteredShare ?? 0) >= 0.5);
+  const ironAndShelter = Boolean(d.ironPickaxe && shelter);
+  return { night, shelter, ironAndShelter, nightShelteredShare, atS: { night: night ? d.firstDawn!.playS : undefined, ironAndShelter: ironAndShelter ? Math.max(d.ironPickaxe!.playS, d.nightShelter!.playS) : undefined } };
+}
+
+/**
+ * Walls and a roof around it: a solid block over its head within 4, and beside its feet and its
+ * head in each of the four directions within 4 (a walled-in cell, a hut, a cave room). Doors,
+ * glass and leaves count as walls; an open doorway doesn't.
+ */
+function sheltered(bot: Bot): boolean {
+  const c = bot.entity.position.floored();
+  const wall = (dx: number, dy: number, dz: number) => { const b = bot.blockAt(c.offset(dx, dy, dz)); return Boolean(b && (b.boundingBox === 'block' || /door|glass|leaves/.test(b.name))); };
+  const within = (f: (k: number) => boolean) => [1, 2, 3, 4].some(f);
+  if (!within((k) => wall(0, 1 + k, 0))) return false;
+  return ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).every(([dx, dz]) => [0, 1].every((dy) => within((k) => wall(dx * k, dy, dz * k))));
 }
 
 /** the median and largest size of the mind's observations logged since `since` (JSON characters, as sent) */

@@ -1,0 +1,131 @@
+{
+  "run": "2026-11-27T22-16-46-391Z",
+  "commit": "369d2c0",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-27T22-16-46-391Z",
+  "continued": false,
+  "dragon": {
+    "seed": "-1590307001622091",
+    "legs": 1,
+    "playedS": 599,
+    "deaths": [],
+    "nightSamples": 0,
+    "shelteredNightSamples": 0,
+    "shelter": {
+      "playS": 167,
+      "worldTime": 3339,
+      "leg": 1,
+      "pos": [
+        -2,
+        64,
+        -137
+      ]
+    },
+    "worldTimeEnd": 11999,
+    "stages": {
+      "night": false,
+      "ironAndShelter": false,
+      "atS": {}
+    }
+  },
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "spruce_log": 2,
+    "spruce_planks": 1,
+    "cobblestone": 145,
+    "torch": 8,
+    "stone_axe": 1,
+    "stone_sword": 1,
+    "coal": 11,
+    "stick": 3,
+    "stone_pickaxe": 2,
+    "dirt": 5,
+    "wooden_pickaxe": 1,
+    "lapis_lazuli": 9
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.51499,
+  "usdPerPlayHour": 3.0899,
+  "mindUsdPerPlayHour": 3.0899,
+  "modelCalls": 37,
+  "callsPerMinute": 3.7,
+  "byPurpose": {
+    "mind": {
+      "calls": 37,
+      "usd": 0.51499,
+      "inputTokens": 277755,
+      "cachedInputTokens": 220076,
+      "outputTokens": 9812
+    }
+  },
+  "mindDecisions": 37,
+  "outcomes": {
+    "acted": 19,
+    "said": 0,
+    "nothing": 18,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 37,
+    "median": 2875,
+    "max": 3735
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "go to -7 66 -90",
+    "go to -7 71 -160",
+    "have 8 spruce_log",
+    "have 1 wooden_pickaxe",
+    "run dig down for stone",
+    "have 1 stone_pickaxe, then have 2 coal",
+    "have 1 stone_pickaxe",
+    "run mine coal, place table, craft stone pickaxe",
+    "run mine coal, place table beside, craft stone pickaxe",
+    "run clear spot, place table, craft stone pickaxe",
+    "have 20 cobblestone",
+    "have 1 stone_axe, then have 1 stone_sword",
+    "have 1 stone_axe",
+    "have 1 stone_sword",
+    "have 9 coal",
+    "have 8 torch",
+    "have 63 cobblestone",
+    "run mine coal then wall in for night",
+    "have 3 raw_iron",
+    "have 2 stone_pickaxe, then have 3 raw_iron",
+    "have 2 stone_pickaxe",
+    "have 3 raw_iron"
+  ],
+  "goals": [
+    {
+      "atS": 8,
+      "type": "chosen",
+      "goal": "get stone tools and a shelter",
+      "reason": "fresh start, empty inventory"
+    },
+    {
+      "atS": 390,
+      "type": "done",
+      "goal": "get stone tools and a shelter",
+      "reason": "stone tools and shelter done, have coal"
+    },
+    {
+      "atS": 390,
+      "type": "chosen",
+      "goal": "get iron tools",
+      "reason": "stone tools and shelter done, have coal"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 2,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}
