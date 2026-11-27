@@ -13,7 +13,7 @@ function fakeClient(reply: Record<string, unknown>) {
   return { client: client as unknown as ConstructorParameters<typeof AnthropicProvider>[0]['client'], sent };
 }
 
-test('anthropic provider: strict tools out, tool calls and text back, through the validator', async () => {
+test('anthropic provider: the act tool out, tool calls and text back, through the validator', async () => {
   const { client, sent } = fakeClient({ content: [{ type: 'text', text: 'sure, coming' }, { type: 'tool_use', id: 't1', name: 'come', input: { player: 'me' } }, { type: 'tool_use', id: 't2', name: 'goto', input: { x: 10, y: null, z: -4 } }] });
   const gw = new ChatGateway({ provider: new AnthropicProvider({ apiKey: 'k', client }) });
   const plan = await gw.interpret('could you swing by me and then head over to 10 -4', ctx);
@@ -23,7 +23,7 @@ test('anthropic provider: strict tools out, tool calls and text back, through th
   const body = sent[0]!;
   assert.equal(body.model, 'claude-haiku-5-5');
   assert.deepEqual(body.output_config, { effort: 'low' });
-  assert.ok((body.tools as Array<{ strict: boolean; input_schema: unknown }>).every((t) => t.strict && t.input_schema));
+  assert.deepEqual((body.tools as Array<{ name: string; input_schema: unknown }>).map((t) => t.name), ['act']);
   assert.ok(gw.spentUsd > 0 && gw.spentUsd < 0.001);
 });
 

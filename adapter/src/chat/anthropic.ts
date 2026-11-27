@@ -61,7 +61,9 @@ export class AnthropicProvider implements ModelProvider {
       max_tokens: req.maxTokens,
       system: req.system,
       messages: req.messages.map((m) => ({ role: m.role, content: m.content })),
-      tools: req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters as Anthropic.Tool.InputSchema, strict: true })),
+      // not strict: strict (constrained) decoding cost ~500 ms a call on Haiku 5.5 (median 1355 vs 846 ms,
+      // 2026-11-27) and buys nothing here, since every step goes through the validator anyway
+      tools: req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters as Anthropic.Tool.InputSchema })),
       tool_choice: { type: 'auto' },
       output_config: { effort: this.effort },
     }, { signal: req.signal });

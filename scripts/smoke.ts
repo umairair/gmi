@@ -6,6 +6,9 @@
  *   in order -> a model outage (told once, keeps obeying through the fallback) and recovery.
  * Chat goes through a scripted model (the keyword parser behind the model interface, switchable
  * down/up) so the model path and the outage run without a network or a key.
+ * `--live` adds a last stage on the configured real model (AI_PLAYER_ANTHROPIC_API_KEY): paraphrased
+ * requests from 10 blocks away, timing line -> the agent's first movement (the A5 latency criterion
+ * end to end) and checking the right goal started. Costs a few model calls (well under $0.01).
  * Writes a machine-readable result to artifacts/smoke-<timestamp>.json. Exit code 0 = all passed.
  */
 import { spawnSync } from 'node:child_process';
@@ -15,7 +18,8 @@ import mineflayer, { type Bot } from 'mineflayer';
 import { Rcon } from 'rcon-client';
 import { assertServerFree } from './harness-guard.ts';
 import { createAgent } from '../adapter/src/agent.ts';
-import { ScriptedProvider } from '../adapter/src/chat/gateway.ts';
+import { ScriptedProvider, type ModelProvider } from '../adapter/src/chat/gateway.ts';
+import { chatProviderFromEnv } from '../adapter/src/chat/anthropic.ts';
 import { parseFallback } from '../adapter/src/chat/fallback.ts';
 
 const VERSION = '1.21.11';
@@ -70,7 +74,9 @@ async function main() {
 
   // the "model": the keyword parser's calls plus a short reply, or an error while it is down
   let modelUp = true;
+  let live: ModelProvider | null = null; // the --live stage hands the same agent to the real model
   const model = new ScriptedProvider((req) => {
+    if (live) return live.complete(req);
     if (!modelUp) throw new Error('scripted outage');
     const last = req.messages.at(-1)!.content.split('\n').at(-1)!;
     const line = last.slice(last.indexOf(': ') + 2);
@@ -224,6 +230,52 @@ async function main() {
   const reverted = roleLog[4]!.role === 'companion' && roleLog[4]!.guarding === null;
   const closer = followDist?.kind === 'follow' && followDist.distance === 2;
   checks.push({ name: 'role_persists', pass: kept && reverted && closer, ms: Date.now() - t0, detail: { kept, reverted, bodyguardFollowDistance: followDist?.kind === 'follow' ? followDist.distance : null, roleLog } });
+
+  if (process.argv.includes('--live')) {
+    // Live model, end to end: paraphrases (not the fast path) from 10 blocks away; time from the
+    // line to the first visible movement, and the goal kinds that started.
+    const conf = chatProviderFromEnv();
+    if (!conf) throw new Error('--live needs AI_PLAYER_ANTHROPIC_API_KEY (env or .env.local)');
+    live = conf.provider;
+    tester.chat('ok back to normal mode');
+    await sleep(2500);
+    const runs: Array<{ line: string; source?: string; firstMoveMs: number | null; goals: string[]; said: string[] }> = [];
+    for (const [line, want] of [
+      ['yo sol could u wander over to me', ['come']],
+      ['can you make your way to where i am standing', ['come']],
+      ['hmm swing by me first and after that wander to TX TZ', ['come', 'goto']],
+      ['sol head on over to TX TZ would ya', ['goto']],
+      ['walk with me for a bit, wherever i go', ['follow']],
+    ] as const) {
+      tester.chat('stop');
+      await sleep(800);
+      await spreadTo(AGENT, Math.floor(tester.entity.position.x) + 10, Math.floor(tester.entity.position.z));
+      await sleep(1500);
+      const tq2 = tester.entity.position;
+      const text = line.replace('TX', String(Math.floor(tq2.x) - 8)).replace('TZ', String(Math.floor(tq2.z) + 4));
+      const p0 = agent.entity.position.clone();
+      const ev0 = events.length, n0 = said.length;
+      t0 = Date.now();
+      tester.chat(text);
+      // walking toward the tester (or the point) moves it; following an adjacent player may not, so
+      // follow starts the tester walking away after the line
+      if (want[0] === 'follow') { tester.setControlState('forward', true); tester.setControlState('sprint', false); }
+      const moved2 = await waitFor(() => agent.entity.position.distanceTo(p0) > 0.3, 8000, 25);
+      tester.clearControlStates();
+      await sleep(want.length > 1 ? 6000 : 1500);
+      const evs = events.slice(ev0) as Array<{ event?: string; type?: string; goal?: string; source?: string; actions?: Array<{ tool: string }> }>;
+      const plan = evs.find((e) => e.event === 'chat_plan');
+      runs.push({ line: text, source: plan?.source, firstMoveMs: moved2, goals: (plan?.actions ?? []).map((a) => a.tool), said: said.slice(n0).map((x) => x.m) });
+    }
+    tester.chat('stop');
+    await sleep(1000);
+    const ms = runs.map((r) => r.firstMoveMs ?? Infinity).sort((a, b) => a - b);
+    const right = runs.filter((r, i) => r.source === 'model' && JSON.stringify(r.goals) === JSON.stringify([['come'], ['come'], ['come', 'goto'], ['goto'], ['follow']][i])).length;
+    checks.push({
+      name: 'live_model_lines', pass: right === runs.length && ms.every((m) => m <= 3000), ms: ms[Math.floor(ms.length / 2)]!,
+      detail: { provider: conf.provider.name, right, n: runs.length, firstMoveMsP50: ms[Math.floor(ms.length / 2)], firstMoveMsMax: ms.at(-1), runs },
+    });
+  }
 
   agent.quit();
   tester.quit();
