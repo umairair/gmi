@@ -123,6 +123,8 @@ export function makeSkillFactory(bot: Bot, loco: Mover, deps: SkillDeps = { isDe
         return new EatSkill(bot, loco, g.atLeast);
       case 'have':
         return null; // gathering arrives in S3
+      case 'sequence':
+        return null; // the arbiter runs its steps as child tasks; it never asks for a skill
       case 'defeat':
       case 'away_from':
         return new CombatSkill(bot, loco as unknown as CombatMover, g.entityId, g.kind === 'defeat' ? 'fight' : 'flee', deps.isDead, deps.onAttack);

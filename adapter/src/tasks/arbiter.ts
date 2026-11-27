@@ -14,11 +14,15 @@
  * - Completion is the goal predicate, never "the skill returned": a skill that finishes with the
  *   goal unmet is retried up to `maxAttempts`, then the task fails `goal_unmet`.
  * - Cancellation tokens and a generation counter make late callbacks and stale commands inert.
+ * - A `sequence` goal holds no controls itself: it is decomposed into one child task per step
+ *   (`parentId`), started in order. A step is done only when its own predicate holds; a failed or
+ *   cancelled step ends the sequence with the step's reason; ending the sequence cancels its child.
+ *   The current step index lives in the record, so a restored sequence continues where it was.
  *
  * No process-wide state: one Arbiter per agent (multi-agent rule 1).
  */
 import { EventEmitter } from 'node:events';
-import { isComplete, type AgentId, type GoalSpec, type WorldView } from './goals.ts';
+import { isComplete, isMaintained, type AgentId, type GoalSpec, type WorldView } from './goals.ts';
 
 export type Channel = 'move' | 'look' | 'hands';
 export const CHANNELS: readonly Channel[] = ['move', 'look', 'hands'];
@@ -41,6 +45,8 @@ export interface TaskRecord {
   /** directive generation it was issued under */
   generation: number;
   parentId?: string;
+  /** sequence goals: index of the step being worked on (persisted, so a restore continues there) */
+  step?: number;
   state: TaskState;
   attempts: number;
   createdTick: number;
@@ -110,11 +116,18 @@ export class Arbiter extends EventEmitter {
   nextGeneration(): number { return ++this.gen; }
 
   submit(goal: GoalSpec, o: SubmitOptions = {}): TaskRecord | null {
+    if (goal.kind === 'sequence') {
+      // nothing can follow a maintained step (it never completes)
+      const end = goal.steps.findIndex(isMaintained);
+      const steps = end >= 0 ? goal.steps.slice(0, end + 1) : goal.steps;
+      if (!steps.length) return null;
+      goal = { kind: 'sequence', steps };
+    }
     const rec: TaskRecord = {
       id: `${this.agentId}:${++this.seq}`, agentId: this.agentId, goal, assignee: this.agentId,
       priority: o.priority ?? PRIORITY.directive, source: o.source ?? 'player', slot: o.slot,
       generation: o.generation ?? this.gen, parentId: o.parentId, state: 'pending', attempts: 0,
-      createdTick: this.tickNo, requester: o.requester,
+      createdTick: this.tickNo, requester: o.requester, ...(goal.kind === 'sequence' ? { step: 0 } : {}),
     };
     if (o.generation !== undefined && o.generation < this.gen) {
       rec.state = 'cancelled'; rec.reason = 'stale';
@@ -181,11 +194,14 @@ export class Arbiter extends EventEmitter {
       if (l.rec.state === 'running' && l.skill?.selfCompleting) continue;
       if (isComplete(l.rec.goal, w) === true) this.finish(l, 'done', 'goal_met');
     }
+    // 1b. sequences without a live step start their current one
+    for (const l of [...this.live.values()]) if (l.rec.goal.kind === 'sequence') this.advance(l);
     // 2. channel grants by priority
     const want = this.sorted();
     const grant: Record<Channel, string | null> = { move: null, look: null, hands: null };
     const winners: Live[] = [];
     for (const l of want) {
+      if (l.rec.goal.kind === 'sequence') continue; // its child task holds the controls
       if (!l.skill) {
         l.skill = this.makeSkill(l.rec);
         if (!l.skill) { this.finish(l, 'failed', 'no_skill'); continue; }
@@ -196,7 +212,7 @@ export class Arbiter extends EventEmitter {
     const winSet = new Set(winners);
     // 3. suspend losers before starting winners (one writer per control per tick)
     for (const l of want) {
-      if (l.rec.state === 'running' && !winSet.has(l)) {
+      if (l.rec.state === 'running' && !winSet.has(l) && l.rec.goal.kind !== 'sequence') {
         const by = l.skill!.channels.map((c) => grant[c]).find((id) => id) ?? undefined;
         this.release(l);
         l.rec.state = 'suspended';
@@ -220,6 +236,27 @@ export class Arbiter extends EventEmitter {
 
   private sorted(): Live[] {
     return [...this.live.values()].sort((a, b) => b.rec.priority - a.rec.priority || a.rec.createdTick - b.rec.createdTick || a.rec.id.localeCompare(b.rec.id));
+  }
+
+  /** Make sure a live sequence has a task for its current step (none while paused). */
+  private advance(parent: Live): void {
+    const g = parent.rec.goal;
+    if (g.kind !== 'sequence') return;
+    for (const l of this.live.values()) if (l.rec.parentId === parent.rec.id) {
+      if (parent.rec.state !== 'running') { const resumed = parent.rec.state === 'suspended'; parent.rec.state = 'running'; this.emitTask(resumed ? 'resumed' : 'started', parent.rec); }
+      return;
+    }
+    const step = parent.rec.step ?? 0;
+    const goal = g.steps[step];
+    if (!goal) { this.finish(parent, 'done', 'goal_met'); return; }
+    const p = parent.rec;
+    const rec: TaskRecord = {
+      id: `${this.agentId}:${++this.seq}`, agentId: this.agentId, goal, assignee: p.assignee, priority: p.priority, source: p.source,
+      generation: p.generation, parentId: p.id, state: 'pending', attempts: 0, createdTick: this.tickNo, requester: p.requester,
+    };
+    this.live.set(rec.id, { rec, skill: null, token: null });
+    const resumed = p.state === 'suspended';
+    if (p.state !== 'running') { p.state = 'running'; this.emitTask(step === 0 && !resumed ? 'started' : 'resumed', p); }
   }
 
   private startSkill(l: Live): void {
@@ -263,6 +300,15 @@ export class Arbiter extends EventEmitter {
     l.rec.state = state;
     l.rec.reason = reason;
     this.emitTask(state, l.rec);
+    if (l.rec.goal.kind === 'sequence') {
+      for (const c of [...this.live.values()]) if (c.rec.parentId === l.rec.id) this.finish(c, 'cancelled', reason);
+    } else if (l.rec.parentId) {
+      const parent = this.live.get(l.rec.parentId);
+      if (!parent || parent.rec.goal.kind !== 'sequence') return;
+      if (state !== 'done') { this.finish(parent, state, reason); return; }
+      parent.rec.step = (parent.rec.step ?? 0) + 1;
+      if (parent.rec.step >= parent.rec.goal.steps.length) this.finish(parent, 'done', 'goal_met');
+    }
   }
 
   private emitTask(type: TaskEvent['type'], rec: TaskRecord, by?: string): void {

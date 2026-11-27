@@ -15,8 +15,8 @@ import type { Action, Role } from './chat/tools.ts';
 import { Locomotion } from './locomotion/controller.ts';
 import { BaselineLocomotion } from './locomotion/baseline.ts';
 import { TaskRuntime, type RespawnEvent } from './tasks/runtime.ts';
-import type { TaskEvent } from './tasks/arbiter.ts';
-import { describeGoal } from './tasks/goals.ts';
+import type { TaskEvent, TaskRecord } from './tasks/arbiter.ts';
+import { currentStep, describeGoal, isMaintained, type StepGoal } from './tasks/goals.ts';
 import { bestFood } from './tasks/skills.ts';
 
 export interface AgentOptions {
@@ -54,15 +54,22 @@ export function respawnLine(e: RespawnEvent): string {
   const head = `ugh, ${how} (my stuff's at ${e.pos.join(' ')})`;
   const t = e.resumed.find((r) => r.source === 'player');
   if (t) {
-    const g = t.goal;
-    if (g.kind === 'follow' || g.kind === 'near_player') return `${head}. Coming back to you`;
-    if (g.kind === 'at') return `${head}. Heading back to ${Math.floor(g.pos[0])} ${Math.floor(g.pos[2])}`;
+    const g = currentStep(t.goal, t.step);
+    if (g?.kind === 'follow' || g?.kind === 'near_player') return `${head}. Coming back to you`;
+    if (g?.kind === 'at') return `${head}. Heading back to ${Math.floor(g.pos[0])} ${Math.floor(g.pos[2])}`;
     return `${head}. Picking up where I left off`;
   }
   const a = e.abandoned.find((x) => x.task.source === 'player');
   if (a?.reason === 'cant_see_player') return `${head}. I respawned somewhere I can't see you, send me coords?`;
   if (a?.reason === 'died_again') return `${head}. That's twice, I'm giving that one up`;
   return head;
+}
+
+/** What a task is doing now; for a sequence, the current step and what is left after it. */
+export function describeTask(t: Pick<TaskRecord, 'goal' | 'step'>): string {
+  if (t.goal.kind !== 'sequence') return describeGoal(t.goal);
+  const [now, ...rest] = t.goal.steps.slice(t.step ?? 0);
+  return now ? `${describeGoal(now)}${rest.length ? `, then ${rest.map(describeGoal).join(', then ')}` : ''}` : 'nothing much';
 }
 
 export function createAgent(opts: AgentOptions): AgentBot {
@@ -82,7 +89,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
     bot.tasks = new TaskRuntime(bot, bot.locomotion);
     bot.tasks.arbiter.on('task', (e: TaskEvent) => {
       log('task', { type: e.type, id: e.task.id, goal: describeGoal(e.task.goal), reason: e.task.reason, by: e.by });
-      if (e.type === 'failed' && e.task.source === 'player') {
+      // a failed step fails its sequence with the same reason: say it once, for the sequence
+      if (e.type === 'failed' && e.task.source === 'player' && !e.task.parentId) {
         const reason = e.task.reason ?? 'unknown';
         say(FAIL_LINES[reason] ?? `I can't make it (${reason})`);
       }
@@ -115,20 +123,27 @@ export function createAgent(opts: AgentOptions): AgentBot {
 
   const TEMPLATE: Partial<Record<Action['tool'], string>> = { follow: 'right behind you', come: 'on my way', stop: 'ok, stopping' };
 
-  /** Run validated actions; returns the lines that describe what happened. Only the first goal runs for now (sequences: S2 T2). */
+  /**
+   * Run validated actions in order; returns the lines that describe what happened. Goal actions
+   * (come, follow, goto, eat, a bodyguard's follow) become the steps of one directive: a single goal
+   * as is, several as a `sequence` run step by step (each done only when its predicate holds).
+   * Nothing can come after a follow (it never ends), so later steps are dropped and not acknowledged.
+   */
   function execute(username: string, plan: ChatPlan): string[] {
     const loco = bot.locomotion, tasks = bot.tasks;
     if (!loco || !tasks) return [];
     const lines: string[] = [];
-    const directive = { slot: 'directive', requester: username };
-    let goalStarted = false;
-    const startGoal = (fn: () => void) => {
-      if (goalStarted) { log('plan_step_skipped', { requester: username }); return false; }
-      goalStarted = true; tasks.nextGeneration(); fn(); return true;
+    let steps: Array<{ goal: StepGoal; line: string }> = [];
+    const addStep = (goal: StepGoal, line: string) => {
+      const last = steps.at(-1);
+      if (last && isMaintained(last.goal)) { log('plan_step_dropped', { requester: username, goal: describeGoal(goal) }); return; }
+      steps.push({ goal, line });
     };
+    const followDistance = () => (bot.role === 'bodyguard' ? 2 : 3);
     for (const a of plan.actions) {
       switch (a.tool) {
         case 'stop':
+          steps = [];
           tasks.nextGeneration();
           tasks.stop();
           lines.push(TEMPLATE.stop!);
@@ -139,23 +154,21 @@ export function createAgent(opts: AgentOptions): AgentBot {
           // only entities the server sends us are visible; no peeking at far-away positions
           if (!ent) { lines.push(a.args.player === username ? `I can't see you from here, ${username}. Send me coords?` : `I can't see ${a.args.player} from here`); break; }
           const who = a.args.player === username ? '' : ` ${a.args.player}`;
-          startGoal(() => {
-            if (a.tool === 'come') tasks.arbiter.submit({ kind: 'near_player', player: a.args.player, distance: 3.6 }, directive);
-            else tasks.arbiter.submit({ kind: 'follow', player: a.args.player, distance: bot.role === 'bodyguard' ? 2 : 3 }, directive);
-          }) && lines.push(who ? (a.tool === 'come' ? `going to${who}` : `following${who}`) : TEMPLATE[a.tool]!);
+          const line = who ? (a.tool === 'come' ? `going to${who}` : `following${who}`) : TEMPLATE[a.tool]!;
+          addStep(a.tool === 'come' ? { kind: 'near_player', player: a.args.player, distance: 3.6 } : { kind: 'follow', player: a.args.player, distance: followDistance() }, line);
           break;
         }
         case 'goto': {
           const { x, y, z } = a.args;
           const pos: [number, number, number] = [x + 0.5, y ?? bot.entity.position.y, z + 0.5];
-          startGoal(() => tasks.arbiter.submit({ kind: 'at', pos, range: y === null ? 1.6 : 1.4, xz: y === null }, directive))
-            && lines.push(`heading to ${x}${y === null ? '' : ' ' + y} ${z}`);
+          addStep({ kind: 'at', pos, range: y === null ? 1.6 : 1.4, xz: y === null }, `heading to ${x}${y === null ? '' : ' ' + y} ${z}`);
           break;
         }
         case 'eat':
-          if (bot.food >= 20) lines.push("I'm not hungry");
-          else if (!bestFood(bot)) lines.push("I don't have any food");
-          else startGoal(() => tasks.arbiter.submit({ kind: 'fed', atLeast: 20 }, directive)) && lines.push('eating');
+          // judged now, not when the step comes up: a later step can't count on food we don't have
+          if (!bestFood(bot)) lines.push("I don't have any food");
+          else if (bot.food >= 20 && !steps.length) lines.push("I'm not hungry");
+          else addStep({ kind: 'fed', atLeast: 20 }, 'eating');
           break;
         case 'report':
           lines.push(report(a.args.what));
@@ -164,13 +177,19 @@ export function createAgent(opts: AgentOptions): AgentBot {
           const r = a.args.role;
           if (r === 'rival') { lines.push("I can't play as a rival yet"); break; }
           bot.role = r;
-          const ent = bot.players[username]?.entity;
-          if (r === 'independent') { tasks.nextGeneration(); tasks.stop(); lines.push("ok, I'll do my own thing"); break; }
-          if (ent) startGoal(() => tasks.arbiter.submit({ kind: 'follow', player: username, distance: r === 'bodyguard' ? 2 : 3 }, directive));
+          if (r === 'independent') { steps = []; tasks.nextGeneration(); tasks.stop(); lines.push("ok, I'll do my own thing"); break; }
           lines.push(r === 'bodyguard' ? "ok, I've got your back" : "ok, I'll stick with you");
+          if (bot.players[username]?.entity) addStep({ kind: 'follow', player: username, distance: followDistance() }, '');
           break;
         }
       }
+    }
+    if (steps.length) {
+      tasks.nextGeneration();
+      const directive = { slot: 'directive', requester: username };
+      tasks.arbiter.submit(steps.length === 1 ? steps[0]!.goal : { kind: 'sequence', steps: steps.map((st) => st.goal) }, directive);
+      const said = steps.map((st) => st.line).filter(Boolean);
+      if (said.length) lines.push(said.map((l, i) => (i ? `then ${l}` : l)).join(', '));
     }
     if (plan.rejected.length && !plan.actions.length) lines.push("I can't do that");
     return lines;
@@ -188,8 +207,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
         return `I've got ${list.slice(0, 6).join(', ')}${list.length > 6 ? ` and ${list.length - 6} more` : ''}`;
       }
       case 'task': {
-        const t = bot.tasks?.arbiter.tasks().find((x) => x.state === 'running');
-        return t ? `${describeGoal(t.goal)}` : 'nothing much, just standing around';
+        const t = bot.tasks?.arbiter.tasks().find((x) => x.state === 'running' && !x.parentId);
+        return t ? describeTask(t) : 'nothing much, just standing around';
       }
     }
   }
@@ -201,12 +220,12 @@ export function createAgent(opts: AgentOptions): AgentBot {
     const now = Date.now();
     const inv: Record<string, number> = {};
     for (const it of bot.inventory.items()) inv[it.name] = (inv[it.name] ?? 0) + it.count;
-    const running = bot.tasks.arbiter.tasks().find((x) => x.state === 'running');
+    const running = bot.tasks.arbiter.tasks().find((x) => x.state === 'running' && !x.parentId);
     const plan = await gateway.interpret(message, {
       self: bot.username, speaker: username,
       players: Object.keys(bot.players).filter((n) => n !== bot.username),
       pos: bot.entity.position.toArray() as [number, number, number], health: bot.health, food: bot.food,
-      inventory: inv, task: running ? describeGoal(running.goal) : null, role: bot.role,
+      inventory: inv, task: running ? describeTask(running) : null, role: bot.role,
       inConversation: now - (lastExchange.get(username) ?? 0) < 60_000,
     });
     log('chat_plan', { from: username, source: plan.source, ms: plan.ms, actions: plan.actions, rejected: plan.rejected.length });

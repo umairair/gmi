@@ -4,8 +4,10 @@
  * skill "ran" (ARCHITECTURE "Intelligence architecture", foundation 1; "Multi-agent coordination"
  * rules 1-3).
  *
- * Kinds today are the ones slice S1 needs. A goal without a completion predicate (`follow`) is a
- * maintained goal: it runs until cancelled, superseded or failed.
+ * Kinds today are the ones slices S1-S2 need. A goal without a completion predicate (`follow`) is a
+ * maintained goal: it runs until cancelled, superseded or failed. A `sequence` is decomposed by the
+ * arbiter into one subgoal task per step, run in order; it is complete when each step's own
+ * predicate has held in turn (the step index is part of the task record, so it persists).
  */
 
 export type AgentId = string;
@@ -24,7 +26,20 @@ export type GoalSpec =
   /** this mob is no longer a threat to us: dead or gone from what we perceive (`mob` is for logs and replies) */
   | { kind: 'defeat'; entityId: number; mob: string }
   /** at least `distance` from this entity (or it is gone): getting clear of a creeper, or of a fight at low health */
-  | { kind: 'away_from'; entityId: number; mob: string; distance: number };
+  | { kind: 'away_from'; entityId: number; mob: string; distance: number }
+  /** do these in order ("come here, then go to 10 64 20"); only the last step may be maintained */
+  | { kind: 'sequence'; steps: StepGoal[] };
+
+/** A goal that can be one step of a sequence (no nesting). */
+export type StepGoal = Exclude<GoalSpec, { kind: 'sequence' }>;
+
+/** Maintained goals never complete on their own, so nothing can come after one in a sequence. */
+export function isMaintained(g: GoalSpec): boolean { return g.kind === 'follow'; }
+
+/** The goal a task is working on now: a sequence's current step, else the goal itself. */
+export function currentStep(g: GoalSpec, step = 0): StepGoal | null {
+  return g.kind === 'sequence' ? g.steps[step] ?? null : g;
+}
 
 /** What a goal predicate may read: only what this agent legitimately perceives. */
 export interface WorldView {
@@ -44,6 +59,7 @@ export interface WorldView {
 export function isComplete(goal: GoalSpec, w: WorldView): boolean | null {
   switch (goal.kind) {
     case 'follow':
+    case 'sequence': // completed by the arbiter, step by step
       return null;
     case 'near_player': {
       const p = w.playerPos(goal.player);
@@ -80,6 +96,7 @@ export function describeGoal(g: GoalSpec): string {
     case 'have': return `have ${g.count} ${g.item}`;
     case 'defeat': return `fight the ${g.mob}`;
     case 'away_from': return `get away from the ${g.mob}`;
+    case 'sequence': return g.steps.map(describeGoal).join(', then ');
   }
 }
 

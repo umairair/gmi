@@ -9,7 +9,7 @@ import { Arbiter, type TaskRecord } from './arbiter.ts';
 import { SLOT as COMBAT_SLOT, ThreatReflex, ThreatSensor, type AttackLog } from './combat.ts';
 import { EatReflex } from './reflexes.ts';
 import { bestFood, makeSkillFactory, worldView, type Mover } from './skills.ts';
-import type { WorldView } from './goals.ts';
+import { currentStep, type WorldView } from './goals.ts';
 
 const COMBAT_TICKS = 60; // hurt in the last 3 s = in a fight
 const STOP_HOLD_TICKS = 100; // after stop, no new meal or fight for 5 s (self-defence after 1 s; breath, in locomotion, is never held)
@@ -26,12 +26,14 @@ export interface RespawnEvent extends DeathEvent {
  * After a respawn, what each task left from before the death should do. Reflex tasks are already
  * gone (cancelled at death). Following someone resumes only if we can see them from here (no
  * peeking at far-away positions); going to a place resumes unless this errand already killed us
- * `MAX_DEATHS_PER_TASK` times.
+ * `MAX_DEATHS_PER_TASK` times. A sequence is judged by its current step; its child tasks go with it.
  */
 export function planAfterRespawn(tasks: readonly TaskRecord[], w: WorldView, deaths: ReadonlyMap<string, number>): { resume: TaskRecord[]; abandon: Array<{ task: TaskRecord; reason: string }> } {
   const resume: TaskRecord[] = [], abandon: Array<{ task: TaskRecord; reason: string }> = [];
   for (const t of tasks) {
-    const g = t.goal;
+    if (t.parentId && tasks.some((p) => p.id === t.parentId)) continue;
+    const g = currentStep(t.goal, t.step);
+    if (!g) continue;
     if ((deaths.get(t.id) ?? 0) >= MAX_DEATHS_PER_TASK) { abandon.push({ task: t, reason: 'died_again' }); continue; }
     switch (g.kind) {
       case 'follow':

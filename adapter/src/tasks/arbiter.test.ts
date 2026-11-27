@@ -4,7 +4,7 @@ import { Arbiter, PRIORITY, type Channel, type Skill, type SkillCtl, type TaskEv
 import { isComplete, splitGoal, type WorldView } from './goals.ts';
 import { EatReflex } from './reflexes.ts';
 import { planAfterRespawn } from './runtime.ts';
-import { respawnLine } from '../agent.ts';
+import { describeTask, respawnLine } from '../agent.ts';
 
 /** A fake world + skills that record which task holds which control, tick by tick. */
 function rig() {
@@ -202,4 +202,117 @@ test('after a respawn: follow resumes only if the player is visible; an errand t
   assert.deepEqual(r.abandon.map((a) => `${a.task.id}:${a.reason}`), ['a1:1:cant_see_player', 'a1:2:died_again']);
   assert.match(respawnLine({ cause: 'zombie', pos: [1, 64, 2], resumed: [follow], abandoned: [] }), /^ugh, died to a zombie \(my stuff's at 1 64 2\)\. Coming back to you$/);
   assert.match(respawnLine({ cause: 'lava', pos: [1, 64, 2], resumed: [], abandoned: [{ task: follow, reason: 'cant_see_player' }] }), /burned in lava.*send me coords/);
+});
+
+test('a sequence runs its steps in order, each done only when its own predicate holds', () => {
+  const { world, controls, ctls, arb, events } = rig();
+  world.pos = [0, 0, 0];
+  const seq = arb.submit({ kind: 'sequence', steps: [{ kind: 'at', pos: [10, 0, 0], range: 1 }, { kind: 'near_player', player: 'P', distance: 3 }, { kind: 'follow', player: 'P', distance: 3 }] }, { slot: 'directive' })!;
+  assert.equal(seq.step, 0);
+  arb.tick();
+  const step1 = arb.find((t) => t.parentId === seq.id)!;
+  assert.equal(step1.goal.kind, 'at');
+  assert.equal(controls.move, step1.id, 'the step holds the controls, the sequence holds none');
+  ctls.get(step1.id)!.done(); // the walk "finished" short of the goal: not done
+  assert.equal(arb.find((t) => t.id === seq.id)?.step, 0);
+  arb.tick();
+  world.pos = [10, 0, 0];
+  arb.tick(); // goal met in the world -> next step starts in the same tick
+  const step2 = arb.find((t) => t.parentId === seq.id)!;
+  assert.equal(step2.goal.kind, 'near_player');
+  assert.equal(arb.find((t) => t.id === seq.id)?.step, 1);
+  assert.equal(controls.move, step2.id);
+  world.pos = [5, 0, 0]; // P is at 5 0 0
+  arb.tick();
+  const step3 = arb.find((t) => t.parentId === seq.id)!;
+  assert.equal(step3.goal.kind, 'follow');
+  for (let i = 0; i < 5; i++) arb.tick();
+  assert.ok(arb.find((t) => t.id === seq.id && t.state === 'running'), 'a final follow keeps the sequence live');
+  assert.ok(!events.some((e) => e.task.id === seq.id && e.type === 'done'));
+});
+
+test('a sequence completes after its last step, fails with a failed step, and is cancelled as a whole', () => {
+  let r = rig();
+  r.world.food = 10;
+  const s1 = r.arb.submit({ kind: 'sequence', steps: [{ kind: 'fed', atLeast: 18 }, { kind: 'at', pos: [3, 0, 0], range: 1 }] })!;
+  r.arb.tick();
+  r.world.food = 20;
+  r.arb.tick();
+  r.world.pos = [3, 0, 0];
+  r.arb.tick();
+  assert.equal(r.events.filter((e) => e.task.id === s1.id).at(-1)?.type, 'done');
+  assert.equal(r.arb.tasks().length, 0);
+
+  r = rig();
+  const s2 = r.arb.submit({ kind: 'sequence', steps: [{ kind: 'at', pos: [3, 0, 0], range: 1 }, { kind: 'fed', atLeast: 18 }] })!;
+  r.arb.tick();
+  const c = r.arb.find((t) => t.parentId === s2.id)!;
+  r.ctls.get(c.id)!.fail('no_path');
+  const end = r.events.filter((e) => e.task.id === s2.id).at(-1);
+  assert.equal(end?.type, 'failed');
+  assert.equal(end?.task.reason, 'no_path');
+  assert.equal(r.arb.tasks().length, 0, 'later steps never start');
+
+  r = rig();
+  r.arb.submit({ kind: 'sequence', steps: [{ kind: 'at', pos: [3, 0, 0], range: 1 }, { kind: 'fed', atLeast: 18 }] }, { slot: 'directive' });
+  r.arb.tick();
+  r.arb.submit({ kind: 'follow', player: 'P', distance: 3 }, { slot: 'directive' }); // supersedes the whole sequence
+  assert.deepEqual(r.arb.tasks().map((t) => t.goal.kind), ['follow']);
+  assert.deepEqual(r.controls, { move: null, look: null, hands: null });
+  r.arb.submit({ kind: 'sequence', steps: [{ kind: 'at', pos: [3, 0, 0], range: 1 }, { kind: 'fed', atLeast: 18 }] }, { slot: 'directive' });
+  r.arb.tick();
+  r.arb.stop();
+  assert.equal(r.arb.tasks().length, 0);
+  assert.deepEqual(r.controls, { move: null, look: null, hands: null });
+});
+
+test('nothing runs after a maintained step; a reflex interrupts a step and the step resumes', () => {
+  const { world, controls, ctls, arb } = rig();
+  const seq = arb.submit({ kind: 'sequence', steps: [{ kind: 'follow', player: 'P', distance: 3 }, { kind: 'at', pos: [3, 0, 0], range: 1 }] })!;
+  assert.equal(seq.goal.kind === 'sequence' && seq.goal.steps.length, 1);
+  arb.tick();
+  const step = arb.find((t) => t.parentId === seq.id)!;
+  world.food = 10;
+  const eat = arb.submit({ kind: 'fed', atLeast: 18 }, { priority: PRIORITY.reflex, source: 'reflex' })!;
+  arb.tick();
+  assert.equal(controls.move, eat.id);
+  assert.equal(arb.find((t) => t.id === step.id)?.state, 'suspended');
+  world.food = 20;
+  ctls.get(eat.id)!.done();
+  arb.tick();
+  assert.equal(controls.move, step.id, 'the same step resumed, not a restart of the sequence');
+});
+
+test('a sequence persists mid-way and continues from its current step after a restore', () => {
+  const a = rig();
+  const seq = a.arb.submit({ kind: 'sequence', steps: [{ kind: 'at', pos: [10, 0, 0], range: 1 }, { kind: 'at', pos: [20, 0, 0], range: 1 }] }, { slot: 'directive', requester: 'P' })!;
+  a.arb.tick();
+  a.world.pos = [10, 0, 0];
+  a.arb.tick(); // step 1 met, step 2 running
+  const saved = JSON.stringify(a.arb.snapshot());
+  const b = rig();
+  b.world.pos = [12, 0, 0]; // moved off step 1's spot since: it must not be redone
+  b.arb.restore(JSON.parse(saved) as TaskRecord[]);
+  b.arb.tick();
+  const live = b.arb.tasks();
+  assert.equal(live.find((t) => t.id === seq.id)?.step, 1);
+  const child = live.filter((t) => t.parentId === seq.id);
+  assert.equal(child.length, 1, 'no duplicate step after restore');
+  assert.deepEqual(child[0]?.goal, { kind: 'at', pos: [20, 0, 0], range: 1 });
+  assert.equal(b.controls.move, child[0]?.id);
+  b.world.pos = [20, 0, 0];
+  b.arb.tick();
+  assert.equal(b.events.filter((e) => e.task.id === seq.id).at(-1)?.type, 'done');
+});
+
+test('after a respawn a sequence is judged by its current step and its line says so', () => {
+  const { world } = rig();
+  const seq: TaskRecord = { id: 'a1:1', agentId: 'a1', goal: { kind: 'sequence', steps: [{ kind: 'at', pos: [10, 0, 10], range: 1 }, { kind: 'follow', player: 'P', distance: 3 }] }, step: 1, assignee: 'a1', priority: 50, source: 'player', generation: 0, state: 'suspended', attempts: 0, createdTick: 0 };
+  const child: TaskRecord = { ...seq, id: 'a1:3', goal: { kind: 'follow', player: 'P', distance: 3 }, step: undefined, parentId: 'a1:1' };
+  let r = planAfterRespawn([seq, child], world, new Map());
+  assert.deepEqual(r.resume.map((t) => t.id), ['a1:1'], 'the child goes with its sequence');
+  assert.match(respawnLine({ cause: 'zombie', pos: [1, 64, 2], resumed: r.resume, abandoned: [] }), /Coming back to you$/);
+  r = planAfterRespawn([seq, child], { ...world, playerPos: () => null }, new Map());
+  assert.deepEqual(r.abandon.map((a) => `${a.task.id}:${a.reason}`), ['a1:1:cant_see_player']);
+  assert.equal(describeTask({ goal: seq.goal, step: 0 }), 'go to 10 0 10, then follow P');
 });
