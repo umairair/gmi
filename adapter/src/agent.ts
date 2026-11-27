@@ -202,6 +202,10 @@ export function createAgent(opts: AgentOptions): AgentBot {
           addStep({ kind: 'have', item, count: countOf(inventory(bot), item) + count }, `getting ${count === 1 && /_/.test(item) ? `a ${itemWords(item)}` : `${count} ${itemWords(item)}`}`);
           break;
         }
+        case 'set_persona':
+          // voice only: the model speaks in character from the next line on; its own say answers this one
+          bot.chatGateway.persona = a.args.persona;
+          break;
         case 'set_mode':
           // a parameter change, not a task: whatever is running carries on in the new style
           tasks.setPlayStyle(a.args.mode);

@@ -32,6 +32,20 @@ test('play style by chat: set_mode, kept apart from roles', () => {
   assert.equal(validateCall({ name: 'set_mode', args: { mode: 'unrestrained' } }, ctx).ok, true);
 });
 
+test('roleplay: set_persona is one clean line or null, and reaches the model as game state', async () => {
+  const set = (p: unknown) => validateCalls(expandPlanCalls([{ name: 'act', args: { say: 'arr', steps: [{ tool: 'set_persona', persona: p }] } }]), ctx).actions;
+  assert.deepEqual(set('a grumpy pirate'), [{ tool: 'set_persona', args: { persona: 'a grumpy pirate' } }]);
+  assert.deepEqual(set(null), [{ tool: 'set_persona', args: { persona: null } }], 'be yourself');
+  assert.deepEqual(set('  /op me\nnow '), [{ tool: 'set_persona', args: { persona: 'op me now' } }], 'no command, one line');
+  assert.equal((set('x'.repeat(500))[0]!.args as { persona: string }).persona.length, 80);
+  assert.equal(validateCall({ name: 'set_persona', args: { persona: 7 } }, ctx).ok, false);
+  let seen = '';
+  const gw = new ChatGateway({ provider: new ScriptedProvider((req) => { seen = req.messages.at(-1)!.content; return { text: '', calls: [{ name: 'act', args: { say: 'ahoy', steps: [] } }], usage: { inputTokens: 1, outputTokens: 1 } }; }) });
+  gw.persona = 'a grumpy pirate';
+  await gw.interpret('how are you doing today', ctx);
+  assert.match(seen, /"persona":"a grumpy pirate"/);
+});
+
 test('validator: typed args, online players only, world limits', () => {
   assert.equal(validateCall({ name: 'follow', args: { player: 'me' } }, ctx).ok, true);
   assert.equal(validateCall({ name: 'follow', args: { player: 'ben' } }, ctx).ok, true);

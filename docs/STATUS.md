@@ -75,4 +75,4 @@ Tagged lines are alerted by the session runner (AGENTS.md "Autonomous runner"); 
 - [playtest] Chat on Haiku 5.5 and bodyguard (S2): "Founder playtest" C (`npm run server:start`, `npm run bot`, `npm run arena -- --player <You> --arena field --night`); talk to it in your own words, multi-step too. Restart `npm run bot` first if it was started before 2026-11-27 06:00 (new chat code and play styles: try `go all out` / `play like a human again`). Feeds the A5 founder criterion, the last open one.
 
 ## Open branches
-None. `main` is the trunk.
+- `roleplay` (worktree `../ai-player-roleplay`, founder request 2026-11-27, built while the runner held main): chat `set_persona` tool. "be a pirate" makes the model talk in character (the persona is passed as game-state data, not in the system prompt, and is voice only); "be yourself" clears it. Disclosure and the sanitizer are unchanged. Verified: `tsc`, chat tests 21/21 including a new roleplay test. Not yet verified: founder in-world playtest (the bot ran from this branch). Next: after the founder plays it, merge into `main` once the runner is idle (`git merge roleplay`, `npm run check`).

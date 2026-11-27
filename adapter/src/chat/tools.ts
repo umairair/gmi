@@ -24,7 +24,8 @@ export type Action =
   | { tool: 'report'; args: { what: ReportKind } }
   | { tool: 'set_role'; args: { role: Role } }
   | { tool: 'set_mode'; args: { mode: StyleName } }
-  | { tool: 'get'; args: { item: string; count: number } };
+  | { tool: 'get'; args: { item: string; count: number } }
+  | { tool: 'set_persona'; args: { persona: string | null } };
 export type ToolName = Action['tool'];
 
 /** A raw call from the fallback parser or a model: untrusted until `validateCall` accepts it. */
@@ -50,6 +51,15 @@ export function canonicalItem(raw: string): string | null {
 /** tools, armour and blocks you place one of: "make a pickaxe" means one */
 const SINGLE = /(_pickaxe|_axe|_shovel|_hoe|_sword|_helmet|_chestplate|_leggings|_boots|^crafting_table|^furnace|^chest|^shield|^bucket)$/;
 const MAX_GET = 256;
+export const MAX_PERSONA = 80;
+
+/** A roleplay character as one short plain line (it is player text, shown to the model as data), or null for none. */
+export function cleanPersona(v: unknown): string | null | undefined {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== 'string') return undefined;
+  const s = v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[\s/\\]+/, '').trim();
+  return s ? s.slice(0, MAX_PERSONA) : null;
+}
 
 /** A JSON Schema tool definition, the form every provider's tool-calling API accepts. */
 export interface ModelTool { name: string; description: string; parameters: { type: 'object'; properties: Record<string, unknown>; required: string[]; additionalProperties: false } }
@@ -73,6 +83,7 @@ export const TOOL_DEFS: readonly ToolDef[] = [
     name: 'get', description: "Gather, mine or craft items (chop wood, mine stone, make tools). item: a Minecraft item id (oak_log, cobblestone, wooden_pickaxe, stone_pickaxe, crafting_table, stick), or log / planks for any kind; 'wood' is log; a pickaxe with no material named is wooden_pickaxe. count: how many, or null if they didn't say.",
     parameters: obj({ item: { type: 'string' }, count: { type: ['integer', 'null'] } }, ['item', 'count']),
   },
+  { name: 'set_persona', description: 'Roleplay: start talking in character as someone the speaker describes (a pirate, a grumpy knight, a shy villager), or persona null to go back to your normal voice ("be yourself", "stop roleplaying"). Changes only how you talk, not what you do. persona: a short description of the character, in your own words.', parameters: obj({ persona: { type: ['string', 'null'] } }, ['persona']) },
   { name: 'set_mode', description: 'Change your play style, i.e. how skilled and fast your hands are (not your role): human (the default: plays like a normal person), expert (plays like a very strong player: tryhard, pro, sweaty), unrestrained (full machine precision and speed, no holding back).', parameters: obj({ mode: { type: 'string', enum: STYLES } }, ['mode']) },
 ];
 
@@ -176,6 +187,10 @@ export function validateCall(call: ToolCall, ctx: ToolContext): Validation {
       return (ROLES as readonly unknown[]).includes(args.role) ? { ok: true, action: { tool: 'set_role', args: { role: args.role as Role } } } : fail('unknown role');
     case 'set_mode':
       return (STYLES as readonly unknown[]).includes(args.mode) ? { ok: true, action: { tool: 'set_mode', args: { mode: args.mode as StyleName } } } : fail('unknown mode');
+    case 'set_persona': {
+      const persona = cleanPersona(args.persona);
+      return persona === undefined ? fail('persona must be text') : { ok: true, action: { tool: 'set_persona', args: { persona } } };
+    }
     case 'get': {
       if (typeof args.item !== 'string' || args.item.length > 40) return fail('not an item');
       const item = (ctx.item ?? canonicalItem)(args.item);
