@@ -15,7 +15,7 @@ The session handoff for any coding agent (start with `AGENTS.md` and `npm run re
 
 ## Next action
 1. **S2 T1** (charter above): start in `adapter/src/commands.ts` (keyword parser, becomes the offline fallback) and `adapter/src/agent.ts` (`handle`), a gateway module with a provider interface and a mock; build the 100-line intent set and 30 injection attempts first.
-2. Founder: the S1 night playtest and the model-provider `[decision]` (below). Record playtest feedback with the `playtest-feedback` workflow.
+2. Founder: the S1 night playtest and the model-provider `[decision]` (below; research in `docs/research/model-provider.md`). Record playtest feedback with the `playtest-feedback` workflow.
 
 ## Milestone A1: human-like locomotion (Verified; founder criteria pending)
 Our controller (`adapter/src/locomotion/`) owns keys and camera; mineflayer-pathfinder's A* and move generator are a library. The agent follows, comes and goes through open terrain, forests, tunnels, stairs, doors, ladders and caves, swims after players (other players see the swim pose), dives off cliffs into deep enough water and manages its breath as a reflex. Final saved suite `bench/movement/2026-11-27T00-56-24-726Z-full5.json` at ef64c99: 163/165; the rare 1-wide-lane follow-gap residue is backlog R8 (P1, founder approved). 4785c48 (sprint keeps going when grazing a wall) is backed only by a targeted run (`follow_tunnel`, `follow_stairs`, `under_tunnel`, `under_stairs` 5/5): if S1 play shows movement trouble, run the affected scenarios and revert it if it is the cause. Backlog with triggers: R1 head-vs-travel, R2 planning speed, R3 human recordings (also R7 sprint-swim speed), R4-R8.
@@ -53,6 +53,7 @@ Questions: does its swimming (and body pose) look like a player using the swim m
 ## Founder input wanted
 Tagged lines are alerted by the session runner (AGENTS.md "Autonomous runner"); remove a line once handled.
 - [playtest] Night survival (S1): "Founder playtest" A (`npm run server:start`, `npm run bot`, `npm run arena -- --player <You> --arena field --night`, say `follow me`). Ticks or rejects the A3 founder criterion.
+- [decision] Runtime model provider and budget for S2 (needed before S2 T2; T1 runs on a mock). Recommendation: Claude Haiku 5.5 for chat and intent -> tool calls, Claude Sonnet 5.5 for multi-step planning, about $0.28 per play-hour at list prices (Haiku alone ~$0.03/h); fallbacks GPT-6 Luna / GPT-6.1 Terra (~$0.15/h) or DeepSeek V4.1 Flash via a US/EU host (avoid DeepSeek's own API: data stored in China, may train). Caveat: Haiku's fast no-thinking latency is unmeasured; we measure it first and switch chat to Luna or DeepSeek Flash if it isn't ~1-2 s. You'd create the API key (`ANTHROPIC_API_KEY`, env only) and approve a dev budget: I suggest a $20/month hard cap during development. Evidence and conflict-of-interest note: `docs/research/model-provider.md`. You pick the final model by playing with the top 1-2.
 - [playtest] Swimming (body pose now horizontal), breath trips and cliff dives: "Founder playtest" B (`npm run arena -- --player <You> --arena pool`, then `--arena cliff`). Ticks or rejects the two A1 founder criteria. Agents: ask for both, don't wait on them.
 
 ## Open branches
