@@ -1,0 +1,146 @@
+{
+  "run": "2026-11-27T21-52-47-250Z",
+  "commit": "565196f",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-27T21-42-30-327Z",
+  "continued": true,
+  "inventoryStart": {
+    "stick": 1,
+    "birch_planks": 1,
+    "stone_axe": 1,
+    "wooden_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "cobblestone": 12,
+    "coal": 2,
+    "stone_sword": 1
+  },
+  "inventoryEnd": {
+    "wooden_pickaxe": 1,
+    "stick": 3,
+    "birch_planks": 3,
+    "iron_ingot": 1,
+    "iron_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "arrow": 2,
+    "bone": 2,
+    "stone_sword": 1,
+    "rotten_flesh": 4,
+    "cobblestone": 52,
+    "stone_axe": 1
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.54921,
+  "usdPerPlayHour": 3.2952,
+  "mindUsdPerPlayHour": 2.742,
+  "modelCalls": 36,
+  "callsPerMinute": 3.6,
+  "byPurpose": {
+    "mind": {
+      "calls": 29,
+      "usd": 0.457,
+      "inputTokens": 232793,
+      "cachedInputTokens": 172492,
+      "outputTokens": 7340
+    },
+    "inspect": {
+      "calls": 3,
+      "usd": 0.04958,
+      "inputTokens": 22550,
+      "cachedInputTokens": 17844,
+      "outputTokens": 1181
+    },
+    "chat": {
+      "calls": 4,
+      "usd": 0.04263,
+      "inputTokens": 29362,
+      "cachedInputTokens": 23456,
+      "outputTokens": 481
+    }
+  },
+  "mindDecisions": 29,
+  "outcomes": {
+    "acted": 10,
+    "said": 2,
+    "nothing": 17,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [
+    {
+      "at": null,
+      "entity": null,
+      "kind": "iron"
+    },
+    {
+      "at": null,
+      "entity": null,
+      "kind": "iron"
+    },
+    {
+      "at": null,
+      "entity": null,
+      "kind": "iron"
+    }
+  ],
+  "observationChars": {
+    "n": 29,
+    "median": 3646,
+    "max": 5253
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "run mine remembered iron ore",
+    "run dig out and mine iron",
+    "have 3 raw_iron",
+    "run grab dropped iron and mine nearby ore",
+    "run pick up dropped iron, mine ore",
+    "have 1 iron_pickaxe",
+    "have 1 iron_ingot",
+    "run grab cobble and seal in for night",
+    "go to Tester",
+    "run break out and reach Tester"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get iron tools",
+      "reason": "shelter is up, iron is next"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player",
+    "hey Tester",
+    "right now: getting 3 raw iron, for my goal: get iron tools",
+    "hey tester, a wandering trader just showed up over here",
+    "sure",
+    "here you go",
+    "np",
+    "tester, creeper near you, east side, watch out",
+    "yeah, skeletons are shooting from the east, stay close to cover"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    },
+    {
+      "atS": 93,
+      "message": "hey Tester"
+    },
+    {
+      "atS": 198,
+      "message": "hey tester, a wandering trader just showed up over here"
+    },
+    {
+      "atS": 234,
+      "message": "here you go"
+    },
+    {
+      "atS": 471,
+      "message": "tester, creeper near you, east side, watch out"
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "run": "2026-11-27T21-42-30-327Z",
+  "commit": "c6c0bdb",
+  "dirty": false,
+  "stateDir": "artifacts/mind/session-2026-11-27T21-42-30-327Z",
+  "continued": false,
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "stick": 1,
+    "birch_planks": 1,
+    "stone_axe": 1,
+    "wooden_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "cobblestone": 12,
+    "coal": 2,
+    "stone_sword": 1
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.61404,
+  "usdPerPlayHour": 3.6842,
+  "mindUsdPerPlayHour": 3.3471,
+  "modelCalls": 43,
+  "callsPerMinute": 4.3,
+  "byPurpose": {
+    "mind": {
+      "calls": 39,
+      "usd": 0.55785,
+      "inputTokens": 293840,
+      "cachedInputTokens": 226024,
+      "outputTokens": 9809
+    },
+    "chat": {
+      "calls": 4,
+      "usd": 0.05618,
+      "inputTokens": 27794,
+      "cachedInputTokens": 17592,
+      "outputTokens": 417
+    }
+  },
+  "mindDecisions": 39,
+  "outcomes": {
+    "acted": 15,
+    "said": 0,
+    "nothing": 24,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 39,
+    "median": 2817,
+    "max": 4695
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "have 8 log",
+    "have 1 wooden_pickaxe",
+    "have 8 cobblestone",
+    "have 1 stone_pickaxe",
+    "have 1 stone_axe, then have 1 stone_sword",
+    "have 1 stone_axe",
+    "have 1 stone_sword",
+    "have 24 cobblestone",
+    "run wall in with cobblestone",
+    "run roof over shelter",
+    "have 3 raw_iron",
+    "run grab cobble and seal in for night",
+    "give 4 birch log to Tester",
+    "run open shelter wall, then give 4 birch log to Tester",
+    "run open shelter wall",
+    "give 4 birch log to Tester",
+    "run toss logs to Tester",
+    "run mine nearby coal",
+    "run grab cobble and seal in for night"
+  ],
+  "goals": [
+    {
+      "atS": 6,
+      "type": "chosen",
+      "goal": "get stone tools",
+      "reason": "fresh start, empty inventory, trees nearby"
+    },
+    {
+      "atS": 94,
+      "type": "done",
+      "goal": "get stone tools",
+      "reason": "stone tools done, dusk in a few minutes"
+    },
+    {
+      "atS": 94,
+      "type": "chosen",
+      "goal": "build a small stone shelter",
+      "reason": "stone tools done, dusk in a few minutes"
+    },
+    {
+      "atS": 170,
+      "type": "done",
+      "goal": "build a small stone shelter",
+      "reason": "shelter is up, iron is next"
+    },
+    {
+      "atS": 170,
+      "type": "chosen",
+      "goal": "get iron tools",
+      "reason": "shelter is up, iron is next"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player",
+    "hey Tester",
+    "right now: getting 24 cobblestone, for my goal: build a small stone shelter",
+    "sure",
+    "I can't see any of that around here",
+    "sorry, the logs didn't actually reach you, i couldn't find any trees nearby",
+    "yeah, i'm sealed in for the night, going after iron tools once it's light"
+  ]
+}

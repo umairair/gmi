@@ -1,0 +1,157 @@
+{
+  "run": "2026-11-27T22-02-58-136Z",
+  "commit": "565196f",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-27T21-42-30-327Z",
+  "continued": true,
+  "inventoryStart": {
+    "wooden_pickaxe": 1,
+    "stick": 3,
+    "birch_planks": 3,
+    "iron_ingot": 1,
+    "iron_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "arrow": 2,
+    "bone": 2,
+    "stone_sword": 1,
+    "rotten_flesh": 4,
+    "cobblestone": 52,
+    "stone_axe": 1
+  },
+  "inventoryEnd": {
+    "wooden_pickaxe": 1,
+    "stick": 3,
+    "birch_planks": 3,
+    "iron_ingot": 1,
+    "dirt": 18,
+    "feather": 1,
+    "cooked_chicken": 2,
+    "raw_iron": 2,
+    "iron_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "arrow": 3,
+    "bone": 4,
+    "stone_sword": 1,
+    "bow": 1,
+    "rotten_flesh": 4,
+    "cobblestone": 46,
+    "stone_axe": 1
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.69884,
+  "usdPerPlayHour": 4.193,
+  "mindUsdPerPlayHour": 3.9316,
+  "modelCalls": 41,
+  "callsPerMinute": 4.1,
+  "byPurpose": {
+    "mind": {
+      "calls": 37,
+      "usd": 0.65527,
+      "inputTokens": 309161,
+      "cachedInputTokens": 220076,
+      "outputTokens": 10545
+    },
+    "chat": {
+      "calls": 4,
+      "usd": 0.04357,
+      "inputTokens": 29994,
+      "cachedInputTokens": 23456,
+      "outputTokens": 402
+    }
+  },
+  "mindDecisions": 37,
+  "outcomes": {
+    "acted": 15,
+    "said": 2,
+    "nothing": 20,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 37,
+    "median": 4613,
+    "max": 6067
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "have 3 raw_iron",
+    "run pick up arrows",
+    "run scout for animals",
+    "go to 2985 141 4067",
+    "go to 3040 141 4067",
+    "run exit shelter east",
+    "have 4 oak_log",
+    "run kill chicken for food",
+    "run kill chicken for food",
+    "run cook chicken at furnace",
+    "run collect cooked chicken",
+    "have 8 raw_iron",
+    "run grab cobble and seal in for night",
+    "run break out east and help Tester",
+    "go to Tester"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get iron tools",
+      "reason": "shelter is up, iron is next"
+    },
+    {
+      "atS": 15,
+      "type": "done",
+      "goal": "get iron tools",
+      "reason": "iron pickaxe made, only rotten flesh to eat"
+    },
+    {
+      "atS": 15,
+      "type": "chosen",
+      "goal": "find food before night",
+      "reason": "iron pickaxe made, only rotten flesh to eat"
+    },
+    {
+      "atS": 111,
+      "type": "done",
+      "goal": "find food before night",
+      "reason": "food sorted, iron pickaxe ready"
+    },
+    {
+      "atS": 111,
+      "type": "chosen",
+      "goal": "get iron armor",
+      "reason": "food sorted, iron pickaxe ready"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player",
+    "hey Tester",
+    "right now: getting 8 raw iron, for my goal: get iron armor",
+    "sure, i've got 4 oak logs",
+    "here you go",
+    "np",
+    "you ok tester? lots of zombies around tonight",
+    "yeah, i'm walled in till dawn, you sound like you're taking hits out there",
+    "hang on, coming to help"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    },
+    {
+      "atS": 93,
+      "message": "hey Tester"
+    },
+    {
+      "atS": 471,
+      "message": "you ok tester? lots of zombies around tonight"
+    },
+    {
+      "atS": 569,
+      "message": "hang on, coming to help"
+    }
+  ]
+}
