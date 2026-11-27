@@ -72,6 +72,9 @@ const DONE_LINES: Record<string, string> = { give: 'here you go', store: 'put th
 
 const CAUSES: Record<string, string> = { lava: 'burned in lava', drowning: 'drowned' };
 
+/** lines that carry a fact or a refusal (said even beside a model reply), not an acknowledgement */
+const FACT_LINE = /^(I'm at|\d+\/20|I've got|my inventory|I can't|I don't)/;
+
 /** a failure detail as data when it is JSON (a program step), else as the text it is */
 function parseDetail(d: string): unknown {
   try { return JSON.parse(d); } catch { return d; }
@@ -340,9 +343,11 @@ export function createAgent(opts: AgentOptions): AgentBot {
       if (latest.get(username) !== req.id) { log('chat_stale', { from: username, replan: true }); return; }
       log('chat_plan', { from: username, source: 'replan', ms: plan?.ms, actions: plan?.actions, rejected: plan?.rejected.length });
       const lines = plan?.actions.length ? execute(username, plan) : [];
+      // it already said "on it" for this line: only a reply, a fact or a refusal is worth saying now
+      const said = lines.filter((l) => FACT_LINE.test(l));
       if (plan?.reply) say(plan.reply);
-      else if (lines.length) say(lines.join(', '));
-      else say(failLine(reason));
+      if (said.length) say(said.join(', '));
+      else if (!plan?.reply && !plan?.actions.length) say(failLine(reason));
     }).catch((err) => { log('error', { where: 'replan', message: (err as Error).message }); say(failLine(reason)); });
     return true;
   }
@@ -374,7 +379,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     const lines = execute(username, plan);
     if (plan.reply) {
       say(plan.reply);
-      for (const l of lines) if (/^(I'm at|\d+\/20|I've got|my inventory|I can't|I don't)/.test(l)) say(l); // facts and refusals, not acknowledgements
+      for (const l of lines) if (FACT_LINE.test(l)) say(l); // facts and refusals, not acknowledgements
     } else if (lines.length) {
       say(lines.join(', '));
     } else if (plan.source !== 'model' && /^(hi|hey|hello|yo|sup|hiya|howdy)\b/i.test(message.trim())) {

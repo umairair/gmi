@@ -18,7 +18,7 @@ import mineflayer, { type Bot } from 'mineflayer';
 import { Rcon } from 'rcon-client';
 import { assertServerFree } from './harness-guard.ts';
 import { createAgent } from '../adapter/src/agent.ts';
-import { ScriptedProvider, type ModelProvider } from '../adapter/src/chat/gateway.ts';
+import { ScriptedProvider, type ModelProvider, type ModelRequest, type ModelResponse } from '../adapter/src/chat/gateway.ts';
 import { chatProviderFromEnv } from '../adapter/src/chat/anthropic.ts';
 import { parseFallback } from '../adapter/src/chat/fallback.ts';
 
@@ -75,8 +75,10 @@ async function main() {
   // the "model": the keyword parser's calls plus a short reply, or an error while it is down
   let modelUp = true;
   let live: ModelProvider | null = null; // the --live stage hands the same agent to the real model
+  let scripted: ((req: ModelRequest) => ModelResponse) | null = null; // a stage's own answers
   const model = new ScriptedProvider((req) => {
     if (live) return live.complete(req);
+    if (scripted) return scripted(req);
     if (!modelUp) throw new Error('scripted outage');
     const last = req.messages.at(-1)!.content.split('\n').at(-1)!;
     const line = last.slice(last.indexOf(': ') + 2);
@@ -277,6 +279,25 @@ async function main() {
     const inChest = await cmd(`data get block ${b.x - 3} ${b.y} ${b.z} Items`);
     checks.push({ name: 'chat_store', pass: stored !== null && inChest.includes('_log'), ms: Date.now() - t0, detail: { held, left: logs(), chest: inChest.slice(-120), said: said.slice(n2).map((x) => x.m) } });
     await cmd(`setblock ${b.x - 3} ${b.y} ${b.z} minecraft:air`); // leave the anchor as we found it
+  }
+
+  // a failed program is replanned once: the first program fails, the model is asked again with why, and its second one runs
+  {
+    const asked: string[] = [];
+    const run = (body: unknown[]): ModelResponse => ({ text: '', calls: [{ name: 'act', args: { say: null, steps: [{ tool: 'run', program: { body } }] } }], usage: { inputTokens: 500, outputTokens: 20 } });
+    scripted = (req) => {
+      const last = req.messages.at(-1)!.content;
+      asked.push(last);
+      return /\[your program for this line failed\][^\n]*first_try/.test(last) ? run([{ op: 'say', text: 'second try worked' }]) : run([{ op: 'fail', reason: 'first try' }]);
+    };
+    const n = said.length;
+    t0 = Date.now();
+    tester.chat('sol do the tricky thing');
+    const ok = await waitFor(() => said.slice(n).some((x) => x.m === 'second try worked'), 15000);
+    await sleep(1000);
+    const lines = said.slice(n).map((x) => x.m);
+    checks.push({ name: 'replan_once', pass: ok !== null && asked.length === 2 && !lines.some((m) => /first.try/.test(m)), ms: Date.now() - t0, detail: { modelCalls: asked.length, said: lines } });
+    scripted = null;
   }
 
   if (process.argv.includes('--live')) {

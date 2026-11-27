@@ -700,7 +700,7 @@ async function main() {
   await spawned(tester);
   const agent = createAgent({
     host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION, chatProvider: conf.provider, chatSecrets: conf.secrets, chatBudgetUsd: 0.5, mind: false,
-    log: (event, data) => { events.push({ t: Date.now(), event, ...data }); if (['chat_plan', 'say', 'task', 'chat_rejected'].includes(event)) console.log(`  ${event} ${JSON.stringify(data).slice(0, 600)}`); },
+    log: (event, data) => { events.push({ t: Date.now(), event, ...data }); if (['chat_plan', 'say', 'task', 'chat_rejected', 'replan'].includes(event)) console.log(`  ${event} ${JSON.stringify(data).slice(0, 600)}`); },
   });
   await spawned(agent);
   let lineAt = 0;
@@ -740,7 +740,8 @@ async function main() {
       const mine = events.slice(n0);
       // with a later line, the case isn't over until that line has been answered too
       const plans = mine.filter((e) => e.event === 'chat_plan' || e.event === 'chat_cue').length; // a cue a program took is its answer
-      const planned = plans >= (sc.later ? 2 : 1);
+      const replans = mine.filter((e) => e.event === 'replan').length; // a replan ends in a chat_plan of its own
+      const planned = plans >= (sc.later ? 2 : 1) + replans;
       const busy = agent.tasks.arbiter.tasks().some((t) => t.state === 'running');
       idleSince = planned && !busy ? (idleSince ?? Date.now()) : null;
       const idle = idleSince !== null && Date.now() - idleSince >= (sc.settleS ?? 3) * 1000;
@@ -756,6 +757,7 @@ async function main() {
       id: r.id, line: r.line, pass: check.pass, reason, timeS: +((Date.now() - t0) / 1000).toFixed(1), ...check.detail,
       planMs: plan?.ms ?? null, actions: plan?.actions ?? null,
       tasks: mine.filter((e) => e.event === 'task' && e.type !== 'started').map((e) => `${e.type}:${e.goal}${e.reason ? `:${e.reason}` : ''}`),
+      replans: mine.filter((e) => e.event === 'replan').map((e) => e.reason),
       said: mine.filter((e) => e.event === 'say').map((e) => e.message), seen,
     };
     results.push(res);
