@@ -16,7 +16,7 @@ import type { Action, Role } from './chat/tools.ts';
 import { Locomotion } from './locomotion/controller.ts';
 import { BaselineLocomotion } from './locomotion/baseline.ts';
 import { TaskRuntime, type RespawnEvent } from './tasks/runtime.ts';
-import type { TaskEvent, TaskRecord } from './tasks/arbiter.ts';
+import { PRIORITY, type TaskEvent, type TaskRecord } from './tasks/arbiter.ts';
 import { currentStep, describeGoal, isMaintained, type StepGoal } from './tasks/goals.ts';
 import { bestFood } from './tasks/skills.ts';
 import { countOf, FAMILIES } from './tasks/acquire.ts';
@@ -25,6 +25,8 @@ import type { StyleName } from './playstyle.ts';
 import { chestProgram, giveProgram } from './act/builtins.ts';
 import { describeProgram } from './act/program.ts';
 import { CONTAINER, perceive, visibleBlocks } from './act/perceive.ts';
+import { startMind, type Mind } from './mind/wire.ts';
+import type { MindLoopOptions } from './mind/loop.ts';
 
 export interface AgentOptions {
   host: string;
@@ -38,10 +40,12 @@ export interface AgentOptions {
   /** strings that must never reach chat (the provider's API key) */
   chatSecrets?: readonly string[];
   log?: (event: string, data?: Record<string, unknown>) => void;
+  /** run the mind loop (needs a model provider): it acts on its own between requests; options for tests */
+  mind?: boolean | Partial<Omit<MindLoopOptions, 'decide'>>;
 }
 
 export type Mover = Locomotion | BaselineLocomotion;
-export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime; chatGateway: ChatGateway; role: Role };
+export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime; chatGateway: ChatGateway; role: Role; mind: Mind | null };
 
 const FAIL_LINES: Record<string, string> = {
   no_path: "I can't find a way there",
@@ -57,6 +61,9 @@ const FAIL_LINES: Record<string, string> = {
   too_long: "this is taking too long, I'll stop",
   no_skill: "I don't know how to do that yet",
 };
+
+/** the arbiter slot of the agent's own current task (the mind loop's): one at a time */
+export const OWN_SLOT = 'own';
 
 /** what a finished program errand says, by the first word of its label */
 const DONE_LINES: Record<string, string> = { give: 'here you go', store: 'put them away', take: 'got them' };
@@ -120,7 +127,18 @@ export function createAgent(opts: AgentOptions): AgentBot {
       say(respawnLine(e));
     });
     log('spawn', { pos: bot.entity.position.toArray().map(Math.round), locomotion: kind });
+    if (opts.mind && gateway.status !== 'offline') {
+      bot.mind = startMind({
+        bot, gateway, say, log, describeTask, ownSlot: OWN_SLOT,
+        execute: (plan, own) => execute('', plan, own),
+        chat: { busy: () => chatBusy > 0, seq: () => seq, partner: () => lastPartner },
+        options: typeof opts.mind === 'object' ? opts.mind : undefined,
+      });
+      log('mind_started', {});
+    }
   });
+  bot.mind = null;
+  bot.on('end', () => { bot.mind?.stop(); bot.mind = null; });
 
   const gateway = new ChatGateway({ provider: opts.chatProvider ?? null, budgetUsd: opts.chatBudgetUsd, secrets: opts.chatSecrets, log });
   bot.chatGateway = gateway;
@@ -138,7 +156,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
   const lastGreet = new Map<string, number>();
   const lastExchange = new Map<string, number>();
   const latest = new Map<string, number>();
-  let seq = 0;
+  let seq = 0, chatBusy = 0;
+  let lastPartner: string | null = null;
 
   const MODE_LINE: Record<StyleName, string> = { human: 'ok, playing normally', expert: 'ok, tryhard mode', unrestrained: 'ok, no holding back' };
   const TEMPLATE: Partial<Record<Action['tool'], string>> = { follow: 'right behind you', come: 'on my way', stop: 'ok, stopping' };
@@ -149,7 +168,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
    * as is, several as a `sequence` run step by step (each done only when its predicate holds).
    * Nothing can come after a follow (it never ends), so later steps are dropped and not acknowledged.
    */
-  function execute(username: string, plan: ChatPlan): string[] {
+  function execute(username: string, plan: Pick<ChatPlan, 'actions' | 'rejected'>, own = false): string[] {
     const loco = bot.locomotion, tasks = bot.tasks;
     if (!loco || !tasks) return [];
     const lines: string[] = [];
@@ -161,6 +180,9 @@ export function createAgent(opts: AgentOptions): AgentBot {
     };
     const followDistance = () => (bot.role === 'bodyguard' ? 2 : 3);
     for (const a of plan.actions) {
+      // its own decisions: roles, play styles and reports are the players' to set and ask for
+      if (own && (a.tool === 'set_role' || a.tool === 'set_mode' || a.tool === 'report')) { lines.push(`I can't ${a.tool.replace('_', ' ')} for myself`); continue; }
+      if (own && a.tool === 'stop') { steps = []; for (const t of tasks.arbiter.tasks()) if (t.slot === OWN_SLOT) tasks.arbiter.cancel(t.id, 'changed_mind'); continue; }
       switch (a.tool) {
         case 'stop':
           steps = [];
@@ -242,8 +264,8 @@ export function createAgent(opts: AgentOptions): AgentBot {
       }
     }
     if (steps.length) {
-      tasks.nextGeneration();
-      const directive = { slot: 'directive', requester: username };
+      if (!own) tasks.nextGeneration();
+      const directive = own ? { slot: OWN_SLOT, source: 'self' as const, priority: PRIORITY.own } : { slot: 'directive', requester: username };
       tasks.arbiter.submit(steps.length === 1 ? steps[0]!.goal : { kind: 'sequence', steps: steps.map((st) => st.goal) }, directive);
       const said = steps.map((st) => st.line).filter(Boolean);
       if (said.length) lines.push(said.map((l, i) => (i ? `then ${l}` : l)).join(', '));
@@ -285,18 +307,21 @@ export function createAgent(opts: AgentOptions): AgentBot {
       && (inConversation || others.length <= 1 || message.toLowerCase().includes(bot.username.split('_')[0]!.toLowerCase()));
     if (speaking && forUs && speaking.position.distanceTo(bot.entity.position) <= 16) bot.locomotion.attend(speaking, true);
     const running = bot.tasks.arbiter.tasks().find((x) => x.state === 'running' && !x.parentId);
+    chatBusy++;
     const plan = await gateway.interpret(message, {
       self: bot.username, speaker: username,
       players: others, item: (raw) => acquirerFor(bot).canonical(raw),
       pos: bot.entity.position.toArray() as [number, number, number], health: bot.health, food: bot.food,
       inventory: inv, task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot),
       inConversation,
-    });
+    }).finally(() => { chatBusy--; });
     log('chat_plan', { from: username, source: plan.source, ms: plan.ms, actions: plan.actions, rejected: plan.rejected.length });
     if (plan.source === 'ignored') return;
     // a newer line from this player while the model was thinking wins
     if (latest.get(username) !== id) { log('chat_stale', { from: username }); return; }
     lastExchange.set(username, Date.now());
+    lastPartner = username;
+    bot.mind?.engaged();
     for (const n of plan.notices) say(n);
     const lines = execute(username, plan);
     if (plan.reply) {
@@ -314,6 +339,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
   bot.on('chat', (username, message) => {
     if (username === bot.username) return;
     log('chat', { from: username, message });
+    bot.mind?.note(`${username} said in chat: ${message.slice(0, 120)}`);
     onChat(username, message).catch((err) => log('error', { where: 'chat', message: (err as Error).message }));
   });
 

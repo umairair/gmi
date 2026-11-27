@@ -32,12 +32,12 @@ export function visibleBlocks(bot: Bot, names: RegExp, range = 16, max = 10): Bl
 }
 
 /** Entities and notable blocks in sight. */
-export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?: number; max?: number } = {}): { entities: SeenEntity[]; blocks: SeenBlock[] } {
+export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?: number; max?: number; blocks?: boolean; kinds?: ReadonlySet<string> } = {}): { entities: SeenEntity[]; blocks: SeenBlock[] } {
   const range = o.range ?? 24, max = o.max ?? 10;
   const eye = eyeOf(bot), me = bot.entity.position;
   const entities: SeenEntity[] = [];
   for (const e of Object.values(bot.entities)) {
-    if (e === bot.entity || o.isDead?.(e.id)) continue;
+    if (e === bot.entity || o.isDead?.(e.id) || (o.kinds && !o.kinds.has(e.type))) continue;
     const d = e.position.distanceTo(me);
     if (d > range) continue;
     const mid = e.position.offset(0, ((e as unknown as { height?: number }).height ?? 1) / 2, 0).floored();
@@ -47,6 +47,6 @@ export function perceive(bot: Bot, o: { isDead?: (id: number) => boolean; range?
     entities.push({ id: e.id, type, pos: [r1(e.position.x), r1(e.position.y), r1(e.position.z)], dist: r1(d), ...(e.type === 'player' ? { name: e.username } : item ? { name: item } : {}) });
   }
   entities.sort((a, b) => a.dist - b.dist);
-  const blocks = visibleBlocks(bot, NOTABLE, 16, max).map((b): SeenBlock => ({ block: b.name, pos: [b.position.x, b.position.y, b.position.z], dist: r1(b.position.offset(0.5, 0.5, 0.5).distanceTo(eye)) }));
+  const blocks = o.blocks === false ? [] : visibleBlocks(bot, NOTABLE, 16, max).map((b): SeenBlock => ({ block: b.name, pos: [b.position.x, b.position.y, b.position.z], dist: r1(b.position.offset(0.5, 0.5, 0.5).distanceTo(eye)) }));
   return { entities: entities.slice(0, max), blocks };
 }

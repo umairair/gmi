@@ -1,0 +1,183 @@
+/**
+ * The mind loop on a live bot: turns game events into wake-ups (`loop.ts`) and runs each decision
+ * through the chat gateway's `decide` and the agent's one executor, as the agent's own task (slot
+ * `own`, below player directives). Observations hold only what the agent perceived: its own state,
+ * entities and notable blocks in line of sight, and events it witnessed.
+ *
+ * Wake-ups: joining, a player (urgent) or a mob coming into view, being hurt, a task finishing or
+ * failing, dusk and dawn, dying, inventory changes (coalesced), nothing to do for 20 s, its timer.
+ * Chat lines are context only: the chat path answers them and marks the mind engaged.
+ */
+import type { Bot } from 'mineflayer';
+import type { Action, ToolCall } from '../chat/tools.ts';
+import type { ChatGateway } from '../chat/gateway.ts';
+import type { TaskEvent, TaskRecord } from '../tasks/arbiter.ts';
+import type { TaskRuntime, RespawnEvent } from '../tasks/runtime.ts';
+import { describeGoal } from '../tasks/goals.ts';
+import { acquirerFor, inventory } from '../tasks/gather.ts';
+import { perceive } from '../act/perceive.ts';
+import { MindLoop, type MindEvent, type MindLoopOptions, type Outcome } from './loop.ts';
+
+export interface MindDeps {
+  bot: Bot & { tasks: TaskRuntime; role: string; locomotion: { state: string } };
+  gateway: ChatGateway;
+  /** the agent's executor, `own` = true: the agent's own task */
+  execute: (plan: { actions: Action[]; rejected: Array<{ call: ToolCall; error: string }> }, own: true) => string[];
+  say: (text: string) => void;
+  describeTask: (t: Pick<TaskRecord, 'goal' | 'step'>) => string;
+  ownSlot: string;
+  /** chat path state: a model call in flight, a counter bumped per line, who we last talked with */
+  chat: { busy: () => boolean; seq: () => number; partner: () => string | null };
+  log: (event: string, data?: Record<string, unknown>) => void;
+  options?: Partial<Omit<MindLoopOptions, 'decide'>>;
+}
+
+export interface Mind {
+  loop: MindLoop;
+  /** context for the next decision that wakes nothing (a chat line heard) */
+  note(text: string): void;
+  /** a player's line was just answered */
+  engaged(): void;
+  /** what it says it is working towards */
+  readonly goal: string | null;
+  stop(): void;
+}
+
+const SEEN_KINDS: ReadonlySet<string> = new Set(['player', 'hostile', 'animal', 'passive', 'mob', 'ambient', 'living']);
+const IDLE_MS = 20_000, HURT_GAP_MS = 10_000, SEEN_AGAIN_MS = 60_000, INVENTORY_SETTLE_MS = 2_000;
+
+/** night by the sky (sunset to sunrise), from the world time the server sends everyone */
+const isNight = (bot: Bot) => { const t = bot.time?.timeOfDay ?? 6000; return t >= 12_542 && t < 23_460; };
+
+export function startMind(d: MindDeps): Mind {
+  const { bot, log } = d;
+  let goal: string | null = null;
+  const loop = new MindLoop({ ...d.options, log, decide: (woke, recent) => decide(woke, recent) });
+  const wake = (e: Omit<MindEvent, 'at'>) => { log('mind_wake', { kind: e.kind, text: e.text, urgent: Boolean(e.urgent) }); loop.wake(e); };
+
+  // ---- what wakes it ---------------------------------------------------------------------------
+  const lastSeen = new Map<number, number>(), lastKindWake = new Map<string, number>();
+  let primed = false, night = isNight(bot), idleSince: number | null = null, idleWoken = false;
+  let invBefore = inventory(bot), invTimer: NodeJS.Timeout | null = null, lastHurt = 0;
+
+  const scan = () => {
+    if (!bot.entity) return;
+    const now = Date.now();
+    for (const e of perceive(bot, { blocks: false, kinds: SEEN_KINDS, range: 24, max: 12 }).entities) {
+      const last = lastSeen.get(e.id);
+      lastSeen.set(e.id, now);
+      if (!primed || (last !== undefined && now - last < SEEN_AGAIN_MS)) continue;
+      const key = e.type === 'player' ? `player:${e.name}` : e.type;
+      if (now - (lastKindWake.get(key) ?? -Infinity) < SEEN_AGAIN_MS) continue;
+      lastKindWake.set(key, now);
+      const hostile = bot.entities[e.id]?.type === 'hostile';
+      wake(e.type === 'player'
+        ? { kind: 'sees', text: `${e.name} came into view, ${Math.round(e.dist)} m away`, urgent: true }
+        : { kind: 'sees', text: `${hostile ? 'a hostile ' : 'a '}${e.type.replace(/_/g, ' ')} in sight, ${Math.round(e.dist)} m away` });
+    }
+    primed = true;
+    for (const [id, t] of lastSeen) if (now - t > 5 * 60_000) lastSeen.delete(id);
+    const n = isNight(bot);
+    if (n !== night) { night = n; wake({ kind: 'time', text: n ? 'the sun is setting: night is coming, mobs will spawn' : 'the sun is up: it is morning', urgent: true }); }
+    const busy = bot.tasks.arbiter.tasks().some((t) => !t.parentId && t.source !== 'reflex') || bot.locomotion.state === 'moving';
+    if (busy) { idleSince = null; idleWoken = false; }
+    else if (idleSince === null) idleSince = now;
+    else if (!idleWoken && now - idleSince >= IDLE_MS) { idleWoken = true; wake({ kind: 'idle', text: `nothing to do for ${Math.round((now - idleSince) / 1000)} s` }); }
+  };
+  const scanTimer = setInterval(scan, 1000);
+
+  const onHurt = (e: unknown) => {
+    if (e !== bot.entity || Date.now() - lastHurt < HURT_GAP_MS) return;
+    lastHurt = Date.now();
+    wake({ kind: 'hurt', text: `you got hurt (health ${Math.round(bot.health)}/20)`, urgent: true });
+  };
+  bot.on('entityHurt', onHurt);
+
+  const onTask = (e: TaskEvent) => {
+    const t = e.task;
+    if (t.parentId || t.source === 'reflex' || (e.type !== 'done' && e.type !== 'failed')) return;
+    const whose = t.source === 'self' ? 'your own task' : `${t.requester ?? 'a player'}'s request`;
+    wake({ kind: e.type === 'done' ? 'task_done' : 'task_failed', text: `${whose} "${describeGoal(t.goal)}" ${e.type === 'done' ? 'is done' : `failed (${t.reason ?? 'unknown'})`}`, urgent: true });
+  };
+  bot.tasks.arbiter.on('task', onTask);
+
+  const onRespawned = (e: RespawnEvent) => wake({ kind: 'note', text: `you died${e.cause ? ` (${e.cause.replace(/_/g, ' ')})` : ''} and respawned; your things are at ${e.pos.join(' ')}`, urgent: true });
+  bot.tasks.on('respawned', onRespawned);
+
+  const onSlot = () => {
+    if (invTimer) clearTimeout(invTimer);
+    invTimer = setTimeout(() => {
+      invTimer = null;
+      const now = inventory(bot), diff: string[] = [];
+      for (const k of new Set([...Object.keys(invBefore), ...Object.keys(now)])) {
+        const dn = (now[k] ?? 0) - (invBefore[k] ?? 0);
+        if (dn) diff.push(`${dn > 0 ? '+' : ''}${dn} ${k}`);
+      }
+      invBefore = now;
+      if (diff.length) wake({ kind: 'inventory', text: `inventory ${diff.slice(0, 6).join(', ')}${diff.length > 6 ? ', ...' : ''}` });
+    }, INVENTORY_SETTLE_MS);
+  };
+  bot.inventory.on('updateSlot', onSlot);
+
+  setTimeout(() => wake({ kind: 'start', text: 'you just joined the world', urgent: true }), 3000);
+
+  // ---- one decision ----------------------------------------------------------------------------
+  async function decide(woke: readonly MindEvent[], recent: readonly MindEvent[]): Promise<Outcome> {
+    if (!bot.entity || bot.tasks.arbiter.pausedFor || d.chat.busy()) return 'skipped';
+    const t0 = Date.now(), seq0 = d.chat.seq();
+    const others = Object.keys(bot.players).filter((n) => n !== bot.username);
+    const partner = d.chat.partner();
+    const speaker = partner && others.includes(partner) ? partner : others[0] ?? '';
+    const live = bot.tasks.arbiter.tasks().filter((t) => !t.parentId && t.source !== 'reflex');
+    const top = live[0];
+    const p = bot.entity.position;
+    const observation = {
+      woke_by: woke.map((e) => e.text),
+      earlier: recent.filter((e) => !woke.includes(e)).map((e) => ({ ago_s: Math.round((t0 - e.at) / 1000), what: e.text })),
+      time: isNight(bot) ? 'night' : 'day',
+      you: {
+        name: bot.username, pos: [Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)], health: Math.round(bot.health), food: bot.food,
+        role: bot.role, mode: bot.tasks.playStyle, goal,
+        task: top ? d.describeTask(top) : null, task_for: top ? (top.source === 'player' ? top.requester ?? 'a player' : 'you') : null,
+        inventory: inventory(bot),
+      },
+      players_online: others,
+      in_sight: perceive(bot),
+    };
+    const plan = await d.gateway.decide(observation, { self: bot.username, speaker, players: others.filter((n) => n !== speaker), item: (raw) => acquirerFor(bot).canonical(raw) });
+    if (!plan) return 'skipped';
+    // a player spoke while it was thinking: their line decides what happens now
+    if (d.chat.seq() !== seq0 || d.chat.busy()) { log('mind_stale', { ms: Date.now() - t0 }); return 'skipped'; }
+    goal = plan.goal;
+    const forPlayer = bot.tasks.arbiter.tasks().some((t) => !t.parentId && t.source === 'player');
+    const actions = forPlayer ? [] : plan.actions;
+    if (forPlayer && plan.actions.length) log('mind_deferred', { actions: plan.actions.map((a) => a.tool) });
+    const ownBefore = bot.tasks.arbiter.find((t) => t.slot === d.ownSlot)?.id;
+    const lines = actions.length ? d.execute({ actions, rejected: plan.rejected }, true) : [];
+    const ownAfter = bot.tasks.arbiter.find((t) => t.slot === d.ownSlot)?.id;
+    for (const l of lines) if (/^I (can't|don't)/.test(l)) loop.wake({ kind: 'note', text: `couldn't do that: ${l}`, silent: true });
+    const reply = others.length ? plan.reply : null;
+    if (reply) d.say(reply);
+    const acted = ownAfter !== ownBefore || actions.some((a) => a.tool === 'stop');
+    const outcome: Outcome = acted ? 'acted' : reply ? 'said' : 'nothing';
+    const trigger = woke.find((e) => e.urgent) ?? woke[0]!;
+    log('mind_decision', { woke: woke.map((e) => e.kind), wakeMs: Date.now() - trigger.at, modelMs: plan.ms, outcome, actions, rejected: plan.rejected.length, reply, goal, lines });
+    return outcome;
+  }
+
+  return {
+    loop,
+    note: (text) => loop.wake({ kind: 'note', text, silent: true }),
+    engaged: () => loop.engaged(),
+    get goal() { return goal; },
+    stop: () => {
+      loop.stop();
+      clearInterval(scanTimer);
+      if (invTimer) clearTimeout(invTimer);
+      bot.removeListener('entityHurt', onHurt);
+      bot.tasks.arbiter.removeListener('task', onTask);
+      bot.tasks.removeListener('respawned', onRespawned);
+      bot.inventory.removeListener('updateSlot', onSlot);
+    },
+  };
+}

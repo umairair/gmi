@@ -232,7 +232,7 @@ function coord(v: unknown, lo: number, hi: number): number | undefined {
 
 /** "me" / missing -> the speaker; otherwise an online player, matched case-insensitively. */
 function resolvePlayer(v: unknown, ctx: ToolContext): string | Validation {
-  if (v === undefined || v === null || v === '' || (typeof v === 'string' && /^(me|myself)$/i.test(v))) return ctx.speaker;
+  if (v === undefined || v === null || v === '' || (typeof v === 'string' && /^(me|myself)$/i.test(v))) return ctx.speaker || fail('no player named');
   if (typeof v !== 'string' || !NAME.test(v)) return fail('not a player name');
   if (v.toLowerCase() === ctx.self.toLowerCase()) return fail('that is me');
   const online = [ctx.speaker, ...ctx.players].find((n) => n.toLowerCase() === v.toLowerCase());

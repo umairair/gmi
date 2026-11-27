@@ -27,10 +27,11 @@ import { isComplete, isMaintained, type AgentId, type GoalSpec, type WorldView }
 export type Channel = 'move' | 'look' | 'hands';
 export const CHANNELS: readonly Channel[] = ['move', 'look', 'hands'];
 export type TaskState = 'pending' | 'running' | 'suspended' | 'done' | 'failed' | 'cancelled';
-export type TaskSource = 'player' | 'reflex' | 'system';
+/** self: a goal the agent chose itself (the mind loop); a player's directive outranks it */
+export type TaskSource = 'player' | 'self' | 'reflex' | 'system';
 
-/** Priorities: reflexes beat player directives beat background work. */
-export const PRIORITY = { background: 10, directive: 50, reflex: 80, safety: 95 } as const;
+/** Priorities: reflexes beat player directives beat the agent's own goals beat background work. */
+export const PRIORITY = { background: 10, own: 30, directive: 50, reflex: 80, safety: 95 } as const;
 
 export interface TaskRecord {
   id: string;

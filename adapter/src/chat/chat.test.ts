@@ -206,3 +206,33 @@ test('get: item words become plannable item names; unknown items, bad counts and
   assert.deepEqual(v({ item: 'stone_pickaxe', count: null }), { ok: true, action: { tool: 'get', args: { item: 'stone_pickaxe', count: 1 } } });
   for (const bad of [{ item: 'unobtainium', count: 1 }, { item: 'oak_log', count: 0 }, { item: 'oak_log', count: 1e9 }, { item: 'oak_log', count: '5' }, { item: '../../etc', count: 1 }, { item: 'oak_log', count: 1, cmd: '/op' }]) assert.equal(v(bad).ok, false, JSON.stringify(bad));
 });
+
+test('mind decisions: the same validated act call plus a goal; no status lines; nothing without a model', async () => {
+  let reqSeen: ModelRequest | null = null;
+  const model = new ScriptedProvider((req) => {
+    reqSeen = req;
+    return { text: 'thinking aloud', calls: [{ name: 'act', args: { say: null, goal: 'get wood <for> tools!', steps: [{ tool: 'get', item: 'oak_log', count: 4 }, { tool: 'follow', player: 'me' }, { tool: 'nope' }] } }], usage: { inputTokens: 1000, outputTokens: 50 } };
+  });
+  const gw = new ChatGateway({ provider: model, budgetUsd: 1 });
+  const mctx = { self: 'Sol_AI', speaker: '', players: ['Ben'] };
+  const plan = await gw.decide({ woke_by: ['you just joined the world'] }, mctx);
+  assert.ok(plan);
+  assert.deepEqual(plan.actions, [{ tool: 'get', args: { item: 'oak_log', count: 4 } }]);
+  assert.deepEqual(plan.rejected.map((r) => r.error), ['no player named', 'unknown tool "nope"'], '"me" means nobody when nobody spoke');
+  assert.equal(plan.reply, null, 'free text beside the act call is not said');
+  assert.equal(plan.goal, 'get wood for tools');
+  const req = reqSeen as ModelRequest | null;
+  assert.ok(req && req.tools[0]!.name === 'act' && 'goal' in req.tools[0]!.parameters.properties);
+  assert.match(req.messages.at(-1)!.content, /^\[mind\] \{"woke_by"/);
+  // down: null, and the outage is not announced by a mind call (chat announces it)
+  const down = new ChatGateway({ provider: new ScriptedProvider(() => { throw new Error('down'); }) });
+  assert.equal(await down.decide({}, mctx), null);
+  assert.equal(down.status, 'down');
+  const plan2 = await down.interpret('hmm what do you think of this place', { ...ctx, inConversation: true });
+  assert.equal(plan2.source, 'fallback');
+  // over budget: null, and the chat path still gets its one notice
+  const broke = new ChatGateway({ provider: model, budgetUsd: 0.000001 });
+  assert.equal(await broke.decide({}, mctx), null);
+  assert.equal(broke.status, 'over_budget');
+  assert.equal(await new ChatGateway({ provider: null }).decide({}, mctx), null);
+});
