@@ -99,11 +99,11 @@ function windowContents(w: SlotView, name: string | null): string {
 
 /** the block an item places when its name differs (crops, wire, string) */
 const PLACES: Record<string, string> = { wheat_seeds: 'wheat', beetroot_seeds: 'beetroots', carrot: 'carrots', potato: 'potatoes', melon_seeds: 'melon_stem', pumpkin_seeds: 'pumpkin_stem', torchflower_seeds: 'torchflower_crop', pitcher_pod: 'pitcher_crop', redstone: 'redstone_wire', string: 'tripwire', sweet_berries: 'sweet_berry_bush', glow_berries: 'cave_vines', cocoa_beans: 'cocoa' };
-/** whether the block an item places has a collision box (vanilla refuses only those inside a player: seeds, saplings, torches and rails go anywhere) */
 /** what a placed block replaces (anything else in the cell has to be broken first) */
 const REPLACEABLE = /^(air|cave_air|water|lava|short_grass|tall_grass|fern|large_fern|snow|vine|dead_bush|seagrass|tall_seagrass)$/;
-/** blocks worth walling in with, best first (not ores, workstations or blocks that fall) */
+/** blocks worth walling in with (not ores, workstations or blocks that fall); enclose uses the one we carry most of */
 const BUILDING = /^(cobblestone|cobbled_deepslate|dirt|coarse_dirt|stone|deepslate|netherrack|andesite|diorite|granite|tuff|blackstone|sandstone|red_sandstone|stone_bricks|bricks|mud_bricks|end_stone|terracotta|\w+_planks|\w+_log|\w+_wool)$/;
+/** whether the block an item places has a collision box (vanilla refuses only those inside a player: seeds, saplings, torches and rails go anywhere) */
 const placesSolid = (bot: Bot, item: string) => { const b = bot.registry.blocksByName[PLACES[item] ?? item]; return !b || b.boundingBox !== 'empty'; };
 
 /**
@@ -1104,7 +1104,12 @@ export class BotHands implements ProgramEnv {
         return false;
       }
     };
-    for (const dy of [0, 1]) for (const [dx, dz, name] of sides) await fill(cell.offset(dx, dy, dz), `${name} ${dy ? 'head' : 'feet'}`);
+    // twice: a cell that failed once (a hand not yet holding the block, a head cell whose feet cell
+    // below it failed) usually goes on the second pass; only the second pass's misses are reported
+    for (const pass of [1, 2]) {
+      if (pass === 2) { if (!missed.length) break; missed.length = 0; }
+      for (const dy of [0, 1]) for (const [dx, dz, name] of sides) await fill(cell.offset(dx, dy, dz), `${name} ${dy ? 'head' : 'feet'}`);
+    }
     const roof = cell.offset(0, 2, 0);
     if (!solid(roof) && !stopped()) {
       if (!sides.some(([dx, dz]) => solid(roof.offset(dx, 0, dz)))) {
@@ -1130,7 +1135,7 @@ export class BotHands implements ProgramEnv {
       const below = bot.blockAt(cell.offset(0, -1, 0));
       if (below?.boundingBox !== 'block') fail('nothing_to_place_against');
       const here = bot.blockAt(cell);
-      if (here && here.name !== 'water' && !REPLACEABLE.test(here.name)) fail(`occupied: ${here.name} is where you stand`);
+      if (here && (/^(water|lava)$/.test(here.name) || !REPLACEABLE.test(here.name))) fail(`occupied: ${here.name} is where you stand`);
       const roof = bot.blockAt(cell.offset(0, 2, 0));
       if (roof?.boundingBox === 'block') fail(`no_headroom: ${roof.name} just above your head at ${cell.x} ${cell.y + 2} ${cell.z}`);
       if (bot.heldItem?.type !== it.type) await bot.equip(it, 'hand');

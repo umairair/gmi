@@ -347,7 +347,9 @@ export function createAgent(opts: AgentOptions): AgentBot {
       }
       case 'task': {
         const t = bot.tasks?.arbiter.tasks().find((x) => x.state === 'running' && !x.parentId);
-        return t ? describeTask(t) : 'nothing much, just standing around';
+        // in words, not the task's internal form ("run mine iron", "have 5 oak_log")
+        const words = t ? describeTask(t).replace(/(^|, then )run /g, '$1').replace(/(^|, then )have (\d+) (\w+)/g, (_m, a: string, n: string, i: string) => `${a}getting ${n} ${i.replace(/_/g, ' ')}`) : '';
+        return t ? `right now: ${words}` : 'nothing much, just standing around';
       }
     }
   }

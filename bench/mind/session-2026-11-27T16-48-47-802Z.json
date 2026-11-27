@@ -1,0 +1,77 @@
+{
+  "run": "2026-11-27T16-48-47-802Z",
+  "commit": "e972f4a",
+  "dirty": false,
+  "provider": "anthropic:claude-haiku-5-5",
+  "durationS": 600,
+  "spentUsd": 0.01109,
+  "usdPerPlayHour": 0.0665,
+  "mindUsdPerPlayHour": 0.0577,
+  "modelCalls": 34,
+  "callsPerMinute": 3.4,
+  "byPurpose": {
+    "mind": {
+      "calls": 30,
+      "usd": 0.00962,
+      "inputTokens": 181349,
+      "cachedInputTokens": 127832,
+      "outputTokens": 5983
+    },
+    "chat": {
+      "calls": 4,
+      "usd": 0.00147,
+      "inputTokens": 22757,
+      "cachedInputTokens": 13356,
+      "outputTokens": 787
+    }
+  },
+  "mindDecisions": 30,
+  "outcomes": {
+    "acted": 18,
+    "said": 1,
+    "nothing": 11,
+    "skipped": 0
+  },
+  "looks": 0,
+  "deaths": 0,
+  "ownTasks": [
+    "have 8 log",
+    "have 1 crafting_table, then have 1 wooden_pickaxe",
+    "have 1 crafting_table",
+    "have 1 wooden_pickaxe",
+    "have 1 stone_pickaxe",
+    "run mine iron ore nearby",
+    "run mine two iron ore by hand",
+    "have 8 cobblestone, then have 2 coal",
+    "have 8 cobblestone",
+    "have 2 coal",
+    "have 1 furnace, then have 1 crafting_table",
+    "have 1 furnace",
+    "have 1 crafting_table",
+    "run place furnace and smelt iron",
+    "go to Tester",
+    "go to Tester, then run place furnace and smelt iron",
+    "go to Tester",
+    "run place furnace and smelt iron",
+    "give 5 oak log to Tester",
+    "run place furnace and smelt iron",
+    "run smelt iron in existing furnace",
+    "run collect smelted iron ingot",
+    "take iron ingot from the furnace",
+    "run collect smelted iron from furnace",
+    "run collect smelted iron from furnace, then run wall in for the night",
+    "run collect smelted iron from furnace",
+    "run wall in for the night",
+    "run hold cobblestone and wall in for the night"
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player",
+    "run mine two iron ore by hand",
+    "sure, going to get a few logs now.",
+    "got it, 5 oak log",
+    "here are your 5 oak logs.",
+    "oops, i hadn't actually handed them over yet. giving them now.",
+    "here you go",
+    "yeah, it's night and i'm walled in with cobblestone for safety. got 2 iron ingots and some planks, zombies around but i'm holding up fine."
+  ]
+}
