@@ -1,0 +1,77 @@
+{
+  "run": "2026-11-28T22-21-42-965Z",
+  "commit": "3eb329d",
+  "dirty": false,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "protect_deliberate",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "after": "air",
+      "built": "oak_planks is made, not natural",
+      "hpLoss": 0,
+      "timeS": 4.6,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "travel_wall",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "dist": 0.96,
+      "mined": 4,
+      "placed": 0,
+      "stray": [],
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 8,
+          "dig": 4,
+          "place": 0,
+          "ms": 10,
+          "route": [
+            "3010 141 4291 dig 3010,142,4291 3010,141,4291",
+            "3011 141 4291 dig 3011,142,4291 3011,141,4291"
+          ],
+          "at": 26
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 10.05,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "travel_changed_wall",
+      "rep": 0,
+      "pass": true,
+      "reason": "failed:blocked_by_build: 3010 142 4291: beside oak_planks at 3011 142 4291",
+      "missing": 0,
+      "mined": 0,
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 8,
+          "dig": 4,
+          "place": 0,
+          "ms": 4,
+          "route": [
+            "3010 141 4291 dig 3010,142,4291 3010,141,4291",
+            "3011 141 4291 dig 3011,142,4291 3011,141,4291"
+          ],
+          "at": 24
+        }
+      ],
+      "dist": 8.95,
+      "hpLoss": 0,
+      "timeS": 1.6,
+      "tickIntervalP95Ms": 51
+    }
+  ]
+}
