@@ -1,6 +1,6 @@
 # GMI (General Minecraft Intelligence)
 
-An AI that plays Minecraft Java Edition on its own. The long-term goal is a player that can keep you company, take requests in plain language, and eventually play survival, building, combat and parkour as well as the best human players, using only the normal game mechanics. The [vision](docs/VISION.md) and [roadmap](docs/ROADMAP.md) go into more detail.
+A model-agnostic embodied AI platform that transforms frontier models into autonomous Minecraft players through closed-loop perception and control, LLM-driven reasoning, hierarchical planning, persistent memory, continual adaptation, and multi-agent orchestration.
 
 It is pre-alpha and runs on a disposable local server. [`docs/STATUS.md`](docs/STATUS.md) tracks what works, what doesn't, and what has only been measured once.
 
