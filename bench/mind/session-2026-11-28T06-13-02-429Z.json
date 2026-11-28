@@ -1,0 +1,155 @@
+{
+  "run": "2026-11-28T06-13-02-429Z",
+  "commit": "6ec4642",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-28T06-02-56-684Z",
+  "continued": true,
+  "dragon": {
+    "seed": "-386758836666265",
+    "legs": 2,
+    "playedS": 1200,
+    "deaths": [
+      {
+        "playS": 63,
+        "worldTime": 1259,
+        "leg": 1
+      },
+      {
+        "playS": 83,
+        "worldTime": 1659,
+        "leg": 1
+      },
+      {
+        "playS": 190,
+        "worldTime": 3799,
+        "leg": 1
+      }
+    ],
+    "nightSamples": 250,
+    "shelteredNightSamples": 250,
+    "shelterRule": "enclosed",
+    "walledNightSamples": 170,
+    "shelter": {
+      "playS": 435,
+      "worldTime": 8699,
+      "leg": 1,
+      "pos": [
+        -2,
+        67,
+        48
+      ]
+    },
+    "worldTimeEnd": 23999,
+    "nightShelter": {
+      "playS": 651,
+      "worldTime": 13039,
+      "leg": 2,
+      "pos": [
+        19,
+        55,
+        37
+      ]
+    },
+    "stages": {
+      "night": false,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": 1,
+      "shelterRule": "enclosed",
+      "walledShare": 0.68,
+      "atS": {}
+    }
+  },
+  "inventoryStart": {
+    "stick": 2,
+    "stone_axe": 1,
+    "oak_planks": 6,
+    "oak_sapling": 1,
+    "wooden_pickaxe": 1,
+    "dirt": 4,
+    "stone_pickaxe": 1,
+    "cobblestone": 43,
+    "granite": 7
+  },
+  "inventoryEnd": {
+    "oak_sapling": 1,
+    "diorite": 16,
+    "oak_planks": 2,
+    "raw_iron": 8,
+    "gravel": 5,
+    "flint": 1,
+    "cobblestone": 149,
+    "stone_axe": 1,
+    "wooden_pickaxe": 1,
+    "dirt": 11,
+    "andesite": 26,
+    "granite": 27,
+    "coal": 8
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.4643,
+  "usdPerPlayHour": 2.7858,
+  "mindUsdPerPlayHour": 2.7858,
+  "modelCalls": 30,
+  "callsPerMinute": 3,
+  "byPurpose": {
+    "mind": {
+      "calls": 30,
+      "usd": 0.4643,
+      "inputTokens": 232435,
+      "cachedInputTokens": 190800,
+      "outputTokens": 11072
+    }
+  },
+  "mindDecisions": 30,
+  "outcomes": {
+    "acted": 15,
+    "said": 0,
+    "nothing": 15,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 30,
+    "median": 2579,
+    "max": 3240
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "have 8 coal",
+    "have 3 raw_iron",
+    "have 1 stone_pickaxe, then have 3 raw_iron",
+    "have 1 stone_pickaxe",
+    "have 3 raw_iron",
+    "run mine iron vein and collect",
+    "have 24 coal",
+    "go to -2 66 48",
+    "run dig up toward surface",
+    "run dig up toward surface",
+    "run dig up toward surface",
+    "run dig up toward surface",
+    "run dig up toward surface",
+    "run dig up toward surface",
+    "run dig up toward surface"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "mine for coal and iron",
+      "reason": "stone tools and shelter done, night coming"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}
