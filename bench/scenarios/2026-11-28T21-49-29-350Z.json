@@ -1,0 +1,51 @@
+{
+  "run": "2026-11-28T21-49-29-350Z",
+  "commit": "b044c41",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "travel_pit_come",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "dist": 1.3,
+      "toTester": 2.29,
+      "mined": 6,
+      "placed": 0,
+      "stray": [],
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 4,
+          "dig": 6,
+          "place": 0,
+          "ms": 11,
+          "route": [
+            "3006 142 4283 dig 3006,143,4283 3006,142,4283",
+            "3007 143 4283 dig 3006,144,4283 3007,144,4283 3007,143,4283",
+            "3008 144 4283 dig 3008,144,4283"
+          ],
+          "at": 7
+        },
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 1,
+          "dig": 0,
+          "place": 0,
+          "ms": 1,
+          "route": [],
+          "at": 318
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 16.4,
+      "tickIntervalP95Ms": 51.4
+    }
+  ]
+}

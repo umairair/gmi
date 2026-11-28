@@ -55,3 +55,47 @@ A third matched pair, one after the other, on fresh servers with the recorded se
 - The A11 next mission in STATUS (the staircase fall, then the two uncommon-mechanics cases) is unchanged by this review.
 
 Also in this session (founder steering, not part of the review): 0d8bf7f, the supervisor's first dashboard start opens the browser, and the address is printed by the supervisor and by `runner:status`.
+
+---
+
+# Independent review of A6 protection, travel and the A7 team task
+
+Codex runner review of `f50157f..b044c41`, 2026-11-28. The scope was the three requested roadmap ticks and the nearby co-mining regression. I ran the world checks on Minecraft 1.21.11 in the default Human style. Each command was bounded below 10 minutes. The review used one rep per scenario and one run of each team configuration, and checked the original five-run team medians directly from the committed summaries.
+
+The default server initially reported stopped, but its world lock belonged to a live Java process. The first harness attempt stopped at server startup. RCON reported zero players online. I restored the default server PID file, which the attempted start had overwritten, and ran the gameplay checks on a separate disposable server using `MC_SERVER_DIR=.local/server-review-a6-a7-b044c41 MC_PORT=25583 MC_RCON_PORT=25593`. The default server kept running throughout. I checked for players before each new harness command.
+
+## Reproduction at b044c41
+
+`npm run doctor` reported environment OK. `npm run check` passed the roadmap check, typecheck, 217 TypeScript tests, Rust lint and one Rust test. The gameplay harnesses mark a tree dirty once a previous summary is untracked. The baseline run code stayed at b044c41.
+
+| Command | Result | Run ID |
+|---|---|---|
+| `npm run scenarios -- --scenario protect_logs,protect_stone --reps 1 --save-summary` | **Reproduced.** 2/2. Eight logs and six cobblestone collected in their respective scenarios. All 62 build blocks intact in each run. | `2026-11-28T21-46-58-304Z` |
+| `npm run scenarios -- --scenario travel_pit,travel_pit_program,travel_wall,travel_ledge --reps 1 --save-summary` | **Reproduced.** 4/4. Both pit routes dug six dirt blocks, the wall route dug four stone blocks, and the ledge used a two-block pillar. | `2026-11-28T21-48-10-142Z` |
+| `npm run scenarios -- --scenario travel_gap,travel_planks,travel_refused --reps 1 --save-summary` | **Reproduced.** 3/3. Five-block bridge, no health lost. All 196 planks intact. Adventure mode refused the first planned dig and the stone wall stayed intact. | `2026-11-28T21-49-09-155Z` |
+| `npm run scenarios -- --scenario travel_pit_come --reps 1 --save-summary` | **Reproduced.** 1/1. Climbed out and stopped 2.29 blocks from the tester. | `2026-11-28T21-49-29-350Z` |
+| `npm run scenarios -- --scenario eat_goto,program_basics,program_stair_drop,program_aquifer,approach_distance,protect_stone,stone_pickaxe,co_mine --reps 1 --save-summary` | **Reproduced.** 8/8. Co-mining took 20 lane cells in parallel with the tester, made a pickaxe, had zero intrusions and resumed 1.95 game seconds after combat. | `2026-11-28T21-49-48-999Z` |
+| `npm run movement -- --impl ours --scenario blocked,gaps,obstacles,hazards --reps 1 --save-summary` | **Reproduced.** 4/4. | `2026-11-28T21-53-50-074Z` |
+| `npm run team -- --agents 2 --save-summary` | **Reproduced.** 258.2 s, 64 logs and 32 cobblestone, zero clashes, 99 blocks mined. | `2026-11-28T21-54-54-686Z` |
+| `npm run team -- --agents 1 --save-summary` | **Reproduced.** 484.2 s, 64 logs and 32 cobblestone, 99 blocks mined. | `2026-11-28T21-59-17-623Z` |
+| `npm run team -- --agents 2 --kill-after 90 --save-summary` | **Reproduced.** The server logged `GMI_Team2 was killed` at 90.1 s. Its eight-cobblestone lease expired and the survivor filled the chest at 410.6 s. | `2026-11-28T22-07-25-317Z` |
+
+The fresh solo and pair times give **1.88×** on the same arena and start. The original medians independently recalculate to 480.2 s solo and 256.6 s paired, or **1.87×**. All ten original runs delivered the full request with zero recorded clashes. The fresh pair also mined the same 99 blocks as the solo run. The clash metric covers nearby mining over a 20-second window. It does not measure every possible obstruction at the chest.
+
+`npm run chat:eval -- --set dev --tag comine` reproduced the 5/5 offline fallback cases. The existing Opus intent result was **Not checked** with a new model call. The gameplay regression submitted the same typed goal directly.
+
+## Findings and follow-up
+
+1. **P0, fixed in this review. A route could destroy a newly protected build after planning.** I added an earthworks case that changes the far layer of the stone wall to oak planks after the work planner returns a route. At b044c41 with only the fixtures added, the agent completed travel and removed two of the 98 planks. The explicit program mine in the same run succeeded and logged why its target was built. **Not reproduced** for preservation of a newly protected wall on the reviewed code. See `bench/scenarios/2026-11-28T22-14-59-769Z.json`. The tunnel unit test also failed before the fix because it dug once after a neighboring plank made the stone part of a build during aim.
+2. **P1, before the A7 founder playtest.** The team harness is the only caller of the coordinator and workers. It validates the final chest against the server, while the in-process coordinator ends from deposit deltas. Add a regular player request entry point and reconcile progress against the chest before relying on it with players or other inventories changing the contents. The scripted A7 criterion holds for the recorded task.
+3. **Limits of the A6 evidence.** Protection covers recognized builds. Natural-only structures the bot never saw placed remain a known limitation. The server refusal case uses adventure mode, and the test covers one refused dig. Claim-plugin behavior and interruption mid-bridge were **Not checked** in-world.
+
+
+## Verification of the fix
+
+Commit `7f8d3b4` rechecks the current block and build protection just before an incidental dig. Travel keeps its planned edits separate from an explicit program mine. Gathering and co-mining revalidate targets after aiming, and bridge travel stops writing drive and look controls when its task has been cancelled. The old wall scenario and the changed-wall check read the planks from a second client's view.
+
+- `npm run scenarios -- --scenario travel_changed_wall,protect_deliberate,protect_logs,protect_stone,travel_wall,travel_gap,travel_planks,travel_refused,co_mine --reps 1 --save-summary` **passed 9/9** in `bench/scenarios/2026-11-28T22-15-35-280Z.json`. The changed-wall run stopped with `blocked_by_build` and all 98 planks intact. It had already started one stone dig before the update. The deliberate mine removed the targeted plank and logged `built`. The A6 protection scenarios each kept all 62 blocks intact.
+- `npx --no-install tsx --test adapter/src/act/built.test.ts` failed on the new pre-fix assertion (one dig instead of zero). With the fix, `npm run check` passed all 218 TypeScript tests, the roadmap and type checks, Rust lint and the Rust test.
+
+All three requested ticks stand after the fix. No criterion moved to the backlog during this review. The existing race rules deferral remains documented under R11 with its Gate A trigger. A6 mission 3 remains the next milestone work after the next runner session reviews the patch.

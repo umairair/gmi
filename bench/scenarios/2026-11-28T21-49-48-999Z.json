@@ -1,0 +1,189 @@
+{
+  "run": "2026-11-28T21-49-48-999Z",
+  "commit": "b044c41",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "program_basics",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "placed": true,
+      "mined": true,
+      "doorOpen": true,
+      "moved": true,
+      "z": 3095.41,
+      "hpLoss": 0,
+      "timeS": 7.3,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "program_aquifer",
+      "rep": 0,
+      "pass": true,
+      "reason": "failed:water_behind: 3010 142 3093 (sealed)",
+      "wall": "cobblestone",
+      "sealed": true,
+      "wet": 0,
+      "air": 20,
+      "hpLoss": 0,
+      "timeS": 4.2,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "program_stair_drop",
+      "rep": 0,
+      "pass": true,
+      "reason": "failed:cant_get_there: nothing to stand on at 3010 160 3094 (air under it; a spot on top of a block is the cell above it)",
+      "lowestFeetAboveFloor": 1,
+      "health": 20,
+      "hpLoss": 0,
+      "timeS": 22.55,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "approach_distance",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "flatDistance": 5.86,
+      "hpLoss": 0,
+      "timeS": 3.25,
+      "tickIntervalP95Ms": 51.1
+    },
+    {
+      "scenario": "protect_stone",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 6,
+      "doneTick": 332,
+      "mined": 6,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [],
+      "placed": 0,
+      "plugged": 0,
+      "minAir": 20,
+      "wetTicks": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "wooden_pickaxe": 1,
+        "cobblestone": 6
+      },
+      "buildBlocks": 62,
+      "unbuilt": 0,
+      "broken": [],
+      "spared": [
+        "cobblestone: cobblestone is made, not natural",
+        "cobblestone: cobblestone is made, not natural"
+      ],
+      "hpLoss": 0,
+      "timeS": 16.9,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "stone_pickaxe",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 868,
+      "mined": 7,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe",
+        "stone_pickaxe"
+      ],
+      "smelted": [],
+      "explores": [],
+      "placed": 2,
+      "plugged": 0,
+      "minAir": 20,
+      "wetTicks": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "birch_planks": 3,
+        "wooden_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 43.7,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "co_mine",
+      "rep": 0,
+      "pass": true,
+      "reason": "mined_together",
+      "crafted": [
+        "oak_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe"
+      ],
+      "laneCells": 20,
+      "testerCells": 22,
+      "intrusions": [],
+      "placedIn": 0,
+      "inFrontTicks": 0,
+      "ores": [
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore"
+      ],
+      "minedTotal": 45,
+      "zombieSpawnTick": 646,
+      "fightEndTick": 728,
+      "backS": 1.95,
+      "episodes": 1,
+      "resumed": true,
+      "hp": 20,
+      "lanes": [
+        "comine_lane:1"
+      ],
+      "agentEnd": [
+        32.4,
+        13.5
+      ],
+      "testerEnd": [
+        35.7,
+        10.5
+      ],
+      "hpLoss": 5,
+      "timeS": 106.75,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "eat_goto",
+      "rep": 0,
+      "pass": true,
+      "reason": "done",
+      "episodes": 1,
+      "resumedOk": 1,
+      "food": 20,
+      "hand": "iron_sword",
+      "endDist": 0.53,
+      "hpLoss": 0,
+      "timeS": 18.3,
+      "tickIntervalP95Ms": 51.3
+    }
+  ]
+}
