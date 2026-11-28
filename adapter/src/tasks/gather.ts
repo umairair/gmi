@@ -20,11 +20,14 @@ import { Acquirer, countOf, FAMILIES, type AcquireWorld, type Registry, type Ste
 import type { Channel, Skill, SkillCtl } from './arbiter.ts';
 import { aimAt, blocksWithin, syncInventory, walkTo, type WorkMover } from '../act/body.ts';
 import type { BlockClaims } from '../team/coordinator.ts';
+import { builtReason } from '../act/built.ts';
 
 export type { WorkMover };
 
 export type WorkLog =
-  | { kind: 'mined'; block: string; pos: [number, number, number]; tool: string | null; ms: number }
+  | { kind: 'mined'; block: string; pos: [number, number, number]; tool: string | null; ms: number; /** it was someone's build: broken on purpose, and why it counts as one */ built?: string }
+  /** a block it would have taken but left, being someone's build (act/built.ts) */
+  | { kind: 'spared'; block: string; pos: [number, number, number]; why: string }
   | { kind: 'crafted'; item: string; times: number }
   | { kind: 'placed'; block: string; pos: [number, number, number] }
   | { kind: 'smelted'; item: string; count: number; fuel: string[]; ms: number }
@@ -93,6 +96,8 @@ export class GatherSkill implements Skill {
   private badSpots = new Set<string>();
   /** remembered ores we already walked back to this run */
   private revisited = new Set<string>();
+  /** blocks it left this run as someone's build (said once each) */
+  private spared = new Set<string>();
 
   /** `claims`: a team's block reservations (team/coordinator.ts): blocks a teammate is working at are left to them */
   constructor(private bot: Bot, private loco: WorkMover, private item: string, private count: number, private onWork?: (w: WorkLog) => void, private claims?: BlockClaims | null) {}
@@ -190,13 +195,13 @@ export class GatherSkill implements Skill {
     const me = this.bot.entity.position;
     this.placed[name] = this.placed[name].filter((p) => this.bot.blockAt(p)?.name === name);
     const mine = this.placed[name].filter((p) => p.distanceTo(me) <= TABLE_RANGE).sort((a, b) => a.distanceTo(me) - b.distanceTo(me))[0];
-    return (mine && this.bot.blockAt(mine)) || (this.visible([name], 1, TABLE_RANGE)[0] ?? null);
+    return (mine && this.bot.blockAt(mine)) || (this.visible([name], 1, TABLE_RANGE, true)[0] ?? null);
   }
 
   private eye(): Vec3 { return this.bot.entity.position.offset(0, EYE, 0); }
 
-  /** Perceived blocks of these kinds, nearest first: in line of sight from our eyes. */
-  private visible(names: string[], max: number, range = SEE_RANGE): Block[] {
+  /** Perceived blocks of these kinds, nearest first: in line of sight from our eyes. `use`: to use where they stand (a table), not to mine */
+  private visible(names: string[], max: number, range = SEE_RANGE, use = false): Block[] {
     const want = new Set(names.filter((n) => this.bot.registry.blocksByName[n]));
     if (!want.size) return [];
     const eye = this.eye(), feet = this.bot.entity.position.y;
@@ -211,10 +216,23 @@ export class GatherSkill implements Skill {
       .sort((a, b) => score(a) - score(b));
     const out: Block[] = [];
     for (const p of found) {
-      if (lineOfSight(this.bot, eye, p)) { const b = this.bot.blockAt(p); if (b) out.push(b); }
+      if (!lineOfSight(this.bot, eye, p)) continue;
+      const b = this.bot.blockAt(p);
+      // a table or furnace is used where it stands; anything to be mined must not be someone's build
+      if (!b || (!use && this.spare(b))) continue;
+      out.push(b);
       if (out.length >= max) break;
     }
     return out;
+  }
+
+  /** it is someone's build: leave it (and log that once); false: it may be mined */
+  private spare(b: Block): boolean {
+    const why = builtReason(this.bot, b.position);
+    if (!why) return false;
+    const k = b.position.toString();
+    if (!this.spared.has(k)) { this.spared.add(k); this.onWork?.({ kind: 'spared', block: b.name, pos: [b.position.x, b.position.y, b.position.z], why }); }
+    return true;
   }
 
   /** it touches lava we can see: a player leaves it (mining it lets the lava out; its drop lands by the lava) */
@@ -611,6 +629,8 @@ export async function digOpen(bot: Bot, p: Vec3, aim: (p: Vec3) => Promise<void>
     if (!b) return 'blocked';
     if (b.boundingBox === 'empty' && !FLUID.test(b.name)) return dug ? 'dug' : 'open';
     if (!TUNNEL.test(b.name)) return 'blocked';
+    const why = builtReason(bot, p);
+    if (why) { onWork?.({ kind: 'spared', block: b.name, pos: [p.x, p.y, p.z], why }); return 'blocked'; }
     await equipFor(bot, b, null);
     await aim(p.offset(0.5, 0.5, 0.5));
     const t0 = Date.now();

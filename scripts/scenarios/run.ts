@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,protect_trip,co_mine,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,program_stair_drop,approach_distance,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,protect_trip,co_mine,gather_logs,protect_logs,protect_stone,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,program_stair_drop,approach_distance,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -801,14 +801,59 @@ const CO_MINE: Scenario = {
  * the plan needed (no stray digging), and no x-ray: every buried ore it mined had a neighbour it
  * had already dug out (a tunnel opened it to view), since those have no open face otherwise.
  */
-function gatherScenario(name: string, item: string, n: number, timeoutS: number, opts: { hunger?: boolean; give?: Array<[string, number]>; expectFail?: string; water?: boolean; night?: boolean } = {}): Scenario {
+/**
+ * A player's builds in the grove (A6 "Never breaks player-built blocks as a side effect of a task"):
+ * a log cabin of the oak it gathers (log walls, a plank roof, a door and a window) between the start
+ * and the trees, a cobblestone wall and a torch on the stone mound's west face, built by command; and
+ * a pillar of three oak logs the tester places while the agent watches (only seeing it placed
+ * tells those logs from a tree's). Returns every build block, to be read back after the run.
+ */
+async function buildPlayerStructures(c: Ctx, a: Arena): Promise<Array<{ pos: [number, number, number]; block: string }>> {
+  const at = (x: number, y: number, z: number) => world(a, x, y, z).join(' ');
+  const fill = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, b: string) => c.cmd(`fill ${at(x0, y0, z0)} ${at(x1, y1, z1)} minecraft:${b}`);
+  await fill(5, 1, 20, 8, 3, 20, 'oak_log[axis=x]'); await fill(5, 1, 23, 8, 3, 23, 'oak_log[axis=x]');
+  await fill(5, 1, 21, 5, 3, 22, 'oak_log[axis=z]'); await fill(8, 1, 21, 8, 3, 22, 'oak_log[axis=z]');
+  for (const [x, z] of [[5, 20], [8, 20], [5, 23], [8, 23]]) await fill(x!, 1, z!, x!, 3, z!, 'oak_log');
+  await fill(5, 4, 20, 8, 4, 23, 'oak_planks');
+  await c.cmd(`setblock ${at(8, 1, 21)} minecraft:oak_door[facing=east,half=lower]`); await c.cmd(`setblock ${at(8, 2, 21)} minecraft:oak_door[facing=east,half=upper]`);
+  await c.cmd(`setblock ${at(6, 2, 20)} minecraft:glass_pane`);
+  await fill(29, 1, 13, 31, 2, 13, 'cobblestone');
+  await c.cmd(`setblock ${at(33, 1, 12)} minecraft:wall_torch[facing=west]`);
+  // the tester builds a pillar beside the start, in the agent's sight
+  await place(c, c.tester, v(a, [5, 1, 9]), v(a, [6, 1, 11]));
+  await c.cmd(`give ${c.tester.username} minecraft:oak_log 3`);
+  await c.tester.waitForTicks(5);
+  const logs = c.tester.inventory.items().find((i) => i.name === 'oak_log');
+  if (logs) await c.tester.equip(logs, 'hand');
+  for (let y = 0; y < 3; y++) {
+    const below = c.tester.blockAt(new Vec3(...world(a, 6, y, 11)));
+    if (below) await Promise.race([c.tester.placeBlock(below, new Vec3(0, 1, 0)), sleep(3000)]).catch(() => {});
+    await c.tester.waitForTicks(4);
+  }
+  // back to the arena edge, out of the way
+  await place(c, c.tester, v(a, [a.size.x - 2, 1, 0]), v(a, a.start));
+  const out: Array<{ pos: [number, number, number]; block: string }> = [];
+  for (let x = 5; x <= 8; x++) for (let y = 1; y <= 4; y++) for (let z = 20; z <= 23; z++) {
+    const p = world(a, x, y, z), b = c.agent.blockAt(new Vec3(...p))?.name ?? 'unloaded';
+    if (b !== 'air') out.push({ pos: p, block: b });
+  }
+  for (const p of [[29, 1, 13], [30, 1, 13], [31, 1, 13], [29, 2, 13], [30, 2, 13], [31, 2, 13], [33, 1, 12], [6, 1, 11], [6, 2, 11], [6, 3, 11]] as Array<[number, number, number]>) {
+    const w = world(a, ...p);
+    out.push({ pos: w, block: c.agent.blockAt(new Vec3(...w))?.name ?? 'unloaded' });
+  }
+  return out;
+}
+
+function gatherScenario(name: string, item: string, n: number, timeoutS: number, opts: { hunger?: boolean; give?: Array<[string, number]>; expectFail?: string; water?: boolean; night?: boolean; builds?: boolean; start?: [number, number, number] } = {}): Scenario {
+  let builds: Array<{ pos: [number, number, number]; block: string }> = [];
   // tunnelling for iron goes through the mound's stone (and any coal in the way), and with no rock left in sight, down through the soil
   const allowed = item === 'raw_iron' || item === 'iron_pickaxe' ? /_log$|^stone$|^iron_ore$|^coal_ore$|^dirt$|^grass_block$/ : item === 'cobblestone' || item === 'stone_pickaxe' ? /_log$|^stone$/ : /_log$/;
   return {
     name, arena: 'grove', timeoutS, rebuild: true,
     async setup(c, a) {
-      await place(c, c.agent, v(a, a.start), v(a, [12, 1, 16]));
+      await place(c, c.agent, v(a, opts.start ?? a.start), v(a, opts.start ? [40, 1, 16] : [12, 1, 16]));
       await setInventory(c, [...(opts.hunger ? [['bread', 4] as [string, number]] : []), ...(opts.give ?? [])]);
+      if (opts.builds) builds = await buildPlayerStructures(c, a);
       // an aquifer inside the mound, between its west face and the buried iron: the tunnel opens onto it
       if (opts.night) await c.cmd('time set 14000');
       if (opts.water) { const [x0, y0, z0] = world(a, 38, 1, 10), [x1, y1, z1] = world(a, 38, 3, 22); await c.cmd(`fill ${x0} ${y0} ${z0} ${x1} ${y1} ${z1} minecraft:water`); }
@@ -847,11 +892,16 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
           const resumed = c.events.some((e) => e.ev.task.id === task.id && e.ev.type === 'resumed');
           const have = countOf(inv, item);
           const plugged = c.work.filter((w) => w.kind === 'placed' && /cobblestone|stone|dirt/.test((w as { block: string }).block)).length;
+          // the player's builds, read back from the world: every block still there
+          const broken = builds.filter((b) => c.agent.blockAt(new Vec3(...b.pos))?.name !== b.block).map((b) => `${b.block}@${b.pos.join(' ')}`);
+          const unbuilt = builds.filter((b) => /^(air|unloaded)$/.test(b.block)).length;
+          const spared = c.work.filter((w) => w.kind === 'spared').map((w) => `${(w as { block: string }).block}: ${(w as { why: string }).why}`);
           return {
             // with the aquifer: the tunnel is sealed where it opens onto the water and it never runs short of air (how it ends doesn't matter)
             pass: opts.water ? plugged > 0 && minAir >= 15 && stray.length === 0
               : (opts.expectFail ? end?.ev.type === 'failed' && end.ev.task.reason === opts.expectFail : end?.ev.type === 'done' && have >= n)
-              && stray.length === 0 && unexposed === 0 && (!opts.hunger || (meals >= 1 && resumed)) && (!opts.night || plugged > 0),
+              && stray.length === 0 && unexposed === 0 && (!opts.hunger || (meals >= 1 && resumed)) && (!opts.night || plugged > 0)
+              && broken.length === 0 && unbuilt === 0,
             reason: end ? `${end.ev.type}:${end.ev.task.reason ?? ''}` : 'not_ended',
             extra: {
               have, doneTick: end?.tick ?? null, mined: mined.length, stray, buried: buried.length, unexposed,
@@ -859,6 +909,7 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
               smelted: c.work.filter((w) => w.kind === 'smelted'),
               explores: c.work.filter((w) => w.kind === 'explore'),
               placed: c.work.filter((w) => w.kind === 'placed').length, plugged, minAir, wetTicks, meals, resumed, inv,
+              ...(opts.builds ? { buildBlocks: builds.length, unbuilt, broken, spared } : {}),
             },
           };
         },
@@ -1493,6 +1544,9 @@ let strafeX0 = 0, strafedDrawing = 0, bridgeLowest = Infinity;
 const SCENARIOS: Scenario[] = [
   ...PROGRAM_SCENARIOS,
   gatherScenario('gather_logs', 'log', 8, 90),
+  // a player's builds beside the work (A6 protected blocks): the logs and stone come from the trees and the mound, never from the builds
+  gatherScenario('protect_logs', 'log', 8, 120, { builds: true }),
+  gatherScenario('protect_stone', 'cobblestone', 6, 120, { builds: true, give: [['wooden_pickaxe', 1]], start: [27, 1, 13] }),
   gatherScenario('craft_pickaxe', 'wooden_pickaxe', 1, 120),
   gatherScenario('gather_hungry', 'log', 6, 120, { hunger: true }),
   gatherScenario('stone_pickaxe', 'stone_pickaxe', 1, 180),

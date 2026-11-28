@@ -25,6 +25,7 @@ import { rememberContents } from './perceive.ts';
 import { ProgramFailure, type ProgramEnv } from './interpreter.ts';
 import type { EventSpec, Frame, Pred, Prim, Target } from './program.ts';
 import type { WorkLog } from '../tasks/gather.ts';
+import { builtReason } from './built.ts';
 
 export const BLOCK_REACH = 4.5;
 export const ENTITY_REACH = 3;
@@ -510,9 +511,11 @@ export class BotHands implements ProgramEnv {
           await this.aim(cell.offset(0.5, 0.5, 0.5), stopped);
         }
         await equipFor(bot, b); // a player mines with the right tool they carry (stone by hand drops nothing)
+        // a program names the block it mines: breaking someone's build that way is its own choice, logged as one
+        const built = builtReason(bot, cell);
         const t0 = Date.now();
         await bot.dig(b, 'ignore');
-        this.o.onWork?.({ kind: 'mined', block: b.name, pos: p.pos, tool: bot.heldItem?.name ?? null, ms: Date.now() - t0 });
+        this.o.onWork?.({ kind: 'mined', block: b.name, pos: p.pos, tool: bot.heldItem?.name ?? null, ms: Date.now() - t0, ...(built ? { built } : {}) });
         // it opened onto water or lava (an aquifer behind the wall): put a block back before it pours in, and say so
         const feet = bot.entity.position.floored();
         const fluid = fluidBeside(bot, cell, [feet, feet.offset(0, 1, 0)]); // the water we swim in isn't behind the wall
@@ -1324,7 +1327,12 @@ export class BotHands implements ProgramEnv {
       if (!this.item(item)) { missed.push(`${what} (no ${item} left)`); return false; }
       try {
         const b = bot.blockAt(v);
-        if (b && !REPLACEABLE.test(b.name) && (b as unknown as { diggable?: boolean }).diggable !== false) await bot.dig(b, 'ignore');
+        if (b && !REPLACEABLE.test(b.name) && (b as unknown as { diggable?: boolean }).diggable !== false) {
+          // what fills the cell is someone's (a torch, a pressure plate): leave the gap rather than break it
+          const why = builtReason(bot, v);
+          if (why) { missed.push(`${what} ${v.x} ${v.y} ${v.z} (${b.name}: ${why})`); return false; }
+          await bot.dig(b, 'ignore');
+        }
         await this.place(item, v, stopped);
         return true;
       } catch (err) {

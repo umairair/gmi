@@ -18,6 +18,7 @@ import { Vec3 } from 'vec3';
 import type { Channel, Skill, SkillCtl } from './arbiter.ts';
 import { aimAt, eyeOf, walkTo, type WorkMover } from '../act/body.ts';
 import { acquirerFor, digOpen, equipFor, fluidBeside, GatherSkill, inventory, sealCells, type WorkLog } from './gather.ts';
+import { builtReason } from '../act/built.ts';
 
 export const LANE = 3;
 /** cells we may be ahead of them along their line */
@@ -187,6 +188,7 @@ export class CoMineSkill implements Skill {
       if (p.offset(0.5, 0.5, 0.5).distanceTo(eyeOf(this.bot)) > REACH) continue;
       const tools = acq.toolsFor(b.name);
       if (tools.length && !tools.some((t) => (inventory(this.bot)[t] ?? 0) > 0)) continue; // it would drop nothing
+      if (builtReason(this.bot, p)) continue; // ore set into someone's build (beside their torch) is theirs
       n++;
       await equipFor(this.bot, b);
       await this.aim(ctl, p.offset(0.5, 0.5, 0.5));

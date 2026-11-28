@@ -32,6 +32,7 @@ const NAMED_CONTAINER = new RegExp(`${CONTAINER.source.slice(0, -2)}|furnace|smo
 import { startMind, type Mind } from './mind/wire.ts';
 import { selfState, Senses, surroundings, timeOfDay } from './act/senses.ts';
 import { WorldMemory, worldId } from './act/memory.ts';
+import { BuiltBlocks } from './act/built.ts';
 import { inspect } from './act/inspect.ts';
 import { Goals } from './mind/goals.ts';
 import type { MindLoopOptions } from './mind/loop.ts';
@@ -67,7 +68,7 @@ export interface AgentOptions {
 }
 
 export type Mover = Locomotion | BaselineLocomotion;
-export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime; chatGateway: ChatGateway; role: Role; mind: Mind | null; skills: SkillLibrary; experienceLog: Experience; goals: Goals; senses: Senses | null; memory: WorldMemory;
+export type AgentBot = Bot & { locomotion: Mover; tasks: TaskRuntime; chatGateway: ChatGateway; role: Role; mind: Mind | null; skills: SkillLibrary; experienceLog: Experience; goals: Goals; senses: Senses | null; memory: WorldMemory; built: BuiltBlocks;
   /** a fresh start for an independent scene (benchmarks): no chat history, recently finished tasks, pending replans, remembered container contents or remembered places; what it learned stays */
   forget: () => void };
 
@@ -178,6 +179,9 @@ export function createAgent(opts: AgentOptions): AgentBot {
   // what it saw where, per world (the server it joined), kept with its other state
   const worldDir = opts.stateDir ? join(opts.stateDir, 'worlds', worldId(opts.host, opts.port)) : null;
   const memory = bot.memory = new WorldMemory(opts.username, worldDir ? join(worldDir, 'seen.json') : null, log);
+  // blocks it saw players place, per world: what its tasks leave alone (act/built.ts)
+  bot.built = new BuiltBlocks(bot, opts.username, worldDir ? join(worldDir, 'built.json') : null, log);
+  bot.once('end', () => bot.built.stop());
   // a player's unfinished requests, per world: written on every task change, read back at the next spawn
   const tasksFile = worldDir ? join(worldDir, 'tasks.json') : null;
   let keepTasks = false;

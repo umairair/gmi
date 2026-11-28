@@ -15,6 +15,7 @@ import type { WorkLog } from './gather.ts';
 import { playStyle, type PlayStyle, type StyleName } from '../playstyle.ts';
 import { syncedName } from '../act/perceive.ts';
 import type { BlockClaims } from '../team/coordinator.ts';
+import { BuiltBlocks } from '../act/built.ts';
 
 const COMBAT_TICKS = 60; // hurt in the last 3 s = in a fight
 const STOP_HOLD_TICKS = 100; // after stop, no new meal or fight for 5 s (self-defence after 1 s; breath, in locomotion, is never held)
@@ -118,7 +119,10 @@ export class TaskRuntime extends EventEmitter {
   constructor(private bot: Bot, private loco: Mover, readonly agentId: string = bot.username, say: (text: string) => void = () => {}) {
     super();
     const isDead = (id: number) => this.dead.has(id);
-    const onWork = (w: WorkLog) => this.emit('work', w);
+    // what it saw players place (its own work is its own): what tasks must not break as a side effect
+    const b = bot as Bot & { built?: BuiltBlocks };
+    const built = b.built ??= new BuiltBlocks(bot, agentId);
+    const onWork = (w: WorkLog) => { if (w.kind === 'placed') built.own(w.pos, w.block); this.emit('work', w); };
     this.hands = new BotHands(bot, loco as unknown as ProgramMover, { say, isDead, onWork });
     this.arbiter = new Arbiter(agentId, () => worldView(bot, agentId, isDead), makeSkillFactory(bot, loco, { isDead, onAttack: (a: AttackLog) => this.emit('attack', a), style: () => this.style, onWork, hands: this.hands, claims: () => this.team }));
     this.eat = new EatReflex(this.arbiter);
