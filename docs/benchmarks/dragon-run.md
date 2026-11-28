@@ -76,6 +76,22 @@ What failed, by cause: day-1 deaths (9: a stuck fight; 11: a ravine), drowning a
 - The breath reflex, refilling at the top with a dry target, lets go only with 10 of 20 air back (was any). breath_pocket, follow_swim, follow_dive 6/6 (`bench/movement/2026-11-28T05-14-35-074Z.json`).
 - **Measured** (1.21.11, a probe bot on the alt server in 1-wide roofed water columns): magma and soul-sand bubble columns both refill air (1 -> 20 in ~3 s; plain water drains it), so `bubble_column` air targets are valid. The open part is reaching one: in seed 10 the reflex didn't move toward a column 16 blocks off (the known underwater-squeeze snag).
 
+## Mission 8 (2026-11-28): the last try inside Gate A
+
+Shelter measured as **enclosed** from here (Protocol). Same command and servers as mission 7. Seeds 14-16 ran at 7ccd411 (9c2dec6 plus a dashboard-only change; the later leg commits add only `bench/` and `docs/`). A first attempt at 00:25 died in leg 1 with no summaries saved and isn't counted.
+
+| Seed | Code | Stage 1 (night) | Stage 2 (iron + shelter) | Deaths | Spend | Notes |
+|---|---|---|---|---|---|---|
+| 1303818310291928 (seed 14) | 7ccd411 | **yes** (dawn at 20 min) | no: iron pickaxe at 17.1 min (night), enclosed **0%** (walls test 68%) | 1 (suffocated at 22.4 min, after dawn) | $1.77 | snowy taiga: stone tools and 84 cobblestone on day 1; at night the built-in `get raw_iron` mined down and up an open staircase all night: iron pickaxe and sword. After dawn its own "dig and pillar straight up" program left it inside a block: 12 hp to dead in 6 s (`in_wall`), the mind's fix came at 0 hp. `bench/mind/session-2026-11-28T06-02-36-458Z.json`, `...06-12-42-384Z.json`, `...06-22-43-427Z.json` |
+| -386758836666265 (seed 15) | 7ccd411 | no (3 deaths on day 1) | no: enclosed 100% of the night, iron pickaxe after dawn (22.9 min) | 3 (lava at 1.1, 1.4 and 3.2 min) | $1.90 | plains with surface lava: `get cobblestone` twice ended standing in lava at y 63, 20 hp to 0 in ~2 s each time, and going back for its things was the second death. Nothing got it out (locomotion only avoided walking in). Then a good run: walled in underground all night, 8 raw iron, iron pickaxe and sword in leg 3. `...06-02-56-684Z.json`, `...06-13-02-429Z.json`, `...06-23-03-132Z.json` |
+| 1600296208968215 (seed 16) | 7ccd411 | **yes** (dawn at 20 min) | no: iron pickaxe at 12.9 min (night), enclosed **0%** (walls test 73%) | 0 | $0.92 | forest: furnace, 26 coal and 140 cobblestone on day 1; mined all night up the iron search's open staircase. By the end of leg 3 the iron pickaxe was gone with no death (397 cobblestone: worn out, **Hypothesis**); 12 hp for all 30 minutes. `...06-03-16-696Z.json`, `...06-13-23-408Z.json`, `...06-23-24-206Z.json` |
+
+**Measured at 7ccd411:** stage 1 on 2/3, stages 1-2 on **0/3**, so >= 3/5 was out of reach at this code state and seeds 17-18 were not run on it. Under the old walls test, seeds 14 and 16 would have passed stage 2: the open staircase is exactly what the enclosed rule was brought in to catch.
+
+**Fixed after** (each with a scenario):
+- **Lava reflex** (b3fcd89, `locomotion/controller.ts`): in lava, whatever the task, it steers onto the nearest dry standable cell (or the last dry spot) with jump held, until it stands on dry ground. `lava_escape` 3/3 (`bench/scenarios/2026-11-28T06-33-59-921Z.json`): out of the middle of a 3x3 pool in 38-39 ticks, out of a 5x5's edge cell in 15-16 ticks, alive; before it, it stayed in the middle of the pool. Out of the lava it still burns for 15 s (1 hp a second), which nothing but water or fire resistance stops. The middle of a 5x5 pool isn't survivable from 20 hp in vanilla (about 0.8 blocks a second through lava).
+- **The iron search plugs its tunnel behind it at night** (6472679, `tasks/gather.ts`): once a run, after dusk, it fills the cells of the column it just left that touch the one it stands in. `tunnel_night` (new), `mine_iron_hidden`, `tunnel_aquifer` 3/3 (`bench/scenarios/2026-11-28T06-45-57-634Z.json`).
+
 ## Is it possible? (2026-11-28, the founder asked for an honest answer)
 
 **Short answer:** stages 1-2 on 3/5 seeds, yes, very likely soon. Killing the dragon once, unattended, on an unknown seed: possible, because others have done it, but it's months of work for us, not missions. Doing it reliably (>= 3/5 seeds, at a sensible time, without hundreds of deaths): nobody has shown that as far as I could find. It's the hardest criterion in the roadmap.
