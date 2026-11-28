@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
+import type { Bot } from 'mineflayer';
 import { buildReason, MADE } from './built.ts';
+import { digOpen, type WorkLog } from '../tasks/gather.ts';
 
 /** a tiny world: `blocks` by "x,y,z", air elsewhere */
 function world(blocks: Record<string, string>) {
@@ -41,4 +43,25 @@ test('a natural block it saw a player place is theirs, and so is what touches it
   assert.match(buildReason(w, new Vec3(0, 1, 0), placed, 'Alpha') ?? '', /beside a block umairforce placed/);
   assert.match(buildReason(w, new Vec3(3, 1, 0), placed, 'Alpha') ?? '', /umairforce/);
   assert.equal(buildReason(w, new Vec3(9, 1, 0), placed, 'Alpha'), null); // air
+});
+
+test('a tunnel cell that becomes part of a build while aiming is spared', async () => {
+  const cell = new Vec3(0, 1, 0), neighbor = cell.offset(1, 0, 0);
+  const stone = { name: 'stone', stateId: 1, boundingBox: 'block', digTime: () => 100 };
+  let placed = false, digs = 0;
+  const bot = {
+    username: 'Alpha',
+    entity: { onGround: true },
+    inventory: { items: () => [] },
+    blockAt: (p: Vec3) => p.equals(cell) ? stone : p.equals(neighbor) && placed ? { name: 'oak_planks' } : null,
+    dig: async () => { digs++; },
+    waitForTicks: async () => {},
+  } as unknown as Bot;
+  const work: WorkLog[] = [];
+
+  const result = await digOpen(bot, cell, async () => { placed = true; }, (w) => work.push(w));
+
+  assert.equal(result, 'blocked');
+  assert.equal(digs, 0);
+  assert.deepEqual(work, [{ kind: 'spared', block: 'stone', pos: [0, 1, 0], why: 'beside oak_planks at 1 1 0' }]);
 });

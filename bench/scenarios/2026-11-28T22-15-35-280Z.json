@@ -1,0 +1,303 @@
+{
+  "run": "2026-11-28T22-15-35-280Z",
+  "commit": "b044c41",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "protect_deliberate",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "after": "air",
+      "built": "oak_planks is made, not natural",
+      "hpLoss": 0,
+      "timeS": 4.55,
+      "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "protect_logs",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 8,
+      "doneTick": 906,
+      "mined": 8,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [],
+      "placed": 0,
+      "plugged": 0,
+      "minAir": 20,
+      "wetTicks": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "birch_log": 8
+      },
+      "buildBlocks": 62,
+      "unbuilt": 0,
+      "broken": [],
+      "spared": [
+        "oak_log: joined to a log beside glass_pane at 3006 142 4060",
+        "oak_log: beside glass_pane at 3006 142 4060",
+        "oak_log: beside glass_pane at 3006 142 4060",
+        "oak_log: joined to a log beside oak_door at 3008 141 4061",
+        "oak_log: joined to a log beside oak_planks at 3005 144 4061",
+        "oak_log: beside oak_planks at 3005 144 4060",
+        "oak_log: Tester placed it",
+        "oak_log: beside glass_pane at 3006 142 4060",
+        "oak_log: joined to a log beside oak_planks at 3005 144 4061",
+        "oak_log: beside oak_planks at 3006 144 4060",
+        "oak_log: beside oak_door at 3008 141 4061",
+        "oak_log: Tester placed it",
+        "oak_log: joined to a log beside oak_planks at 3005 144 4062",
+        "oak_log: beside oak_door at 3008 142 4061",
+        "oak_log: beside oak_planks at 3007 144 4060",
+        "oak_log: beside oak_planks at 3005 144 4061",
+        "oak_log: Tester placed it",
+        "oak_log: joined to a log beside oak_planks at 3005 144 4062",
+        "oak_log: beside oak_planks at 3008 144 4060",
+        "oak_log: joined to a log beside oak_planks at 3005 144 4063",
+        "oak_log: beside oak_door at 3008 141 4061",
+        "oak_log: beside oak_planks at 3005 144 4062",
+        "oak_log: joined to a log beside oak_planks at 3005 144 4063",
+        "oak_log: joined to a log beside oak_door at 3008 141 4061",
+        "oak_log: beside oak_door at 3008 142 4061",
+        "oak_log: joined to a log beside oak_planks at 3007 144 4063",
+        "oak_log: beside oak_planks at 3005 144 4063",
+        "oak_log: beside oak_planks at 3008 144 4062",
+        "oak_log: beside oak_planks at 3007 144 4063"
+      ],
+      "hpLoss": 0,
+      "timeS": 45.6,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "travel_wall",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "dist": 1.07,
+      "mined": 4,
+      "placed": 0,
+      "stray": [],
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 8,
+          "dig": 4,
+          "place": 0,
+          "ms": 9,
+          "route": [
+            "3010 141 4291 dig 3010,142,4291 3010,141,4291",
+            "3011 141 4291 dig 3011,142,4291 3011,141,4291"
+          ],
+          "at": 24
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 10.5,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "travel_changed_wall",
+      "rep": 0,
+      "pass": true,
+      "reason": "failed:blocked_by_build: 3010 141 4291: beside oak_planks at 3011 141 4291",
+      "missing": 0,
+      "mined": 1,
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 8,
+          "dig": 4,
+          "place": 0,
+          "ms": 6,
+          "route": [
+            "3010 141 4291 dig 3010,142,4291 3010,141,4291",
+            "3011 141 4291 dig 3011,142,4291 3011,141,4291"
+          ],
+          "at": 25
+        }
+      ],
+      "dist": 8.95,
+      "hpLoss": 0,
+      "timeS": 3.5,
+      "tickIntervalP95Ms": 51.1
+    },
+    {
+      "scenario": "travel_gap",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "dist": 0.9,
+      "mined": 0,
+      "placed": 5,
+      "stray": [],
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 9,
+          "dig": 0,
+          "place": 5,
+          "ms": 14,
+          "route": [
+            "3010 141 4307 place 3009,140,4307+1,0,0",
+            "3011 141 4307 place 3010,140,4307+1,0,0",
+            "3012 141 4307 place 3011,140,4307+1,0,0",
+            "3013 141 4307 place 3012,140,4307+1,0,0",
+            "3014 141 4307 place 3013,140,4307+1,0,0"
+          ],
+          "at": 22
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 10.2,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "travel_planks",
+      "rep": 0,
+      "pass": true,
+      "reason": "failed:blocked_by_build: the only way is through someone's build: oak_planks is made, not natural (3010 142 4315); go round some other way or decide to break it",
+      "missing": 0,
+      "mined": 0,
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "noPath",
+          "nodes": 0,
+          "dig": 0,
+          "place": 0,
+          "ms": 6,
+          "route": [],
+          "ruledOut": "oak_planks is made, not natural (3010 142 4315)",
+          "at": 24
+        }
+      ],
+      "dist": 8.95,
+      "hpLoss": 0,
+      "timeS": 1.45,
+      "tickIntervalP95Ms": 51.7
+    },
+    {
+      "scenario": "travel_refused",
+      "rep": 0,
+      "pass": true,
+      "reason": "failed:refused: the server kept the stone at 3010 142 4291 (protected here?)",
+      "missing": 0,
+      "tries": 0,
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 8,
+          "dig": 4,
+          "place": 0,
+          "ms": 5,
+          "route": [
+            "3010 141 4291 dig 3010,142,4291 3010,141,4291",
+            "3011 141 4291 dig 3011,142,4291 3011,141,4291"
+          ],
+          "at": 23
+        }
+      ],
+      "dist": 8.95,
+      "hpLoss": 0,
+      "timeS": 3.2,
+      "tickIntervalP95Ms": 50.9
+    },
+    {
+      "scenario": "protect_stone",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 6,
+      "doneTick": 338,
+      "mined": 6,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [],
+      "placed": 0,
+      "plugged": 0,
+      "minAir": 20,
+      "wetTicks": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "wooden_pickaxe": 1,
+        "cobblestone": 6
+      },
+      "buildBlocks": 62,
+      "unbuilt": 0,
+      "broken": [],
+      "spared": [
+        "cobblestone: cobblestone is made, not natural",
+        "cobblestone: cobblestone is made, not natural",
+        "stone: beside wall_torch at 3033 141 4052"
+      ],
+      "hpLoss": 0,
+      "timeS": 17.2,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "co_mine",
+      "rep": 0,
+      "pass": true,
+      "reason": "mined_together",
+      "crafted": [
+        "oak_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe"
+      ],
+      "laneCells": 20,
+      "testerCells": 22,
+      "intrusions": [],
+      "placedIn": 0,
+      "inFrontTicks": 0,
+      "ores": [
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore"
+      ],
+      "minedTotal": 45,
+      "zombieSpawnTick": 644,
+      "fightEndTick": 726,
+      "backS": 1.95,
+      "episodes": 1,
+      "resumed": true,
+      "hp": 20,
+      "lanes": [
+        "comine_lane:1"
+      ],
+      "agentEnd": [
+        32.4,
+        13.5
+      ],
+      "testerEnd": [
+        35.5,
+        10.5
+      ],
+      "hpLoss": 5,
+      "timeS": 106.7,
+      "tickIntervalP95Ms": 51.2
+    }
+  ]
+}

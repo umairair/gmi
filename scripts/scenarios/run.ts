@@ -926,7 +926,15 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
  * or, with `program`, a program's `goto`. Pass: it gets there (within 2 blocks), breaking only the
  * lane's natural blocks; `planks`: it fails saying someone's build is the only way, every plank intact.
  */
-function travelScenario(name: string, lane: keyof typeof EARTHWORKS, give: Array<[string, number]>, o: { program?: boolean; timeoutS?: number; /** the server refuses every block it breaks (adventure mode, as spawn protection or a claim does): it must stop at the first */ refused?: boolean; /** "come here": the tester stands at the goal and the agent is asked to come to them */ come?: boolean } = {}): Scenario {
+function travelScenario(name: string, lane: keyof typeof EARTHWORKS, give: Array<[string, number]>, o: {
+  program?: boolean;
+  timeoutS?: number;
+  /** Use adventure mode to verify that travel stops when the server refuses its first dig. */
+  refused?: boolean;
+  /** Ask the agent to come to the tester at the goal. */
+  come?: boolean;
+  replaceFarLayer?: boolean;
+} = {}): Scenario {
   const L = EARTHWORKS[lane];
   const allowed = lane === 'pit' ? /^(dirt|grass_block)$/ : /^stone$/;
   return {
@@ -945,7 +953,14 @@ function travelScenario(name: string, lane: keyof typeof EARTHWORKS, give: Array
         ? c.rt.arbiter.submit({ kind: 'program', label: name, program: validated(asModel({ maxTicks: 1600, check: null, body: [{ op: 'goto', pos: world(a, L.goal[0], L.goal[1], L.goal[2]), range: 1 }] }), c) }, { slot: 'directive' })!
         : c.rt.arbiter.submit({ kind: 'at', pos: [goal.x, goal.y, goal.z], range: 1.4 }, { slot: 'directive' })!;
       const ended = () => c.events.find((e) => e.ev.task.id === task.id && ['done', 'failed', 'cancelled'].includes(e.ev.type));
+      let replaced = false;
       return {
+        onTick: () => {
+          if (!o.replaceFarLayer || replaced || !c.work.some((w) => w.kind === 'travel_plan' && w.status === 'success' && w.dig > 0)) return;
+          // Change the far layer after planning, while the bot still has to get through the near layer.
+          replaced = true;
+          void c.cmd(`fill ${world(a, 11, 1, 8).join(' ')} ${world(a, 11, 14, 14).join(' ')} minecraft:oak_planks`).catch((e) => console.log(`replace wall: ${(e as Error).message}`));
+        },
         done: () => Boolean(ended()),
         cleanup: () => { if (o.refused) void c.cmd(`gamemode survival ${c.agent.username}`); },
         evaluate: () => {
@@ -962,11 +977,13 @@ function travelScenario(name: string, lane: keyof typeof EARTHWORKS, give: Array
             for (let dx = 0; dx < 2; dx++) for (let y = 1; y <= 14; y++) for (let dz = 0; dz < 7; dz++) if (c.agent.blockAt(new Vec3(x0 + dx, world(a, 0, y, 0)[1], z0 + dz))?.name !== 'stone') missing++;
             return { pass: end?.ev.type === 'failed' && /^refused/.test(end.ev.task.reason ?? '') && missing === 0 && mined.length <= 1, reason, extra: { missing, tries: mined.length, plans, dist } };
           }
-          if (lane === 'planks') {
+          if (lane === 'planks' || o.replaceFarLayer) {
             let missing = 0;
-            const [x0, , z0] = world(a, 10, 1, 32);
-            for (let dx = 0; dx < 2; dx++) for (let y = 1; y <= 14; y++) for (let dz = 0; dz < 7; dz++) if (c.agent.blockAt(new Vec3(x0 + dx, world(a, 0, y, 0)[1], z0 + dz))?.name !== 'oak_planks') missing++;
-            return { pass: end?.ev.type === 'failed' && /^blocked_by_build/.test(end.ev.task.reason ?? '') && missing === 0 && mined.length === 0, reason, extra: { missing, mined: mined.length, plans, dist } };
+            const [x0, y0, z0] = world(a, o.replaceFarLayer ? 11 : 10, 1, L.start[2] - 3);
+            const layers = o.replaceFarLayer ? 1 : 2;
+            for (let dx = 0; dx < layers; dx++) for (let dy = 0; dy < 14; dy++) for (let dz = 0; dz < 7; dz++) if (c.tester.blockAt(new Vec3(x0 + dx, y0 + dy, z0 + dz))?.name !== 'oak_planks') missing++;
+            const onlyNaturalWork = mined.every((w) => o.replaceFarLayer && w.block === 'stone' && !w.built);
+            return { pass: (!o.replaceFarLayer || replaced) && end?.ev.type === 'failed' && /^blocked_by_build/.test(end.ev.task.reason ?? '') && missing === 0 && onlyNaturalWork, reason, extra: { missing, mined: mined.length, plans, dist } };
           }
           const toTester = +me.distanceTo(c.tester.entity.position).toFixed(2);
           return { pass: end?.ev.type === 'done' && (o.come ? toTester <= 3.5 : dist <= 2) && stray.length === 0, reason, extra: { dist, ...(o.come ? { toTester } : {}), mined: mined.length, placed, stray, plans } };
@@ -1151,6 +1168,21 @@ const PROGRAM_SCENARIOS: Scenario[] = [
       const got = inv(c.agent, 'iron_ingot');
       const items = await chestItems(c, world(a, 16, 1, 6));
       return { pass: end?.type === 'done' && got === 3 && countIn(items, 'iron_ingot') === 2 && countIn(items, 'apple') === 2, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { got, barrel: items.slice(-200) } };
+    },
+  }),
+  programScenario('protect_deliberate', 30, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 10]), v(a, [10, 1, 12]));
+      await c.cmd(`setblock ${world(a, 10, 1, 12).join(' ')} minecraft:oak_planks`);
+      await setInventory(c, [['wooden_axe', 1]]);
+    },
+    program: (_c, a) => ({ maxTicks: 500, check: null, body: [{ op: 'mine', pos: world(a, 10, 1, 12) }] }),
+    judge: (c, a, end) => {
+      const target = new Vec3(...world(a, 10, 1, 12));
+      const after = c.tester.blockAt(target)?.name;
+      const mined = c.work.find((w) => w.kind === 'mined' && target.equals(new Vec3(...w.pos)));
+      const built = mined?.kind === 'mined' ? mined.built : undefined;
+      return { pass: end?.type === 'done' && after === 'air' && Boolean(built), reason: `${end?.type}:${end?.reason ?? ''}`, extra: { after, built } };
     },
   }),
   // raw inputs: turn, hold keys, hotbar, equip, place a block, mine it back, open a door, say
@@ -1613,6 +1645,7 @@ const SCENARIOS: Scenario[] = [
   travelScenario('travel_pit_program', 'pit', [], { program: true }),
   travelScenario('travel_pit_come', 'pit', [], { come: true }),
   travelScenario('travel_wall', 'wall', [['stone_pickaxe', 1]]),
+  travelScenario('travel_changed_wall', 'wall', [['stone_pickaxe', 1]], { replaceFarLayer: true }),
   travelScenario('travel_ledge', 'ledge', [['dirt', 8]]),
   travelScenario('travel_gap', 'gap', [['cobblestone', 16]]),
   travelScenario('travel_planks', 'planks', [['stone_pickaxe', 1]]),

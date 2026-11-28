@@ -85,7 +85,7 @@ async function walkRoute(d: TravelDeps, path: WorkNode[], stopped: () => boolean
     if (!(await stepTo(d, n, stopped))) return true;
     i = w + 1;
   }
-  loco.lookAt?.(null);
+  if (!stopped()) loco.lookAt?.(null);
   return false;
 }
 
@@ -136,7 +136,12 @@ async function placeStep(d: TravelDeps, pl: WorkNode['toPlace'][number], cell: V
     // bridging: the floor of the next step, against the side of the block we stand on. Sneak
     // backwards to its edge, looking down at that side, then place on it (as a player bridges)
     await sneakToEdge(d, new Vec3(...pl.ref), new Vec3(...pl.face), stopped);
-    try { await d.prim({ op: 'place', item, pos: [cell.x, cell.y, cell.z] }, stopped); } finally { loco.drive?.(null); }
+    if (stopped()) return;
+    try {
+      await d.prim({ op: 'place', item, pos: [cell.x, cell.y, cell.z] }, stopped);
+    } finally {
+      if (!stopped()) loco.drive?.(null);
+    }
   } else {
     await d.prim({ op: 'place', item, pos: [cell.x, cell.y, cell.z] }, stopped);
   }
@@ -162,6 +167,7 @@ async function sneakToEdge(d: TravelDeps, ref: Vec3, dir: Vec3, stopped: () => b
     await bot.waitForTicks(1);
     if (past() > best + 0.005) { best = past(); still = 0; } else if (++still > 15) break;
   }
+  if (stopped()) return;
   loco.drive!({ sneak: true }); // stay crouched at the edge while placing
   loco.lookAt?.(face);
   await bot.waitForTicks(6);

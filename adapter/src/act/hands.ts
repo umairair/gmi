@@ -245,7 +245,7 @@ export class BotHands implements ProgramEnv {
    * Throws a ProgramFailure saying why when it can't (someone's build in the way, refused, no way).
    */
   travel(target: () => Vec3, range: number, stopped: () => boolean): Promise<void> {
-    return travelByWork({ bot: this.bot, loco: this.loco, prim: (q, s) => this.prim(q, s), log: (l) => this.o.onWork?.(l) }, target, range, stopped);
+    return travelByWork({ bot: this.bot, loco: this.loco, prim: (q, s) => this.prim(q, s, 'travel'), log: (l) => this.o.onWork?.(l) }, target, range, stopped);
   }
 
   /** wait `n` ticks (on the program's clock, which also runs while we ride) */
@@ -333,7 +333,7 @@ export class BotHands implements ProgramEnv {
 
   // ---- primitives --------------------------------------------------------------------------
 
-  async prim(p: Prim, stopped: () => boolean): Promise<void> {
+  async prim(p: Prim, stopped: () => boolean, mineMode: 'program' | 'travel' = 'program'): Promise<void> {
     const bot = this.bot, loco = this.loco;
     const wait = async (n: number) => { for (let i = 0; i < n && !stopped(); i++) await this.ticksPass(1); };
     switch (p.op) {
@@ -523,12 +523,17 @@ export class BotHands implements ProgramEnv {
           await this.aim(cell.offset(0.5, 0.5, 0.5), stopped);
         }
         await equipFor(bot, b); // a player mines with the right tool they carry (stone by hand drops nothing)
-        // a program names the block it mines: breaking someone's build that way is its own choice, logged as one
+        if (stopped()) return;
+        const fresh = bot.blockAt(cell) ?? fail('not_loaded');
+        if (AIR.test(fresh.name)) return;
+        // Travel reuses the mining primitive, but only an explicit mine step chose to break this cell.
         const built = builtReason(bot, cell);
-        const t0 = Date.now(), was = b.stateId;
+        if (built && mineMode === 'travel') fail(`blocked_by_build: ${p.pos.join(' ')}: ${built}`);
+        if (fresh.stateId !== b.stateId) fail(`block_changed: ${p.pos.join(' ')} is now ${fresh.name}`);
+        const t0 = Date.now(), was = fresh.stateId;
         const server = watchServerBlock(bot, cell);
         try {
-          await bot.dig(b, 'ignore');
+          await bot.dig(fresh, 'ignore');
           // mineflayer marks it air when its timer ends; only the server's own update says it broke
           for (let i = 0; i < 20 && !server.states.some((id) => AIR.test(bot.registry.blocksByStateId[id]?.name ?? '')) && !stopped(); i++) await this.ticksPass(1);
         } finally { server.stop(); }

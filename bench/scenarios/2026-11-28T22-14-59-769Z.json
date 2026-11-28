@@ -1,0 +1,49 @@
+{
+  "run": "2026-11-28T22-14-59-769Z",
+  "commit": "b044c41",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "protect_deliberate",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "after": "air",
+      "built": "oak_planks is made, not natural",
+      "hpLoss": 0,
+      "timeS": 3.85,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "travel_changed_wall",
+      "rep": 0,
+      "pass": false,
+      "reason": "done:goal_met",
+      "missing": 2,
+      "mined": 4,
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 8,
+          "dig": 4,
+          "place": 0,
+          "ms": 9,
+          "route": [
+            "3010 141 4291 dig 3010,142,4291 3010,141,4291",
+            "3011 141 4291 dig 3011,142,4291 3011,141,4291"
+          ],
+          "at": 23
+        }
+      ],
+      "dist": 1.07,
+      "hpLoss": 0,
+      "timeS": 15.2,
+      "tickIntervalP95Ms": 51.4
+    }
+  ]
+}

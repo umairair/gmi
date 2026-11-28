@@ -189,9 +189,10 @@ export class CoMineSkill implements Skill {
       const tools = acq.toolsFor(b.name);
       if (tools.length && !tools.some((t) => (inventory(this.bot)[t] ?? 0) > 0)) continue; // it would drop nothing
       if (builtReason(this.bot, p)) continue; // ore set into someone's build (beside their torch) is theirs
-      n++;
       await equipFor(this.bot, b);
       await this.aim(ctl, p.offset(0.5, 0.5, 0.5));
+      if (this.bot.blockAt(p)?.stateId !== b.stateId || builtReason(this.bot, p)) continue;
+      n++;
       const t0 = Date.now();
       await this.bot.dig(b, 'ignore');
       this.check(ctl);

@@ -265,7 +265,7 @@ export class GatherSkill implements Skill {
     this.check(ctl);
     await this.aim(ctl, centre);
     const fresh = this.bot.blockAt(block.position);
-    if (!fresh || !names.includes(fresh.name)) return false; // someone else took it
+    if (!fresh || !names.includes(fresh.name) || this.spare(fresh)) return false;
     const t0 = Date.now();
     try { await this.bot.dig(fresh, 'ignore'); } catch (err) { this.check(ctl); this.skip.add(key); throw err; }
     this.check(ctl);
@@ -631,10 +631,16 @@ export async function digOpen(bot: Bot, p: Vec3, aim: (p: Vec3) => Promise<void>
     if (!b) return 'blocked';
     if (b.boundingBox === 'empty' && !FLUID.test(b.name)) return dug ? 'dug' : 'open';
     if (!TUNNEL.test(b.name)) return 'blocked';
-    const why = builtReason(bot, p);
+    let why = builtReason(bot, p);
+    if (!why) {
+      await equipFor(bot, b, null);
+      await aim(p.offset(0.5, 0.5, 0.5));
+      if (bot.blockAt(p)?.stateId !== b.stateId) continue;
+      // A player may have built here while we equipped the tool or turned.
+      why = builtReason(bot, p);
+    }
     if (why) { onWork?.({ kind: 'spared', block: b.name, pos: [p.x, p.y, p.z], why }); return 'blocked'; }
-    await equipFor(bot, b, null);
-    await aim(p.offset(0.5, 0.5, 0.5));
+    check?.();
     const t0 = Date.now();
     await bot.dig(b, 'ignore');
     check?.();
