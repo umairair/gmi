@@ -1,0 +1,83 @@
+{
+  "run": "2026-11-28T20-26-51-957Z",
+  "commit": "474825a",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "iron_pickaxe",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 2989,
+      "mined": 29,
+      "stray": [],
+      "buried": 1,
+      "unexposed": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "birch_planks",
+        "stick",
+        "wooden_pickaxe",
+        "furnace",
+        "stone_pickaxe",
+        "birch_planks",
+        "crafting_table",
+        "furnace",
+        "iron_pickaxe"
+      ],
+      "smelted": [
+        {
+          "kind": "smelted",
+          "item": "iron_ingot",
+          "count": 3,
+          "fuel": [
+            "wooden_pickaxex1",
+            "planksx1",
+            "stickx1"
+          ],
+          "ms": 30233,
+          "at": 2972
+        }
+      ],
+      "explores": [
+        {
+          "kind": "explore",
+          "from": [
+            3035,
+            141,
+            4056
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 9,
+          "found": true,
+          "stop": "found",
+          "at": 2158
+        }
+      ],
+      "placed": 4,
+      "plugged": 0,
+      "minAir": 20,
+      "wetTicks": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stick": 1,
+        "cobblestone": 3,
+        "iron_pickaxe": 1,
+        "stone_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 149.75,
+      "tickIntervalP95Ms": 51.2
+    }
+  ]
+}

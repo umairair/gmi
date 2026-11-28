@@ -10,6 +10,7 @@ import type { Bot } from 'mineflayer';
 import { Vec3 } from 'vec3';
 import { lineOfSight } from '../tasks/gather.ts';
 import { eyeOf } from './body.ts';
+import { builtReason } from './built.ts';
 import { agoMs, type Person, type WorldMemory } from './memory.ts';
 import { chestNote, contentsAt, equipmentOf, facingOf, looksOf, perceive, visibleBlocks } from './perceive.ts';
 import { direction, type Senses } from './senses.ts';
@@ -41,8 +42,11 @@ function inspectBlock(bot: Bot, p: Vec3, d: { memory?: WorldMemory }): Record<st
   const held = contentsAt(bot, p), chest = chestNote(b);
   const light = { block: (b as unknown as { light?: number }).light, sky: (b as unknown as { skyLight?: number }).skyLight };
   const above = bot.blockAt(p.offset(0, 1, 0));
+  const built = builtReason(bot, p);
   return {
     at: pos, block: b.name, seen: 'now', dist: r1(p.offset(0.5, 0.5, 0.5).distanceTo(eye)),
+    // someone's build: gathering leaves it; mining it is a choice to make on purpose
+    ...(built ? { built } : {}),
     ...(Object.keys(props).length ? { states: props } : {}),
     ...(tools.length ? { needs_tool: tools.length > 3 ? `${tools[0]} or better` : tools.join(' or ') } : {}),
     // light on the face a mob would stand on (the cell above a solid block)

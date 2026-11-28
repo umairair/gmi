@@ -1,0 +1,213 @@
+{
+  "run": "2026-11-28T20-21-58-751Z",
+  "commit": "474825a",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "program_basics",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "placed": true,
+      "mined": true,
+      "doorOpen": true,
+      "moved": true,
+      "z": 3095.41,
+      "hpLoss": 0,
+      "timeS": 7.15,
+      "tickIntervalP95Ms": 51.1
+    },
+    {
+      "scenario": "gather_logs",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 8,
+      "doneTick": 826,
+      "mined": 8,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [],
+      "placed": 0,
+      "plugged": 0,
+      "minAir": 20,
+      "wetTicks": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "birch_log": 8
+      },
+      "hpLoss": 0,
+      "timeS": 41.6,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "craft_pickaxe",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 368,
+      "mined": 3,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe"
+      ],
+      "smelted": [],
+      "explores": [],
+      "placed": 1,
+      "plugged": 0,
+      "minAir": 20,
+      "wetTicks": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stick": 2,
+        "birch_planks": 3,
+        "wooden_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 18.7,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "stone_pickaxe",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 1,
+      "doneTick": 691,
+      "mined": 6,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [
+        "birch_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe",
+        "stone_pickaxe"
+      ],
+      "smelted": [],
+      "explores": [],
+      "placed": 1,
+      "plugged": 0,
+      "minAir": 20,
+      "wetTicks": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "birch_planks": 3,
+        "wooden_pickaxe": 1
+      },
+      "hpLoss": 0,
+      "timeS": 34.85,
+      "tickIntervalP95Ms": 51.1
+    },
+    {
+      "scenario": "mine_iron_hidden",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 5,
+      "doneTick": 1278,
+      "mined": 17,
+      "stray": [],
+      "buried": 5,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [
+        {
+          "kind": "explore",
+          "from": [
+            3035,
+            141,
+            4056
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 10,
+          "found": true,
+          "stop": "found",
+          "at": 639
+        }
+      ],
+      "placed": 0,
+      "plugged": 0,
+      "minAir": 20,
+      "wetTicks": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 5,
+        "cobblestone": 10
+      },
+      "hpLoss": 0,
+      "timeS": 64.2,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "co_mine",
+      "rep": 0,
+      "pass": true,
+      "reason": "mined_together",
+      "crafted": [
+        "oak_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe"
+      ],
+      "laneCells": 20,
+      "testerCells": 22,
+      "intrusions": [],
+      "placedIn": 0,
+      "inFrontTicks": 0,
+      "ores": [
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore"
+      ],
+      "minedTotal": 45,
+      "zombieSpawnTick": 645,
+      "fightEndTick": 727,
+      "backS": 3,
+      "episodes": 1,
+      "resumed": true,
+      "hp": 20,
+      "lanes": [
+        "comine_lane:1"
+      ],
+      "agentEnd": [
+        32.4,
+        13.5
+      ],
+      "testerEnd": [
+        35.7,
+        10.5
+      ],
+      "hpLoss": 3,
+      "timeS": 107.7,
+      "tickIntervalP95Ms": 51.2
+    }
+  ]
+}
