@@ -92,7 +92,7 @@ async function main() {
     stateDir, sightDir: `artifacts/mind/session-${runId}/views`,
     log: (event, data) => {
       events.push({ t: Date.now(), event, ...data });
-      if (['mind_decision', 'say', 'task', 'look', 'death', 'chat_plan', 'goal'].includes(event)) console.log(`[${(at() / 1000).toFixed(0)} s] ${event} ${JSON.stringify(data).slice(0, 300)}`);
+      if (['mind_decision', 'say', 'task', 'look', 'death', 'died', 'damage', 'chat_plan', 'goal'].includes(event)) console.log(`[${(at() / 1000).toFixed(0)} s] ${event} ${JSON.stringify(data).slice(0, 300)}`);
     },
   });
   await spawned(agent);
