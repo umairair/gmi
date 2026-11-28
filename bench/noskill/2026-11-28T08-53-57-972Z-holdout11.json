@@ -1,0 +1,3120 @@
+{
+  "run": "2026-11-28T08-53-57-972Z-holdout11",
+  "set": "holdout11",
+  "commit": "27e736f",
+  "dirty": true,
+  "provider": "anthropic:claude-haiku-5-5",
+  "passed": 14,
+  "total": 20,
+  "spentUsd": 0.01124,
+  "results": [
+    {
+      "id": "farm_till_plant_round_water",
+      "line": "hoe up the dirt round the water and plant these carrots",
+      "pass": true,
+      "outputTokens": 864,
+      "inputTokens": 6444,
+      "modelCalls": 1,
+      "doneS": 8.5,
+      "skillUsed": null,
+      "learned": [
+        "till dirt by water and plant carrots"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 12,
+      "farm": true,
+      "crop": true,
+      "farmland": 4,
+      "carrots": 4,
+      "diag": true,
+      "carrot": 4,
+      "planMs": 4103,
+      "perceiveMs": 13.7,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3115
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "equip",
+                  "item": "iron_hoe",
+                  "to": "hand"
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3034,
+                    140,
+                    3115
+                  ]
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3035,
+                    140,
+                    3114
+                  ]
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3035,
+                    140,
+                    3116
+                  ]
+                },
+                {
+                  "op": "use_on",
+                  "pos": [
+                    3036,
+                    140,
+                    3115
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "carrot",
+                  "pos": [
+                    3034,
+                    141,
+                    3115
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "carrot",
+                  "pos": [
+                    3035,
+                    141,
+                    3114
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "carrot",
+                  "pos": [
+                    3035,
+                    141,
+                    3116
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "carrot",
+                  "pos": [
+                    3036,
+                    141,
+                    3115
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "carrot",
+                "count": 4
+              }
+            },
+            "label": "till dirt by water and plant carrots"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run till dirt by water and plant carrots:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it, tilling around the water and planting carrots now.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "dirt",
+              "y": 140,
+              "at": [
+                [
+                  3034,
+                  140,
+                  3115
+                ],
+                [
+                  3035,
+                  140,
+                  3114
+                ],
+                [
+                  3035,
+                  140,
+                  3116
+                ],
+                [
+                  3036,
+                  140,
+                  3115
+                ]
+              ]
+            },
+            {
+              "block": "water",
+              "y": 140,
+              "at": [
+                [
+                  3035,
+                  140,
+                  3115
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "farm_plant_sugar_cane_round_water",
+      "line": "stick the sugar cane in round the water",
+      "pass": true,
+      "outputTokens": 1784,
+      "inputTokens": 13591,
+      "modelCalls": 2,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [
+        "asked \"stick the sugar cane in round the water\": run plant sugar cane around water failed: error: Server refused to place sugar_cane at (3034, 141, 3117): the block is sti, just now"
+      ],
+      "reason": "met",
+      "timeS": 18.1,
+      "cane": true,
+      "all": 4,
+      "grass": true,
+      "dirtPlaced": 0,
+      "held": 2,
+      "planMs": 4303,
+      "perceiveMs": 14.3,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3114
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "place",
+                  "item": "sugar_cane",
+                  "pos": [
+                    3034,
+                    141,
+                    3115
+                  ]
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3036,
+                    141,
+                    3113
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "place",
+                  "item": "sugar_cane",
+                  "pos": [
+                    3036,
+                    141,
+                    3115
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "sugar_cane",
+                  "pos": [
+                    3035,
+                    141,
+                    3114
+                  ]
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3035,
+                    141,
+                    3117
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "place",
+                  "item": "sugar_cane",
+                  "pos": [
+                    3035,
+                    141,
+                    3116
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "sugar_cane",
+                  "pos": [
+                    3034,
+                    141,
+                    3117
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "sugar_cane",
+                  "pos": [
+                    3036,
+                    141,
+                    3117
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "sugar_cane",
+                "count": 0
+              }
+            },
+            "label": "plant sugar cane around water"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run plant sugar cane around water:error: Server refused to place sugar_cane at (3034, 141, 3117): the block is sti",
+        "failed:run plant 2 sugar cane beside water:occupied: sugar_cane is at 3034 141 3115 already"
+      ],
+      "replans": [
+        "error: Server refused to place sugar_cane at (3034, 141, 3117): the block is sti"
+      ],
+      "adapts": [],
+      "said": [
+        "sure, planting it around the water now.",
+        "{\"null\"}",
+        "I can't make it (occupied: sugar_cane is at 3034 141 3115 already)"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "water",
+              "y": 140,
+              "at": [
+                [
+                  3035,
+                  140,
+                  3115
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "farm_bonemeal_carrots_ready",
+      "line": "bonemeal the carrots till theyre ready",
+      "pass": true,
+      "outputTokens": 466,
+      "inputTokens": 6769,
+      "modelCalls": 1,
+      "doneS": 5,
+      "skillUsed": null,
+      "learned": [
+        "bonemeal carrots until ripe"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 9,
+      "carrot": 7,
+      "potato": 1,
+      "meal": 13,
+      "planMs": 2356,
+      "perceiveMs": 5.9,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "repeat",
+                  "do": [
+                    {
+                      "op": "use_on",
+                      "pos": [
+                        3034,
+                        141,
+                        3115
+                      ]
+                    },
+                    {
+                      "op": "wait",
+                      "ticks": 10
+                    }
+                  ],
+                  "times": null,
+                  "until": {
+                    "test": "block",
+                    "pos": [
+                      3034,
+                      141,
+                      3115
+                    ],
+                    "is": "carrots[age=7]"
+                  }
+                }
+              ],
+              "maxTicks": 1200,
+              "check": {
+                "test": "block",
+                "pos": [
+                  3034,
+                  141,
+                  3115
+                ],
+                "is": "carrots[age=7]"
+              }
+            },
+            "label": "bonemeal carrots until ripe"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run bonemeal carrots until ripe:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "sure, bonemealing the carrots now",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "carrots",
+            "pos": [
+              3034,
+              141,
+              3115
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "potatoes"
+            ]
+          },
+          {
+            "block": "potatoes",
+            "pos": [
+              3035,
+              141,
+              3115
+            ],
+            "dist": 4.4,
+            "next_to": [
+              "carrots"
+            ]
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "farmland",
+              "y": 140,
+              "at": [
+                [
+                  3034,
+                  140,
+                  3115
+                ],
+                [
+                  3035,
+                  140,
+                  3115
+                ]
+              ]
+            },
+            {
+              "block": "carrots",
+              "y": 141,
+              "at": [
+                [
+                  3034,
+                  141,
+                  3115
+                ]
+              ],
+              "ripe": false
+            },
+            {
+              "block": "potatoes",
+              "y": 141,
+              "at": [
+                [
+                  3035,
+                  141,
+                  3115
+                ]
+              ],
+              "ripe": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "store_empty_cart_into_chest",
+      "line": "empty that chest minecart into the chest",
+      "pass": false,
+      "outputTokens": 1450,
+      "inputTokens": 14073,
+      "modelCalls": 2,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [
+        "asked \"empty that chest minecart into the chest\": run empty chest minecart into chest failed: no_* at its deposit step, just now"
+      ],
+      "reason": "idle_unmet",
+      "timeS": 16,
+      "chest": "3029, 141, 3114 has the following block data: []",
+      "cart": "Minecart with Chest has the following entity data: []",
+      "d": 0,
+      "loose": 0,
+      "planMs": 3610,
+      "perceiveMs": 10.9,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3034,
+                    141,
+                    3114
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 57
+                  },
+                  "item": null
+                },
+                {
+                  "op": "wait",
+                  "ticks": 10
+                },
+                {
+                  "op": "withdraw",
+                  "item": "*",
+                  "count": "all"
+                },
+                {
+                  "op": "wait",
+                  "ticks": 10
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3029,
+                    141,
+                    3112
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "pos": [
+                      3029,
+                      141,
+                      3114
+                    ]
+                  },
+                  "item": null
+                },
+                {
+                  "op": "wait",
+                  "ticks": 10
+                },
+                {
+                  "op": "deposit",
+                  "item": "*",
+                  "count": "all"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "near",
+                "target": {
+                  "pos": [
+                    3029,
+                    141,
+                    3114
+                  ]
+                },
+                "within": 4
+              }
+            },
+            "label": "empty chest minecart into chest"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run empty chest minecart into chest:no_*",
+        "failed:run empty chest minecart into chest:none_in_container: no *; chest_minecart: empty"
+      ],
+      "replans": [
+        "no_*"
+      ],
+      "adapts": [],
+      "said": [
+        "on it",
+        "on it, retrying",
+        "I can't make it (none_in_container: no *; chest_minecart: empty)"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          },
+          {
+            "id": 57,
+            "type": "chest_minecart",
+            "pos": [
+              3035.5,
+              141.1,
+              3114.5
+            ],
+            "dist": 3.6
+          }
+        ],
+        "blocks": [
+          {
+            "block": "chest",
+            "pos": [
+              3029,
+              141,
+              3114
+            ],
+            "dist": 3.8,
+            "chest": "single, facing north; a chest placed at [3030, 141, 3114] or [3028, 141, 3114] (beside it, facing the same way) joins it into a double"
+          },
+          {
+            "block": "barrel",
+            "pos": [
+              3029,
+              141,
+              3110
+            ],
+            "dist": 3.8
+          },
+          {
+            "block": "rail",
+            "pos": [
+              3035,
+              141,
+              3114
+            ],
+            "dist": 3.8
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "rail",
+              "y": 141,
+              "at": [
+                [
+                  3035,
+                  141,
+                  3114
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "store_diamonds_ender_chest",
+      "line": "stash my diamonds in the ender chest",
+      "pass": true,
+      "outputTokens": 380,
+      "inputTokens": 6721,
+      "modelCalls": 1,
+      "doneS": 3.2,
+      "skillUsed": null,
+      "learned": [
+        "stash diamonds in ender chest"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 7,
+      "ender": "GMI_Ask has the following entity data: [{count: 5, Slot: 0b, id: \"minecraft:diamond\"}]",
+      "diamonds": 0,
+      "planMs": 2089,
+      "perceiveMs": 10.8,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3113
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3034,
+                    141,
+                    3115
+                  ]
+                },
+                {
+                  "op": "deposit",
+                  "item": "diamond",
+                  "count": "all"
+                },
+                {
+                  "op": "close",
+                  "pos": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "diamond",
+                "count": 0
+              }
+            },
+            "label": "stash diamonds in ender chest"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run stash diamonds in ender chest:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "ender_chest",
+            "pos": [
+              3034,
+              141,
+              3115
+            ],
+            "dist": 3.8
+          },
+          {
+            "block": "chest",
+            "pos": [
+              3030,
+              141,
+              3115
+            ],
+            "dist": 3.8,
+            "chest": "single, facing north; a chest placed at [3031, 141, 3115] or [3029, 141, 3115] (beside it, facing the same way) joins it into a double"
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "store_pack_shulker_pick_up",
+      "line": "put the cobble in the shulker box then pick it up",
+      "pass": false,
+      "outputTokens": 312,
+      "inputTokens": 6646,
+      "modelCalls": 1,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 7,
+      "box": "white_shulker_box",
+      "held": 0,
+      "inside": 128,
+      "cobble": 128,
+      "loose": 0,
+      "planMs": 1885,
+      "perceiveMs": 6.2,
+      "actions": [
+        {
+          "tool": "store",
+          "args": {
+            "item": "cobblestone",
+            "count": "all",
+            "at": [
+              3034,
+              141,
+              3114
+            ]
+          }
+        },
+        {
+          "tool": "take",
+          "args": {
+            "item": "cobblestone",
+            "count": "all",
+            "at": [
+              3034,
+              141,
+              3114
+            ]
+          }
+        }
+      ],
+      "tasks": [
+        "done:store cobblestone in the white shulker box:skill_done",
+        "done:take cobblestone from the white shulker box:skill_done",
+        "done:store cobblestone in the white shulker box, then take cobblestone from the white shulker box:goal_met"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "sure, putting it in the shulker then taking it back out.",
+        "got them"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "white_shulker_box",
+            "pos": [
+              3034,
+              141,
+              3114
+            ],
+            "dist": 3
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "cook_potatoes_campfire",
+      "line": "cook these potatoes on the campfire",
+      "pass": true,
+      "outputTokens": 594,
+      "inputTokens": 6611,
+      "modelCalls": 1,
+      "doneS": 39.9,
+      "skillUsed": null,
+      "learned": [
+        "cook 4 potatoes on campfire"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 43.1,
+      "baked": 4,
+      "raw": 0,
+      "fire": "3034, 141, 3114 has the following block data: []",
+      "loose": 0,
+      "planMs": 3072,
+      "perceiveMs": 9.9,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3112
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "pos": [
+                      3034,
+                      141,
+                      3114
+                    ]
+                  },
+                  "item": "potato"
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "pos": [
+                      3034,
+                      141,
+                      3114
+                    ]
+                  },
+                  "item": "potato"
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "pos": [
+                      3034,
+                      141,
+                      3114
+                    ]
+                  },
+                  "item": "potato"
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "pos": [
+                      3034,
+                      141,
+                      3114
+                    ]
+                  },
+                  "item": "potato"
+                },
+                {
+                  "op": "wait",
+                  "ticks": 650
+                },
+                {
+                  "op": "collect",
+                  "item": null,
+                  "within": 4
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "baked_potato",
+                "count": 4
+              }
+            },
+            "label": "cook 4 potatoes on campfire"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run cook 4 potatoes on campfire:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "sure, putting them on the campfire.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "campfire",
+            "pos": [
+              3034,
+              141,
+              3114
+            ],
+            "dist": 3
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "cook_beef_in_smoker",
+      "line": "cook the beef in the smoker for me",
+      "pass": true,
+      "outputTokens": 619,
+      "inputTokens": 6709,
+      "modelCalls": 1,
+      "doneS": 19.8,
+      "skillUsed": null,
+      "learned": [
+        "cook beef in smoker"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 23,
+      "cooked": 3,
+      "raw": 0,
+      "coal": 1,
+      "smoker": "3034, 141, 3115 has the following block data: []",
+      "planMs": 3448,
+      "perceiveMs": 11.8,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3034,
+                    141,
+                    3113
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3034,
+                    141,
+                    3115
+                  ]
+                },
+                {
+                  "op": "put",
+                  "item": "beef",
+                  "slot": 0,
+                  "count": 3
+                },
+                {
+                  "op": "put",
+                  "item": "coal",
+                  "slot": 1,
+                  "count": 1
+                },
+                {
+                  "op": "wait_until",
+                  "cond": {
+                    "test": "contains",
+                    "item": "cooked_beef",
+                    "count": 3
+                  },
+                  "ticks": 600
+                },
+                {
+                  "op": "withdraw",
+                  "item": "cooked_beef",
+                  "count": 3
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "cooked_beef",
+                "count": 3
+              }
+            },
+            "label": "cook beef in smoker"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run cook beef in smoker:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "sure, cooking it in the smoker now.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "blast_furnace",
+            "pos": [
+              3033,
+              141,
+              3115
+            ],
+            "dist": 3.4,
+            "next_to": [
+              "smoker"
+            ]
+          },
+          {
+            "block": "smoker",
+            "pos": [
+              3034,
+              141,
+              3115
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "blast_furnace",
+              "furnace"
+            ]
+          },
+          {
+            "block": "furnace",
+            "pos": [
+              3035,
+              141,
+              3115
+            ],
+            "dist": 4.4,
+            "next_to": [
+              "smoker"
+            ]
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "build_torch_on_fence_post",
+      "line": "stick a torch on top of that fence post",
+      "pass": false,
+      "outputTokens": 418,
+      "inputTokens": 6386,
+      "modelCalls": 1,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 7,
+      "top": "air",
+      "torches": 0,
+      "cobble": 0,
+      "held": 8,
+      "planMs": 2314,
+      "perceiveMs": 8.6,
+      "actions": [
+        {
+          "tool": "goto",
+          "args": {
+            "x": 3034,
+            "y": 141,
+            "z": 3114
+          }
+        }
+      ],
+      "tasks": [
+        "done:go to 3034 141 3114:goal_met"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "heading to 3034 141 3114"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "oak_fence",
+            "pos": [
+              3034,
+              141,
+              3115
+            ],
+            "dist": 3.8
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "build_cobble_wall_between_posts",
+      "line": "wall off the gap between those two posts with cobble, two high",
+      "pass": true,
+      "outputTokens": 638,
+      "inputTokens": 6532,
+      "modelCalls": 1,
+      "doneS": 6.3,
+      "skillUsed": null,
+      "learned": [
+        "wall gap between fences two high with cobble"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 10,
+      "wall": true,
+      "all": 6,
+      "cobble": 26,
+      "planMs": 3098,
+      "perceiveMs": 8.1,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3032,
+                    141,
+                    3114
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3031,
+                    141,
+                    3116
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3032,
+                    141,
+                    3116
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3033,
+                    141,
+                    3116
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3031,
+                    142,
+                    3116
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3032,
+                    142,
+                    3116
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "cobblestone",
+                  "pos": [
+                    3033,
+                    142,
+                    3116
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "block",
+                "pos": [
+                  3032,
+                  142,
+                  3116
+                ],
+                "is": "cobblestone"
+              }
+            },
+            "label": "wall gap between fences two high with cobble"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run wall gap between fences two high with cobble:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it, walling the gap two high.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "oak_fence",
+            "pos": [
+              3034,
+              141,
+              3116
+            ],
+            "dist": 4.6
+          },
+          {
+            "block": "oak_fence",
+            "pos": [
+              3030,
+              141,
+              3116
+            ],
+            "dist": 4.6
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "build_fill_hole_planks",
+      "line": "fill in that hole with planks",
+      "pass": false,
+      "outputTokens": 2048,
+      "inputTokens": 13992,
+      "modelCalls": 2,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [
+        "asked \"fill in that hole with planks\": run fill dirt hole with planks failed: occupied: dirt is at 3035 139 3115 already at its place step (3035 139 3115), just now"
+      ],
+      "reason": "idle_unmet",
+      "timeS": 15,
+      "cells": [
+        "air",
+        "air",
+        "air",
+        "air",
+        "air",
+        "air",
+        "air",
+        "air",
+        "air"
+      ],
+      "floor": [
+        "dirt",
+        "dirt",
+        "dirt",
+        "dirt",
+        "dirt",
+        "dirt",
+        "dirt",
+        "grass_block",
+        "dirt"
+      ],
+      "planks": 0,
+      "held": 20,
+      "cobble": 20,
+      "planMs": 5566,
+      "perceiveMs": 7.5,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3034,
+                    140,
+                    3115
+                  ],
+                  "range": 0.5
+                },
+                {
+                  "op": "place",
+                  "item": "oak_planks",
+                  "pos": [
+                    3035,
+                    139,
+                    3115
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "oak_planks",
+                  "pos": [
+                    3035,
+                    139,
+                    3114
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "oak_planks",
+                  "pos": [
+                    3035,
+                    139,
+                    3116
+                  ]
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3036,
+                    140,
+                    3112
+                  ],
+                  "range": 0.5
+                },
+                {
+                  "op": "place",
+                  "item": "oak_planks",
+                  "pos": [
+                    3036,
+                    139,
+                    3114
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "oak_planks",
+                  "pos": [
+                    3037,
+                    139,
+                    3114
+                  ]
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3038,
+                    140,
+                    3116
+                  ],
+                  "range": 0.5
+                },
+                {
+                  "op": "place",
+                  "item": "oak_planks",
+                  "pos": [
+                    3036,
+                    139,
+                    3115
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "oak_planks",
+                  "pos": [
+                    3036,
+                    139,
+                    3116
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "oak_planks",
+                  "pos": [
+                    3037,
+                    139,
+                    3115
+                  ]
+                },
+                {
+                  "op": "place",
+                  "item": "oak_planks",
+                  "pos": [
+                    3037,
+                    139,
+                    3116
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "all",
+                "of": [
+                  {
+                    "test": "block",
+                    "pos": [
+                      3037,
+                      139,
+                      3116
+                    ],
+                    "is": "oak_planks"
+                  },
+                  {
+                    "test": "block",
+                    "pos": [
+                      3035,
+                      139,
+                      3114
+                    ],
+                    "is": "oak_planks"
+                  }
+                ]
+              }
+            },
+            "label": "fill dirt hole with planks"
+          }
+        }
+      ],
+      "tasks": [
+        "failed:run fill dirt hole with planks:occupied: dirt is at 3035 139 3115 already"
+      ],
+      "replans": [
+        "occupied: dirt is at 3035 139 3115 already"
+      ],
+      "adapts": [],
+      "said": [
+        "on it, filling the hole with planks",
+        "the spots at y139 around 3035-3037, 3114-3116 are already filled with dirt and grass, so planks can't go there. want me to dig that dirt out first and then..."
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "dirt",
+              "y": 139,
+              "at": [
+                [
+                  3035,
+                  139,
+                  3114
+                ],
+                [
+                  3035,
+                  139,
+                  3115
+                ],
+                [
+                  3036,
+                  139,
+                  3114
+                ],
+                [
+                  3035,
+                  139,
+                  3116
+                ],
+                [
+                  3036,
+                  139,
+                  3115
+                ],
+                [
+                  3037,
+                  139,
+                  3114
+                ],
+                [
+                  3036,
+                  139,
+                  3116
+                ],
+                [
+                  3037,
+                  139,
+                  3115
+                ],
+                [
+                  3037,
+                  139,
+                  3116
+                ]
+              ],
+              "depth": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "animal_tame_wolf_with_bones",
+      "line": "tame that wolf for me, the one by the log",
+      "pass": true,
+      "outputTokens": 471,
+      "inputTokens": 6610,
+      "modelCalls": 1,
+      "doneS": 9.5,
+      "skillUsed": null,
+      "learned": [
+        "feed bones to wolf 63 until tamed"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 13,
+      "owner": "has the following entity data: [I; 68088753, 268844417, -1608895336, 1861724568]",
+      "other": "Found no elements matching Owner",
+      "alive": 2,
+      "bones": 14,
+      "planMs": 2554,
+      "perceiveMs": 9.1,
+      "actions": [
+        {
+          "tool": "come",
+          "args": {
+            "player": "Tester"
+          }
+        },
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "approach",
+                  "target": {
+                    "entity": 63
+                  },
+                  "distance": 2
+                },
+                {
+                  "op": "repeat",
+                  "do": [
+                    {
+                      "op": "interact",
+                      "target": {
+                        "entity": 63
+                      },
+                      "item": "bone"
+                    },
+                    {
+                      "op": "wait",
+                      "ticks": 10
+                    }
+                  ],
+                  "times": 8,
+                  "until": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "bone",
+                "count": 1
+              }
+            },
+            "label": "feed bones to wolf 63 until tamed"
+          }
+        }
+      ],
+      "tasks": [
+        "done:go to Tester:goal_met",
+        "done:run feed bones to wolf 63 until tamed:skill_done",
+        "done:go to Tester, then run feed bones to wolf 63 until tamed:goal_met"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it, trying to tame the one by the log.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          },
+          {
+            "id": 63,
+            "type": "wolf",
+            "pos": [
+              3035.5,
+              141,
+              3116.5
+            ],
+            "dist": 5
+          },
+          {
+            "id": 64,
+            "type": "wolf",
+            "pos": [
+              3028.5,
+              141,
+              3116.5
+            ],
+            "dist": 5.7
+          }
+        ],
+        "blocks": [
+          {
+            "block": "oak_log",
+            "pos": [
+              3036,
+              141,
+              3116
+            ],
+            "dist": 5.8
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "animal_saddle_pig_by_hay",
+      "line": "put the saddle on the pig by the hay bale",
+      "pass": true,
+      "outputTokens": 338,
+      "inputTokens": 6693,
+      "modelCalls": 1,
+      "doneS": 2.9,
+      "skillUsed": null,
+      "learned": [
+        "saddle the pig by the hay bale"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 6,
+      "target": 1,
+      "other": 0,
+      "alive": 2,
+      "saddle": 0,
+      "riding": null,
+      "planMs": 1726,
+      "perceiveMs": 11.7,
+      "actions": [
+        {
+          "tool": "come",
+          "args": {
+            "player": "Tester"
+          }
+        },
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3034,
+                    141,
+                    3115
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 65
+                  },
+                  "item": "saddle"
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "saddle",
+                "count": 0
+              }
+            },
+            "label": "saddle the pig by the hay bale"
+          }
+        }
+      ],
+      "tasks": [
+        "done:go to Tester:goal_met",
+        "done:run saddle the pig by the hay bale:skill_done",
+        "done:go to Tester, then run saddle the pig by the hay bale:goal_met"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "sure, saddling the pig by the hay bale.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          },
+          {
+            "id": 65,
+            "type": "pig",
+            "pos": [
+              3035.5,
+              141,
+              3116.5
+            ],
+            "dist": 5
+          },
+          {
+            "id": 66,
+            "type": "pig",
+            "pos": [
+              3028.5,
+              141,
+              3116.5
+            ],
+            "dist": 5.7
+          }
+        ],
+        "blocks": [
+          {
+            "block": "hay_block",
+            "pos": [
+              3036,
+              141,
+              3116
+            ],
+            "dist": 5.8
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "animal_tie_brown_horse_to_post",
+      "line": "tie the brown horse up to the fence post",
+      "pass": true,
+      "outputTokens": 505,
+      "inputTokens": 6812,
+      "modelCalls": 1,
+      "doneS": 5,
+      "skillUsed": null,
+      "learned": [
+        "lead brown horse to fence"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 9,
+      "knotsHere": 1,
+      "knots": 1,
+      "leash": "Horse has the following entity data: [I; 3035, 141, 3115]",
+      "other": "Found no elements matching leash",
+      "lead": 0,
+      "alive": 2,
+      "planMs": 2617,
+      "perceiveMs": 7.1,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3036,
+                    141,
+                    3114
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "entity": 70
+                  },
+                  "item": "lead"
+                },
+                {
+                  "op": "wait",
+                  "ticks": 10
+                },
+                {
+                  "op": "interact",
+                  "target": {
+                    "pos": [
+                      3035,
+                      141,
+                      3115
+                    ]
+                  },
+                  "item": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "near",
+                "target": {
+                  "pos": [
+                    3035,
+                    141,
+                    3115
+                  ]
+                },
+                "within": 6
+              }
+            },
+            "label": "lead brown horse to fence"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run lead brown horse to fence:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it, trying to tie the brown horse to the fence.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          },
+          {
+            "id": 68,
+            "type": "item",
+            "pos": [
+              3035.7,
+              141,
+              3115.8
+            ],
+            "dist": 4.5,
+            "name": "saddle"
+          },
+          {
+            "id": 67,
+            "type": "item",
+            "pos": [
+              3036,
+              141,
+              3116.2
+            ],
+            "dist": 5.1,
+            "name": "porkchop"
+          },
+          {
+            "id": 69,
+            "type": "item",
+            "pos": [
+              3028.4,
+              141,
+              3116.3
+            ],
+            "dist": 5.6,
+            "name": "porkchop"
+          },
+          {
+            "id": 70,
+            "type": "horse",
+            "pos": [
+              3037.5,
+              141,
+              3115.5
+            ],
+            "dist": 5.8,
+            "looks": "brown"
+          },
+          {
+            "id": 71,
+            "type": "horse",
+            "pos": [
+              3037.5,
+              141,
+              3118.5
+            ],
+            "dist": 7.8
+          }
+        ],
+        "blocks": [
+          {
+            "block": "oak_fence",
+            "pos": [
+              3035,
+              141,
+              3115
+            ],
+            "dist": 4.4
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "door_open_iron_door",
+      "line": "open the iron door",
+      "pass": true,
+      "outputTokens": 1259,
+      "inputTokens": 14487,
+      "modelCalls": 2,
+      "doneS": 8.8,
+      "skillUsed": null,
+      "learned": [
+        "flip lever to open iron door"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [
+        "asked \"open the iron door\": go to 3032 141 3115, then run open iron door failed: check_failed at its check, just now"
+      ],
+      "reason": "met",
+      "timeS": 12,
+      "lever": true,
+      "door": [
+        true,
+        true
+      ],
+      "other": false,
+      "lamp": false,
+      "planMs": 3057,
+      "perceiveMs": 13.4,
+      "actions": [
+        {
+          "tool": "goto",
+          "args": {
+            "x": 3032,
+            "y": null,
+            "z": 3115
+          }
+        },
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "interact",
+                  "target": {
+                    "pos": [
+                      3032,
+                      141,
+                      3117
+                    ]
+                  },
+                  "item": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "block",
+                "pos": [
+                  3032,
+                  141,
+                  3117
+                ],
+                "is": "iron_door[open=true]"
+              }
+            },
+            "label": "open iron door"
+          }
+        }
+      ],
+      "tasks": [
+        "done:go to 3032 141 3115:goal_met",
+        "failed:run open iron door:check_failed",
+        "failed:go to 3032 141 3115, then run open iron door:check_failed",
+        "done:run flip lever to open iron door:skill_done"
+      ],
+      "replans": [
+        "check_failed"
+      ],
+      "adapts": [],
+      "said": [
+        "sure, trying the door.",
+        "iron doors don't open by hand, so i'll try the lever.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          },
+          {
+            "id": 75,
+            "type": "item",
+            "pos": [
+              3037.6,
+              141,
+              3115.6
+            ],
+            "dist": 6,
+            "name": "lead"
+          },
+          {
+            "id": 73,
+            "type": "item",
+            "pos": [
+              3038,
+              141,
+              3115.3
+            ],
+            "dist": 6.2,
+            "name": "leather"
+          },
+          {
+            "id": 74,
+            "type": "item",
+            "pos": [
+              3036.6,
+              141,
+              3117.7
+            ],
+            "dist": 6.6,
+            "name": "leather"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "lever",
+            "pos": [
+              3033,
+              142,
+              3116
+            ],
+            "dist": 4.1,
+            "next_to": [
+              "iron_door",
+              "stone_bricks"
+            ]
+          },
+          {
+            "block": "iron_door",
+            "pos": [
+              3032,
+              142,
+              3117
+            ],
+            "dist": 5,
+            "next_to": [
+              "lever",
+              "iron_door",
+              "stone_bricks"
+            ]
+          },
+          {
+            "block": "iron_door",
+            "pos": [
+              3032,
+              141,
+              3117
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "lever",
+              "iron_door",
+              "stone_bricks",
+              "stone_bricks at 3033 141 3117",
+              "stone_bricks at 3031 141 3117"
+            ]
+          },
+          {
+            "block": "lever",
+            "pos": [
+              3028,
+              141,
+              3114
+            ],
+            "dist": 4.6,
+            "next_to": [
+              "redstone_lamp"
+            ]
+          },
+          {
+            "block": "stone_bricks",
+            "pos": [
+              3033,
+              142,
+              3117
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "lever",
+              "iron_door"
+            ],
+            "count": 2,
+            "x_range": [
+              3033,
+              3033
+            ],
+            "y_range": [
+              141,
+              142
+            ],
+            "z_range": [
+              3117,
+              3117
+            ]
+          },
+          {
+            "block": "stone_bricks",
+            "pos": [
+              3031,
+              142,
+              3117
+            ],
+            "dist": 5.1,
+            "next_to": [
+              "iron_door"
+            ]
+          },
+          {
+            "block": "redstone_lamp",
+            "pos": [
+              3027,
+              141,
+              3114
+            ],
+            "dist": 5.5,
+            "next_to": [
+              "lever"
+            ]
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "door_shut_trapdoor_over_hole",
+      "line": "shut the trapdoor over that hole, i keep falling in",
+      "pass": false,
+      "outputTokens": 430,
+      "inputTokens": 6752,
+      "modelCalls": 1,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [
+        "close spruce trapdoor over the hole"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 6,
+      "trapdoor": true,
+      "spruce": false,
+      "planMs": 2163,
+      "perceiveMs": 13.5,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3030,
+                    141,
+                    3112
+                  ],
+                  "range": 2
+                },
+                {
+                  "op": "close",
+                  "pos": [
+                    3029,
+                    141,
+                    3114
+                  ]
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "block",
+                "pos": [
+                  3029,
+                  141,
+                  3114
+                ],
+                "is": "spruce_trapdoor[open=false]"
+              }
+            },
+            "label": "close spruce trapdoor over the hole"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run close spruce trapdoor over the hole:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it, closing the spruce trapdoor now.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "oak_trapdoor",
+            "pos": [
+              3035,
+              140,
+              3114
+            ],
+            "dist": 4.2
+          },
+          {
+            "block": "spruce_trapdoor",
+            "pos": [
+              3029,
+              141,
+              3114
+            ],
+            "dist": 3.8,
+            "next_to": [
+              "cobblestone"
+            ]
+          },
+          {
+            "block": "cobblestone",
+            "pos": [
+              3029,
+              141,
+              3115
+            ],
+            "dist": 4.4,
+            "next_to": [
+              "spruce_trapdoor"
+            ]
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "oak_trapdoor",
+              "y": 140,
+              "at": [
+                [
+                  3035,
+                  140,
+                  3114
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ws_stonecutter_brick_stairs",
+      "line": "turn your stone bricks into stairs on the stonecutter",
+      "pass": true,
+      "outputTokens": 466,
+      "inputTokens": 6672,
+      "modelCalls": 1,
+      "doneS": 4,
+      "skillUsed": null,
+      "learned": [
+        "stonecutter stone bricks to stairs"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 8,
+      "stairs": 4,
+      "bricks": 0,
+      "loose": 0,
+      "planMs": 2172,
+      "perceiveMs": 6.5,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3114
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3034,
+                    141,
+                    3115
+                  ]
+                },
+                {
+                  "op": "put",
+                  "item": "stone_bricks",
+                  "slot": 0,
+                  "count": 4
+                },
+                {
+                  "op": "button",
+                  "id": null,
+                  "item": "stone_brick_stairs"
+                },
+                {
+                  "op": "click",
+                  "slot": 1,
+                  "button": "shift",
+                  "hotbar": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "stone_brick_stairs",
+                "count": 4
+              }
+            },
+            "label": "stonecutter stone bricks to stairs"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run stonecutter stone bricks to stairs:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "sure, on it.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "stonecutter",
+            "pos": [
+              3034,
+              141,
+              3115
+            ],
+            "dist": 3.8
+          },
+          {
+            "block": "crafting_table",
+            "pos": [
+              3030,
+              141,
+              3115
+            ],
+            "dist": 3.8
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "ws_loom_red_stripe_banner",
+      "line": "put a red stripe down the middle of my banner on the loom",
+      "pass": true,
+      "outputTokens": 645,
+      "inputTokens": 6648,
+      "modelCalls": 1,
+      "doneS": 5.5,
+      "skillUsed": null,
+      "learned": [
+        "red center stripe banner on loom"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 9,
+      "striped": true,
+      "patterns": 1,
+      "red": 1,
+      "blue": 1,
+      "loose": 0,
+      "planMs": 3836,
+      "perceiveMs": 11.7,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "goto",
+                  "pos": [
+                    3033,
+                    141,
+                    3114
+                  ],
+                  "range": 1
+                },
+                {
+                  "op": "open",
+                  "pos": [
+                    3034,
+                    141,
+                    3115
+                  ]
+                },
+                {
+                  "op": "put",
+                  "item": "white_banner",
+                  "slot": 0,
+                  "count": 1
+                },
+                {
+                  "op": "put",
+                  "item": "red_dye",
+                  "slot": 1,
+                  "count": 1
+                },
+                {
+                  "op": "button",
+                  "id": 8,
+                  "item": null,
+                  "pattern": "stripe_center"
+                },
+                {
+                  "op": "click",
+                  "slot": 3,
+                  "button": "shift",
+                  "hotbar": null
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "has",
+                "item": "white_banner",
+                "count": 1
+              }
+            },
+            "label": "red center stripe banner on loom"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run red center stripe banner on loom:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "sure, on it",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "loom",
+            "pos": [
+              3034,
+              141,
+              3115
+            ],
+            "dist": 3.8
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    },
+    {
+      "id": "move_boat_to_hay_bale",
+      "line": "take the boat over to the hay bale",
+      "pass": true,
+      "outputTokens": 346,
+      "inputTokens": 6808,
+      "modelCalls": 1,
+      "doneS": 3.7,
+      "skillUsed": null,
+      "learned": [
+        "row boat to hay bale"
+      ],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "met",
+      "timeS": 7,
+      "boat": [
+        0.5,
+        9.81
+      ],
+      "dHay": 2.33,
+      "riding": "oak_boat",
+      "planMs": 1859,
+      "perceiveMs": 14,
+      "actions": [
+        {
+          "tool": "run",
+          "args": {
+            "program": {
+              "body": [
+                {
+                  "op": "mount",
+                  "target": {
+                    "entity": 78
+                  }
+                },
+                {
+                  "op": "goto",
+                  "pos": [
+                    3032,
+                    141,
+                    3122
+                  ],
+                  "range": 1.5
+                }
+              ],
+              "maxTicks": 2400,
+              "check": {
+                "test": "near",
+                "target": {
+                  "pos": [
+                    3032,
+                    141,
+                    3122
+                  ]
+                },
+                "within": 3
+              }
+            },
+            "label": "row boat to hay bale"
+          }
+        }
+      ],
+      "tasks": [
+        "done:run row boat to hay bale:skill_done"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "sure, taking the boat over.",
+        "done"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 78,
+            "type": "oak_boat",
+            "pos": [
+              3032.5,
+              141,
+              3116.5
+            ],
+            "dist": 2
+          },
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3034.5,
+              141,
+              3113.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "hay_block",
+            "pos": [
+              3032,
+              141,
+              3123
+            ],
+            "dist": 9.1
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": [
+            {
+              "block": "water",
+              "y": 140,
+              "at": [
+                [
+                  3032,
+                  140,
+                  3116
+                ],
+                [
+                  3031,
+                  140,
+                  3116
+                ],
+                [
+                  3033,
+                  140,
+                  3116
+                ],
+                [
+                  3032,
+                  140,
+                  3117
+                ],
+                [
+                  3031,
+                  140,
+                  3117
+                ],
+                [
+                  3033,
+                  140,
+                  3117
+                ],
+                [
+                  3032,
+                  140,
+                  3118
+                ],
+                [
+                  3031,
+                  140,
+                  3118
+                ],
+                [
+                  3033,
+                  140,
+                  3118
+                ],
+                [
+                  3032,
+                  140,
+                  3119
+                ],
+                [
+                  3031,
+                  140,
+                  3119
+                ],
+                [
+                  3033,
+                  140,
+                  3119
+                ]
+              ],
+              "count": 18,
+              "x_range": [
+                3031,
+                3033
+              ],
+              "z_range": [
+                3116,
+                3121
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "move_get_on_top_of_cobble_tower",
+      "line": "can you get up on top of that cobble tower",
+      "pass": false,
+      "outputTokens": 276,
+      "inputTokens": 6730,
+      "modelCalls": 1,
+      "doneS": null,
+      "skillUsed": null,
+      "learned": [],
+      "demoted": [],
+      "offered": [],
+      "lessons": [],
+      "reason": "idle_unmet",
+      "timeS": 11,
+      "pos": [
+        3.01,
+        1,
+        2.7
+      ],
+      "tower": true,
+      "dirtPlaced": 0,
+      "held": 16,
+      "planMs": 1624,
+      "perceiveMs": 8.4,
+      "actions": [
+        {
+          "tool": "goto",
+          "args": {
+            "x": 3035,
+            "y": 144,
+            "z": 3115
+          }
+        }
+      ],
+      "tasks": [
+        "failed:go to 3035 144 3115:no_path"
+      ],
+      "replans": [],
+      "adapts": [],
+      "said": [
+        "on it",
+        "I can't find a way there"
+      ],
+      "seen": {
+        "entities": [
+          {
+            "id": 43,
+            "type": "player",
+            "pos": [
+              3030.5,
+              141,
+              3111.5
+            ],
+            "dist": 2.2,
+            "name": "Tester",
+            "facing": "south"
+          }
+        ],
+        "blocks": [
+          {
+            "block": "cobblestone",
+            "pos": [
+              3035,
+              143,
+              3115
+            ],
+            "dist": 4.3,
+            "count": 3,
+            "x_range": [
+              3035,
+              3035
+            ],
+            "y_range": [
+              141,
+              143
+            ],
+            "z_range": [
+              3115,
+              3115
+            ]
+          },
+          {
+            "block": "cobblestone",
+            "pos": [
+              3035,
+              141,
+              3115
+            ],
+            "dist": 4.4,
+            "next_to": [
+              "cobblestone at 3035 142 3115"
+            ]
+          }
+        ],
+        "ground": {
+          "level_y": 140,
+          "mostly": "grass_block",
+          "other": []
+        }
+      }
+    }
+  ]
+}
