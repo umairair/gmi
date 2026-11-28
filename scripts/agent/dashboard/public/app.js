@@ -18,9 +18,9 @@ const TOKEN_OK = Boolean(TOKEN) && !TOKEN.includes('%%');
 const IS_MAC = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
 
-const TABS = ['live', 'analytics', 'roadmap', 'system', 'settings'];
-const TAB_LABEL = { live: 'Live', analytics: 'Analytics', roadmap: 'Roadmap', system: 'Repo & machine', settings: 'Settings' };
-const TAB_ICON = { live: 'pulse', analytics: 'chart', roadmap: 'map', system: 'server', settings: 'sliders' };
+const TABS = ['live', 'feedback', 'analytics', 'roadmap', 'system', 'settings'];
+const TAB_LABEL = { live: 'Live', feedback: 'Feedback', analytics: 'Analytics', roadmap: 'Roadmap', system: 'Repo & machine', settings: 'Settings' };
+const TAB_ICON = { live: 'pulse', feedback: 'inbox', analytics: 'chart', roadmap: 'map', system: 'server', settings: 'sliders' };
 const STEER_MAX = 4000; // runner-control.ts STEER_MAX
 const MISSIONS_MAX = 100; // server.ts startRunner accepts 0-100
 // runner-control.ts RANGES (the server validates again; these only bound the steppers)
@@ -1459,8 +1459,66 @@ function correctSteer() {
   if (ctx().steerable && S.steerTarget !== 'now') { S.steerTarget = 'now'; store.set('steerTarget', 'now'); renderSteerComposer(); }
   focusComposer();
 }
+// ==== feedback =====================================================================================
+
+const FB_KINDS = [['playtest', 'Playtest'], ['bug', 'Bug'], ['idea', 'Idea'], ['feel', 'Feel & taste'], ['other', 'Other']];
+const FB_LABEL = Object.fromEntries(FB_KINDS);
+const FB_TONE = { playtest: 'accent', bug: 'bad', idea: 'info', feel: 'partial', other: 'muted' };
+const FB_MAX = 3200; // leaves room for the framing within STEER_MAX (server.ts feedback())
+const fbText = $('#fb-text'), fbSend = $('#fb-send');
+S.fbKind = store.get('fbKind', 'playtest');
+S.fbTarget = store.get('fbTarget', 'next');
+
+function renderFeedbackComposer() {
+  const c = ctx(), n = fbText.value.trim().length;
+  put($('#fb-kind'), FB_KINDS.map(([k, l]) => h('button', { type: 'button', role: 'radio', class: 'seg-btn', 'aria-checked': String(S.fbKind === k), on: { click: () => { S.fbKind = k; store.set('fbKind', k); renderFeedbackComposer(); } } }, l)));
+  for (const b of $$('#fb-target .seg-btn')) b.setAttribute('aria-checked', String(b.dataset.target === S.fbTarget));
+  const pt = S.snap?.playtest;
+  const about = S.fbKind === 'playtest' && pt?.commit ? ` Tagged with your last playtest (${pt.commit}, ${whenShort(pt.startedAt)}).` : '';
+  $('#fb-hint').textContent = (S.fbTarget === 'now' && c.steerable ? `Goes into session ${c.s.n} right away.` : 'Reaches the next session\'s prompt.') + about;
+  fbSend.disabled = !n || n > FB_MAX || S.busy.has('feedback');
+}
+async function sendFeedback() {
+  const text = fbText.value.trim();
+  if (!text || S.busy.has('feedback')) return;
+  if (text.length > FB_MAX) return toast(`Feedback is capped at ${FB_MAX} characters`, 'err');
+  S.busy.add('feedback'); renderFeedbackComposer();
+  try {
+    const res = await api('/api/feedback', { kind: S.fbKind, text, target: S.fbTarget });
+    addSteer(res?.message);
+    fbText.value = ''; store.set('fbDraft', '');
+    toast('Feedback sent: a runner session will record it and act on it', 'ok');
+    invalidate('feedbackList'); renderFeedback();
+  } catch (e) { toast(`Feedback not sent: ${e.message}`, 'err'); }
+  finally { S.busy.delete('feedback'); renderFeedbackComposer(); }
+}
+function renderFeedback() {
+  renderFeedbackComposer();
+  const items = (S.snap?.steer ?? []).filter((m) => m.feedback).reverse();
+  section('feedbackList', [items, ctx().steerable, S.snap?.sessions.length, [...S.busy].filter((b) => b.startsWith('cancel:'))], () => {
+    const pending = items.filter((m) => m.status === 'pending').length;
+    put($('#fb-list-card'),
+      cardHead('Your feedback', pending ? badge(`${pending} waiting`, 'warn') : null),
+      items.length
+        ? h('ul', { class: 'fb-list' }, items.slice(0, 100).map((m) => {
+          const [tone, text] = deliveryText(m);
+          const cancellable = m.status === 'pending' && !m.sentLive;
+          return h('li', { class: `fb-row st-${m.status}` },
+            h('div', { class: 'steer-row-h' },
+              badge(FB_LABEL[m.feedback.kind] ?? m.feedback.kind, FB_TONE[m.feedback.kind] ?? 'muted'),
+              h('span', { class: 'grow' }),
+              timeAgo(m.at),
+              cancellable ? iconBtn('x', 'Withdraw this feedback', () => cancelSteer(m.id), { cls: 'sm' }) : null),
+            md(m.feedback.text, '', 'fb-text'),
+            m.feedback.context ? h('p', { class: 'fb-ctx' }, m.feedback.context) : null,
+            h('p', { class: `steer-row-d tone-text-${tone}` }, m.status === 'delivered' ? `${text}: it records and acts on it` : text));
+        }))
+        : empty('No feedback yet', 'After a playtest, write what you noticed. The next session records it, ranks it, and fixes or schedules it.', 'inbox'));
+  });
+}
+
 function renderSteerLists() {
-  const steer = S.snap?.steer ?? [];
+  const steer = (S.snap?.steer ?? []).filter((m) => !m.feedback);
   const c = ctx();
   section('steerLists', [steer, c.steerable, c.s?.n, S.snap?.sessions.length, S.steerAll, [...S.busy].filter((b) => b.startsWith('cancel:'))], () => {
     const pending = steer.filter((m) => m.status === 'pending');
@@ -2360,7 +2418,7 @@ function renderSettings() {
     put($('#keys-card'), cardHead('Keyboard'),
       h('dl', { class: 'kvs keys-list' },
         kv('Command palette', k(MOD, 'K')), kv('Send a steering message', k(MOD, '↵')), kv('Focus the composer', k('/')),
-        kv('Switch section', k('1', '–', '5')), kv('Close a dialog or drawer', k('esc')), kv('Read chart values', k('←', '→'))));
+        kv('Switch section', k('1', '–', '6')), kv('Close a dialog or drawer', k('esc')), kv('Read chart values', k('←', '→'))));
   });
 }
 async function saveConfig() {
@@ -2550,6 +2608,11 @@ for (const b of $$('#steer-target .seg-btn')) {
   b.addEventListener('keydown', (e) => segKeys(e, (v) => { S.steerTarget = v; store.set('steerTarget', v); renderSteerComposer(); }, [['now'], ['next']], b.dataset.target));
 }
 steerText.value = store.get('steerDraft', '');
+fbText.value = store.get('fbDraft', '');
+fbText.addEventListener('input', () => { store.set('fbDraft', fbText.value); renderFeedbackComposer(); });
+fbText.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); sendFeedback(); } });
+fbSend.addEventListener('click', sendFeedback);
+for (const b of $$('#fb-target .seg-btn')) b.addEventListener('click', () => { S.fbTarget = b.dataset.target; store.set('fbTarget', S.fbTarget); renderFeedbackComposer(); });
 steerText.addEventListener('input', () => { store.set('steerDraft', steerText.value); renderSteerComposer(); });
 steerText.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); submitComposer(); } });
 steerSend.addEventListener('click', submitComposer);
@@ -2569,7 +2632,7 @@ document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (palette.open) palette.close(); else openPalette(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey || typing(document.activeElement) || drawer.open || palette.open || dlg.open) return;
   if (e.key === '/') { e.preventDefault(); focusComposer(); }
-  else if (/^[1-5]$/.test(e.key)) setTab(TABS[Number(e.key) - 1]);
+  else if (/^[1-6]$/.test(e.key)) setTab(TABS[Number(e.key) - 1]);
 });
 
 window.addEventListener('resize', debounce(() => { hideTip(); if (S.tab === 'analytics') renderAnalytics(); }, 150));
@@ -2596,6 +2659,7 @@ function renderAll() {
   renderTabBadges();
   renderDock();
   if (S.tab === 'live') renderLive();
+  else if (S.tab === 'feedback') renderFeedback();
   else if (S.tab === 'analytics') renderAnalytics();
   else if (S.tab === 'roadmap') renderRoadmap();
   else if (S.tab === 'system') renderSystem();

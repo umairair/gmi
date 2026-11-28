@@ -19,6 +19,7 @@
  *   POST /api/config    { overrides } | { reset: true }  -> { ok, config: ConfigView, rejected: string[] }
  *                       (an override set to null removes it; anything invalid -> 400 with `rejected`, nothing applied)
  *   POST /api/founder/answer  { item: string, answer: string, target: SteerTarget } -> { ok, message: SteerView }
+ *   POST /api/feedback  { kind: FeedbackKind, text, target: SteerTarget } -> { ok, message: SteerView } (a steering message framed as feedback)
  *   POST /api/playtest  { player }              -> { ok, message } (restarts the test server; 409 while one is running)
  *
  * Errors: HTTP 4xx/5xx with { ok: false, error }.
@@ -26,6 +27,7 @@
 import type { Flag, RunnerConfig, RunnerState, SessionRecord, SteerTarget, SteerView } from '../runner-control.ts';
 import type { CriteriaState } from '../runner-lib.ts';
 import type { PlaytestState } from '../../playtest.ts';
+import type { FeedbackInfo } from './feedback.ts';
 
 export type ControlAction =
   | 'start'        // spawn the runner detached (body.missions: optional N); refused if one is alive
@@ -63,6 +65,8 @@ export interface SteerItemView extends SteerView {
   // 'pending' but already written to the running session's stdin (waiting for the CLI's echo): the session will act
   // on it, so it can't be cancelled any more (POST /api/steer/cancel answers 409); send a correction instead.
   sentLive?: true;
+  // Present when the message is founder feedback from the Feedback tab (dashboard/feedback.ts parses its text).
+  feedback?: FeedbackInfo;
 }
 
 export interface AlertView { at: string; kind: string; text: string }

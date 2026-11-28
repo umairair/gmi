@@ -16,6 +16,7 @@ import {
 import { emptyCriteriaState, parseCriteria, parseFounderItems, type CriteriaState } from '../runner-lib.ts';
 import { TranscriptFile, cut, readResultFile, type ResultInfo } from './transcript.ts';
 import type { PlaytestState } from '../../playtest.ts';
+import { parseFeedback } from './feedback.ts';
 
 const MIN = 60_000;
 const MATCH_MS = 2 * MIN; // log times have minute precision
@@ -478,7 +479,10 @@ export class DataSource {
       alerts: log.alerts.slice(-100),
       log: tailLines(p.log, 300, 256 << 10),
       founder: parseFounderItems(statusText).map((i) => ({ kind: i.kind as FounderItemView['kind'], text: i.text })),
-      steer: steerLog.views.map((v) => (v.status === 'pending' && sending.has(v.id) ? { ...v, sentLive: true } : v)),
+      steer: steerLog.views.map((v) => {
+        const fb = parseFeedback(v.text);
+        return { ...v, ...(v.status === 'pending' && sending.has(v.id) ? { sentLive: true as const } : {}), ...(fb ? { feedback: fb } : {}) };
+      }),
       criteria: {
         ...crit, threshold: cfg.stuckThreshold, reviewEvery: cfg.reviewEvery,
         stuck: Object.entries(crit.attempts).filter(([, n]) => n >= cfg.stuckThreshold).sort((a, b) => b[1] - a[1]).map(([key, attempts]) => ({ key, attempts })),

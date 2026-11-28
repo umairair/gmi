@@ -430,6 +430,14 @@ main { outline: none; }
 .chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .span-2 { grid-column: 1 / -1; }
 .roadmap-grid, .system-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.feedback-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; align-items: start; }
+.fb-kinds { margin: 2px 0 12px; flex-wrap: wrap; }
+.fb-how { margin-top: 12px; font-size: 12.5px; color: var(--ink-3); line-height: 1.5; }
+.fb-list { list-style: none; display: grid; gap: 10px; }
+.fb-row { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.fb-row.st-pending { border-color: var(--amber-soft); }
+.fb-row .fb-text { margin: 8px 0 6px; font-size: 13.5px; }
+.fb-ctx { font-size: 12px; color: var(--ink-4); margin-bottom: 4px; }
 .settings-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
 .settings-side { display: grid; gap: 16px; }
 
@@ -950,7 +958,7 @@ dialog::backdrop { background: var(--backdrop); -webkit-backdrop-filter: blur(3p
 }
 @media (max-width: 1000px) {
   .hide-md { display: none; }
-  .roadmap-grid, .system-grid, .settings-grid { grid-template-columns: minmax(0, 1fr); }
+  .roadmap-grid, .system-grid, .settings-grid, .feedback-grid { grid-template-columns: minmax(0, 1fr); }
   .detail { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
 @media (max-width: 900px) {

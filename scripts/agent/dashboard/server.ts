@@ -21,6 +21,7 @@ import {
 } from '../runner-control.ts';
 import { DataSource, configView, dashboardStartFile, readLockPid, readPlaytest, readRunner, run } from './data.ts';
 import { validName } from '../../playtest.ts';
+import { FEEDBACK_KINDS, feedbackText, parseFeedback, type FeedbackKind } from './feedback.ts';
 import { TranscriptFile } from './transcript.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -243,6 +244,19 @@ export function createDashboard(opts: DashboardOptions) {
     return steer(founderAnswerText(item, answer), body.target);
   }
 
+  /** Feedback goes out as steering framed for the playtest-feedback skill; a playtest one names the playtest it is about. */
+  function feedback(body: Record<string, unknown>): SteerView {
+    const { kind, text } = body;
+    if (!FEEDBACK_KINDS.includes(kind as FeedbackKind)) throw new HttpError(400, `kind must be one of ${FEEDBACK_KINDS.join(', ')}`);
+    if (typeof text !== 'string' || !text.trim()) throw new HttpError(400, 'text must be a non-empty string');
+    const pt = kind === 'playtest' ? readPlaytest(root) : null;
+    const context = pt?.commit ? `after the playtest of ${pt.commit} started ${pt.startedAt.slice(0, 16).replace('T', ' ')} UTC` : null;
+    const msg = feedbackText(kind as FeedbackKind, text, context);
+    if (msg.length > STEER_MAX) throw new HttpError(400, `feedback is too long (about ${STEER_MAX - (msg.length - text.length)} characters at most)`);
+    const v = steer(msg, body.target);
+    return { ...v, feedback: parseFeedback(v.text) ?? undefined } as SteerView;
+  }
+
   function cancel(id: unknown) {
     if (typeof id !== 'string' || !/^[0-9a-f]{12}$/.test(id)) throw new HttpError(400, 'id must be a steering message id');
     const v = readSteerViews(p).find((m) => m.id === id);
@@ -367,6 +381,7 @@ export function createDashboard(opts: DashboardOptions) {
       case '/api/config': out = config(body); break;
       case '/api/founder/answer': out = { message: founderAnswer(body) }; break;
       case '/api/playtest': out = { message: await startPlaytest(body.player) }; break;
+      case '/api/feedback': out = { message: feedback(body) }; break;
       default: throw new HttpError(404, 'no such endpoint');
     }
     json(res, 200, { ok: true, ...out });
