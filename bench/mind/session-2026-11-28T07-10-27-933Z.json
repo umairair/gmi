@@ -1,0 +1,149 @@
+{
+  "run": "2026-11-28T07-10-27-933Z",
+  "commit": "da8d5b9",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-28T06-50-20-181Z",
+  "continued": true,
+  "dragon": {
+    "seed": "-1442741127650807",
+    "legs": 3,
+    "playedS": 1799,
+    "deaths": [
+      {
+        "playS": 1205,
+        "worldTime": 24139,
+        "leg": 3
+      }
+    ],
+    "nightSamples": 250,
+    "shelteredNightSamples": 250,
+    "shelterRule": "enclosed",
+    "walledNightSamples": 250,
+    "worldTimeEnd": 36039,
+    "shelter": {
+      "playS": 632,
+      "worldTime": 12679,
+      "leg": 2,
+      "pos": [
+        -10,
+        16,
+        36
+      ]
+    },
+    "nightShelter": {
+      "playS": 650,
+      "worldTime": 13039,
+      "leg": 2,
+      "pos": [
+        -10,
+        16,
+        36
+      ]
+    },
+    "firstDawn": {
+      "playS": 1202,
+      "worldTime": 24099,
+      "leg": 3,
+      "deathsBefore": 0
+    },
+    "stages": {
+      "night": true,
+      "shelter": true,
+      "ironAndShelter": false,
+      "nightShelteredShare": 1,
+      "shelterRule": "enclosed",
+      "walledShare": 1,
+      "atS": {
+        "night": 1202
+      }
+    }
+  },
+  "inventoryStart": {
+    "iron_ingot": 4,
+    "stick": 1,
+    "dirt": 5,
+    "stone_axe": 1,
+    "wooden_pickaxe": 1,
+    "cobblestone": 163,
+    "andesite": 40,
+    "diorite": 46,
+    "stone_sword": 1,
+    "stone_pickaxe": 1
+  },
+  "inventoryEnd": {
+    "spruce_log": 2,
+    "spruce_planks": 3,
+    "dirt": 4,
+    "wooden_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "cobblestone": 20
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.3779,
+  "usdPerPlayHour": 2.2674,
+  "mindUsdPerPlayHour": 2.2674,
+  "modelCalls": 23,
+  "callsPerMinute": 2.3,
+  "byPurpose": {
+    "mind": {
+      "calls": 23,
+      "usd": 0.3779,
+      "inputTokens": 186537,
+      "cachedInputTokens": 146280,
+      "outputTokens": 7918
+    }
+  },
+  "mindDecisions": 23,
+  "outcomes": {
+    "acted": 12,
+    "said": 0,
+    "nothing": 11,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 23,
+    "median": 3105,
+    "max": 4176
+  },
+  "deaths": 1,
+  "ownTasks": [
+    "run wall in from skeleton",
+    "go to -13 23 42",
+    "have 6 log",
+    "have 1 wooden_pickaxe",
+    "run staircase down to stone",
+    "run dig down to stone",
+    "run enclose and dig down for stone",
+    "have 1 stone_pickaxe",
+    "run staircase down west for iron",
+    "run seal stair behind, then run staircase down west for iron",
+    "run seal stair behind",
+    "run staircase down west for iron"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get iron pickaxe",
+      "reason": "stone tools done, have raw iron and a furnace"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player",
+    "ugh, died to a skeleton (my stuff's at -13 23 42)"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    },
+    {
+      "atS": 8,
+      "message": "ugh, died to a skeleton (my stuff's at -13 23 42)"
+    }
+  ]
+}

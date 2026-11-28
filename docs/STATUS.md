@@ -11,7 +11,7 @@ Runner (2026-11-27, merged bdd8324): `npm run dashboard` watches and controls it
 - **Sufficient:** A8's P0s (its own goals; interrupt and return) verified in-world on the live model; P1s as budget allows (the unattended 3 x 10-minute run with gear growth and every goal choice logged with a reason; unprompted chat <= 1 per 5 minutes; Dragon Run stages 1-2 on unknown seeds); founder playtest E at the end.
 - **Representative validation:** a goals scenario on the live model (Haiku 5.5): fresh agent picks a goal with a reason, is asked what it is doing and why, is asked for something, goes back to its goal, is restarted and carries on with the same goal; then `npm run mind:session` back to back with one state dir.
 - **Blocking:** none known. **Deferred:** remembered places beyond a goal (A9), team goals (A7, B13).
-- **Missions:** 1-4 done 2026-11-27; 5-7 the Dragon Run (not met); 8 its last (ROADMAP A8 budget).
+- **Missions:** 1-4 done 2026-11-27; 5-8 the Dragon Run (not met, deferred to R10). Budget closed 2026-11-28.
 
 **Missions 1-4 (done 2026-11-27):** A8 "Its own goals" and "Interrupts" (P0s), "30-minute run" and "Unprompted chat" (P1s) ticked; A11 "No skill needed", "Perception parity", "Inspect on demand", input combinations and adapting mid-plan ticked; A11 "Uncommon mechanics" open (8/12 tuned; splash and elytra). Detail: `docs/archive/status-2026-11.md`, ROADMAP A8/A11 evidence.
 
@@ -19,11 +19,9 @@ Runner (2026-11-27, merged bdd8324): `npm run dashboard` watches and controls it
 
 **Mission 7 (done 2026-11-28, 8ebe33f-2e7bd85): five fresh seeds 9-13, not met.** **Measured:** stage 1 3/5, stages 1-2 0/5; all 12 counted seeds: stage 1 10/12, both 2/12. Causes and the fixes merged at 567e0a7: `docs/benchmarks/dragon-run.md` "Mission 7".
 
-**Mission 8 (in progress, 2026-11-28):** shelter measured as enclosed from 9c2dec6 (ROADMAP Criteria changes). Seeds 14-16 at 7ccd411 (9c2dec6 + dashboard only; later leg commits docs/bench only), **Measured**: stage 1 2/3, stages 1-2 **0/3**, so 3/5 is out of reach at that code: 14 and 16 made iron pickaxes but mined all night up the iron search's open staircase (enclosed 0%; the old walls test said 68%, 73%); 15 burned in surface lava 3 times on day 1 (no reflex got it out). Fixed after: a lava reflex (b3fcd89, scenario `lava_escape` 3/3) and the iron search plugging its tunnel behind it at night (6472679, `tunnel_night`; `bench/scenarios/2026-11-28T06-45-57-634Z.json`). Seeds 17-18 running at 6472679 as a check of the fixes (not a counted five). Seen, not fixed: seed 14 suffocated in its own dig-up-and-pillar program after dawn (no suffocation reflex); seed 16 wore out its iron pickaxe mining ~400 cobblestone (**Hypothesis**). Leg logs `/tmp/dr/s1*.log` (local).
+**Mission 8 (done 2026-11-28): not met; the Dragon Run P1 is deferred to S7 (D1) as backlog R10 (founder approved).** **Measured** (`docs/benchmarks/dragon-run.md` "Mission 8"): seeds 14-16 at 7ccd411 stages 1-2 0/3 (14 and 16 mined all night up an open staircase, enclosed 0%; 15 burned in surface lava 3 times on day 1); fixed: a lava reflex (b3fcd89, `lava_escape` 3/3) and the iron search plugging its tunnel behind it at night (6472679, `tunnel_night`). Seeds 17-18 at 6472679: 1/2 (17 met it; 18 had mobs inside its dark shelter, sat on 4 iron ingots, died at dawn). 17 seeds: stage 1 14/17, both 3/17. $7.12. A8 is Verified (only playtest E open). Open causes in R10: dark shelters, suffocation (seed 14), iron in time.
 
 **Founder (2026-11-28, TASTE):** asked "do u think the dragoni run is really possible"; the honest answer is in `docs/benchmarks/dragon-run.md` "Is it possible?". Deferral approved: "defer it if needed, you're the expert".
-
-**Reassessment (missions 5-7 without a tick):** 1 more mission (8); below 3/5 there, defer it to S7 (D1) (founder approved 2026-11-28). Playtest E stays open. Then the next slice.
 
 ## S4 on A11 (done 2026-11-27, 5d0c417-aa635fe; detail `docs/archive/status-2026-11.md`)
 Primitives for every input, programs at 20 Hz, the mind loop, give and chests, skills, lessons, sight, night shelter (`docs/benchmarks/mind-loop.md`). A11 "Cost" ticked 2026-11-27 (budget $5 per play-hour on Opus, founder-delegated, TASTE). A11 open: "Founder" (playtest E), "Uncommon mechanics", "Better model".
@@ -32,8 +30,8 @@ Primitives for every input, programs at 20 Hz, the mind loop, give and chests, s
 S1 "Survive the night with me" (A3, Verified 5f52df0; playtest A pending). S2 "Talk to me" (A5: Haiku 5.5 chat, held-out 105/110; playtest C pending). S3 "Let's get iron" (A6: iron pickaxe from empty, 3/3; open: travel digging/placing, protected regions, natural-seed iron; playtest D pending). A1 locomotion Verified, founder criteria pending (playtest B). How it works: ARCHITECTURE.
 
 ## Next action
-1. **Close A8 mission 8:** seeds 17-18 (at 6472679) into `docs/benchmarks/dragon-run.md` "Mission 8"; the Dragon Run P1 is not met in its last mission, so move it verbatim to the ROADMAP backlog (P1, resolve with S7/D1, founder approved 2026-11-28) with a Criteria changes entry. Then A8 waits only on playtest E.
-2. Then A11 "Better model, better player", and the founder playtests (E, then A-D). After Gate A, the mastery path (ROADMAP "Sequencing", founder direction 2026-11-27).
+1. **Next slice step: A11 "Better model, better player"** (P1, the S4 item STATUS named after A8): make A11 Active with a small budget and a charter here, then the measure in its criterion (one commit, a stronger and a weaker model on a blind no-skill scoring set and a 10-minute `mind:session` each). Then A11 "Uncommon mechanics" (8/12 tuned), then A9 (basic persistence) and A7 (cooperative play) per ROADMAP "Sequencing" S4.
+2. A cheap survival gap seen in mission 8, if on the way: no suffocation reflex (seed 14 died in its own pillar, 6 s from 12 hp). Founder playtests E, then A-D, whenever the founder is free.
 
 ## Known limitations
 - Riding: reflexes and locomotion don't run in a vehicle (mineflayer's physics tick is off; only programs keep a clock); boats on still water only; mounts without charged jumps or dashes; pig/strider/camel steering not run.

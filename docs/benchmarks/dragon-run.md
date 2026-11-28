@@ -92,6 +92,23 @@ Shelter measured as **enclosed** from here (Protocol). Same command and servers 
 - **Lava reflex** (b3fcd89, `locomotion/controller.ts`): in lava, whatever the task, it steers onto the nearest dry standable cell (or the last dry spot) with jump held, until it stands on dry ground. `lava_escape` 3/3 (`bench/scenarios/2026-11-28T06-33-59-921Z.json`): out of the middle of a 3x3 pool in 38-39 ticks, out of a 5x5's edge cell in 15-16 ticks, alive; before it, it stayed in the middle of the pool. Out of the lava it still burns for 15 s (1 hp a second), which nothing but water or fire resistance stops. The middle of a 5x5 pool isn't survivable from 20 hp in vanilla (about 0.8 blocks a second through lava).
 - **The iron search plugs its tunnel behind it at night** (6472679, `tasks/gather.ts`): once a run, after dusk, it fills the cells of the column it just left that touch the one it stands in. `tunnel_night` (new), `mine_iron_hidden`, `tunnel_aquifer` 3/3 (`bench/scenarios/2026-11-28T06-45-57-634Z.json`).
 
+**Seeds 17-18 at 6472679** (both fixes in; a check of them, not a counted five). Fresh random seeds, two at a time on `.local/server-dragon{,2}`.
+
+| Seed | Code | Stage 1 (night) | Stage 2 (iron + shelter) | Deaths | Spend | Notes |
+|---|---|---|---|---|---|---|
+| -2116482224013152 (seed 17) | 6472679 | **yes** (dawn at 20 min) | **yes**: iron pickaxe at 28.0 min, enclosed **97%** of the night | 0 | $1.47 | stone tools on day 1; at dusk its own program dug into a hill and walled in, then it took stairs down from inside all night (158 cobblestone). Iron came late, in leg 3. Its own shelter, not the new iron-search plug. `bench/mind/session-2026-11-28T06-49-59-962Z.json`, `...07-00-07-033Z.json`, `...07-10-07-874Z.json` |
+| -1442741127650807 (seed 18) | 6472679 | **yes** (dawn at 20 min) | no: enclosed 100%, but no iron pickaxe | 1 (skeleton, 3 s after dawn) | $1.06 | forest: furnace, 4 raw iron and 170 cobblestone on day 1. It walled in underground at dusk, but mobs were inside its small dark room (repeated `get away from the zombie: no_path`); 2 hp by dawn. It smelted 4 iron ingots, then waited for dawn instead of making the pickaxe; a skeleton killed it at dawn, and everything was lost. `...06-50-20-181Z.json`, `...07-00-27-176Z.json`, `...07-10-27-933Z.json` |
+
+## Mission 8 result: not met, deferred to S7 (D1)
+
+**Measured:** at 7ccd411, stages 1-2 on 0/3; at 6472679 (with the fixes), 1/2. Across the 17 seeds counted since the drowning fixes (2-18, five code states; shelter by the walls test up to seed 13), stage 1 on 14/17 and stages 1-2 on 3/17 (seeds 2, 6, 17). Neither code state reached 3 of 5. Mission 8 was the criterion's last mission inside Gate A, so it moves to the ROADMAP backlog as R10 (P1), to be met in S7 (D1), as the founder approved on 2026-11-28 ("defer it if needed, you're the expert").
+
+What still stands between it and 3/5, by cause (17 seeds):
+- **Night shelter that is really closed.** Open staircases (14, 16; now plugged by the iron search), open caves (mission 7), and enclosed but dark rooms where mobs spawn inside (18). The enclosed rule doesn't look at light. A player lights the room or makes it 1x2.
+- **Survival reflexes for the uncommon deaths:** suffocation (14; seed 8 probably), lava (15, fixed; the burning after it isn't), drowning (fixed in mission 7), a stuck fight (fixed).
+- **Iron in time:** found late or not turned into a pickaxe (17 at 28 min; 18 waited with 4 ingots), and possibly wearing one out on cobblestone (16).
+- **Cost:** $0.92-1.90 a seed on Opus 5.5.
+
 ## Is it possible? (2026-11-28, the founder asked for an honest answer)
 
 **Short answer:** stages 1-2 on 3/5 seeds, yes, very likely soon. Killing the dragon once, unattended, on an unknown seed: possible, because others have done it, but it's months of work for us, not missions. Doing it reliably (>= 3/5 seeds, at a sensible time, without hundreds of deaths): nobody has shown that as far as I could find. It's the hardest criterion in the roadmap.
