@@ -82,7 +82,7 @@ async function main() {
 
   // the code that runs is what was on disk at the start
   const commit = spawnSync('git', ['rev-parse', '--short', 'HEAD']).stdout.toString().trim();
-  const dirty = spawnSync('git', ['status', '--porcelain']).stdout.toString().trim().length > 0;
+  const dirty = spawnSync('git', ['status', '--porcelain', '--', 'adapter', 'scripts', 'package.json', 'package-lock.json']).stdout.toString().trim().length > 0;
   const events: Ev[] = [];
   const t0 = Date.now();
   const at = () => Date.now() - t0;

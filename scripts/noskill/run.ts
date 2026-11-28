@@ -2585,7 +2585,7 @@ async function main() {
   await rcon.end();
   const summary = {
     run: runId, set, commit: spawnSync('git', ['rev-parse', '--short', 'HEAD']).stdout.toString().trim(),
-    dirty: spawnSync('git', ['status', '--porcelain']).stdout.toString().trim().length > 0,
+    dirty: spawnSync('git', ['status', '--porcelain', '--', 'adapter', 'scripts', 'package.json', 'package-lock.json']).stdout.toString().trim().length > 0,
     provider: conf.provider.name, passed: results.filter((r) => r.pass).length, total: results.length, spentUsd: calls.at(-1)?.spentUsd ?? 0,
     ...(args.repeat ? { repeat: repeatSummary(results) } : {}), results,
   };
