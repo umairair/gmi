@@ -15,7 +15,12 @@ nobody gets it. **Source** is where a legitimate client gets it. Rows marked Exc
 on purpose, with the reason.
 
 **In-world evidence:** `npm run mind:perception` sets each newly covered row up in the field arena
-(second server) and checks it reached the live model in a request: **30/30 at `faac6c0`** on Haiku
+(second server) and checks it reached the live model in a request. Latest: **35/35 twice** at
+9282135 and 2a1a627 (`bench/mind/perception-2026-11-28T10-44-24-434Z.json`,
+`bench/mind/perception-2026-11-28T10-57-05-445Z.json`, Haiku 5.5, under a cent each), with five new
+rows for threats and structures asked about from a closed stone room (A9). A first run at 0270f73
+(not saved) was 34/35: two zombies across an 8-block cell edge were kept as two records of one, so
+sightings now merge by distance. Earlier: **30/30 at `faac6c0`** on Haiku
 5.5, $0.006 (`bench/mind/perception-2026-11-27T19-53-00-482Z.json`), including raw iron fetched from
 an ore it had walked 40 blocks away from (memory, not tunnelling). The four runs before it
 (85e35d1-51deaa1) scored 27-29/30; every miss was traced and fixed: two interface gaps (players'
@@ -76,7 +81,9 @@ Observation size: median 2543 JSON characters over a 10-minute `mind:session` (H
 | Recent events (12), its own goal and its last ended goals, what it just did | Always | `mind/loop.ts`, `mind/goals.ts` | — |
 | Skills and lessons that share words with now | Always (retrieved) | `learn/` | word overlap only |
 | What a container held when it last closed it | Always (while the block stands); Demand (`inspect` at) | its own window | — |
-| Resources and places it saw (ores, chests, workstations, beds, spawners, portals, obsidian, bee nests), with when and by whom | Demand (`inspect` kind, "remembered"), kept per world, forgotten when seen gone | its own sight over time (`act/memory.ts`) | structures as wholes (a village, a ravine, its base) only through their blocks (a bell, a bed); a lava lake isn't kept |
+| Resources and places it saw (ores, chests, workstations, beds, spawners, portals, obsidian, bee nests), with when and by whom | Demand (`inspect` kind, "remembered"), kept per world, forgotten when seen gone | its own sight over time (`act/memory.ts`) | — |
+| Threats it saw: hostile mobs (a group, the most at once), lava, drops of 8+ at its floor's level (depth) | Demand (`inspect` "threats", a mob name, "lava", "drop", "remembered"), kept per world; lava and drops forgotten when seen gone | its own sight over time (`act/memory.ts` sightings) | mobs only aged, never forgotten; drops only at its own floor level, every 2nd column within 16 |
+| Structures as wholes: village, camp (a player's base or its own), dungeon, trial chambers, stronghold, nether portal, ravine | Always (`structures_seen`, up to 5, in chat); Demand (`inspect` "structures", a name) | read from remembered blocks and sightings when asked | heuristics: a village needs its bell or villagers by beds; a wide canyon reads as drops, not a ravine |
 | Where it died and why | Wake at respawn; Demand (`inspect` "deaths") | `death`, its own log | — |
 | **Prediction** | | | |
 | Where a mob or player is heading | Demand (`inspect` entity) | velocity | — |
