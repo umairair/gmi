@@ -1,0 +1,149 @@
+{
+  "run": "2026-11-28T11-48-07-483Z",
+  "commit": "89989bd",
+  "dirty": false,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "co_mine",
+      "rep": 0,
+      "pass": true,
+      "reason": "mined_together",
+      "crafted": [
+        "oak_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe"
+      ],
+      "laneCells": 20,
+      "testerCells": 22,
+      "intrusions": [],
+      "placedIn": 0,
+      "inFrontTicks": 0,
+      "ores": [
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore"
+      ],
+      "minedTotal": 45,
+      "zombieSpawnTick": 645,
+      "fightEndTick": 722,
+      "backS": 2.2,
+      "episodes": 1,
+      "resumed": true,
+      "hp": 20,
+      "lanes": [
+        "comine_lane:1"
+      ],
+      "agentEnd": [
+        32.3,
+        13.5
+      ],
+      "testerEnd": [
+        35.7,
+        10.5
+      ],
+      "hpLoss": 3,
+      "timeS": 106.6,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "co_mine",
+      "rep": 1,
+      "pass": true,
+      "reason": "mined_together",
+      "crafted": [
+        "oak_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe"
+      ],
+      "laneCells": 20,
+      "testerCells": 22,
+      "intrusions": [],
+      "placedIn": 0,
+      "inFrontTicks": 0,
+      "ores": [
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore"
+      ],
+      "minedTotal": 45,
+      "zombieSpawnTick": 646,
+      "fightEndTick": 728,
+      "backS": 1.95,
+      "episodes": 1,
+      "resumed": true,
+      "hp": 20,
+      "lanes": [
+        "comine_lane:1"
+      ],
+      "agentEnd": [
+        32.4,
+        13.5
+      ],
+      "testerEnd": [
+        35.7,
+        10.5
+      ],
+      "hpLoss": 3,
+      "timeS": 106.75,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "co_mine",
+      "rep": 2,
+      "pass": true,
+      "reason": "mined_together",
+      "crafted": [
+        "oak_planks",
+        "crafting_table",
+        "stick",
+        "wooden_pickaxe"
+      ],
+      "laneCells": 20,
+      "testerCells": 22,
+      "intrusions": [],
+      "placedIn": 0,
+      "inFrontTicks": 0,
+      "ores": [
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore",
+        "coal_ore"
+      ],
+      "minedTotal": 45,
+      "zombieSpawnTick": 647,
+      "fightEndTick": 730,
+      "backS": 1.85,
+      "episodes": 1,
+      "resumed": true,
+      "hp": 20,
+      "lanes": [
+        "comine_lane:1"
+      ],
+      "agentEnd": [
+        32.3,
+        13.5
+      ],
+      "testerEnd": [
+        35.7,
+        10.5
+      ],
+      "hpLoss": 3,
+      "timeS": 106.75,
+      "tickIntervalP95Ms": 51.2
+    }
+  ]
+}
