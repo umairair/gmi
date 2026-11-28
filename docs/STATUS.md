@@ -4,13 +4,15 @@ The session handoff for any coding agent (start with `AGENTS.md` and `npm run re
 
 Runner (2026-11-27, merged bdd8324): `npm run dashboard` watches and controls it (pause, resume, stop, abort, live steering, settings); prompts may carry "Runner note" (stuck criterion) or "Founder steering" blocks (AGENTS.md "Autonomous runner"). First real session 2026-11-28 (A8 mission 7): a live steering message (the founder's answer to a `[decision]`) arrived mid-session and was acted on.
 
-**Runner with two providers (2026-11-28, founder directive, TASTE):** Claude Code runs most sessions; Codex (ChatGPT Plus, sandboxed `codex exec`) runs reviews of Claude's work, stuck criteria, founder requests ("Ask Codex next"), fallback while Claude is limited and an occasional mission; Claude cross-reviews Codex's commits next (AGENTS.md "Autonomous runner"). Verified on real sessions of both and a fake-CLI failure simulation: `docs/reviews/2026-11-28-provider-activation.md`. Open: the first live Codex mission plus Claude's automatic cross-review on main (expected in the first sessions after activation).
+**Runner with two providers (2026-11-28, founder directive, TASTE):** Claude Code runs most sessions; Codex (ChatGPT Plus, sandboxed `codex exec`) runs reviews of Claude's work, stuck criteria, founder requests ("Ask Codex next"), fallback while Claude is limited and an occasional mission; Claude cross-reviews Codex's commits next (AGENTS.md "Autonomous runner"). Verified on real sessions of both and a fake-CLI failure simulation: `docs/reviews/2026-11-28-provider-activation.md`. First live Codex mission on main ran the A11 paired sessions below. Claude’s automatic cross-review of 3dc0bfc is pending.
 
 ## A11 charter (2 further missions, 2026-11-28)
 
 - Compare Opus 5.5 and Haiku 5.5 playing through the same interface. Mission 1 covers the ten-minute grove session per model. Count own goals marked done and all arbiter task failures, with completed tasks, deaths and inventory for context. Start each run with fresh agent state, the same world seed, arena and player script. Judge Opus at least as good only if it completes at least as many goals and fails no more tasks. Keep the results even if they tie or favour Haiku.
 - The blind request comparison is also required. The existing first runs tied 19/20 on set 10 at e2c40fc. Use a fresh independently written scoring set for a new first-run comparison, on the identical gameplay revision. Do not tune between models.
 - Mission 2 targets the remaining comparison or the shared interface misses in uncommon mechanics. Reassess after two missions. Founder playtest E remains open.
+
+**Mission 1 of 2 used. Measured at 3dc0bfc** (2026-11-28): two clean 600 s `mind:session` runs. Opus/Haiku each marked 1 own goal done, with 7/11 failed tasks. Haiku finished the request for logs, survived and ended with 7 raw iron. Opus failed the give, then fell through the raised grove while mining a staircase. Its last goto reported air below; which input caused the fall is unverified. Results, exact commands and limitations in `docs/benchmarks/mind-loop.md` “A11 paired play sessions”. No new criterion ticked. **Verified** goal/task counts against both raw event logs; `npm run doctor` and `npm run check` passed. One mission remains before reassessment.
 
 **A8 Verified** after mission 8. Own goals, interruption and return, unattended gear growth and unprompted chat have named evidence in ROADMAP. Dragon Run stages 1–2 reached 3/17 across revisions and moved to R10 with founder approval. Only founder playtest E remains in A8. Mission details in `docs/archive/status-2026-11.md` and `docs/benchmarks/dragon-run.md`.
 
@@ -21,7 +23,7 @@ Primitives for every input, programs at 20 Hz, the mind loop, give and chests, s
 S1 "Survive the night with me" (A3, Verified 5f52df0; playtest A pending). S2 "Talk to me" (A5: Haiku 5.5 chat, held-out 105/110; playtest C pending). S3 "Let's get iron" (A6: iron pickaxe from empty, 3/3; open: travel digging/placing, protected regions, natural-seed iron; playtest D pending). A1 locomotion Verified, founder criteria pending (playtest B). How it works: ARCHITECTURE.
 
 ## Next action
-1. Run the paired A11 grove sessions with saved goal and task outcomes. Then finish the blind scoring comparison and revisit uncommon mechanics within the budget above.
+1. Claude cross-review of 3dc0bfc first. Then use the remaining A11 mission for a fresh blind 20-request set to `scripts/noskill/BRIEF.md`. Precommit the cases and checks, verify initial states, score the first run once per model on identical gameplay code. Pin the runtime to 3dc0bfc for comparison with the grove pair; if running at a new fixture commit, document the identical runtime tree. Keep a tie or loss. Reassess A11, including uncommon mechanics, when the budget is spent. For the mining fall, the focused replay is the last staircase step over a drop; investigate before assigning a cause.
 2. Founder playtest E, then A–D when available. Subsequent S4 milestones are A9 and A7.
 
 ## Known limitations

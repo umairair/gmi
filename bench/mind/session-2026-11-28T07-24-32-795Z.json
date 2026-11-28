@@ -1,0 +1,187 @@
+{
+  "run": "2026-11-28T07-24-32-795Z",
+  "commit": "3dc0bfc",
+  "dirty": false,
+  "stateDir": "artifacts/mind/session-2026-11-28T07-24-32-795Z",
+  "continued": false,
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "oak_log": 3,
+    "oak_planks": 2,
+    "oak_sapling": 1,
+    "leaf_litter": 3,
+    "dirt": 3,
+    "stone_pickaxe": 1,
+    "wooden_pickaxe": 1,
+    "coal": 1,
+    "cobblestone": 3
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.66027,
+  "usdPerPlayHour": 3.9616,
+  "mindUsdPerPlayHour": 3.5835,
+  "modelCalls": 44,
+  "callsPerMinute": 4.4,
+  "byPurpose": {
+    "mind": {
+      "calls": 40,
+      "usd": 0.59725,
+      "inputTokens": 320663,
+      "cachedInputTokens": 254400,
+      "outputTokens": 11522
+    },
+    "chat": {
+      "calls": 4,
+      "usd": 0.06302,
+      "inputTokens": 29442,
+      "cachedInputTokens": 17652,
+      "outputTokens": 440
+    }
+  },
+  "mindDecisions": 40,
+  "outcomes": {
+    "acted": 17,
+    "said": 0,
+    "nothing": 23,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 40,
+    "median": 2555,
+    "max": 4411
+  },
+  "deaths": 1,
+  "goalsDone": 1,
+  "tasksDone": 11,
+  "failedTasks": [
+    {
+      "atS": 182,
+      "id": "Sol_Play:8",
+      "source": "self",
+      "goal": "run collect cobble and wall in",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 187,
+      "id": "Sol_Play:9",
+      "source": "self",
+      "goal": "run wall in for night",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 195,
+      "id": "Sol_Play:10",
+      "source": "self",
+      "goal": "have 8 coal",
+      "reason": "no_source"
+    },
+    {
+      "atS": 211,
+      "id": "Sol_Play:12",
+      "source": "player",
+      "goal": "give 4 birch log to Tester",
+      "reason": "cant_get_there"
+    },
+    {
+      "atS": 230,
+      "id": "Sol_Play:11",
+      "source": "self",
+      "goal": "run staircase down for coal",
+      "reason": "cant_get_there: nothing to stand on at 3042 137 4063 (air under it; a spot on top of a block is the cell above it)"
+    },
+    {
+      "atS": 234,
+      "id": "Sol_Play:15",
+      "source": "self",
+      "goal": "run wall in for night",
+      "reason": "not_enclosed: east feet (no cobblestone left); west feet (no cobblestone left); south feet (no cobblestone left); east head (no cobblestone left); west head (no cobblestone left); south head (no cobblestone left); north head (no cobblestone left); roof (no cobblestone left)"
+    },
+    {
+      "atS": 372,
+      "id": "Sol_Play:18",
+      "source": "self",
+      "goal": "have 20 cobblestone",
+      "reason": "no_source"
+    }
+  ],
+  "ownTasks": [
+    "have 10 log",
+    "have 1 wooden_pickaxe",
+    "have 12 cobblestone",
+    "have 1 stone_pickaxe",
+    "have 1 stone_axe",
+    "have 1 stone_sword",
+    "have 28 cobblestone",
+    "run collect cobble and wall in",
+    "run wall in for night",
+    "have 8 coal",
+    "run staircase down for coal",
+    "run wall in for night",
+    "have 6 log",
+    "have 1 wooden_pickaxe",
+    "run dig down, seal top, mine stone",
+    "have 1 stone_pickaxe, then have 4 coal, then have 22 cobblestone",
+    "have 1 stone_pickaxe",
+    "have 4 coal"
+  ],
+  "goals": [
+    {
+      "atS": 6,
+      "type": "chosen",
+      "goal": "get stone tools and shelter",
+      "reason": "fresh start, empty inventory"
+    },
+    {
+      "atS": 194,
+      "type": "done",
+      "goal": "get stone tools and shelter",
+      "reason": "stone tools done, walled in for night"
+    },
+    {
+      "atS": 194,
+      "type": "chosen",
+      "goal": "get iron pickaxe",
+      "reason": "stone tools done, walled in for night"
+    },
+    {
+      "atS": 239,
+      "type": "dropped",
+      "goal": "get iron pickaxe",
+      "reason": "for \"get stone tools and shelter\": died, lost all gear"
+    },
+    {
+      "atS": 239,
+      "type": "chosen",
+      "goal": "get stone tools and shelter",
+      "reason": "died, lost all gear"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player",
+    "right now: getting 28 cobblestone, for my goal: get stone tools and shelter",
+    "tester, you ok? keep hearing you take damage east of me",
+    "sure",
+    "I can't make it (cant_get_there)",
+    "ugh, fell to my death (my stuff's at 3042 77 4063)",
+    "np, still gathering them",
+    "right now: getting 4 coal, then getting 22 cobblestone, for my goal: get stone tools and shelter"
+  ],
+  "unprompted": [
+    {
+      "atS": 2,
+      "message": "hi, I'm Sol_Play, an AI player"
+    },
+    {
+      "atS": 176,
+      "message": "tester, you ok? keep hearing you take damage east of me"
+    },
+    {
+      "atS": 234,
+      "message": "ugh, fell to my death (my stuff's at 3042 77 4063)"
+    }
+  ]
+}

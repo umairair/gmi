@@ -57,3 +57,25 @@ Only Haiku 5.5 (above, and 1459 ms in `bench/mind/goals-2026-11-27T18-05-52-929Z
 | `bench/mind/goals-2026-11-27T18-05-52-929Z.json` | Haiku 5.5 | 10/10 | "gather wood and build basic tools": no tools or materials yet | its own words (goal and progress) / "every basic tool starts with wood..." | done at 4.3 s, same task resumed | same goal |
 
 Over a longer stretch, the Opus 10-minute session above finished its first goal and chose the next with a reason. Limits: short request (a give of logs it held); a goal ending as `dropped` for a better reason not seen in-world (unit-tested, `mind/goals.test.ts`); goals so far are early-game progression.
+
+## A11 paired play sessions (2026-11-28)
+
+**Measured at 3dc0bfc.** One 600-second grove session per model. Both used fresh worlds with seed `ai-player-a11-pair`, empty inventories, fresh agent memory, the same noon start, difficulty and player script. Both summaries record a clean checkout. The only gameplay setting varied was `AI_PLAYER_CHAT_MODEL`.
+
+| Model and saved run | Own goals marked done | Arbiter tasks failed | Arbiter tasks done | Player's log request | Deaths | Model spend |
+| --- | ---: | ---: | ---: | --- | ---: | ---: |
+| [Haiku 5.5](../../bench/mind/session-2026-11-28T07-24-08-958Z.json) | 1 | 11 | 27 | Give task completed, 3 oak logs | 0 | $0.01912 |
+| [Opus 5.5](../../bench/mind/session-2026-11-28T07-24-32-795Z.json) | 1 | 7 | 11 | Give task failed, `cant_get_there` | 1 | $0.66027 |
+
+Opus met the two play-session thresholds set before the run. Each model marked its first wood/tools and shelter goal done. Failures count every arbiter `failed` event, including a parent plan when its child failed. Four of Haiku's 11 failures came from those parents. Goals are model-reported. In particular, Opus marked its goal done after two shelter programs failed their final block checks. The task totals depend on how each model breaks up its work.
+
+Haiku finished with a stone pickaxe and seven raw iron. Opus lost its gear and later made another stone pickaxe. At 230 s its staircase program reported air under its last destination at y=137. At 232 s it died from a fall at y=77 in the same x/z column. The grove has only three layers of dirt under the grass. The trace establishes the fall but does not identify exactly which input took the bot over the edge. This pair alone cannot establish a general model ranking. The blind request half of the criterion remains open.
+
+**Reproduction.** Start from the gameplay revision above with the locally accepted EULA and configured runtime key. Use two previously unused server directories so that each gets a fresh world. In the checkout root run each command once, then stop any server started for it.
+
+```sh
+MC_SEED=ai-player-a11-pair MC_SERVER_DIR=.local/server-a11-haiku-3dc0bfc MC_PORT=25581 MC_RCON_PORT=25591 AI_PLAYER_CHAT_MODEL=claude-haiku-5-5 npm run mind:session -- --minutes 10 --save
+MC_SEED=ai-player-a11-pair MC_SERVER_DIR=.local/server-a11-opus-3dc0bfc MC_PORT=25582 MC_RCON_PORT=25592 AI_PLAYER_CHAT_MODEL=claude-opus-5-5 npm run mind:session -- --minutes 10 --save
+```
+
+Read `goalsDone`, the length of `failedTasks`, `tasksDone` and `deaths` in each summary. The local `artifacts/mind/session-<run>.json` file retains the full event stream. **Verified** both saved summaries against their events, including task failure IDs, model calls (50 Haiku, 44 Opus), zero model errors, empty starting inventory and 600 s duration. World ticks, mobs and model responses can vary on a rerun.

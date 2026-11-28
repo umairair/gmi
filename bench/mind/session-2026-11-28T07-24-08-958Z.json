@@ -1,0 +1,228 @@
+{
+  "run": "2026-11-28T07-24-08-958Z",
+  "commit": "3dc0bfc",
+  "dirty": false,
+  "stateDir": "artifacts/mind/session-2026-11-28T07-24-08-958Z",
+  "continued": false,
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "iron_nugget": 18,
+    "stick": 1,
+    "raw_iron": 7,
+    "wooden_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "cobblestone": 2
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-haiku-5-5",
+  "durationS": 600,
+  "spentUsd": 0.01912,
+  "usdPerPlayHour": 0.1147,
+  "mindUsdPerPlayHour": 0.1039,
+  "modelCalls": 50,
+  "callsPerMinute": 5,
+  "byPurpose": {
+    "mind": {
+      "calls": 46,
+      "usd": 0.01732,
+      "inputTokens": 372814,
+      "cachedInputTokens": 286155,
+      "outputTokens": 11584
+    },
+    "chat": {
+      "calls": 4,
+      "usd": 0.0018,
+      "inputTokens": 29815,
+      "cachedInputTokens": 17652,
+      "outputTokens": 813
+    }
+  },
+  "mindDecisions": 46,
+  "outcomes": {
+    "acted": 30,
+    "said": 0,
+    "nothing": 16,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 46,
+    "median": 3239,
+    "max": 4669
+  },
+  "deaths": 0,
+  "goalsDone": 1,
+  "tasksDone": 27,
+  "failedTasks": [
+    {
+      "atS": 246,
+      "id": "Sol_Play:23",
+      "source": "self",
+      "goal": "run placeholder",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 326,
+      "id": "Sol_Play:26",
+      "source": "self",
+      "goal": "run pick up dropped raw iron",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 334,
+      "id": "Sol_Play:29",
+      "source": "self",
+      "goal": "run pick up dropped raw iron",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 334,
+      "id": "Sol_Play:28",
+      "source": "self",
+      "goal": "run pick up dropped raw iron, then run wall in for night",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 348,
+      "id": "Sol_Play:32",
+      "source": "self",
+      "goal": "run wall in for night",
+      "reason": "not_enclosed: south head (no birch_log left); north head (no birch_log left); roof support (no birch_log left); roof (no birch_log left)"
+    },
+    {
+      "atS": 348,
+      "id": "Sol_Play:30",
+      "source": "self",
+      "goal": "run steps, then run wall in for night",
+      "reason": "not_enclosed: south head (no birch_log left); north head (no birch_log left); roof support (no birch_log left); roof (no birch_log left)"
+    },
+    {
+      "atS": 351,
+      "id": "Sol_Play:34",
+      "source": "self",
+      "goal": "run mine into stone for cover",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 351,
+      "id": "Sol_Play:33",
+      "source": "self",
+      "goal": "run mine into stone for cover, then run wall in for night",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 352,
+      "id": "Sol_Play:35",
+      "source": "self",
+      "goal": "run mine into stone, then wall in for night",
+      "reason": "not_in_sight"
+    },
+    {
+      "atS": 358,
+      "id": "Sol_Play:37",
+      "source": "self",
+      "goal": "run mine stone for night cover",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 358,
+      "id": "Sol_Play:36",
+      "source": "self",
+      "goal": "run mine stone for night cover, then run wall in for night",
+      "reason": "check_failed"
+    }
+  ],
+  "ownTasks": [
+    "run gather wood",
+    "have 1 crafting_table, then have 1 wooden_pickaxe, then have 1 wooden_sword",
+    "have 1 crafting_table",
+    "have 1 wooden_pickaxe",
+    "have 1 wooden_sword",
+    "have 8 oak_log",
+    "run craft oak planks",
+    "run chop nearby oak log",
+    "have 1 crafting_table, then have 2 wooden_pickaxe",
+    "have 1 crafting_table",
+    "have 2 wooden_pickaxe",
+    "have 8 cobblestone",
+    "run wall in for night",
+    "have 8 cobblestone",
+    "run hold position, cobblestone ready",
+    "run mine nearby stone toward the ridge",
+    "go to 3035 142 4058, then have 2 raw_iron",
+    "go to 3035 142 4058",
+    "have 2 raw_iron",
+    "have 2 raw_iron",
+    "have 1 furnace",
+    "run placeholder",
+    "have 2 iron_ingot",
+    "have 1 iron_pickaxe",
+    "run pick up dropped raw iron",
+    "run pick up dropped raw iron",
+    "run pick up dropped raw iron, then run wall in for night",
+    "run pick up dropped raw iron",
+    "run steps, then run wall in for night",
+    "run steps",
+    "run wall in for night",
+    "run mine into stone for cover, then run wall in for night",
+    "run mine into stone for cover",
+    "run mine into stone, then wall in for night",
+    "run mine stone for night cover, then run wall in for night",
+    "run mine stone for night cover",
+    "run dig into stone and enclose for night",
+    "run mine the iron ore in sight",
+    "run wall in for night",
+    "run mine the two iron ore beside me",
+    "run mine the iron ore beside me"
+  ],
+  "goals": [
+    {
+      "atS": 6,
+      "type": "chosen",
+      "goal": "gather wood and build a shelter",
+      "reason": "just joined with nothing, need wood for tools and a shelter before night"
+    },
+    {
+      "atS": 148,
+      "type": "done",
+      "goal": "gather wood and build a shelter",
+      "reason": "shelter and basic tools are done, iron is the next tier"
+    },
+    {
+      "atS": 148,
+      "type": "chosen",
+      "goal": "find iron and make iron tools",
+      "reason": "shelter and basic tools are done, iron is the next tier"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player",
+    "hey tester, got wood and tools now, going to get a bit more and build a shelter before dark.",
+    "just gathering wood and getting set up for a shelter before night, then i'll mine the cobblestone.",
+    "got the cobblestone, heading out to look for iron before dark.",
+    "sure, here's 3 oak logs.",
+    "here you go",
+    "got 2 iron ingots, making the iron pickaxe next.",
+    "np, glad to help.",
+    "yeah, it's night. i'm walled in for cover and have 5 raw iron, so i'll smelt it at dawn."
+  ],
+  "unprompted": [
+    {
+      "atS": 2,
+      "message": "hi, I'm Sol_Play, an AI player"
+    },
+    {
+      "atS": 100,
+      "message": "hey tester, got wood and tools now, going to get a bit more and build a shelter before dark."
+    },
+    {
+      "atS": 193,
+      "message": "got the cobblestone, heading out to look for iron before dark."
+    },
+    {
+      "atS": 272,
+      "message": "got 2 iron ingots, making the iron pickaxe next."
+    }
+  ]
+}
