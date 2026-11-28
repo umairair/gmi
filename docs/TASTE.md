@@ -38,6 +38,11 @@ Asked "Approve Haiku 5.5 + Sonnet 5.5 with a $20/month dev cap?" (the S2 `[decis
 ## Founder instruction: stronger runtime models (2026-11-27)
 "make it use stronger models now from the claude api": the bot's chat and mind loop default to Claude Opus 5.5 (`claude-opus-5-5`, low effort), replacing the Haiku 5.5 default approved 2026-11-26. Haiku 5.5, Sonnet 5.5 and Fable 5.2 stay selectable with `AI_PLAYER_CHAT_MODEL`. Asked "Raise the per-session cap to $5 so Opus can play a full session?", the founder answered: "Yes, raise to $5". The per-bot-session cap (`AI_PLAYER_CHAT_BUDGET_USD`) defaults to $5, so is `mind:session`'s; the monthly cap stays whatever the founder sets in the Anthropic Console.
 
+## Founder decision delegated: the mind's model, its reaction bar and the play-hour budget (2026-11-27)
+- Words (verbatim, from the runner dashboard, answering the STATUS `[decision]` on the mind loop's model and reaction bar): "do whatevers best i trust u to make the deciciosn".
+- Decided by the agent, on that authority: the mind loop stays on Opus 5.5 (its own choices are the point of A8, and Opus made the better calls in the goals and Dragon Run runs); A11's mind-loop bar is wake -> first action p50 <= 2.5 s on the default Opus 5.5 (measured 2.3 s), and stays <= 1.5 s on Haiku 5.5 (measured 1.3-1.5 s). Reflexes and chat's fast path never wait on it either way. The play-hour budget for A11 "Cost" is **$5 per play-hour** on Opus 5.5 (measured $3.07-4.19 in ordinary play, about $1-3.6 in the Dragon Run), with the $5 per-bot-session cap unchanged. `AI_PLAYER_CHAT_MODEL=claude-haiku-5-5` remains the cheap, faster option.
+- Applied as: ROADMAP A11 mind-loop and Cost criteria, Criteria changes entry; the STATUS `[decision]` line removed. The founder can overrule any of it.
+
 ## Founder instruction: runner model (2026-11-26)
 "change it to use opus 5.5 high every time": runner sessions are pinned to `--model claude-opus-5-5 --effort high` (`scripts/agent/runner-control.ts` DEFAULT_CONFIG), not the CLI default. Change only on founder say-so (the dashboard's Settings are the founder's own override).
 
