@@ -110,7 +110,10 @@ async function main() {
     agent = make();
     await spawned(agent);
     const resumedLine = await waitFor(() => log.slice(nRestart).some((e) => e.event === 'requests_resumed'), 10_000);
-    const finished = await waitFor(() => countOf(inventory(agent), 'log') >= target || log.slice(nRestart).some((e) => e.event === 'task' && !e.parentId && e.source === 'player' && (e.type === 'failed' || e.type === 'done')), 150_000);
+    // the resumed request is the whole of it (often get, then give): wait for it to end before the player moves
+    const resumedId = () => { const e = log.slice(nRestart).find((x) => x.event === 'requests_resumed') as (Ev & { resumed?: string[] }) | undefined; return e?.resumed?.[0]?.split(':').slice(0, 2).join(':'); };
+    const ended = (type: string) => log.slice(nRestart).some((e) => e.event === 'task' && e.id === resumedId() && e.type === type);
+    await waitFor(() => ended('done') || ended('failed'), 150_000);
     await sleep(1500);
     const logsEnd = countOf(inventory(agent), 'log');
     const resumeSays = said(nRestart);
@@ -136,7 +139,7 @@ async function main() {
       requestSaved: Array.isArray(saved) && saved.length === 1,
       placesAfterRestart: markedAfter.base && markedAfter.mine,
       requestResumed: resumedLine && resumeSays.some((l) => /picking up/.test(l)),
-      requestFinished: logsEnd >= target,
+      requestFinished: ended('done'),
       saysWhereBase: names(answers.whereBase!, base),
       saysWhereMine: names(answers.whereMine!, mine),
       wentToBase: atBase,

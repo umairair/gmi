@@ -12,7 +12,7 @@ What the agent keeps across a restart, per world: places players named, a player
 | requestSaved | after "get me 10 logs please" and a stop (quit) after the first log, `tasks.json` holds that one request |
 | placesAfterRestart | the new agent on the same state dir has both places |
 | requestResumed | it logs `requests_resumed` and says "picking up where I left off" |
-| requestFinished | it holds the 10 logs |
+| requestFinished | the resumed request ends done (its completion predicate: the 10 logs, then the give when the model planned one); the player is not moved before it ends (until the 2026-11-28 review it checked only the logs, and moved the player while the give ran) |
 | saysWhereBase / saysWhereMine | "where's my base again?" / "and where was the mine?" are answered with their x and z |
 | wentToBase | "go to my base": within 3 blocks of it |
 | forgotMine | "forget the mine, I dug it out" removes it |
