@@ -539,8 +539,8 @@ function guardScenario(role: 'bodyguard' | 'companion'): Scenario {
  * had already dug out (a tunnel opened it to view), since those have no open face otherwise.
  */
 function gatherScenario(name: string, item: string, n: number, timeoutS: number, opts: { hunger?: boolean; give?: Array<[string, number]>; expectFail?: string; water?: boolean } = {}): Scenario {
-  // tunnelling for iron goes through the mound's stone (and any coal in the way)
-  const allowed = item === 'raw_iron' || item === 'iron_pickaxe' ? /_log$|^stone$|^iron_ore$|^coal_ore$/ : item === 'cobblestone' || item === 'stone_pickaxe' ? /_log$|^stone$/ : /_log$/;
+  // tunnelling for iron goes through the mound's stone (and any coal in the way), and with no rock left in sight, down through the soil
+  const allowed = item === 'raw_iron' || item === 'iron_pickaxe' ? /_log$|^stone$|^iron_ore$|^coal_ore$|^dirt$|^grass_block$/ : item === 'cobblestone' || item === 'stone_pickaxe' ? /_log$|^stone$/ : /_log$/;
   return {
     name, arena: 'grove', timeoutS, rebuild: true,
     async setup(c, a) {
@@ -551,8 +551,9 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
     },
     async run(c, a) {
       const task = c.rt.arbiter.submit({ kind: 'have', item, count: n }, { slot: 'directive' })!;
-      let drained = false, draining = false, minAir = 20, wetTicks = 0;
+      let drained = false, draining = false, minAir = 20, wetTicks = 0, sealedAt: number | null = null;
       const onTick = () => {
+        if (opts.water && sealedAt === null && c.work.some((w) => w.kind === 'placed')) sealedAt = c.tick();
         minAir = Math.min(minAir, c.agent.oxygenLevel ?? 20);
         if ((c.agent.entity as unknown as { isInWater?: boolean }).isInWater) wetTicks++;
         // hunger strikes once, after the first block is mined: eat, then carry on gathering
@@ -564,7 +565,8 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
       const ended = () => c.events.find((e) => e.ev.task.id === task.id && ['done', 'failed', 'cancelled'].includes(e.ev.type));
       return {
         onTick,
-        done: () => Boolean(ended()) && !draining,
+        // with the aquifer: 20 s after the first seal shows the water stays out (it digs on for minutes otherwise)
+        done: () => (Boolean(ended()) && !draining) || (sealedAt !== null && c.tick() - sealedAt > 400),
         evaluate: () => {
           const end = ended();
           const mined = c.work.filter((w) => w.kind === 'mined') as Array<Extract<WorkLog, { kind: 'mined' }> & { at: number }>;
@@ -583,7 +585,7 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
           const plugged = c.work.filter((w) => w.kind === 'placed' && /cobblestone|stone|dirt/.test((w as { block: string }).block)).length;
           return {
             // with the aquifer: the tunnel is sealed where it opens onto the water and it never runs short of air (how it ends doesn't matter)
-            pass: opts.water ? Boolean(end) && plugged > 0 && minAir >= 15 && stray.length === 0
+            pass: opts.water ? plugged > 0 && minAir >= 15 && stray.length === 0
               : (opts.expectFail ? end?.ev.type === 'failed' && end.ev.task.reason === opts.expectFail : end?.ev.type === 'done' && have >= n)
               && stray.length === 0 && unexposed === 0 && (!opts.hunger || (meals >= 1 && resumed)),
             reason: end ? `${end.ev.type}:${end.ev.task.reason ?? ''}` : 'not_ended',

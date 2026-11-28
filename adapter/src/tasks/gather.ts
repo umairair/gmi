@@ -40,7 +40,9 @@ const CRAFT_SETTLE_TICKS = 6;
 const MAX_IDLE_UNITS = 6; // units in a row that changed nothing in the inventory or world
 const SMELT_TICKS = 200; // vanilla furnace: 10 s an item
 /** natural blocks a tunnel may go through (never planks, cobblestone, bricks: those are someone's build) */
-const TUNNEL = /^(stone|deepslate|granite|diorite|andesite|tuff|calcite|dirt|coarse_dirt|gravel|(deepslate_)?\w+_ore)$/;
+const TUNNEL = /^(stone|deepslate|granite|diorite|andesite|tuff|calcite|dirt|coarse_dirt|gravel|(deepslate_)?\w+_ore|grass_block|podzol|mycelium|rooted_dirt|moss_block|sand|red_sand|sandstone|red_sandstone|clay|terracotta|(white|orange|yellow|red|brown|light_gray)_terracotta|snow_block)$/;
+/** the ground over the rock: with no rock in sight, a staircase goes down through it */
+const SOIL = /^(dirt|coarse_dirt|grass_block|podzol|mycelium|rooted_dirt|moss_block|sand|red_sand|sandstone|red_sandstone|clay|terracotta|(white|orange|yellow|red|brown|light_gray)_terracotta|gravel|snow_block)$/;
 const FLUID = /^(lava|water)$/;
 /** what a tunnel is plugged with when it opens onto water or lava: what mining leaves us */
 const PLUG = /^(cobblestone|cobbled_deepslate|dirt|stone|deepslate|andesite|diorite|granite|tuff|netherrack)$/;
@@ -51,7 +53,7 @@ const ROCK = /^(stone|deepslate|granite|diorite|andesite|tuff|calcite)$/;
 const TUNNEL_LEN = 24; // cells along the first tunnel
 const BRANCH_LEN = 8; // cells along a branch off it
 const BRANCH_EVERY = 3; // cells between branches (two blocks of rock between them, as in branch mining)
-const EXPLORE_DIG_BUDGET = 96; // tunnel blocks dug per gather run before we say we can't find any
+const EXPLORE_DIG_BUDGET = 192; // tunnel blocks dug per gather run before we say we can't find any
 const EXPLORE_TRIES = 8;
 
 const acquirers = new WeakMap<object, Acquirer>();
@@ -80,6 +82,8 @@ export class GatherSkill implements Skill {
   private mainDir: [number, number] | null = null;
   private mainCells: Vec3[] = [];
   private branches = 0;
+  /** the main staircase can't go further down (it met something it won't dig): branch from it instead */
+  private bottomed = false;
   /** places the server refused a block at */
   private badSpots = new Set<string>();
   /** remembered ores we already walked back to this run */
@@ -411,19 +415,39 @@ export class GatherSkill implements Skill {
     this.explores++;
     if (this.mainDir) {
       const [mx, mz] = this.mainDir;
+      // a staircase still well above where the ore lies: keep going down before branching off it
+      const end = this.mainCells.at(-1), deep = Math.min(...ores.map((o) => ORE_Y[o.replace(/^deepslate_/, '')] ?? 16));
+      if (end && end.y > deep + 8 && !this.bottomed) {
+        const cells: Vec3[] = [];
+        if (await this.tunnel(ctl, this.mainDir, [], ores, end, TUNNEL_LEN, cells, { descend: true, soil: true })) { this.mainCells.push(...cells); return true; }
+        this.bottomed = true;
+      }
       const i = this.branches;
-      const at = this.mainCells[BRANCH_EVERY - 1 + BRANCH_EVERY * Math.floor(i / 2)];
+      // branch points from its deepest stretch (a staircase's upper cells are far above the ore)
+      const low = Math.min(...this.mainCells.map((c) => c.y)), floor = this.mainCells.filter((c) => c.y <= low + 1);
+      const at = floor[BRANCH_EVERY - 1 + BRANCH_EVERY * Math.floor(i / 2)] ?? (i === 0 && floor.length ? floor.at(-1) : undefined);
       if (at) { this.branches++; return this.tunnel(ctl, i % 2 === 0 ? [-mz, mx] : [mz, -mx], [], ores, at, BRANCH_LEN); }
       // no branch point left on a short main tunnel: extend it (re-walking its last branches finds nothing new)
       const last = this.mainCells.at(-1);
       const cells: Vec3[] = [];
       if (last && (await this.tunnel(ctl, this.mainDir, [], ores, last, TUNNEL_LEN, cells))) { this.mainCells.push(...cells); return true; }
       // it can't go on: start a new main tunnel from where we stand
-      this.mainDir = null; this.mainCells = []; this.branches = 0;
+      this.mainDir = null; this.mainCells = []; this.branches = 0; this.bottomed = false;
     }
     const rock = Object.keys(this.bot.registry.blocksByName).filter((n) => ROCK.test(n));
     const near = this.visible(rock, 64, 16).filter((b) => b.position.y >= fy - 1 && b.position.y <= fy + 1);
-    if (!near.length) { this.logExplore(me.floored(), [0, 0], 0, 'no_rock_in_sight'); return false; }
+    if (!near.length) {
+      // no rock at our height (a grassy plain, a savanna, a hillside of dirt): a staircase down
+      // through the ground until rock, the way we face first, as a player digs down to mine
+      const yaw = this.bot.entity.yaw, ahead = ([dx, dz]: [number, number]) => -Math.sin(yaw) * dx - Math.cos(yaw) * dz;
+      const facing = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as Array<[number, number]>).sort((a, b) => ahead(b) - ahead(a));
+      for (const dir of facing) {
+        const cells: Vec3[] = [];
+        if (await this.tunnel(ctl, dir, [], ores, null, TUNNEL_LEN, cells, { soil: true })) { this.mainDir = dir; this.mainCells = cells; return true; }
+      }
+      this.logExplore(me.floored(), [0, 0], 0, 'no_rock_in_sight');
+      return false;
+    }
     // into the nearest wall (rock at feet and head height, not a one-block rim) through its open
     // side that faces us most, with no wall the way we face; then the other ways
     const isRock = (p: Vec3) => ROCK.test(this.bot.blockAt(p)?.name ?? '');
@@ -445,7 +469,8 @@ export class GatherSkill implements Skill {
    * above where the ore is usually found and the rock below allows; stops when one of `ores`
    * comes into sight, at fluid, a drop, a block that isn't natural, the open air, or its length.
    */
-  private async tunnel(ctl: SkillCtl, dir: [number, number], near: Block[], ores: string[], from: Vec3 | null, len: number, walked: Vec3[] = []): Promise<boolean> {
+  private async tunnel(ctl: SkillCtl, dir: [number, number], near: Block[], ores: string[], from: Vec3 | null, len: number, walked: Vec3[] = [], o: { soil?: boolean; descend?: boolean } = {}): Promise<boolean> {
+    const descend = o.descend ?? !from; // branches stay level; a main tunnel steps down
     const me = this.bot.entity.position;
     const fy = Math.floor(me.y + 0.2);
     const targetY = Math.min(...ores.map((o) => ORE_Y[o.replace(/^deepslate_/, '')] ?? 16));
@@ -460,14 +485,14 @@ export class GatherSkill implements Skill {
       let next = cur.offset(dir[0], 0, dir[1]);
       // a step down: rock (not soil, which may be a thin layer over nothing) under the next cell, and ground under that
       const under = this.bot.blockAt(next.offset(0, -1, 0))?.name ?? '';
-      const down = !from && cur.y > targetY && (ROCK.test(under) || under.endsWith('_ore')) && this.solid(next.offset(0, -2, 0));
+      const down = descend && cur.y > targetY && (ROCK.test(under) || under.endsWith('_ore') || (o.soil && SOIL.test(under))) && this.solid(next.offset(0, -2, 0));
       const cells = down ? [next.offset(0, 1, 0), next, next.offset(0, -1, 0)] : [next.offset(0, 1, 0), next];
       if (down) next = next.offset(0, -1, 0);
       else if (!this.solid(next.offset(0, -1, 0))) { stop = 'drop'; break; }
       let opened = 0;
       for (const cell of cells) {
         const r = await this.digCell(ctl, cell);
-        if (r === 'blocked') { stop = 'not_natural'; break; }
+        if (r === 'blocked') { stop = `not_natural:${this.bot.blockAt(cell)?.name ?? 'unloaded'}`; break; }
         if (r === 'dug') opened++;
       }
       if (stop !== 'length') break;
