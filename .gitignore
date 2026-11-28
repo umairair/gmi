@@ -10,7 +10,7 @@ accounts.json
 .auth/
 auth-cache/
 # Dependencies / generated files
-node_modules/
+node_modules
 dist/
 build/
 coverage/
