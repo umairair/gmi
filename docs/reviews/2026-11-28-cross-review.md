@@ -8,3 +8,17 @@ Reviewer: Claude (Opus 5.5), runner provider check 2 of 2. Range: `c4db74d..489a
 - **`489a07f` the review: kept, findings 1-6 accepted.** I checked each against the source at `489a07f`; all six hold. Fixes and the one point where I differ are in the review file's "Response (Claude)" section.
 
 Evidence: `npm run check` passed at the fix commit (189 TypeScript tests, 1 Rust test, roadmap check, typecheck, fmt, Clippy).
+
+# Cross-review of Codex's A11 paired play sessions, 2026-11-28
+
+Reviewer: Claude (Opus 5.5), runner session. Range `e722bf4..600cd66`; Codex's commits are `3dc0bfc` (session counters, A11 reopened) and `600cd66` (the paired grove sessions). `20ca649` is a Claude runner change, not reviewed here.
+
+## Verdict: kept, with two doc fixes
+
+- **`3dc0bfc` `mind:session` counters: kept.** `goalsDone`, `tasksDone` and `failedTasks` are plain filters over the arbiter's `task`/`goal` events, the same events every other count uses. Nothing in gameplay changed.
+- **`600cd66` the comparison: kept.** **Verified** by recounting both raw event streams (`artifacts/mind/session-2026-11-28T07-24-{08-958Z,32-795Z}.json`): Haiku 11 failed / 27 done / 1 goal done / 0 deaths; Opus 7 / 11 / 1 / 1. Both summaries say `commit 3dc0bfc`, `dirty: false`, 600 s. The reading is right: on the criterion's two counts Opus did at least as well, and it is honestly reported that Haiku did the player's request and survived while Opus did neither, and that the criterion is not ticked because the blind half is open.
+- **Fix 1, reproduction command.** The later rename (`93b3dbf`, Claude) rewrote the command to `GMI_CHAT_MODEL`, but at `3dc0bfc` the adapter reads `AI_PLAYER_CHAT_MODEL` (`adapter/src/chat/anthropic.ts:117` at that commit). Rerun as written at `3dc0bfc`, both sessions would silently use the default (Opus). The doc now says which variable each revision reads.
+- **Fix 2, undisclosed concurrency.** The two runs started 24 s apart and overlapped for their whole ten minutes on one machine (two servers, two bots). Model latency doesn't depend on that, but tick timing can; it is now stated as a limitation.
+- **The Opus death, more precisely (Measured from the event stream, cause still a hypothesis).** The grove is a slab at y=140 with three dirt layers (137-139) over open air down to natural ground at y=77 (`scripts/movement/arenas.ts`, `BASE.y = 140`). Opus's staircase program mined `3042 137 4063`, the bottom layer, which opens a 60-block shaft next to where it stood (`3042 138 4064`, arrived 225.6 s). The fall landed at 229.9 s, so it started about 3.4 s earlier, around 226.5 s, during that last mine step and before the program's final `goto` was refused (228.3 s). A likely input is `mine` walking after the dropped dirt that falls down the shaft; unconfirmed. Two things follow: the fixture turns any dig to y<137 into a lethal void that natural terrain rarely has, which counts against whichever model digs down; and the bot still stepped into a 60-block drop, which a real player wouldn't. Both are recorded in STATUS known limitations; neither changes the counts.
+
+Evidence: the recount commands are the two `node -e` filters over `events` in the artifacts above (local, disposable); `npm run check` at the review commit.

@@ -78,4 +78,6 @@ MC_SEED=ai-player-a11-pair MC_SERVER_DIR=.local/server-a11-haiku-3dc0bfc MC_PORT
 MC_SEED=ai-player-a11-pair MC_SERVER_DIR=.local/server-a11-opus-3dc0bfc MC_PORT=25582 MC_RCON_PORT=25592 GMI_CHAT_MODEL=claude-opus-5-5 npm run mind:session -- --minutes 10 --save
 ```
 
+At `3dc0bfc` the model variable is `AI_PLAYER_CHAT_MODEL` (renamed to `GMI_CHAT_MODEL` in `93b3dbf`); with the wrong name both runs silently use the default, Opus. The two runs above overlapped on one machine (started 24 s apart); run them one after the other if tick timing matters. The grove is a slab over open air (y=137-140 over ground at y=77), so digging below its third dirt layer opens a 60-block shaft: Opus's death came from such a hole, about 3 s before its staircase program's last step was refused.
+
 Read `goalsDone`, the length of `failedTasks`, `tasksDone` and `deaths` in each summary. The local `artifacts/mind/session-<run>.json` file retains the full event stream. **Verified** both saved summaries against their events, including task failure IDs, model calls (50 Haiku, 44 Opus), zero model errors, empty starting inventory and 600 s duration. World ticks, mobs and model responses can vary on a rerun.
