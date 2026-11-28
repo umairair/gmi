@@ -36,7 +36,7 @@ const VERSION = '1.21.11';
 const NAMES = ['GMI_Team1', 'GMI_Team2'];
 const PORT = Number(process.env.MC_PORT ?? 25565);
 const LOCK = '.local/movement-harness.lock';
-const TIMEOUT_S = 540; // under the 10-minute cap on any one run
+const TIMEOUT_S = 570; // under the 10-minute cap on any one run (one agent takes ~480-495 s)
 
 const { values: args } = parseArgs({
   options: {

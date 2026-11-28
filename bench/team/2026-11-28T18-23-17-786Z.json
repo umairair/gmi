@@ -1,0 +1,65 @@
+{
+  "run": "2026-11-28T18-23-17-786Z",
+  "commit": "a93c850",
+  "dirty": true,
+  "style": "human",
+  "killAfter": 90,
+  "want": {
+    "logs": 64,
+    "cobblestone": 32
+  },
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "agents": 2,
+      "rep": 0,
+      "pass": true,
+      "reason": "complete",
+      "timeS": 443.6,
+      "chest": {
+        "logs": 64,
+        "cobblestone": 32,
+        "birch_log": 32,
+        "oak_log": 32
+      },
+      "perAgent": {
+        "GMI_Team1": {
+          "delivered": {
+            "log": 64,
+            "cobblestone": 16
+          },
+          "mined": 83,
+          "deaths": 0,
+          "failed": []
+        },
+        "GMI_Team2": {
+          "delivered": {
+            "cobblestone": 16
+          },
+          "mined": 27,
+          "deaths": 0,
+          "failed": []
+        }
+      },
+      "clashes": 0,
+      "sharedTrees": 1,
+      "lapsed": [
+        {
+          "agent": "GMI_Team2",
+          "item": "cobblestone",
+          "count": 8
+        }
+      ],
+      "killed": {
+        "at": 90,
+        "agent": "GMI_Team2"
+      },
+      "ends": [
+        "complete",
+        "stopped"
+      ]
+    }
+  ]
+}

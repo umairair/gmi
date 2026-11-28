@@ -61,7 +61,7 @@ None of these requires reworking current code (the locomotion controller is per 
 **Reconsidered now (2026-11-26):** no rewrite. Mineflayer stays the client. Trigger to revisit: Unrestrained-mode combat or parkour needs tick-exact timing that the JS event loop or prismarine-physics fidelity can't deliver (measure crit/sprint-reset success and desync rate when PvP work starts); candidates then are a Rust execution core over a mirrored world, or Azalea. Rust triggers for planning stay as in DECISIONS.
 
 ## Multi-agent coordination (target shape, 2026-11-26)
-Evidence and sources: `docs/research/multi-agent.md`. Decision: DECISIONS 2026-11-26 "Multi-agent coordination". Built in steps (A7 two agents, B13 small teams, D6-D7 swarms); nothing below is code yet.
+Evidence and sources: `docs/research/multi-agent.md`. Decision: DECISIONS 2026-11-26 "Multi-agent coordination". Built in steps (A7 two agents, B13 small teams, D6-D7 swarms). Code so far (A7 mission 3): `adapter/src/team/coordinator.ts` (in-process: claims of at most 16 of one item with 15 s leases, the last units split between whoever is working, block reservations a teammate's gather skill avoids) and `team/worker.ts` (one agent's loop: claim, `have`, store in the chest, report what left its inventory). Not yet: a persisted ledger, a project planner, more than one process.
 
 **Shape: shared plan, local autonomy, deterministic coordination.** Neither "one brain moves every bot" nor "independent agents negotiate in chat".
 - **Agents** are complete individuals: their own connection, locomotion, reflexes, skills, inventory, identity and personality, one action owner per agent per tick. An agent executes the task it holds and can refuse or drop it (danger, hunger, a direct request from a player).

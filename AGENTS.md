@@ -136,7 +136,7 @@ Reusable workflows are [Agent Skills](https://agentskills.io/specification) in `
 All of these run only when asked (Claude Code enforces it with `disable-model-invocation`; other agents should honour it too). `docs/reviews/` is created by the first review that needs it.
 
 ## Commands
-`npm run setup` (new machine: toolchain check, `npm ci`, server config; agents never create `.eula-local`), `npm run doctor`, `npm run check`, `npm run resume`, `npm run handoff`, `npm run roadmap`, `npm run server:start|stop|status|reset`, `npm run bot`, `npm run smoke`, `npm run movement`, `npm run scenarios`, `npm run arena`, `npm run record-human`, `npm run memory`, `npm run runner` (+`:status|pause|resume|steer|stop`), `npm run dashboard`. Details: `docs/DEVELOPMENT.md`.
+`npm run setup` (new machine: toolchain check, `npm ci`, server config; agents never create `.eula-local`), `npm run doctor`, `npm run check`, `npm run resume`, `npm run handoff`, `npm run roadmap`, `npm run server:start|stop|status|reset`, `npm run bot`, `npm run smoke`, `npm run movement`, `npm run scenarios`, `npm run team`, `npm run arena`, `npm run record-human`, `npm run memory`, `npm run runner` (+`:status|pause|resume|steer|stop`), `npm run dashboard`. Details: `docs/DEVELOPMENT.md`.
 
 ## Agent adapters
 Agent-specific integration stays small and contains no project rules:
