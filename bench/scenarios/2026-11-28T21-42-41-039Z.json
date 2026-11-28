@@ -1,0 +1,111 @@
+{
+  "run": "2026-11-28T21-42-41-039Z",
+  "commit": "df17b77",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "travel_pit_come",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "dist": 0.54,
+      "toTester": 1.54,
+      "mined": 6,
+      "placed": 0,
+      "stray": [],
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 4,
+          "dig": 6,
+          "place": 0,
+          "ms": 14,
+          "route": [
+            "3006 142 4283 dig 3006,143,4283 3006,142,4283",
+            "3007 143 4283 dig 3006,144,4283 3007,144,4283 3007,143,4283",
+            "3008 144 4283 dig 3008,144,4283"
+          ],
+          "at": 7
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 15.9,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "travel_pit_come",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:goal_met",
+      "dist": 0.86,
+      "toTester": 1.86,
+      "mined": 6,
+      "placed": 0,
+      "stray": [],
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 4,
+          "dig": 6,
+          "place": 0,
+          "ms": 9,
+          "route": [
+            "3006 142 4283 dig 3006,143,4283 3006,142,4283",
+            "3007 143 4283 dig 3006,144,4283 3007,144,4283 3007,143,4283",
+            "3008 144 4283 dig 3008,144,4283"
+          ],
+          "at": 7
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 15.55,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "travel_pit_come",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:goal_met",
+      "dist": 1.21,
+      "toTester": 2.21,
+      "mined": 6,
+      "placed": 0,
+      "stray": [],
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 4,
+          "dig": 6,
+          "place": 0,
+          "ms": 43,
+          "route": [
+            "3006 142 4283 dig 3006,143,4283 3006,142,4283",
+            "3007 143 4283 dig 3006,144,4283 3007,144,4283 3007,143,4283",
+            "3008 144 4283 dig 3008,144,4283"
+          ],
+          "at": 8
+        },
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 1,
+          "dig": 0,
+          "place": 0,
+          "ms": 1,
+          "route": [],
+          "at": 329
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 16.9,
+      "tickIntervalP95Ms": 51.2
+    }
+  ]
+}

@@ -1,0 +1,260 @@
+{
+  "run": "2026-11-28T21-35-46-221Z",
+  "commit": "039d55d",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "travel_gap",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "dist": 0.9,
+      "mined": 0,
+      "placed": 5,
+      "stray": [],
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 9,
+          "dig": 0,
+          "place": 5,
+          "ms": 15,
+          "route": [
+            "3010 141 4307 place 3009,140,4307+1,0,0",
+            "3011 141 4307 place 3010,140,4307+1,0,0",
+            "3012 141 4307 place 3011,140,4307+1,0,0",
+            "3013 141 4307 place 3012,140,4307+1,0,0",
+            "3014 141 4307 place 3013,140,4307+1,0,0"
+          ],
+          "at": 21
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 10.15,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "travel_gap",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:goal_met",
+      "dist": 0.9,
+      "mined": 0,
+      "placed": 5,
+      "stray": [],
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 9,
+          "dig": 0,
+          "place": 5,
+          "ms": 5,
+          "route": [
+            "3010 141 4307 place 3009,140,4307+1,0,0",
+            "3011 141 4307 place 3010,140,4307+1,0,0",
+            "3012 141 4307 place 3011,140,4307+1,0,0",
+            "3013 141 4307 place 3012,140,4307+1,0,0",
+            "3014 141 4307 place 3013,140,4307+1,0,0"
+          ],
+          "at": 21
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 10.1,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "travel_gap",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:goal_met",
+      "dist": 0.9,
+      "mined": 0,
+      "placed": 5,
+      "stray": [],
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 9,
+          "dig": 0,
+          "place": 5,
+          "ms": 6,
+          "route": [
+            "3010 141 4307 place 3009,140,4307+1,0,0",
+            "3011 141 4307 place 3010,140,4307+1,0,0",
+            "3012 141 4307 place 3011,140,4307+1,0,0",
+            "3013 141 4307 place 3012,140,4307+1,0,0",
+            "3014 141 4307 place 3013,140,4307+1,0,0"
+          ],
+          "at": 20
+        }
+      ],
+      "hpLoss": 0,
+      "timeS": 10.05,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "travel_planks",
+      "rep": 0,
+      "pass": true,
+      "reason": "failed:blocked_by_build: the only way is through someone's build: oak_planks is made, not natural (3010 142 4315); go round some other way or decide to break it",
+      "missing": 0,
+      "mined": 0,
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "noPath",
+          "nodes": 0,
+          "dig": 0,
+          "place": 0,
+          "ms": 8,
+          "route": [],
+          "ruledOut": "oak_planks is made, not natural (3010 142 4315)",
+          "at": 26
+        }
+      ],
+      "dist": 8.95,
+      "hpLoss": 0,
+      "timeS": 1.55,
+      "tickIntervalP95Ms": 51.1
+    },
+    {
+      "scenario": "travel_planks",
+      "rep": 1,
+      "pass": true,
+      "reason": "failed:blocked_by_build: the only way is through someone's build: oak_planks is made, not natural (3010 142 4315); go round some other way or decide to break it",
+      "missing": 0,
+      "mined": 0,
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "noPath",
+          "nodes": 0,
+          "dig": 0,
+          "place": 0,
+          "ms": 6,
+          "route": [],
+          "ruledOut": "oak_planks is made, not natural (3010 142 4315)",
+          "at": 26
+        }
+      ],
+      "dist": 8.95,
+      "hpLoss": 0,
+      "timeS": 1.55,
+      "tickIntervalP95Ms": 51.4
+    },
+    {
+      "scenario": "travel_planks",
+      "rep": 2,
+      "pass": true,
+      "reason": "failed:blocked_by_build: the only way is through someone's build: oak_planks is made, not natural (3010 142 4315); go round some other way or decide to break it",
+      "missing": 0,
+      "mined": 0,
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "noPath",
+          "nodes": 0,
+          "dig": 0,
+          "place": 0,
+          "ms": 5,
+          "route": [],
+          "ruledOut": "oak_planks is made, not natural (3010 142 4315)",
+          "at": 24
+        }
+      ],
+      "dist": 8.95,
+      "hpLoss": 0,
+      "timeS": 1.45,
+      "tickIntervalP95Ms": 51.1
+    },
+    {
+      "scenario": "travel_refused",
+      "rep": 0,
+      "pass": true,
+      "reason": "failed:refused: the server kept the stone at 3010 142 4291 (protected here?)",
+      "missing": 0,
+      "tries": 0,
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 8,
+          "dig": 4,
+          "place": 0,
+          "ms": 3,
+          "route": [
+            "3010 141 4291 dig 3010,142,4291 3010,141,4291",
+            "3011 141 4291 dig 3011,142,4291 3011,141,4291"
+          ],
+          "at": 24
+        }
+      ],
+      "dist": 8.95,
+      "hpLoss": 0,
+      "timeS": 3.2,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "travel_refused",
+      "rep": 1,
+      "pass": true,
+      "reason": "failed:refused: the server kept the stone at 3010 142 4291 (protected here?)",
+      "missing": 0,
+      "tries": 0,
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 8,
+          "dig": 4,
+          "place": 0,
+          "ms": 3,
+          "route": [
+            "3010 141 4291 dig 3010,142,4291 3010,141,4291",
+            "3011 141 4291 dig 3011,142,4291 3011,141,4291"
+          ],
+          "at": 23
+        }
+      ],
+      "dist": 8.95,
+      "hpLoss": 0,
+      "timeS": 3.2,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "travel_refused",
+      "rep": 2,
+      "pass": true,
+      "reason": "failed:refused: the server kept the stone at 3010 142 4291 (protected here?)",
+      "missing": 0,
+      "tries": 0,
+      "plans": [
+        {
+          "kind": "travel_plan",
+          "status": "success",
+          "nodes": 8,
+          "dig": 4,
+          "place": 0,
+          "ms": 4,
+          "route": [
+            "3010 141 4291 dig 3010,142,4291 3010,141,4291",
+            "3011 141 4291 dig 3011,142,4291 3011,141,4291"
+          ],
+          "at": 23
+        }
+      ],
+      "dist": 8.95,
+      "hpLoss": 0,
+      "timeS": 3.25,
+      "tickIntervalP95Ms": 51.1
+    }
+  ]
+}
