@@ -148,8 +148,9 @@ export class WorldMemory {
     let t: Sighting | undefined, best = Infinity;
     for (const x of this.sightings) { const d = x.kind === kind && x.dim === dim ? dist3(x.pos, pos) : Infinity; if (d <= MERGE(kind) && d < best) { t = x; best = d; } }
     if (t) {
-      // a drop keeps its deepest column; anything else where it was seen last
-      if (!drop || drop.depth >= (t.depth ?? 0)) t.pos = pos;
+      // mobs: where they were seen last; lava and drops stay put (a drop moves only to a deeper column), or a
+      // record walks along a long edge or pool to its far end and the next scan starts a near-duplicate
+      if (drop ? drop.depth > (t.depth ?? 0) : kind !== 'lava') t.pos = pos;
       if (drop) { t.depth = Math.max(t.depth ?? 0, drop.depth); t.trench ||= drop.trench; }
       t.last = now; t.most = Math.max(t.most, n);
     } else this.sightings.push({ kind, pos, dim, first: now, last: now, most: n, by: this.agent, ...(drop ? { depth: drop.depth, trench: drop.trench } : {}) });

@@ -267,7 +267,14 @@ test('memory: a cliff edge is a drop, not a ravine; a chest, crafting table and 
   const { bot } = world({ ...cliff, '-3,64,10': 'chest', '-2,64,11': 'crafting_table', '-4,64,11': 'furnace' });
   const mem = new WorldMemory('GMI_Alpha', null, () => {}, () => 0);
   mem.update(bot, true);
-  assert.ok(mem.threatsFor(bot.entity.position, 'overworld').some((t) => t.threat === 'drop'));
+  // walking along the edge and back, scanning as it goes
+  const start = bot.entity.position.clone();
+  for (const z of [-12, 12, 0]) { bot.entity.position = new Vec3(0.5, 64, z + 0.5); mem.update(bot, true); }
+  bot.entity.position = start;
+  const drops = mem.threatsFor(bot.entity.position, 'overworld', 'drop', 99);
+  assert.ok(drops.length > 0);
+  // one edge, one record per stretch: no two drop records closer than the merge distance (a record that moved to each newest column walked along the edge and left near-duplicates)
+  for (const a of drops) for (const b of drops) if (a !== b) assert.ok(Math.hypot(a.pos[0] - b.pos[0], a.pos[2] - b.pos[2]) > 12, `drop records ${a.pos} and ${b.pos} (${drops.length} in all)`);
   const s = mem.structuresFor(bot.entity.position, 'overworld');
   assert.deepEqual(s.map((x) => x.kind), ['camp']);
   assert.deepEqual([...s[0]!.from].sort(), ['chest', 'crafting_table', 'furnace']);
