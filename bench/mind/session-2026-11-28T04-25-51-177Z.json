@@ -1,0 +1,158 @@
+{
+  "run": "2026-11-28T04-25-51-177Z",
+  "commit": "2e7bd85",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-28T04-05-44-463Z",
+  "continued": true,
+  "dragon": {
+    "seed": "-949641764340487",
+    "legs": 3,
+    "playedS": 1800,
+    "deaths": [
+      {
+        "playS": 1427,
+        "worldTime": 28299,
+        "leg": 3
+      }
+    ],
+    "nightSamples": 248,
+    "shelteredNightSamples": 104,
+    "shelter": {
+      "playS": 205,
+      "worldTime": 3999,
+      "leg": 1,
+      "pos": [
+        -14,
+        63,
+        15
+      ]
+    },
+    "worldTimeEnd": 35759,
+    "nightShelter": {
+      "playS": 656,
+      "worldTime": 13019,
+      "leg": 2,
+      "pos": [
+        -63,
+        22,
+        21
+      ]
+    },
+    "firstDawn": {
+      "playS": 1213,
+      "worldTime": 24039,
+      "leg": 3,
+      "deathsBefore": 0
+    },
+    "stages": {
+      "night": true,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": 0.42,
+      "atS": {
+        "night": 1213
+      }
+    }
+  },
+  "inventoryStart": {
+    "birch_log": 1,
+    "birch_planks": 1,
+    "cobblestone": 334,
+    "stone_axe": 1,
+    "stone_sword": 1,
+    "wooden_pickaxe": 1,
+    "granite": 1,
+    "stone_pickaxe": 2,
+    "raw_copper": 5,
+    "raw_iron": 4,
+    "stick": 1,
+    "diorite": 21,
+    "coal": 10,
+    "andesite": 4
+  },
+  "inventoryEnd": {},
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.41274,
+  "usdPerPlayHour": 2.4764,
+  "mindUsdPerPlayHour": 2.2303,
+  "modelCalls": 22,
+  "callsPerMinute": 2.2,
+  "byPurpose": {
+    "mind": {
+      "calls": 21,
+      "usd": 0.37172,
+      "inputTokens": 168665,
+      "cachedInputTokens": 130578,
+      "outputTokens": 8357
+    },
+    "inspect": {
+      "calls": 1,
+      "usd": 0.04102,
+      "inputTokens": 8071,
+      "cachedInputTokens": 6218,
+      "outputTokens": 1556
+    }
+  },
+  "mindDecisions": 21,
+  "outcomes": {
+    "acted": 12,
+    "said": 0,
+    "nothing": 9,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [
+    {
+      "at": null,
+      "entity": null,
+      "kind": "birch_log"
+    }
+  ],
+  "observationChars": {
+    "n": 21,
+    "median": 3372,
+    "max": 4378
+  },
+  "deaths": 1,
+  "ownTasks": [
+    "have 9 raw_iron, then have 1 iron_pickaxe",
+    "have 9 raw_iron",
+    "have 3 iron_ingot, then have 1 iron_pickaxe",
+    "have 3 iron_ingot",
+    "have 2 log, then have 1 iron_pickaxe",
+    "run smelt 2 raw iron",
+    "run craft iron sword",
+    "run tunnel west for iron",
+    "run stair up toward surface",
+    "run leave water, mine iron ore",
+    "run pillar out of water",
+    "run climb out of water",
+    "go to 7 63 12, then go to -55 23 15",
+    "go to 7 63 12",
+    "go to -55 23 15"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get iron tools",
+      "reason": "stone tools done, walled in already"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player",
+    "ugh, drowned (my stuff's at -55 23 15)"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    },
+    {
+      "atS": 230,
+      "message": "ugh, drowned (my stuff's at -55 23 15)"
+    }
+  ]
+}

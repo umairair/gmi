@@ -1,0 +1,138 @@
+{
+  "run": "2026-11-28T04-15-26-596Z",
+  "commit": "0c499f4",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-28T04-05-19-645Z",
+  "continued": true,
+  "dragon": {
+    "seed": "-1637493263342807",
+    "legs": 2,
+    "playedS": 1197,
+    "deaths": [
+      {
+        "playS": 461,
+        "worldTime": 9139,
+        "leg": 1
+      },
+      {
+        "playS": 506,
+        "worldTime": 10059,
+        "leg": 1
+      }
+    ],
+    "nightSamples": 232,
+    "shelteredNightSamples": 13,
+    "worldTimeEnd": 23819,
+    "shelter": {
+      "playS": 979,
+      "worldTime": 19419,
+      "leg": 2,
+      "pos": [
+        -19,
+        64,
+        -13
+      ]
+    },
+    "nightShelter": {
+      "playS": 979,
+      "worldTime": 19419,
+      "leg": 2,
+      "pos": [
+        -19,
+        64,
+        -13
+      ]
+    },
+    "stages": {
+      "night": false,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": 0.06,
+      "atS": {}
+    }
+  },
+  "inventoryStart": {
+    "spruce_log": 2,
+    "stick": 2,
+    "spruce_planks": 3,
+    "wooden_pickaxe": 1
+  },
+  "inventoryEnd": {
+    "spruce_planks": 3,
+    "stick": 4,
+    "wooden_pickaxe": 1,
+    "dirt": 3,
+    "rotten_flesh": 4,
+    "nautilus_shell": 1,
+    "copper_ingot": 1,
+    "stone_pickaxe": 1,
+    "cobblestone": 20
+  },
+  "healthEnd": 9.333332061767578,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.5194,
+  "usdPerPlayHour": 3.1164,
+  "mindUsdPerPlayHour": 3.1164,
+  "modelCalls": 32,
+  "callsPerMinute": 3.2,
+  "byPurpose": {
+    "mind": {
+      "calls": 32,
+      "usd": 0.5194,
+      "inputTokens": 260458,
+      "cachedInputTokens": 198976,
+      "outputTokens": 9694
+    }
+  },
+  "mindDecisions": 32,
+  "outcomes": {
+    "acted": 12,
+    "said": 0,
+    "nothing": 20,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 32,
+    "median": 3165,
+    "max": 4623
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "have 12 cobblestone, then have 1 stone_pickaxe",
+    "have 12 cobblestone",
+    "have 1 stone_pickaxe",
+    "go to -16 62 -7, then have 1 stone_pickaxe",
+    "go to -16 62 -7",
+    "have 1 stone_pickaxe",
+    "run night shelter on stone",
+    "run fill water then shelter",
+    "run shelter away from water",
+    "run dig into hill shelter",
+    "have 20 cobblestone",
+    "have 1 stone_sword",
+    "run craft stone sword at table",
+    "run craft stone sword at table",
+    "run craft stone sword at table",
+    "run craft stone sword near table"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get stone tools and shelter",
+      "reason": "fresh start, empty inventory"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}

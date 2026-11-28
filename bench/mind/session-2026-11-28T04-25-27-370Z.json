@@ -1,0 +1,162 @@
+{
+  "run": "2026-11-28T04-25-27-370Z",
+  "commit": "2e7bd85",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-28T04-05-19-645Z",
+  "continued": true,
+  "dragon": {
+    "seed": "-1637493263342807",
+    "legs": 3,
+    "playedS": 1795,
+    "deaths": [
+      {
+        "playS": 461,
+        "worldTime": 9139,
+        "leg": 1
+      },
+      {
+        "playS": 506,
+        "worldTime": 10059,
+        "leg": 1
+      }
+    ],
+    "nightSamples": 232,
+    "shelteredNightSamples": 13,
+    "worldTimeEnd": 35819,
+    "shelter": {
+      "playS": 979,
+      "worldTime": 19419,
+      "leg": 2,
+      "pos": [
+        -19,
+        64,
+        -13
+      ]
+    },
+    "nightShelter": {
+      "playS": 979,
+      "worldTime": 19419,
+      "leg": 2,
+      "pos": [
+        -19,
+        64,
+        -13
+      ]
+    },
+    "firstDawn": {
+      "playS": 1206,
+      "worldTime": 24019,
+      "leg": 3,
+      "deathsBefore": 2
+    },
+    "stages": {
+      "night": false,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": 0.06,
+      "atS": {}
+    }
+  },
+  "inventoryStart": {
+    "spruce_planks": 3,
+    "stick": 4,
+    "wooden_pickaxe": 1,
+    "dirt": 3,
+    "rotten_flesh": 4,
+    "nautilus_shell": 1,
+    "copper_ingot": 1,
+    "stone_pickaxe": 1,
+    "cobblestone": 20
+  },
+  "inventoryEnd": {
+    "spruce_planks": 3,
+    "stick": 4,
+    "wooden_pickaxe": 1,
+    "dirt": 16,
+    "rotten_flesh": 2,
+    "nautilus_shell": 1,
+    "copper_ingot": 1,
+    "coal": 4,
+    "stone_pickaxe": 1,
+    "cobblestone": 10
+  },
+  "healthEnd": 11.999998092651367,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.53361,
+  "usdPerPlayHour": 3.2016,
+  "mindUsdPerPlayHour": 3.2016,
+  "modelCalls": 31,
+  "callsPerMinute": 3.1,
+  "byPurpose": {
+    "mind": {
+      "calls": 31,
+      "usd": 0.53361,
+      "inputTokens": 251574,
+      "cachedInputTokens": 192758,
+      "outputTokens": 11062
+    }
+  },
+  "mindDecisions": 31,
+  "outcomes": {
+    "acted": 16,
+    "said": 0,
+    "nothing": 15,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 31,
+    "median": 3474,
+    "max": 4219
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "run eat rotten flesh",
+    "have 1 stone_sword",
+    "have 3 coal",
+    "have 3 raw_iron",
+    "run shelter on shore for night",
+    "run staircase down east for iron",
+    "run staircase down west for iron",
+    "run staircase down west from shore",
+    "run shelter on shore for night",
+    "have 3 raw_iron",
+    "run shelter on grass bank",
+    "run shelter on sand shore",
+    "run shelter on shore for night",
+    "run shelter on bank",
+    "run climb out and wall in",
+    "run wall in where i stand"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get stone tools and shelter",
+      "reason": "fresh start, empty inventory"
+    },
+    {
+      "atS": 185,
+      "type": "done",
+      "goal": "get stone tools and shelter",
+      "reason": "stone pickaxe and coal done, shelter skill known"
+    },
+    {
+      "atS": 185,
+      "type": "chosen",
+      "goal": "get iron tools and food",
+      "reason": "stone pickaxe and coal done, shelter skill known"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}
