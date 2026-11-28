@@ -105,5 +105,10 @@ Asked "Reclassify the rare tunnel trailing as P1 and start S1 now?" (the `[decis
 - Interpretation (the agent's call, as asked): finish Gate A first, but don't idle on it: once A's only open items wait on the founder (playtests, decisions), start the next slice. "Straight to D" goes through the Gate B gameplay milestones D depends on (B9 acquisition, B12 combat and progression for D1; B11 for D3; B10, B13 for D5-D6), because those are the L2-L3 first half of the same disciplines. Gate B's product milestones (B1-B8: accounts, installer, providers, security, reliability, UX, legal, public beta) and Gate C wait until the founder asks for a release or a comparison.
 - Applied as: ROADMAP "Order", Gate D heading, "Sequencing" (S5 B9, S6 B12, S7 D1-D2, S8 B11/D3/D4, S9 B10, S10 B13, then D6, D5, D7) and a Criteria changes entry. Nothing lowered; Gates B and C keep every criterion.
 
+## Founder question: is the Dragon Run really possible? and the deferral answer (2026-11-28)
+- Words (verbatim, runner dashboard, 05:17 and 05:19 UTC): "be honest with me, do u think the dragoni run is really possible" and, answering the `[decision]` on deferring Dragon Run stages 1-2 (A8 P1) if mission 8 misses: "defer it if needed, you're the expert".
+- Interpretation: the founder wants a candid read, not optimism, and delegates the deferral call. Approval recorded: if A8 mission 8 is below 3/5, Dragon Run stages 1-2 moves to S7 (D1) via the backlog, without a further ask. Classified P1 (a founder concern about the flagship goal); acted on in mission 8.
+- Applied as: the honest answer in `docs/benchmarks/dragon-run.md` "Is it possible? (2026-11-28)"; mission 8 run, then deferred or ticked by its result (ROADMAP A8, STATUS).
+
 ## Founder engineering preference
 Rust-first where practical, while preserving Mineflayer and its ecosystem; prefer the best overall result to arbitrary language purity. This is not feedback from a playtest. The coding agent should validate choices independently and avoid asking the founder to choose routine technical details.
