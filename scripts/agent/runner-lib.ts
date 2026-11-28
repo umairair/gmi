@@ -208,10 +208,24 @@ export function codexBudget(b: CodexBudgetIn): { level: 'routine' | 'reserve' | 
   if (b.sessionsToday >= b.maxPerDay) return { level: 'none', why: `today's cap reached (${b.sessionsToday} of ${b.maxPerDay})` };
   const week = b.usedWeekPct, five = b.usedFiveHourPct;
   if ((week ?? 0) >= 97 || (five ?? 0) >= 95) return { level: 'none', why: `near its limit (week ${week ?? '?'}%, 5 h ${five ?? '?'}%)` };
-  // Without a reading, stay conservative: the reserve (founder, stuck) only.
-  if (week === null) return { level: 'reserve', why: 'usage unknown: reserve use only' };
-  if (week > 100 - b.reservePct || (five ?? 0) > 80) return { level: 'reserve', why: `routine budget used (week ${week}% of ${100 - b.reservePct}%); reserve kept for founder requests and stuck problems` };
+  // Without a current reading of both windows, stay conservative: the reserve (founder, stuck) only.
+  if (week === null || five === null) return { level: 'reserve', why: 'usage unknown: reserve use only' };
+  if (week > 100 - b.reservePct || five > 80) return { level: 'reserve', why: `routine budget used (week ${week}% of ${100 - b.reservePct}%); reserve kept for founder requests and stuck problems` };
   return { level: 'routine', why: `within budget (week ${week}%, 5 h ${five ?? '?'}%)` };
+}
+
+/**
+ * Whether a provider-reported "limit reached" still holds at `now`: until the reset of a window at 100%,
+ * else the earliest reported reset, else 30 minutes after the reading. A stale reading never keeps a
+ * provider out for good (the only thing that replaces it is a session of that provider).
+ */
+export function usageLimitActive(u: { at: string; limited?: string | null; fiveHour?: { usedPct: number; resetsAt: string }; week?: { usedPct: number; resetsAt: string } } | undefined, now: Date): boolean {
+  if (!u?.limited) return false;
+  const wins = [u.fiveHour, u.week].filter((w): w is { usedPct: number; resetsAt: string } => Boolean(w && Number.isFinite(Date.parse(w.resetsAt))));
+  const full = wins.filter((w) => w.usedPct >= 100);
+  const resets = (full.length ? full : wins).map((w) => Date.parse(w.resetsAt));
+  const until = resets.length ? (full.length ? Math.max(...resets) : Math.min(...resets)) : Date.parse(u.at) + 30 * 60_000;
+  return now.getTime() < until;
 }
 
 export interface ChoiceIn {
@@ -244,11 +258,14 @@ export function chooseProvider(c: ChoiceIn): Choice {
   }
   if (c.need === 'review') {
     if (c.reviewOfCodex) {
+      // Codex never reviews its own work: while Claude is out, the review waits and the mission rules below apply.
       if (c.claudeReady) return { provider: 'claude', role: 'review', why: 'the work under review is mostly Codex\'s: Claude reviews it' };
-    } else if (c.cfg.codexReviews && can('routine')) return { provider: 'codex', role: 'review', why: 'independent review of Claude\'s work by the other model' };
-    if (c.claudeReady) return { provider: 'claude', role: 'review', why: c.cfg.codexReviews ? 'review (Codex has no routine budget now)' : 'review (Codex reviews off)' };
-    if (can('routine')) return { provider: 'codex', role: 'review', why: 'review (Claude is unavailable)' };
-    return { provider: null, role: 'review', why: 'no provider available' };
+    } else {
+      if (c.cfg.codexReviews && can('routine')) return { provider: 'codex', role: 'review', why: 'independent review of Claude\'s work by the other model' };
+      if (c.claudeReady) return { provider: 'claude', role: 'review', why: c.cfg.codexReviews ? 'review (Codex has no routine budget now)' : 'review (Codex reviews off)' };
+      if (c.cfg.codexFallback && can('routine')) return { provider: 'codex', role: 'review', why: 'review (Claude is unavailable)' };
+      return { provider: null, role: 'review', why: 'no provider available' };
+    }
   }
   if (c.need === 'stuck' && c.cfg.codexOnStuck && !c.stuckSeenByCodex && c.lastProvider !== 'codex' && can('reserve'))
     return { provider: 'codex', role: 'investigate', why: 'a criterion is stuck: an independent investigation by the other model' };

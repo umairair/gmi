@@ -50,7 +50,7 @@ import {
   type LiveSession, type RunnerConfig, type RunnerPhase, type RunnerState, type SessionRecord, type SteerMessage, type SteerTarget,
 } from './runner-control.ts';
 import { checkAuth as providerAuth, claudeUsageFromLine, codexLine, codexUsage, launchArgs, providerBin, providerEnv, PROVIDER_LABEL, PROVIDERS, type Provider, type ProviderUsage } from './providers.ts';
-import { chooseProvider, codexBudget, providerShare, type Choice, type Need } from './runner-lib.ts';
+import { chooseProvider, codexBudget, providerShare, usageLimitActive, type Choice, type Need } from './runner-lib.ts';
 
 const ROOT = process.env.RUNNER_ROOT ? resolve(process.env.RUNNER_ROOT) : fileURLToPath(new URL('../..', import.meta.url));
 const P = runnerPaths(ROOT);
@@ -113,9 +113,9 @@ function providerViews(cfg: RunnerConfig): Record<Provider, NonNullable<RunnerSt
   const out = {} as Record<Provider, NonNullable<RunnerState['providers']>[Provider]>;
   for (const p of PROVIDERS) {
     const enabled = p === 'claude' ? cfg.claudeEnabled : cfg.codexEnabled;
-    const until = limitedUntil(p), usage = mem.usage[p];
-    const ready = enabled && !auth[p] && !until && !usage?.limited;
-    const status = !enabled ? 'disabled' : auth[p] ? auth[p]! : until ? `usage limit: back ${clock(new Date(until))}` : usage?.limited ? `at its limit (${usage.limited})` : 'ready';
+    const until = limitedUntil(p), usage = mem.usage[p], limited = usageLimitActive(usage, new Date());
+    const ready = enabled && !auth[p] && !until && !limited;
+    const status = !enabled ? 'disabled' : auth[p] ? auth[p]! : until ? `usage limit: back ${clock(new Date(until))}` : limited ? `at its limit (${usage!.limited})` : 'ready';
     out[p] = {
       enabled, ready, status, ...(until ? { until } : {}), ...(usage ? { usage } : {}),
       sessionsToday: recs.filter((r) => (r.provider ?? 'claude') === p && new Date(r.startedAt).toDateString() === today).length,
@@ -129,6 +129,8 @@ function providerViews(cfg: RunnerConfig): Record<Provider, NonNullable<RunnerSt
 const OWN_FILES = ['runner.ts', 'runner-lib.ts', 'runner-control.ts', 'providers.ts'].map((f) => join(ROOT, 'scripts/agent', f));
 const codeHash = () => createHash('sha1').update(OWN_FILES.map((f) => (existsSync(f) ? readFileSync(f) : '')).join('\0')).digest('hex');
 const startHash = codeHash();
+/** Runner code to reload must be committed: uncommitted edits may be an interrupted session's, for recovery to finish. */
+const runnerCodeChanged = () => codeHash() !== startHash && !git('status', '--porcelain', '--', ...OWN_FILES).stdout.trim();
 
 /**
  * Extra settings for every session: its file tools may not read or edit the steering key's directory
@@ -584,11 +586,14 @@ function refreshAuth() {
   }
 }
 
-/** Provider-reported Codex usage, read between sessions (no model call); a reached limit sets its `until`. */
-async function refreshCodexUsage(cfg: RunnerConfig) {
-  if (!cfg.codexEnabled || !bins.codex || auth.codex) return;
+/**
+ * Provider-reported Codex usage, read between sessions (no model call); a reached limit sets its `until`.
+ * Returns this read, or null: scheduling then treats usage as unknown (the last reading stays, for display).
+ */
+async function refreshCodexUsage(cfg: RunnerConfig): Promise<ProviderUsage | null> {
+  if (!cfg.codexEnabled || !bins.codex || auth.codex) return null;
   const u = await codexUsage(bins.codex);
-  if (!u) return; // unreadable: keep the last reading (shown with its time)
+  if (!u) return null;
   mem.usage.codex = u;
   const full = [u.fiveHour, u.week].filter((w) => w && w.usedPct >= 100 && w.resetsAt).map((w) => Date.parse(w!.resetsAt));
   if (u.limited || full.length) {
@@ -597,6 +602,7 @@ async function refreshCodexUsage(cfg: RunnerConfig) {
     mem.until.codex = until.toISOString();
   }
   saveMem();
+  return u;
 }
 
 /** Restart in place (same pid: the lock and the dashboard's view carry over) to load new runner code. */
@@ -614,6 +620,7 @@ async function main() {
   const verify = Boolean(args['verify-handoff']);
   const vp = args['verify-providers'] ?? null; // a base commit: the cross-provider check
   const maxMissions = verify || vp ? 2 : Number(args.missions);
+  if (vp) process.env.HANDOFF_SKIP_STATUS = '1'; // its sessions may not edit STATUS (handoff-check.sh); sessions inherit it
   const carried = (() => { try { return JSON.parse(process.env.RUNNER_CARRY ?? 'null') as { failures?: number; recovery?: string | null } | null; } catch { return null; } })();
   delete process.env.RUNNER_CARRY;
   takeLock(maxMissions);
@@ -636,7 +643,7 @@ async function main() {
   for (;;) {
     if (takeFlag(P, 'stop')) return done('stop requested: runner exits at the mission boundary');
     if (maxMissions && n >= maxMissions) return done(`done: ${n} sessions`);
-    if (!verify && !maxMissions && codeHash() !== startHash) {
+    if (!verify && !maxMissions && runnerCodeChanged()) {
       if (!selfRestart({ failures, recovery })) { state!.codeChanged = true; saveState(); }
     }
     if (hasFlag(P, 'pause')) {
@@ -671,7 +678,7 @@ async function main() {
 
     const pull = git('pull', '--ff-only');
     if (pull.status !== 0) log(`git pull --ff-only failed: ${short(pull.stderr)}`);
-    if (!verify && !maxMissions && codeHash() !== startHash) continue; // the pull brought new runner code: restart before choosing
+    if (!verify && !maxMissions && runnerCodeChanged() && state?.codeChanged !== true) continue; // the pull brought new runner code: restart before choosing
     const before = head();
     const pending = handoffProblem();
     const { blocked } = alertNewFounderItems();
@@ -687,7 +694,7 @@ async function main() {
       const why = `Claude: ${auth.claude}; Codex: ${auth.codex}`;
       alert('blocked', `Runner can't start: ${why}`); exitReason = `can't start: ${why}`; process.exit(2);
     }
-    await refreshCodexUsage(cfg);
+    const codexNow = await refreshCodexUsage(cfg);
     let crit = loadCriteria();
     const reviewAsked = !verify && hasFlag(P, 'review-next');
     const codexAsked = !verify && hasFlag(P, 'codex-next');
@@ -699,7 +706,7 @@ async function main() {
     const views = providerViews(cfg);
     const today = views.codex.sessionsToday;
     const budget = codexBudget({
-      enabled: cfg.codexEnabled, ready: views.codex.ready, usedWeekPct: mem.usage.codex?.week?.usedPct ?? null, usedFiveHourPct: mem.usage.codex?.fiveHour?.usedPct ?? null,
+      enabled: cfg.codexEnabled, ready: views.codex.ready, usedWeekPct: codexNow?.week?.usedPct ?? null, usedFiveHourPct: codexNow?.fiveHour?.usedPct ?? null,
       reservePct: cfg.codexReservePct, maxPerDay: cfg.codexMaxPerDay, sessionsToday: today,
     });
     if (views.codex.ready && budget.level !== 'routine') views.codex.status = budget.why;
@@ -723,8 +730,11 @@ async function main() {
     }
     waitLogged = null;
     const provider = choice.provider;
-    if (auth[provider]) throw new Error(`${PROVIDER_LABEL[provider]} cannot start: ${auth[provider]}`);
     const codex = provider === 'codex';
+    if (verify || vp) { // fixed sequences: an unavailable provider fails the check instead of being dispatched anyway
+      const why = !views[provider].ready ? views[provider].status : codex && budget.level === 'none' ? budget.why : null;
+      if (why) { const m = `${vp ? 'provider' : 'handoff'} check ${n + 1}: ${PROVIDER_LABEL[provider]} is unavailable (${why})`; alert('blocked', m); exitReason = m; process.exit(1); }
+    }
     if (codexAsked && choice.role === 'founder') takeFlag(P, 'codex-next');
     const forcedReview = reviewAsked && choice.role === 'review' && takeFlag(P, 'review-next');
     const review = choice.role === 'review';
@@ -735,7 +745,7 @@ async function main() {
     const diff = (Object.keys(cfg) as (keyof RunnerConfig)[]).filter((k) => cfg[k] !== DEFAULT_CONFIG[k]).map((k) => `${k} ${cfg[k]}`);
     if (diff.length) log(`session ${n} config (overrides): ${diff.join(', ')}`);
     const stuck = !review ? stuckText : null;
-    const cross = !codex && !review && mem.crossReview ? mem.crossReview : null;
+    const cross = !codex && mem.crossReview ? mem.crossReview : null;
     let prompt = vp && n === 1 ? `Runner provider check 1 of 2. ${RUNNER_NOTE} You are the reviewer, not the author: follow .agents/skills/independent-review/SKILL.md for the commits ${vp}..HEAD on this branch (Claude's integration of Codex into the session runner and dashboard: scripts/agent/providers.ts, runner.ts, runner-lib.ts, runner-control.ts, the dashboard, the docs). Check it against the founder's directive as recorded in docs/TASTE.md (2026-11-28) and AGENTS.md: correctness of the provider choice, usage limits and fallback, subscription-only auth, sandboxing, recovery, self-restart, and whether anything is more complex than it needs to be. Reproduce with \`npm run check\` and the unit tests; do not start the runner, a Minecraft server or a bot. Write docs/reviews/2026-11-28-codex-provider-review.md (findings most important first, each marked fix-now or can-wait), fix only small clear defects, commit and push to this branch. Do not edit docs/STATUS.md or docs/ROADMAP.md in this check (another runner session owns them on main).`
       : vp ? `Runner provider check 2 of 2. ${RUNNER_NOTE} Do the cross-review above if there is one; then read docs/reviews/2026-11-28-codex-provider-review.md and act on its fix-now findings where the evidence holds (say where you disagree and why, in that file under a "Response (Claude)" heading). Run \`npm run check\`, commit and push to this branch, and stop. Do not edit docs/STATUS.md or docs/ROADMAP.md, and do not start the runner, a Minecraft server or a bot.`
       : review ? reviewPrompt(crit)
@@ -748,7 +758,9 @@ async function main() {
     else if (recovery || pending) prompt = `The previous session ended with: ${recovery ?? pending}. First recover per AGENTS.md "Recovering interrupted work" (inspect, finish or park on a wip branch, push), then: ${prompt}`;
     if (cross) prompt = `${crossReviewBlock(cross)} ${prompt}`;
     if (codex) prompt = `${codexPreamble(cfg)}\n\n${prompt}`;
-    const steers: SteerMessage[] = verifiedPending();
+    // Steering queued with "Ask Codex next" is Codex's assignment: it waits for that session.
+    const steers: SteerMessage[] = codexAsked && choice.role !== 'founder' ? [] : verifiedPending();
+    if (codexAsked && choice.role !== 'founder' && verifiedPending().length) log(`session ${n}: pending steering is held for the founder's Codex request`);
     const block = steerPromptBlock(steers);
     if (block) prompt = `${prompt}\n\n${block}`;
     const kindText = [`${PROVIDER_LABEL[provider]} ${choice.role}: ${choice.why}`, verify && 'handoff check', review && (forcedReview ? `founder request, ${crit.tickedSinceReview.length} ticked criteria` : `${crit.tickedSinceReview.length} ticked criteria`), stuck && 'stuck-criteria note', cross && 'cross-review of Codex', isRecovery && 'recovery', steers.length && `${steers.length} steering message(s)`].filter(Boolean).join(', ');
@@ -806,8 +818,13 @@ async function main() {
     // A usage limit keeps that provider out until it resets; the other one may carry on meanwhile.
     backoffStep = wait !== null ? backoffStep + 1 : 0;
     if (wait !== null) { mem.until[provider] = new Date(Date.now() + wait).toISOString(); saveMem(); }
-    if (!noWork && codex && commits > 0 && (!review || vp)) { mem.crossReview = { from: before, to: after, summary: r.summary, session: live.id }; saveMem(); }
-    if (cross && r.ok) { mem.crossReview = null; saveMem(); }
+    // Every Codex commit waits for a Claude verdict: ranges accumulate until a Claude session commits one with a clean handoff.
+    if (codex && commits > 0) {
+      const prev = mem.crossReview;
+      mem.crossReview = prev ? { from: prev.from, to: after, summary: `${short(prev.summary, 280)} | then: ${r.summary}`, session: live.id } : { from: before, to: after, summary: r.summary, session: live.id };
+      saveMem();
+    }
+    if (cross && r.ok && !problem && commits > 0 && mem.crossReview?.to === cross.to) { mem.crossReview = null; saveMem(); }
     if (choice.role === 'investigate' && !noWork) { mem.codexStuck = [...new Set([...mem.codexStuck, ...stuckKeys])]; saveMem(); }
 
     if (retry) {
@@ -834,7 +851,12 @@ async function main() {
     if (stopping) { process.exitCode = 130; return done(`runner ${stopping}: session ${n} ended (${outcome}) and is recorded`); }
     if (retry) continue;
 
-    if (vp) { log(`provider check ${n}: ${PROVIDER_LABEL[provider]} ${outcome}, ${commits} commit(s), handoff ${problem ? 'NOT ok' : 'ok'}`); continue; }
+    if (vp) {
+      const reviewed = git('diff', '--name-only', `${before}..${after}`, '--', 'docs/reviews').stdout.trim();
+      const line = `provider check ${n}: ${PROVIDER_LABEL[provider]} ${outcome}, ${commits} commit(s), handoff ${problem ? 'NOT ok' : 'ok'}${reviewed ? '' : ', no docs/reviews change'}`;
+      if (outcome !== 'ok' || !reviewed) { alert('blocked', `${line}: the check failed`); exitReason = `${line}: failed`; process.exit(1); }
+      log(line); continue;
+    }
     if (verify) {
       const st = readFileSync(join(ROOT, 'docs/STATUS.md'), 'utf8');
       const line = st.match(new RegExp(`^- Handoff check ${n} .*$`, 'm'))?.[0];

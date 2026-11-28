@@ -190,7 +190,7 @@ export function parseStatusLog(text: string, live: { pid: number | null; alive: 
       open = s;
     } else if ((x = msg.match(/^session (\d+): steering ([0-9a-f]{12}) sent live\b/))) {
       if (open && open.n === Number(x[1])) openSent.push(x[2]!);
-    } else if ((x = msg.match(/^session (\d+) end: (.*)$/))) {
+    } else if ((x = msg.match(/^session (\d+) end(?: \((?:Claude Code|Codex)\))?: (.*)$/))) {
       if (!open || open.n !== Number(x[1])) continue;
       const rest = x[2]!, sep = rest.indexOf(': ');
       const fields = sep < 0 ? rest.replace(/:\s*$/, '') : rest.slice(0, sep), summary = sep < 0 ? '' : rest.slice(sep + 2).trim();
@@ -282,6 +282,7 @@ export function withLiveSession(sessions: SessionView[], live: LiveSession, now:
     id: live.id, n: live.n, kind: live.kind, startedAt: live.startedAt, model: live.model, effort: live.effort, headBefore: live.head,
     transcript: live.transcript, transcriptFile: basename(live.transcript), turns: live.turns, outcome: 'running',
     durationMin: runningMin(live.startedAt, now), usage: { output: live.outputTokens }, ...(runnerPid ? { runnerPid } : {}),
+    ...(live.provider ? { provider: live.provider, role: live.role, why: live.why } : {}),
   };
   const s = sessions.find((x) => x.outcome === 'running')
     ?? sessions.findLast((x) => x.source === 'log' && x.outcome === 'unknown' && sameSession(x, live.n, runnerPid, live.startedAt) !== null);

@@ -78,6 +78,8 @@ test('status.log: an end never logged claims no end time or length; steering sen
   assert.deepEqual(sessions.map((s) => [s.runnerPid, s.outcome, s.endedAt, s.durationMin]), [[81658, 'unknown', undefined, undefined], [90000, 'running', undefined, undefined]]);
   assert.deepEqual(liveSent, ['aaaaaaaaaaaa']);
   assert.deepEqual(parseStatusLog(`${log}\n2026-11-27 07:30  session 1 end: 31 min, 2 turns, 1 commit(s), handoff ok: done`).liveSent, []);
+  const codexEnd = parseStatusLog(`${log}\n2026-11-27 07:30  session 1 end (Codex): 31 min, 2 turns, 1 commit(s), handoff ok: done`, { pid: 90000, alive: true });
+  assert.equal(codexEnd.sessions.at(-1)!.outcome, 'ok'); // the provider-labelled end line closes the session too
   assert.equal(computeStats(sessions, local(27, 8, 0)).all!.minutes, 0); // not the 9 hours until the next start
 });
 

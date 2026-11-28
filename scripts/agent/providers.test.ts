@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkAuth, claudeUsageFromLine, codexLine, launchArgs, parseCodexLimits, providerEnv } from './providers.ts';
-import { chooseProvider, codexBudget, providerShare, type ChoiceIn } from './runner-lib.ts';
+import { chooseProvider, codexBudget, providerShare, usageLimitActive, type ChoiceIn } from './runner-lib.ts';
 import { validateConfig } from './runner-control.ts';
 
 const base: ChoiceIn = {
@@ -36,6 +36,20 @@ test('provider policy: fallback when one provider is out, and nobody when both a
   assert.equal(pick({ claudeReady: false, need: 'recovery' }), 'codex:recovery');
   assert.equal(pick({ codex: 'none', need: 'review' }), 'claude:review');
   assert.equal(pick({ codex: 'none', claudeReady: false, need: 'review' }), 'null:review');
+  // Codex never reviews its own work: with Claude out the review waits, and fallback rules apply to a mission.
+  assert.equal(pick({ claudeReady: false, need: 'review', reviewOfCodex: true }), 'codex:mission');
+  assert.equal(pick({ claudeReady: false, need: 'review', reviewOfCodex: true, cfg: { ...base.cfg, codexReviews: false, codexFallback: false } }), 'null:mission');
+  assert.equal(pick({ claudeReady: false, need: 'review', cfg: { ...base.cfg, codexReviews: false, codexFallback: false } }), 'null:review');
+});
+
+test('a reported usage limit ends at its reset, never stays for good', () => {
+  const at = '2026-11-28T00:00:00.000Z', t = (iso: string) => new Date(iso);
+  const u = { at, limited: 'rejected', fiveHour: { usedPct: 100, resetsAt: '2026-11-28T05:00:00.000Z' }, week: { usedPct: 40, resetsAt: '2026-12-02T00:00:00.000Z' } };
+  assert.equal(usageLimitActive(u, t('2026-11-28T04:59:00.000Z')), true);
+  assert.equal(usageLimitActive(u, t('2026-11-28T05:01:00.000Z')), false);        // the five-hour reset, not the week's
+  assert.equal(usageLimitActive({ at, limited: 'rejected' }, t('2026-11-28T00:29:00.000Z')), true);
+  assert.equal(usageLimitActive({ at, limited: 'rejected' }, t('2026-11-28T00:31:00.000Z')), false); // no reset time: 30 min
+  assert.equal(usageLimitActive({ at, limited: null, fiveHour: u.fiveHour }, t(at)), false);
 });
 
 test('codex budget: provider-reported usage, a reserve, a daily cap; unknown usage is reserve-only', () => {
@@ -45,6 +59,7 @@ test('codex budget: provider-reported usage, a reserve, a daily cap; unknown usa
   assert.equal(codexBudget({ ...b, usedFiveHourPct: 85 }).level, 'reserve');
   assert.equal(codexBudget({ ...b, usedWeekPct: 97 }).level, 'none');
   assert.equal(codexBudget({ ...b, usedWeekPct: null }).level, 'reserve');
+  assert.equal(codexBudget({ ...b, usedFiveHourPct: null }).level, 'reserve');    // a partial reading is not a routine budget
   assert.equal(codexBudget({ ...b, sessionsToday: 3 }).level, 'none');
   assert.equal(codexBudget({ ...b, enabled: false }).level, 'none');
   assert.equal(providerShare([{}, { provider: 'codex' }, {}, {}], 'codex'), 25);

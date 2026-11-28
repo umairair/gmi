@@ -105,13 +105,6 @@ export function launchArgs(p: Provider, o: LaunchOpts): string[] {
     '-C', o.root, '-'];
 }
 
-/** Write the first prompt the way the CLI wants it. Returns whether stdin stays open for live input. */
-export function writePrompt(p: Provider, stdin: NodeJS.WritableStream, prompt: string, userMessage: (t: string) => string): boolean {
-  if (p === 'claude') { stdin.write(userMessage(prompt)); return true; }
-  stdin.end(prompt);
-  return false;
-}
-
 // ---- Codex events -> Claude-style stream-json --------------------------------------------------------
 
 /**
