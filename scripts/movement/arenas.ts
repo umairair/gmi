@@ -299,10 +299,33 @@ function quarry(): Omit<Arena, 'origin'> {
   return { name: 'quarry', size: { x: L, z: W }, ops, start: [10, 1, 13], goal: [36, 1, 13], note: 'open ground, then solid stone with ore beside two lanes: mining alongside a tunnelling player' };
 }
 
-/** arenas that play consumes (mining): rebuilt before each use */
-export const CONSUMED = new Set(['grove', 'quarry']);
+/**
+ * A team delivery (A7 "first team task": "get 64 logs and 32 cobblestone into this chest"): 20
+ * trees with 5-log trunks (100 logs, every one reachable from the ground) in a 5 x 4 grid on the
+ * west, a stepped stone mound on the east, the team chest between them. Rebuilt before each run.
+ */
+export const LUMBERYARD_CHEST: [number, number, number] = [35, 1, 20];
+function lumberyard(): Omit<Arena, 'origin'> {
+  const L = 56, W = 40;
+  const ops = frame(L, W);
+  ops.push([0, -3, 0, L - 1, -1, W - 1, 'dirt']);
+  for (let i = 0; i < 5; i++) {
+    for (let j = 0; j < 4; j++) {
+      const x = 6 + 6 * i, z = 9 + 7 * j, h = 5, kind = (i + j) % 2 ? 'birch' : 'oak';
+      ops.push([x - 2, h - 1, z - 2, x + 2, h, z + 2, `${kind}_leaves[persistent=true]`]);
+      ops.push([x - 1, h + 1, z - 1, x + 1, h + 1, z + 1, `${kind}_leaves[persistent=true]`]);
+      ops.push([x, 1, z, x, h, z, `${kind}_log`]);
+    }
+  }
+  ops.push([40, 1, 8, 52, 1, 32, 'stone'], [41, 2, 9, 51, 2, 31, 'stone'], [42, 3, 10, 50, 3, 30, 'stone']);
+  ops.push([...LUMBERYARD_CHEST, ...LUMBERYARD_CHEST, 'chest[facing=west]']);
+  return { name: 'lumberyard', size: { x: L, z: W }, ops, start: [34, 1, 17], goal: [34, 1, 23], note: 'trees west, stone east, a chest between: a two-agent delivery' };
+}
 
-const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool, cliff, underground, grove, quarry];
+/** arenas that play consumes (mining): rebuilt before each use */
+export const CONSUMED = new Set(['grove', 'quarry', 'lumberyard']);
+
+const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool, cliff, underground, grove, quarry, lumberyard];
 
 export const ARENAS: Record<string, Arena> = Object.fromEntries(
   DEFS.map((f, i) => {

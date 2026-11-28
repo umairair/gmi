@@ -14,6 +14,7 @@ import { BotHands, type ProgramMover } from '../act/hands.ts';
 import type { WorkLog } from './gather.ts';
 import { playStyle, type PlayStyle, type StyleName } from '../playstyle.ts';
 import { syncedName } from '../act/perceive.ts';
+import type { BlockClaims } from '../team/coordinator.ts';
 
 const COMBAT_TICKS = 60; // hurt in the last 3 s = in a fight
 const STOP_HOLD_TICKS = 100; // after stop, no new meal or fight for 5 s (self-defence after 1 s; breath, in locomotion, is never held)
@@ -83,6 +84,8 @@ export class TaskRuntime extends EventEmitter {
   };
   /** what hurt us last, when it was in the last 3 s (a player knows what hit them: a fall, a wall, fire, hunger) */
   get recentDamage(): string | null { return this.lastDamage && this.tickNo - this.lastDamage.tick < COMBAT_TICKS ? this.lastDamage.type : null; }
+  /** the team's block reservations when this agent works on a team project (team/worker.ts), else null */
+  team: BlockClaims | null = null;
   /** the player we guard (bodyguard role): mobs near them are ours to fight too */
   private ward: string | null = null;
   /** how this agent plays (Human / Expert / Unrestrained): one profile read by every consumer */
@@ -117,7 +120,7 @@ export class TaskRuntime extends EventEmitter {
     const isDead = (id: number) => this.dead.has(id);
     const onWork = (w: WorkLog) => this.emit('work', w);
     this.hands = new BotHands(bot, loco as unknown as ProgramMover, { say, isDead, onWork });
-    this.arbiter = new Arbiter(agentId, () => worldView(bot, agentId, isDead), makeSkillFactory(bot, loco, { isDead, onAttack: (a: AttackLog) => this.emit('attack', a), style: () => this.style, onWork, hands: this.hands }));
+    this.arbiter = new Arbiter(agentId, () => worldView(bot, agentId, isDead), makeSkillFactory(bot, loco, { isDead, onAttack: (a: AttackLog) => this.emit('attack', a), style: () => this.style, onWork, hands: this.hands, claims: () => this.team }));
     this.eat = new EatReflex(this.arbiter);
     this.threat = new ThreatReflex(this.arbiter);
     this.sensor = new ThreatSensor(bot, isDead);

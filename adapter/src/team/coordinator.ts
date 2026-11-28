@@ -29,6 +29,7 @@ export interface CoordinatorOptions {
 
 const XZ = 1; // a reservation covers this many blocks either side horizontally (a trunk and its neighbours)
 const DY = 8; // and this far up or down (a whole tree)
+const MIN_UNIT = 4; // smaller than this, the walk to the chest costs more than the split saves
 
 export class Coordinator {
   readonly unit: number;
@@ -78,7 +79,10 @@ export class Coordinator {
     const last = this.last.get(agent);
     options.sort((a, b) => others(a.item) - others(b.item) || Number(b.item === last) - Number(a.item === last) || b.open - a.open);
     const pick = options[0]!;
-    const c: Claim = { id: `${this.project.id}:${++this.seq}`, agent, item: pick.item, count: Math.min(this.unit, pick.open), leaseUntil: now + this.leaseMs };
+    // near the end, split what is left between the team, so nobody waits idle while one finishes a whole unit
+    const team = 1 + new Set([...this.claims.values()].map((c) => c.agent)).size; // us and whoever is working now (a lost agent's lease has lapsed)
+    const count = Math.min(this.unit, pick.open, Math.max(MIN_UNIT, Math.ceil(pick.open / team)));
+    const c: Claim = { id: `${this.project.id}:${++this.seq}`, agent, item: pick.item, count, leaseUntil: now + this.leaseMs };
     this.claims.set(c.id, c);
     this.last.set(agent, c.item);
     return { ...c };

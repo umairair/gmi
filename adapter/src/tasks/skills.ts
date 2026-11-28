@@ -14,6 +14,7 @@ import { GatherSkill, inventory, type WorkLog, type WorkMover } from './gather.t
 import { ProgramSkill } from '../act/interpreter.ts';
 import { CoMineSkill } from './comine.ts';
 import type { BotHands } from '../act/hands.ts';
+import type { BlockClaims } from '../team/coordinator.ts';
 
 export type Mover = Locomotion | BaselineLocomotion;
 
@@ -108,6 +109,8 @@ export interface SkillDeps {
   onWork?: (w: WorkLog) => void;
   /** the agent's program environment (one per agent); without it, program goals fail no_skill */
   hands?: BotHands;
+  /** this agent's view of its team's block reservations (team/coordinator.ts), when it works in one */
+  claims?: () => BlockClaims | null;
 }
 
 export function makeSkillFactory(bot: Bot, loco: Mover, deps: SkillDeps = { isDead: () => false }): SkillFactory {
@@ -135,7 +138,7 @@ export function makeSkillFactory(bot: Bot, loco: Mover, deps: SkillDeps = { isDe
       case 'mine_with':
         return new CoMineSkill(bot, loco as unknown as WorkMover, g.player, deps.onWork);
       case 'have':
-        return new GatherSkill(bot, loco as unknown as WorkMover, g.item, g.count, deps.onWork);
+        return new GatherSkill(bot, loco as unknown as WorkMover, g.item, g.count, deps.onWork, deps.claims?.());
       case 'program':
         return deps.hands ? new ProgramSkill(g.program, deps.hands) : null;
       case 'sequence':

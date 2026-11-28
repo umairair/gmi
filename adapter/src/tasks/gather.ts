@@ -19,6 +19,7 @@ import type { WorldMemory } from '../act/memory.ts';
 import { Acquirer, countOf, FAMILIES, type AcquireWorld, type Registry, type Step } from './acquire.ts';
 import type { Channel, Skill, SkillCtl } from './arbiter.ts';
 import { aimAt, blocksWithin, syncInventory, walkTo, type WorkMover } from '../act/body.ts';
+import type { BlockClaims } from '../team/coordinator.ts';
 
 export type { WorkMover };
 
@@ -67,6 +68,8 @@ export function acquirerFor(bot: Bot): Acquirer {
 
 class Cancelled extends Error {}
 
+const STATIONS = new Set(['crafting_table', 'furnace']);
+
 export class GatherSkill implements Skill {
   readonly channels: readonly Channel[] = ['move', 'look', 'hands'];
   private token: SkillCtl['token'] | null = null;
@@ -91,7 +94,8 @@ export class GatherSkill implements Skill {
   /** remembered ores we already walked back to this run */
   private revisited = new Set<string>();
 
-  constructor(private bot: Bot, private loco: WorkMover, private item: string, private count: number, private onWork?: (w: WorkLog) => void) {}
+  /** `claims`: a team's block reservations (team/coordinator.ts): blocks a teammate is working at are left to them */
+  constructor(private bot: Bot, private loco: WorkMover, private item: string, private count: number, private onWork?: (w: WorkLog) => void, private claims?: BlockClaims | null) {}
 
   start(ctl: SkillCtl): void {
     this.token = ctl.token;
@@ -196,12 +200,14 @@ export class GatherSkill implements Skill {
     const want = new Set(names.filter((n) => this.bot.registry.blocksByName[n]));
     if (!want.size) return [];
     const eye = this.eye(), feet = this.bot.entity.position.y;
+    // a teammate's tree or rock face is theirs (a shared table or furnace isn't)
+    const team = Boolean(this.claims) && !names.some((n) => STATIONS.has(n));
     // nearest first, lower blocks before higher ones (chop a trunk from the bottom up, as a player does)
     const score = (p: Vec3) => p.offset(0.5, 0.5, 0.5).distanceTo(eye) + 0.6 * Math.max(0, p.y - feet);
     // take every one in range: buried ones (the dirt under our feet) would crowd out the ones in
     // view, so drop those with no open face before any ray
     const found = blocksWithin(this.bot, (n) => want.has(n), range)
-      .filter((p) => !this.skip.has(p.toString()) && this.exposed(p) && !this.byLava(p, eye))
+      .filter((p) => !this.skip.has(p.toString()) && !(team && this.claims!.taken([p.x, p.y, p.z])) && this.exposed(p) && !this.byLava(p, eye))
       .sort((a, b) => score(a) - score(b));
     const out: Block[] = [];
     for (const p of found) {
@@ -228,6 +234,7 @@ export class GatherSkill implements Skill {
     const block = this.visible(names, 1)[0];
     if (!block) return null;
     const key = block.position.toString();
+    this.claims?.reserve([block.position.x, block.position.y, block.position.z]);
     const centre = block.position.offset(0.5, 0.5, 0.5);
     if (centre.distanceTo(this.eye()) > REACH) {
       // stand beside it: the column (logs) or the block itself, horizontally
