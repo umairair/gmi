@@ -32,8 +32,10 @@ run ID or document that shows it. Implemented-but-unrun is unticked.
 6. A gate is passed only when all its milestones are Done and its gate exit criteria are met. No gate is declared passed in chat; it is declared here with evidence.
 7. Update this file whenever a criterion's evidence changes, at the end of every milestone-level work unit, and commit+push it with the work.
 
-**Order.** Gates are sequential for shipping, not for research: C1 (competitive landscape) runs
-during Alpha because it sets the bar. Within a gate, follow dependencies; otherwise pick the
+**Order.** Gate A, then the mastery path: Gate D and the Gate B gameplay milestones it depends on
+(founder direction 2026-11-27, TASTE; "Sequencing"). Gate B product milestones (B1-B8) and Gate C
+wait until the founder asks for a release or a comparison, except where a D milestone needs one.
+C1 (competitive landscape) may still run as research. Within a gate, follow dependencies; otherwise pick the
 milestone that unblocks founder playtesting soonest.
 
 Active milestone: A8
@@ -517,8 +519,8 @@ under fair, documented, comparable conditions. No superiority claim before this 
 - **Evidence:** none.
 - **Known limitations:** —
 
-## Gate D — Mastery (continuous after v1.0)
-Per-discipline L4-L5: the expert-human-and-beyond ambition in `docs/VISION.md`. Each milestone
+## Gate D — Mastery (straight after Gate A; founder direction 2026-11-27)
+Per-discipline L4-L5: the expert-human-and-beyond ambition in `docs/VISION.md`. Worked on right after Gate A, before Gate B's product milestones and Gate C (see "Sequencing"). Each milestone
 is finite; when met, set the next target here with a criteria-changes entry.
 
 **Gate D exit criteria**
@@ -622,12 +624,13 @@ Milestones define done; slices define order. Each slice is a complete, observabl
 - **S2 — "Talk to me"** (A5; budget spent 2026-11-27, founder playtest C pending). Natural-language requests and roles through a provider-agnostic model gateway mapped to validated skills, with an offline fallback; it plans multi-step tasks from chat. Closes A5; A2 facing whoever talks.
 - **S3 — "Let's get iron"** (Active: A6, from 2026-11-27). From an empty inventory, gathers, crafts and mines to an iron pickaxe with the player, digging and placing while travelling; shares items. Closes A6 core skills and A7 "let's mine".
 - **S4 — "Its own player"** (A11, then A8, A9; founder direction 2026-11-27, starts after S3 mission 2). The model gets the whole control surface (every vanilla input as a typed action, programs at tick rate, an event-driven mind loop), its own goals, and learning (skill library, lessons, experience log); A6 give, chests and travel digging/placing are built on the new primitives; then bodyguard trips, Dragon Run stages 1-2 unattended, remembered bases and the first two-agent team task (A7). Then A10 stability and the Gate A session.
-After Gate A (capability before packaging; B1-B8 product work interleaves as dependencies allow; C1 research runs during Alpha):
-- **S5 — "Get me 12 diamonds"** (B9): knowledge-driven acquisition planner, world memory, delivery.
-- **S6 — "Build us a house"** (B10): brief -> blueprint -> build -> refine, starting with small houses.
-- **S7 — "Build it together"** (B13): a crew of 2-5 AI players takes one objective (house, resource target, farm) through the shared planner, coordinator and project ledger; measure scaling against one agent. Can start once S5 and S6 work for one agent.
-- **S8 — "Into the Nether"** (B12, then B11 modes): combat, parkour, progression to blaze rods.
-- **S9 onward:** Gate B product milestones, Gate C comparison, Gate D mastery in dependency order (swarm scale in D5-D7).
+After Gate A: **the mastery path** (founder direction 2026-11-27, TASTE "Mastery straight after Gate A"). Capability goes straight on toward Gate D, through the Gate B gameplay milestones D depends on; B1-B8 (accounts, installer, providers, security, reliability, UX, legal, public beta) and Gate C wait until the founder asks for a release or a comparison, except a B milestone a D milestone depends on (B5 observability for D7). **Overlap:** when Gate A's only open items wait on the founder (playtests, decisions) or on a backlog trigger, start the next slice instead of idling; Gate A's items are still closed as the founder supplies them, and Gate A still has to pass. Breadth before depth still holds inside the path (EVALUATION): each slice brings a discipline to L2-L3 before D pushes it to L4-L5.
+- **S5 — "Get me 12 diamonds"** (B9): knowledge-driven acquisition planner, world memory, delivery. Everything after needs it (B12, D1).
+- **S6 — "Into the Nether"** (B12): combat, parkour and progression to blaze rods and ender pearls.
+- **S7 — "Kill the dragon"** (D1, then D2): the Dragon Run from unknown seeds, then fast; post-game and bosses. Continues A8's Dragon Run stages 1-2.
+- **S8 — "Fight and move like the best"** (B11 modes, then D3 elite combat and D4 expert parkour).
+- **S9 — "Build us a house"** (B10), then **S10 — "Build it together"** (B13): brief -> blueprint -> build -> refine; a crew of 2-5 on one objective through the shared planner, coordinator and project ledger, scaling measured against one agent.
+- **S11 onward:** D6 technical Minecraft and team logistics, D5 master architect, D7 civilization scale (with B5); then Gate B product milestones and Gate C when the founder asks.
 A slice's budget is set when it starts (rule 9). Reorder only with a criteria-changes entry saying why.
 
 ## Deferred refinements backlog
@@ -713,6 +716,7 @@ Fabric/Baritone client adapter; Rust planner (DECISIONS has triggers); live view
 CI on GitHub Actions; Windows build (decision due in B2). (Live view moved into D7 as the swarm visualization; a minimal debug view may be added earlier when a slice needs it.)
 
 ## Criteria changes
+- 2026-11-27: Mastery straight after Gate A (founder direction, TASTE). Reordered only, nothing lowered or removed: after Gate A the slices go B9 (S5), B12 (S6), D1-D2 (S7), B11/D3/D4 (S8), B10 (S9), B13 (S10), then D6, D5, D7; Gate B product milestones B1-B8 and Gate C wait for the founder, except B5 for D7; slices may start while Gate A waits only on the founder. Slice names S6-S8 renumbered (house, crew and Nether were S6, S7, S8). Every gate's criteria and exit criteria unchanged; Gate B and C still have to pass before a public release or a superiority claim.
 - 2026-11-27: Universal player control and comprehensive perception (founder direction, TASTE 2026-11-27). Raised only: A11's objective covers input combinations, a player's whole view and adapting; A11 gains six P1 criteria (input combinations, perception parity with `docs/benchmarks/perception-coverage.md`, `inspect` on demand with a compact default observation, adapts mid-plan, an uncommon-mechanics blind set, better model better player); A9 gains "remembers what it saw"; A8's budget grows from 3 to 5 missions, with missions 2-3 spent on the A11 parity criteria before the unattended run. Nothing lowered; the ticked "Complete action set" stands (its audit found the same-tick gap, recorded in `action-coverage.md`).
 - 2026-11-27: A8 made Active (S4 continues, A11 reassessed after no-skill set 9). Its criteria tagged: own goals and interrupts P0; the 30-minute run, unprompted chat, Dragon Run stages 1-2 and the founder criterion P1. The 30-minute run is verified as three back-to-back 10-minute sessions (the ~10-minute test cap); the bar is unchanged. A11 stays In progress with its open P0 carried by A8. Nothing lowered.
 - 2026-11-27: A11 no-skill criterion: measurement protocol refined after set 5 (`docs/benchmarks/noskill.md` "Reassessment"). The bar (>= 80% of held-out requests no skill covers, first run, blind) is unchanged; scoring sets grow from 12 to 20 and are written to one fixed everyday-play brief instead of being told to avoid all earlier ground (those gap-finding sets continue and are reported). Criterion text unchanged; nothing lowered; the founder can veto.
