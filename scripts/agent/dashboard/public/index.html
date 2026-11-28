@@ -32,7 +32,7 @@
   </div>
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button class="tab" role="tab" type="button" id="tab-live" data-tab="live" aria-controls="panel-live" aria-selected="true">Live<span class="tab-badge" hidden></span></button>
-    <button class="tab" role="tab" type="button" id="tab-feedback" data-tab="feedback" aria-controls="panel-feedback" aria-selected="false" tabindex="-1">Feedback<span class="tab-badge" hidden></span></button>
+    <button class="tab" role="tab" type="button" id="tab-feedback" data-tab="feedback" aria-controls="panel-feedback" aria-selected="false" tabindex="-1">Feedback &amp; Ask<span class="tab-badge" hidden></span></button>
     <button class="tab" role="tab" type="button" id="tab-analytics" data-tab="analytics" aria-controls="panel-analytics" aria-selected="false" tabindex="-1">Analytics<span class="tab-badge" hidden></span></button>
     <button class="tab" role="tab" type="button" id="tab-roadmap" data-tab="roadmap" aria-controls="panel-roadmap" aria-selected="false" tabindex="-1">Roadmap<span class="tab-badge" hidden></span></button>
     <button class="tab" role="tab" type="button" id="tab-system" data-tab="system" aria-controls="panel-system" aria-selected="false" tabindex="-1">Repo &amp; machine<span class="tab-badge" hidden></span></button>
@@ -50,6 +50,7 @@
   <section id="panel-live" class="panel" role="tabpanel" aria-labelledby="tab-live">
     <!-- Control files the runner ignored (failed signature or shape check): built by app.js renderIntegrity -->
     <section id="integrity" class="integrity" aria-labelledby="integrity-title" hidden></section>
+    <section id="digest" class="card digest" aria-label="While you were away" hidden></section>
     <div class="live-grid">
       <div class="live-main">
         <article id="hero" class="card hero" aria-label="Current session"></article>
@@ -101,6 +102,19 @@
   <!-- Feedback: the founder's playtest notes, bugs, ideas and taste, delivered to the runner's sessions -->
   <section id="panel-feedback" class="panel" role="tabpanel" aria-labelledby="tab-feedback" hidden>
     <div class="feedback-grid">
+      <div class="fb-side">
+      <article class="card ask-card" aria-labelledby="ask-title">
+        <header class="card-h"><h2 class="label" id="ask-title">Ask about the project</h2></header>
+        <div class="composer">
+          <label class="sr-only" for="ask-text">Question</label>
+          <textarea id="ask-text" rows="2" maxlength="2000" placeholder="What is it working on and why? Why did the last session fail? How close is Gate A?" spellcheck="true"></textarea>
+          <div class="composer-foot">
+            <span id="ask-hint" class="hint">A read-only Claude (Sonnet 5.5) reads the repo and the runner's log to answer. It can't change anything.</span>
+            <span class="composer-actions"><button id="ask-send" type="button" class="btn primary" disabled>Ask <kbd class="kbd-inline">⌘↵</kbd></button></span>
+          </div>
+        </div>
+        <div id="ask-answers" class="ask-answers"></div>
+      </article>
       <article class="card fb-card" aria-labelledby="fb-title">
         <header class="card-h">
           <h2 class="label" id="fb-title">Give feedback</h2>
@@ -122,6 +136,7 @@
         </div>
         <p class="fb-how">Each piece reaches a runner session with instructions to record your words in <code>docs/TASTE.md</code>, find what they imply in the code and logs, rank it (P0/P1/P2), and either fix it then or schedule it, noting in STATUS what it did.</p>
       </article>
+      </div>
       <article class="card" id="fb-list-card"></article>
     </div>
   </section>

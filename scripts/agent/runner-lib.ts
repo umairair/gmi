@@ -160,3 +160,31 @@ export const inputResult = (s: LiveInput, now: number): LiveInput => ({ ...s, re
 export const inputShouldClose = (s: LiveInput, now: number) =>
   !s.closed && s.resultAt !== null && (s.outstanding.length === 0 || now - s.resultAt >= INPUT_GRACE_MS);
 
+// ---- schedule and budget: may a new session start now? ---------------------------------------------
+
+export interface GateConfig { quietFrom: number; quietTo: number; dailyBudgetUsd: number; maxSessionsPerDay: number }
+export interface DayUse { costUsd: number; sessions: number } // sessions started today (local time), API-equivalent spend
+
+/** Why no session may start now and until when (local time), or null if one may. Sessions already running are never cut. */
+export function scheduleGate(c: GateConfig, today: DayUse, now: Date): { reason: string; until: Date } | null {
+  const at = (h: number, dayOffset = 0) => { const d = new Date(now); d.setDate(d.getDate() + dayOffset); d.setHours(h, 0, 0, 0); return d; };
+  const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
+  if (c.quietFrom !== c.quietTo) {
+    const h = now.getHours();
+    const quiet = c.quietFrom < c.quietTo ? h >= c.quietFrom && h < c.quietTo : h >= c.quietFrom || h < c.quietTo;
+    if (quiet) return { reason: `quiet hours (${hh(c.quietFrom)}-${hh(c.quietTo)})`, until: at(c.quietTo, h >= c.quietTo ? 1 : 0) };
+  }
+  if (c.dailyBudgetUsd > 0 && today.costUsd >= c.dailyBudgetUsd)
+    return { reason: `today's budget reached ($${today.costUsd.toFixed(2)} of $${c.dailyBudgetUsd} API-equivalent)`, until: at(0, 1) };
+  if (c.maxSessionsPerDay > 0 && today.sessions >= c.maxSessionsPerDay)
+    return { reason: `today's session cap reached (${today.sessions} of ${c.maxSessionsPerDay})`, until: at(0, 1) };
+  return null;
+}
+
+/** Today's use (local day of `now`) from session records' start times and costs. */
+export function dayUse(records: { startedAt: string; costUsd?: number }[], now: Date): DayUse {
+  const day = now.toDateString();
+  const mine = records.filter((r) => new Date(r.startedAt).toDateString() === day);
+  return { sessions: mine.length, costUsd: mine.reduce((s, r) => s + (r.costUsd ?? 0), 0) };
+}
+

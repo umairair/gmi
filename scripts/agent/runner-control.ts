@@ -95,15 +95,21 @@ export interface RunnerConfig {
   reviewEvery: number;       // mission sessions between reviews; 0 = never
   stuckThreshold: number;    // sessions on one unmet criterion before the reassess note
   maxFailures: number;       // failed sessions in a row before the runner pauses itself
+  quietFrom: number;         // quiet hours, local time: no session starts from this hour ...
+  quietTo: number;           // ... until this hour (equal = no quiet hours; 23 -> 7 spans midnight)
+  dailyBudgetUsd: number;    // no new session once today's API-equivalent spend reaches this; 0 = no cap
+  maxSessionsPerDay: number; // no new session once this many started today; 0 = no cap
 }
 
 /** Founder instruction (TASTE 2026-11-26): Opus 5.5 at high effort unless the founder overrides it. */
 export const DEFAULT_CONFIG: RunnerConfig = {
   model: 'claude-opus-5-5', effort: 'high', sessionTimeoutMin: 240, idleTimeoutMin: 20, reviewEvery: 5, stuckThreshold: 3, maxFailures: 3,
+  quietFrom: 0, quietTo: 0, dailyBudgetUsd: 0, maxSessionsPerDay: 0,
 };
 
 const RANGES: Record<Exclude<keyof RunnerConfig, 'model' | 'effort'>, [number, number]> = {
   sessionTimeoutMin: [10, 720], idleTimeoutMin: [5, 240], reviewEvery: [0, 50], stuckThreshold: [2, 20], maxFailures: [1, 10],
+  quietFrom: [0, 23], quietTo: [0, 23], dailyBudgetUsd: [0, 10000], maxSessionsPerDay: [0, 500],
 };
 
 /** Keeps only valid keys and values; returns the cleaned overrides and a list of what was rejected. */
