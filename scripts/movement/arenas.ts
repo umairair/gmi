@@ -322,10 +322,39 @@ function lumberyard(): Omit<Arena, 'origin'> {
   return { name: 'lumberyard', size: { x: L, z: W }, ops, start: [34, 1, 17], goal: [34, 1, 23], note: 'trees west, stone east, a chest between: a two-agent delivery' };
 }
 
-/** arenas that play consumes (mining): rebuilt before each use */
-export const CONSUMED = new Set(['grove', 'quarry', 'lumberyard']);
+/**
+ * Travel that digs and places (A6): five lanes 7 wide along x, walled from each other with
+ * barrier (no way round), each start at x = 4 and goal past an obstacle only digging or placing
+ * gets through. `EARTHWORKS` names each lane's start, goal and obstacle. Rebuilt before each run.
+ *  - pit (z 0-6): a dirt mound 4 high, a 3x3 pit in it 4 deep; start at the bottom, goal on top;
+ *  - wall (z 8-14): stone 2 thick from the floor to the barrier top;
+ *  - ledge (z 16-22): a stone plateau 3 high with sheer sides; the goal on top;
+ *  - gap (z 24-30): the floor gone for 5 blocks, a catch floor 6 down;
+ *  - planks (z 32-38): the wall lane again in oak planks: someone's build, the only way through.
+ */
+export const EARTHWORKS = {
+  pit: { start: [4, 1, 3], goal: [10, 5, 3] },
+  wall: { start: [4, 1, 11], goal: [18, 1, 11], wall: [10, 11] },
+  ledge: { start: [5, 1, 19], goal: [14, 4, 19] },
+  gap: { start: [5, 1, 27], goal: [19, 1, 27], gap: [10, 14] },
+  planks: { start: [4, 1, 35], goal: [18, 1, 35], wall: [10, 11] },
+} as const satisfies Record<string, { start: readonly [number, number, number]; goal: readonly [number, number, number]; [k: string]: unknown }>;
+function earthworks(): Omit<Arena, 'origin'> {
+  const L = 30, W = 39;
+  const ops = frame(L, W);
+  for (const z of [7, 15, 23, 31]) ops.push([0, 1, z, L - 1, 14, z, 'barrier']);
+  ops.push([1, 1, 0, 12, 4, 6, 'dirt'], [3, 1, 2, 5, 4, 4, 'air']);
+  ops.push([10, 1, 8, 11, 14, 14, 'stone']);
+  ops.push([10, 1, 16, 20, 3, 22, 'stone']);
+  ops.push([10, 0, 24, 14, 0, 30, 'air'], [10, -6, 24, 14, -6, 30, 'stone']);
+  ops.push([10, 1, 32, 11, 14, 38, 'oak_planks']);
+  return { name: 'earthworks', size: { x: L, z: W }, ops, start: [4, 1, 3], goal: [10, 5, 3], note: 'five walled lanes: a pit, a stone wall, a ledge, a gap and a plank wall, each passed only by digging or placing' };
+}
 
-const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool, cliff, underground, grove, quarry, lumberyard];
+/** arenas that play consumes (mining): rebuilt before each use */
+export const CONSUMED = new Set(['grove', 'quarry', 'lumberyard', 'earthworks']);
+
+const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool, cliff, underground, grove, quarry, lumberyard, earthworks];
 
 export const ARENAS: Record<string, Arena> = Object.fromEntries(
   DEFS.map((f, i) => {

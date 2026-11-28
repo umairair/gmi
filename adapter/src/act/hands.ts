@@ -26,6 +26,7 @@ import { ProgramFailure, type ProgramEnv } from './interpreter.ts';
 import type { EventSpec, Frame, Pred, Prim, Target } from './program.ts';
 import type { WorkLog } from '../tasks/gather.ts';
 import { builtReason } from './built.ts';
+import { travelByWork } from './travel.ts';
 
 export const BLOCK_REACH = 4.5;
 export const ENTITY_REACH = 3;
@@ -238,6 +239,14 @@ export class BotHands implements ProgramEnv {
 
   now(): number { return this.ticks; }
   nextTick(): Promise<void> { return new Promise((r) => this.waiters.push(r)); }
+  /**
+   * Get within `range` of `target()` when walking can't: dig and place on the way (act/travel.ts).
+   * Throws a ProgramFailure saying why when it can't (someone's build in the way, refused, no way).
+   */
+  travel(target: () => Vec3, range: number, stopped: () => boolean): Promise<void> {
+    return travelByWork({ bot: this.bot, loco: this.loco, prim: (q, s) => this.prim(q, s), log: (l) => this.o.onWork?.(l) }, target, range, stopped);
+  }
+
   /** wait `n` ticks (on the program's clock, which also runs while we ride) */
   private async ticksPass(n: number): Promise<void> { for (let i = 0; i < n; i++) await this.nextTick(); }
 
@@ -387,7 +396,9 @@ export class BotHands implements ProgramEnv {
           // a spot in mid-air (above a ladder's top, beside a tower) is not somewhere to stand: say so, for the replan
           const under = bot.blockAt(to.offset(0, -1, 0)), here = bot.blockAt(to);
           const floorless = under && under.boundingBox !== 'block' && !/water|lava|scaffolding/.test(under.name) && !/water|ladder|vine|scaffolding/.test(here?.name ?? '');
-          fail(floorless ? `cant_get_there: nothing to stand on at ${p.pos.join(' ')} (${under.name} under it; a spot on top of a block is the cell above it)` : 'cant_get_there');
+          if (floorless) fail(`cant_get_there: nothing to stand on at ${p.pos.join(' ')} (${under.name} under it; a spot on top of a block is the cell above it)`);
+          // walking won't get there: dig and place the way a player would
+          await this.travel(() => to, p.range, stopped);
         }
         return;
       }

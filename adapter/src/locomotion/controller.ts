@@ -1358,9 +1358,12 @@ export class Locomotion extends EventEmitter {
   private finalApproach(goal: Vec3): void {
     const it = this.intent!;
     const me = this.bot.entity.position;
-    const target = it.entity ? it.entity.position : goal;
+    // no path to the goal: the plan ends at the closest spot (often an edge: a gap, a cliff, with the
+    // goal beyond it). Stop there; don't run on at the goal
+    const end = this.plan?.status === 'noPath' ? this.plan.path.at(-1) : null;
+    const target = end ? new Vec3(end.cx, end.y, end.cz) : it.entity ? it.entity.position : goal;
     const d = Math.hypot(target.x - me.x, target.z - me.z);
-    const body = this.sim.body();
+    let body = this.sim.body();
     const lookYaw = it.face && d < 6 ? yawTo(me.x, me.z, it.face.position.x, it.face.position.z) : null;
     // would coasting from here stop within range?
     const coast = this.sim.body();
@@ -1373,6 +1376,8 @@ export class Locomotion extends EventEmitter {
       applyCoast(body, this.cam, lookYaw);
     } else {
       applyDrive(body, this.cam, { aimX: target.x, aimZ: target.z, sprint: d > 4, jump: 'auto', lookYaw: d < 3.5 ? lookYaw : null }, this.sim.world, this.bot.food);
+      // the fall guard's check: never off a drop of more than 3 blocks, lava or a hazard on the way in
+      if (this.danger(body.control, 3, body.yaw, null)) { body = this.sim.body(); applyCoast(body, this.cam, lookYaw); this.guardTicks++; this.emit('guard', { chosen: 'final_brake' }); }
     }
     this.applyBody(body);
     this.applyPitch(this.facePitch(it.face) ?? 0);

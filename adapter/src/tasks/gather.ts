@@ -33,7 +33,9 @@ export type WorkLog =
   | { kind: 'smelted'; item: string; count: number; fuel: string[]; ms: number }
   | { kind: 'explore'; from: [number, number, number]; dir: [number, number]; dug: number; found: boolean; stop: string }
   | { kind: 'revisit'; block: string; pos: [number, number, number]; seen: string; arrived: boolean }
-  | { kind: 'plan'; steps: number; first: string; inv: Record<string, number> };
+  | { kind: 'plan'; steps: number; first: string; inv: Record<string, number> }
+  /** travel that digs and places planned a route (act/travel.ts) */
+  | { kind: 'travel_plan'; status: string; nodes: number; dig: number; place: number; ms: number; /** the steps with work: feet cell, cells dug, blocks placed (on ref + face) */ route: string[]; ruledOut?: string };
 
 const REACH = 4.3; // vanilla block interaction range is 4.5 from the eyes; keep a margin
 const SEE_RANGE = 32;

@@ -11,7 +11,7 @@ import type { WorldView } from './goals.ts';
 import { CombatSkill, type AttackLog, type CombatMover } from './combat.ts';
 import type { PlayStyle } from '../playstyle.ts';
 import { GatherSkill, inventory, type WorkLog, type WorkMover } from './gather.ts';
-import { ProgramSkill } from '../act/interpreter.ts';
+import { ProgramFailure, ProgramSkill } from '../act/interpreter.ts';
 import { CoMineSkill } from './comine.ts';
 import type { BotHands } from '../act/hands.ts';
 import type { BlockClaims } from '../team/coordinator.ts';
@@ -33,6 +33,40 @@ class MoveSkill implements Skill {
     if (!this.issue(ctl)) this.release();
   }
   suspend(): void { this.release(); this.loco.stop(); }
+  cancel(): void { this.suspend(); }
+  private release(): void { this.off?.(); this.off = null; }
+}
+
+/**
+ * A walk to a place or a player that, when walking can't get there (out of a pit, past a wall, up a
+ * ledge, over a gap), digs and places the way through the agent's hands (act/travel.ts).
+ */
+class TravelSkill implements Skill {
+  readonly channels: readonly Channel[] = ['move', 'look', 'hands'];
+  readonly selfCompleting = true;
+  private off: (() => void) | null = null;
+  private run: { cancelled: boolean } | null = null;
+  constructor(private loco: Mover, private hands: BotHands, private issue: (ctl: SkillCtl) => boolean, private target: () => Vec3 | null, private range: number) {}
+  start(ctl: SkillCtl): void {
+    const run = { cancelled: false };
+    this.run = run;
+    const stopped = () => run.cancelled || ctl.token.cancelled;
+    const onArrived = () => { this.release(); ctl.done(); };
+    const onFailed = (reason: string) => {
+      this.release();
+      const t = this.target();
+      if (!t) { ctl.fail(reason); return; }
+      void this.hands.travel(() => this.target() ?? t, this.range, stopped).then(
+        () => { if (!stopped()) ctl.done(); },
+        (e: Error) => { if (!stopped()) ctl.fail(e instanceof ProgramFailure ? e.message : `travel: ${e.message}`); },
+      );
+    };
+    this.loco.on('arrived', onArrived);
+    this.loco.on('failed', onFailed);
+    this.off = () => { this.loco.removeListener('arrived', onArrived); this.loco.removeListener('failed', onFailed); };
+    if (!this.issue(ctl)) this.release();
+  }
+  suspend(): void { this.release(); if (this.run) this.run.cancelled = true; this.hands.release(); }
   cancel(): void { this.suspend(); }
   private release(): void { this.off?.(); this.off = null; }
 }
@@ -117,8 +151,17 @@ export function makeSkillFactory(bot: Bot, loco: Mover, deps: SkillDeps = { isDe
   return (task: Readonly<TaskRecord>): Skill | null => {
     const g = task.goal;
     switch (g.kind) {
-      case 'follow':
       case 'near_player':
+        if (deps.hands) {
+          return new TravelSkill(loco, deps.hands, (ctl) => {
+            const ent = bot.players[g.player]?.entity;
+            if (!ent) { ctl.fail('target_lost'); return false; }
+            loco.approach(ent, { distance: Math.max(1.5, g.distance - 1) });
+            return true;
+          }, () => bot.players[g.player]?.entity?.position.clone() ?? null, Math.max(1.5, g.distance - 1));
+        }
+      // falls through: without hands it only walks
+      case 'follow':
         return new MoveSkill(loco, (ctl) => {
           const ent = bot.players[g.player]?.entity;
           if (!ent) { ctl.fail('target_lost'); return false; }
@@ -128,10 +171,11 @@ export function makeSkillFactory(bot: Bot, loco: Mover, deps: SkillDeps = { isDe
         }, g.kind === 'near_player');
       case 'at': {
         const [x, y, z] = g.pos;
-        return new MoveSkill(loco, () => {
-          loco.goTo(new Vec3(x, g.xz ? bot.entity.position.y : y, z), { range: Math.max(0.6, g.range - 0.4), xz: g.xz });
-          return true;
-        }, true);
+        const range = Math.max(0.6, g.range - 0.4);
+        const issue = () => { loco.goTo(new Vec3(x, g.xz ? bot.entity.position.y : y, z), { range, xz: g.xz }); return true; };
+        // a column (xz) goal has no height to dig to: it only walks
+        if (deps.hands && !g.xz) return new TravelSkill(loco, deps.hands, issue, () => new Vec3(x, y, z), range);
+        return new MoveSkill(loco, issue, true);
       }
       case 'fed':
         return new EatSkill(bot, loco, g.atLeast);

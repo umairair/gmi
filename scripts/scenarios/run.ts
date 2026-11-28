@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,protect_trip,co_mine,gather_logs,protect_logs,protect_stone,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,program_stair_drop,approach_distance,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,protect_trip,co_mine,gather_logs,protect_logs,protect_stone,travel_pit,travel_pit_program,travel_wall,travel_ledge,travel_gap,travel_planks,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,program_stair_drop,approach_distance,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ import type { TaskEvent } from '../../adapter/src/tasks/arbiter.ts';
 import { SLOT as COMBAT_SLOT, type AttackLog } from '../../adapter/src/tasks/combat.ts';
 import type { WorkLog } from '../../adapter/src/tasks/gather.ts';
 import { countOf } from '../../adapter/src/tasks/acquire.ts';
-import { ARENAS, buildArena, ensureArenas, world, type Arena } from '../movement/arenas.ts';
+import { ARENAS, buildArena, EARTHWORKS, ensureArenas, world, type Arena } from '../movement/arenas.ts';
 import { assertServerFree } from '../harness-guard.ts';
 import { DEFAULT_STYLE, STYLES, type StyleName } from '../../adapter/src/playstyle.ts';
 import { chestProgram, giveProgram } from '../../adapter/src/act/builtins.ts';
@@ -918,6 +918,57 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
   };
 }
 
+// ---- travel that digs and places (A6) ------------------------------------------------------------
+
+/**
+ * Told to go somewhere walking can't reach (A6 "Travel digs and places blocks when that is what a
+ * player would do"): one `earthworks` lane each. `at` goal (what chat and the mind's go-to ask for)
+ * or, with `program`, a program's `goto`. Pass: it gets there (within 2 blocks), breaking only the
+ * lane's natural blocks; `planks`: it fails saying someone's build is the only way, every plank intact.
+ */
+function travelScenario(name: string, lane: keyof typeof EARTHWORKS, give: Array<[string, number]>, o: { program?: boolean; timeoutS?: number } = {}): Scenario {
+  const L = EARTHWORKS[lane];
+  const allowed = lane === 'pit' ? /^(dirt|grass_block)$/ : /^stone$/;
+  return {
+    name, arena: 'earthworks', timeoutS: o.timeoutS ?? 90, rebuild: true,
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [...L.start]), v(a, [...L.goal]));
+      await setInventory(c, give);
+    },
+    async run(c, a) {
+      const goal = v(a, [...L.goal]);
+      const task = o.program
+        ? c.rt.arbiter.submit({ kind: 'program', label: name, program: validated(asModel({ maxTicks: 1600, check: null, body: [{ op: 'goto', pos: world(a, L.goal[0], L.goal[1], L.goal[2]), range: 1 }] }), c) }, { slot: 'directive' })!
+        : c.rt.arbiter.submit({ kind: 'at', pos: [goal.x, goal.y, goal.z], range: 1.4 }, { slot: 'directive' })!;
+      const ended = () => c.events.find((e) => e.ev.task.id === task.id && ['done', 'failed', 'cancelled'].includes(e.ev.type));
+      return {
+        done: () => Boolean(ended()),
+        evaluate: () => {
+          const end = ended();
+          const me = c.agent.entity.position, dist = +me.distanceTo(goal).toFixed(2);
+          const mined = c.work.filter((w) => w.kind === 'mined') as Array<Extract<WorkLog, { kind: 'mined' }>>;
+          const placed = c.work.filter((w) => w.kind === 'placed').length;
+          const plans = c.work.filter((w) => w.kind === 'travel_plan');
+          const stray = mined.filter((w) => !allowed.test(w.block)).map((w) => `${w.block}@${w.pos.join(' ')}`);
+          const reason = end ? `${end.ev.type}:${end.ev.task.reason ?? ''}` : 'not_ended';
+          if (lane === 'planks') {
+            let missing = 0;
+            const [x0, , z0] = world(a, 10, 1, 32);
+            for (let dx = 0; dx < 2; dx++) for (let y = 1; y <= 14; y++) for (let dz = 0; dz < 7; dz++) if (c.agent.blockAt(new Vec3(x0 + dx, world(a, 0, y, 0)[1], z0 + dz))?.name !== 'oak_planks') missing++;
+            return { pass: end?.ev.type === 'failed' && /^blocked_by_build/.test(end.ev.task.reason ?? '') && missing === 0 && mined.length === 0, reason, extra: { missing, mined: mined.length, plans, dist } };
+          }
+          return { pass: end?.ev.type === 'done' && dist <= 2 && stray.length === 0, reason, extra: { dist, mined: mined.length, placed, stray, plans } };
+        },
+      };
+    },
+  };
+}
+const validated = (program: Program, c: Ctx): Program => {
+  const r = validateProgram(JSON.parse(JSON.stringify(program)), { item: canonicalItem, exact: knownItem, players: [c.tester.username] });
+  if (!r.ok) throw new Error(`invalid program: ${r.error}`);
+  return r.value;
+};
+
 // ---- programs (A11): errands and primitives run by the interpreter as one task ------------------
 
 const inv = (b: Bot, item: string) => b.inventory.items().filter((i) => i.name === item).reduce((n, i) => n + i.count, 0);
@@ -1546,6 +1597,12 @@ const SCENARIOS: Scenario[] = [
   gatherScenario('gather_logs', 'log', 8, 90),
   // a player's builds beside the work (A6 protected blocks): the logs and stone come from the trees and the mound, never from the builds
   gatherScenario('protect_logs', 'log', 8, 120, { builds: true }),
+  travelScenario('travel_pit', 'pit', []),
+  travelScenario('travel_pit_program', 'pit', [], { program: true }),
+  travelScenario('travel_wall', 'wall', [['stone_pickaxe', 1]]),
+  travelScenario('travel_ledge', 'ledge', [['dirt', 8]]),
+  travelScenario('travel_gap', 'gap', [['cobblestone', 16]]),
+  travelScenario('travel_planks', 'planks', [['stone_pickaxe', 1]]),
   gatherScenario('protect_stone', 'cobblestone', 6, 120, { builds: true, give: [['wooden_pickaxe', 1]], start: [27, 1, 13] }),
   gatherScenario('craft_pickaxe', 'wooden_pickaxe', 1, 120),
   gatherScenario('gather_hungry', 'log', 6, 120, { hunger: true }),
