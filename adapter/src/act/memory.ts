@@ -5,7 +5,10 @@
  * with when it saw them and which agent saw them (so teammates can share it later). Only from its own
  * sight: `update` records what is in line of sight now and forgets a remembered block it can see is
  * gone. Recalled through `inspect`, always labelled remembered with its age, never shown as current.
- * Stored in `<stateDir>/worlds/<world>/seen.json` (a live bot) or only in memory.
+ * Places players name ("this is my base", "call this the mine") are kept the same way, with who
+ * named them (A9 "recalls named locations, the player's base"). Stored in
+ * `<stateDir>/worlds/<world>/seen.json` (a live bot) or only in memory; `npm run memory` lists and
+ * deletes it.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -21,7 +24,12 @@ export const REMEMBERED = (name: string) => /(_ore$|^ancient_debris$|^budding_am
 export interface Seen { block: string; pos: [number, number, number]; dim: string; first: number; last: number; by: string }
 export interface Death { pos: [number, number, number]; dim: string; at: number; cause: string | null; by: string }
 /** a player it has met: where it last saw them, and what passed between them (asked, done, hit), newest last */
-export interface Person { last?: { pos: [number, number, number]; dim: string; at: number }; dealings: Array<{ at: number; what: string }> }
+export interface Person { last?: { pos: [number, number, number]; dim: string; at: number; by?: string }; dealings: Array<{ at: number; what: string; by?: string }> }
+/** a place someone named: `named_by` the player who named it (null: the agent itself), `by` the agent that keeps it */
+export interface Place { name: string; pos: [number, number, number]; dim: string; at: number; by: string; named_by: string | null }
+
+/** a place's name as it is kept: lower case, single spaces, no leading "the" or "my" ("My Base" -> "base") */
+export const placeName = (raw: string) => raw.toLowerCase().replace(/[^\w' -]/g, '').replace(/\s+/g, ' ').trim().replace(/^(the|my|our) /, '').slice(0, 40);
 
 const MAX = 3000, RESCAN_MS = 8000, SAVE_MS = 30_000, MOVED = 3;
 const key = (dim: string, p: readonly number[]) => `${dim}|${p.join(',')}`;
@@ -37,6 +45,7 @@ export class WorldMemory {
   private seen = new Map<string, Seen>();
   deaths: Death[] = [];
   people: Record<string, Person> = {};
+  places: Place[] = [];
   private lastScan = { at: -Infinity, pos: null as Vec3 | null };
   private dirty = false;
   private lastSave = 0;
@@ -45,10 +54,11 @@ export class WorldMemory {
   constructor(readonly agent: string, private file: string | null = null, private log: (event: string, data?: Record<string, unknown>) => void = () => {}, private now: () => number = Date.now) {
     if (file && existsSync(file)) {
       try {
-        const j = JSON.parse(readFileSync(file, 'utf8')) as { seen?: Seen[]; deaths?: Death[]; people?: Record<string, Person> };
+        const j = JSON.parse(readFileSync(file, 'utf8')) as { seen?: Seen[]; deaths?: Death[]; people?: Record<string, Person>; places?: Place[] };
         for (const s of j.seen ?? []) this.seen.set(key(s.dim, s.pos), s);
         this.deaths = j.deaths ?? [];
         this.people = j.people ?? {};
+        this.places = j.places ?? [];
       } catch (err) { log('memory_unreadable', { message: (err as Error).message.slice(0, 120) }); }
     }
   }
@@ -87,7 +97,7 @@ export class WorldMemory {
     // the players in sight: where it last saw each
     for (const e of Object.values(bot.entities)) {
       if (e.type !== 'player' || e === bot.entity || !e.username || e.position.distanceTo(eye) > 24 || !lineOfSight(bot, eye, e.position.offset(0, 1, 0).floored())) continue;
-      (this.people[e.username] ??= { dealings: [] }).last = { pos: [Math.floor(e.position.x), Math.floor(e.position.y), Math.floor(e.position.z)], dim, at: now };
+      (this.people[e.username] ??= { dealings: [] }).last = { pos: [Math.floor(e.position.x), Math.floor(e.position.y), Math.floor(e.position.z)], dim, at: now, by: this.agent };
       this.dirty = true;
     }
     while (this.seen.size > MAX) this.seen.delete(this.seen.keys().next().value!);
@@ -97,19 +107,48 @@ export class WorldMemory {
   /** something that passed between it and a player ("asked you to get 3 logs: done", "hit you") */
   dealt(player: string, what: string): void {
     const p = (this.people[player] ??= { dealings: [] });
-    p.dealings.push({ at: this.now(), what: what.slice(0, 120) });
+    p.dealings.push({ at: this.now(), what: what.slice(0, 120), by: this.agent });
     if (p.dealings.length > 12) p.dealings.shift();
     this.dirty = true;
   }
 
   /** forget everything it saw (an independent benchmark scene) */
-  clear(): void { this.seen.clear(); this.deaths = []; this.people = {}; this.dirty = true; this.lastScan = { at: -Infinity, pos: null }; }
+  clear(): void { this.seen.clear(); this.deaths = []; this.people = {}; this.places = []; this.dirty = true; this.lastScan = { at: -Infinity, pos: null }; }
 
   died(pos: [number, number, number], dim: string, cause: string | null): void {
     this.deaths.push({ pos, dim, at: this.now(), cause, by: this.agent });
     if (this.deaths.length > 10) this.deaths.shift();
     this.dirty = true;
     this.save();
+  }
+
+  /** name a place (a player's "this is my base"; the same name from the same player moves it); returns it, or null for an empty name */
+  mark(raw: string, pos: [number, number, number], dim: string, namedBy: string | null): Place | null {
+    const name = placeName(raw);
+    if (!name) return null;
+    this.places = this.places.filter((p) => !(p.name === name && p.named_by === namedBy));
+    const place: Place = { name, pos, dim, at: this.now(), by: this.agent, named_by: namedBy };
+    this.places.push(place);
+    if (this.places.length > 64) this.places.shift();
+    this.dirty = true;
+    this.save();
+    return place;
+  }
+
+  /** forget a named place: the one this player named, else any of that name; returns it, or null when it knew none */
+  unmark(raw: string, namedBy: string | null): Place | null {
+    const name = placeName(raw);
+    const p = this.places.find((x) => x.name === name && x.named_by === namedBy) ?? this.places.find((x) => x.name === name);
+    if (!p) return null;
+    this.places = this.places.filter((x) => x !== p);
+    this.dirty = true;
+    this.save();
+    return p;
+  }
+
+  /** the named places in this dimension for the model: whose each is ("you" for its own), how far, since when */
+  placesFor(from: Vec3, dim: string): Array<{ name: string; pos: [number, number, number]; whose: string; dist: number; named: string }> {
+    return this.places.filter((p) => p.dim === dim).map((p) => ({ name: p.name, pos: p.pos, whose: p.named_by ?? 'you', dist: Math.round(from.distanceTo(new Vec3(...p.pos))), named: agoMs(this.now() - p.at) }));
   }
 
   /** remembered blocks whose name contains `kind` ("iron", "chest"), nearest first */
@@ -138,7 +177,7 @@ export class WorldMemory {
     this.dirty = false;
     try {
       mkdirSync(dirname(this.file), { recursive: true });
-      writeFileSync(`${this.file}.tmp`, JSON.stringify({ seen: [...this.seen.values()], deaths: this.deaths, people: this.people }));
+      writeFileSync(`${this.file}.tmp`, JSON.stringify({ seen: [...this.seen.values()], deaths: this.deaths, people: this.people, places: this.places }));
       renameSync(`${this.file}.tmp`, this.file);
     } catch (err) { this.log('memory_save_failed', { message: (err as Error).message.slice(0, 120) }); }
   }

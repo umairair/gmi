@@ -75,7 +75,7 @@ function inspectEntity(bot: Bot, id: number, senses?: Senses): Record<string, un
 
 function inspectKind(bot: Bot, raw: string, d: { memory?: WorldMemory; senses?: Senses }): Record<string, unknown> {
   const kind = raw.toLowerCase().trim().replace(/\s+/g, '_').slice(0, 40), eye = eyeOf(bot), dim = dimOf(bot), mem = d.memory;
-  if (/^(remembered|memory|places|everything)$/.test(kind)) return { remembered: d.memory?.summary(bot.entity.position, dim) ?? {}, note: 'remembered from earlier: each may have changed since' };
+  if (/^(remembered|memory|places|named_places|everything)$/.test(kind)) return { places: d.memory?.placesFor(bot.entity.position, dim) ?? [], remembered: d.memory?.summary(bot.entity.position, dim) ?? {}, note: 'remembered from earlier: each may have changed since; places are the ones players named' };
   if (/^deaths?$/.test(kind)) return { deaths: (d.memory?.deaths ?? []).filter((x) => x.dim === dim).map((x) => ({ pos: x.pos, cause: x.cause, seen: mem!.ago(x.at) })) };
   if (/^(dark|dark_spots?|spawn_spots?)$/.test(kind)) return darkSpots(bot);
   // a player by name: what they look like and do now when in sight, where it last saw them, what passed between them

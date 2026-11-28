@@ -30,7 +30,8 @@ export type Action =
   | { tool: 'store'; args: { item: string; count: Count; at: [number, number, number] | null } }
   | { tool: 'take'; args: { item: string; count: Count; at: [number, number, number] | null } }
   /** a model-written program, or a learned skill's (`skill`: its name) */
-  | { tool: 'run'; args: { program: Program; label: string | null; skill?: string } };
+  | { tool: 'run'; args: { program: Program; label: string | null; skill?: string } }
+  | { tool: 'mark'; args: { name: string; at: [number, number, number] | null; forget: boolean } };
 /** tools a model may call: every action, and `skill` (validated into a `run` of the learned program) */
 export type ToolName = Action['tool'] | 'skill';
 
@@ -112,6 +113,7 @@ export const TOOL_DEFS: readonly ToolDef[] = [
     description: 'Do something again with one of your known_skills (a program of yours that worked before) instead of writing it out as a run program. name: the skill\'s name. at: where it should happen now, as the new [x,y,z] of the skill\'s at position (the whole skill moves with it), or null for the same place.',
     parameters: obj({ name: { type: 'string' }, at }, ['name', 'at']),
   },
+  { name: 'mark', description: 'Remember a place by the name the speaker gives it ("this is my base", "call this spot the mine", "remember 100 64 -20 as the farm"), kept across restarts; forget: true forgets one ("forget the mine"). name: a few words, without "my" or "the" ("base", "mine"); who named it is kept. at: [x,y,z] when they gave one, else null: where the speaker stands (where you stand when you cannot see them).', parameters: obj({ name: { type: 'string' }, at, forget: { type: ['boolean', 'null'] } }, ['name', 'at', 'forget']) },
   { name: 'set_mode', description: 'Change your play style, i.e. how skilled and fast your hands are (not your role): human (the default: plays like a normal person), expert (plays like a very strong player: tryhard, pro, sweaty), unrestrained (full machine precision and speed, no holding back).', parameters: obj({ mode: { type: 'string', enum: STYLES } }, ['mode']) },
 ];
 
@@ -305,6 +307,12 @@ export function validateCall(call: ToolCall, ctx: ToolContext): Validation {
       const v = validateProgram(r.program, { item: ctx.item ?? canonicalItem, exact: knownItem, players: [ctx.speaker, ...ctx.players] });
       if (!v.ok) return fail(`skill ${r.name}: ${v.error}`);
       return { ok: true, action: { tool: 'run', args: { program: v.value, label: r.name, skill: r.name } } };
+    }
+    case 'mark': {
+      if (typeof args.name !== 'string' || !/\w/.test(args.name) || args.name.length > 40) return fail('not a place name');
+      const pos = blockPos(args.at);
+      if (pos === undefined) return fail('bad place position');
+      return { ok: true, action: { tool: 'mark', args: { name: args.name.trim(), at: pos, forget: args.forget === true } } };
     }
     case 'get': {
       if (typeof args.item !== 'string' || args.item.length > 40) return fail('not an item');

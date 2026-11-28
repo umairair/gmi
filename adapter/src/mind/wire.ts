@@ -15,7 +15,7 @@ import type { Bot } from 'mineflayer';
 import type { Action, ToolCall, ToolContext } from '../chat/tools.ts';
 import type { SkillSummary } from '../learn/library.ts';
 import type { Experience } from '../learn/experience.ts';
-import type { ChatGateway } from '../chat/gateway.ts';
+import type { ChatContext, ChatGateway } from '../chat/gateway.ts';
 import type { TaskEvent, TaskRecord } from '../tasks/arbiter.ts';
 import type { TaskRuntime, RespawnEvent, DamageEvent } from '../tasks/runtime.ts';
 import { describeGoal } from '../tasks/goals.ts';
@@ -44,6 +44,8 @@ export interface MindDeps {
   senses?: Senses;
   /** details on demand for the model's `inspect` (act/inspect.ts) */
   inspect?: ToolContext['inspect'];
+  /** places players named for it (act/memory.ts) */
+  places?: () => NonNullable<ChatContext['places']>;
   say: (text: string) => void;
   /** when the agent last said anything in chat (ms) */
   lastSaid: () => number;
@@ -203,6 +205,8 @@ export function startMind(d: MindDeps): Mind {
       players_online: others,
       in_sight: perceive(bot),
     };
+    const places = d.places?.() ?? [];
+    if (places.length) Object.assign(observation, { places });
     if (goals.recent.length) Object.assign(observation, { earlier_goals: goals.recent.slice(-3).map((g) => ({ goal: g.text, result: g.result, ended: ago(g.ended) })) });
     const about = [goals.current?.text ?? '', ...woke.map((e) => e.text)].join(' ');
     const known = d.skills?.relevant(about) ?? [], lessons = d.experience?.relevant(about) ?? [];

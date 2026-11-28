@@ -16,7 +16,8 @@ import { watchChanges, type ChangeKind } from './tasks/disrupt.ts';
 import type { Action, Role } from './chat/tools.ts';
 import { Locomotion } from './locomotion/controller.ts';
 import { BaselineLocomotion } from './locomotion/baseline.ts';
-import { TaskRuntime, type RespawnEvent } from './tasks/runtime.ts';
+import { planAfterRespawn, TaskRuntime, type RespawnEvent } from './tasks/runtime.ts';
+import { worldView } from './tasks/skills.ts';
 import { PRIORITY, type TaskEvent, type TaskRecord } from './tasks/arbiter.ts';
 import { currentStep, describeGoal, isMaintained, type StepGoal } from './tasks/goals.ts';
 import { bestFood } from './tasks/skills.ts';
@@ -37,7 +38,7 @@ import type { MindLoopOptions } from './mind/loop.ts';
 import { entityIds, firstPos, instantiate, SkillLibrary } from './learn/library.ts';
 import { Experience } from './learn/experience.ts';
 import { join } from 'node:path';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { describeView, lookNow } from './act/sight.ts';
 import { isFuel } from './act/hands.ts';
 
@@ -85,6 +86,9 @@ const FAIL_LINES: Record<string, string> = {
   no_skill: "I don't know how to do that yet",
 };
 
+/** after spawning, how long until saved requests are judged (the players around arrive over the first second or two) */
+const RESUME_AFTER_MS = 2500;
+
 /** the arbiter slot of the agent's own current task (the mind loop's): one at a time */
 export const OWN_SLOT = 'own';
 
@@ -98,6 +102,8 @@ const CAUSES: Record<string, string> = {
   explosion: 'got blown up', player_explosion: 'got blown up', falling_block: 'got squashed', falling_stalactite: 'got skewered', stalagmite: 'got skewered',
   lightning_bolt: 'got struck by lightning', out_of_world: 'fell out of the world', magic: 'died to magic', wither: 'withered away', generic: 'I died', generic_kill: 'I died',
 };
+
+const dimOf = (bot: Bot) => String(bot.game?.dimension ?? 'overworld').replace('minecraft:', '');
 
 /** lines that carry a fact or a refusal (said even beside a model reply), not an acknowledgement */
 const FACT_LINE = /^(I'm at|\d+\/20|I've got|my inventory|I can't|I don't)/;
@@ -131,6 +137,20 @@ export function respawnLine(e: RespawnEvent): string {
   return head;
 }
 
+/** A task in a player's words, not its internal form ("run mine iron", "have 5 oak_log"). */
+export function taskWords(t: Pick<TaskRecord, 'goal' | 'step'>): string {
+  return describeTask(t).replace(/(^|, then )run /g, '$1').replace(/(^|, then )have (\d+) (\w+)/g, (_m, a: string, n: string, i: string) => `${a}getting ${n} ${itemWords(i)}`);
+}
+
+/**
+ * A player's unfinished requests, kept per world so a restart picks them up (A9 "an unfinished
+ * shared task"): top-level live tasks a player asked for, except fights and getting clear of a
+ * mob (those were about entities that are gone after a restart).
+ */
+export function pendingRequests(tasks: readonly TaskRecord[]): TaskRecord[] {
+  return tasks.filter((t) => !t.parentId && t.source === 'player' && (t.state === 'running' || t.state === 'suspended' || t.state === 'pending') && t.goal.kind !== 'defeat' && t.goal.kind !== 'away_from');
+}
+
 /** What a task is doing now; for a sequence, the current step and what is left after it. */
 export function describeTask(t: Pick<TaskRecord, 'goal' | 'step'>): string {
   if (t.goal.kind !== 'sequence') return describeGoal(t.goal);
@@ -152,7 +172,32 @@ export function createAgent(opts: AgentOptions): AgentBot {
   const experience = bot.experienceLog = new Experience(opts.username, opts.stateDir ?? null, log);
   const goals = bot.goals = new Goals(opts.username, opts.stateDir ?? null, log);
   // what it saw where, per world (the server it joined), kept with its other state
-  const memory = bot.memory = new WorldMemory(opts.username, opts.stateDir ? join(opts.stateDir, 'worlds', worldId(opts.host, opts.port), 'seen.json') : null, log);
+  const worldDir = opts.stateDir ? join(opts.stateDir, 'worlds', worldId(opts.host, opts.port)) : null;
+  const memory = bot.memory = new WorldMemory(opts.username, worldDir ? join(worldDir, 'seen.json') : null, log);
+  // a player's unfinished requests, per world: written on every task change, read back at the next spawn
+  const tasksFile = worldDir ? join(worldDir, 'tasks.json') : null;
+  let keepTasks = false;
+  const saveTasks = () => {
+    if (!tasksFile || !keepTasks || !bot.tasks) return;
+    try { mkdirSync(worldDir!, { recursive: true }); writeFileSync(`${tasksFile}.tmp`, JSON.stringify(pendingRequests(bot.tasks.arbiter.snapshot()))); renameSync(`${tasksFile}.tmp`, tasksFile); }
+    catch (err) { log('tasks_save_failed', { message: (err as Error).message.slice(0, 120) }); }
+  };
+  /** after a restart: what a player asked for and never saw finished is taken up again, if it still makes sense from here */
+  const resumeRequests = () => {
+    keepTasks = true;
+    if (!tasksFile || !existsSync(tasksFile)) return;
+    let saved: TaskRecord[] = [];
+    try { saved = pendingRequests(JSON.parse(readFileSync(tasksFile, 'utf8')) as TaskRecord[]); } catch (err) { log('tasks_unreadable', { message: (err as Error).message.slice(0, 120) }); }
+    // a player's newer request since this spawn wins
+    if (!saved.length || runningRequest()) { saveTasks(); return; }
+    const { resume, abandon } = planAfterRespawn(saved, worldView(bot, bot.username), new Map());
+    bot.tasks.arbiter.restore(resume);
+    log('requests_resumed', { resumed: resume.map((t) => `${t.id}:${describeTask(t)}`), abandoned: abandon.map((a) => `${a.task.id}:${a.reason}`) });
+    const t = resume[0];
+    if (t) { const w = taskWords(t); say(`back. picking up where I left off: ${w}${t.requester && !w.includes(t.requester) ? ` for ${t.requester}` : ''}`); }
+    else if (abandon[0]?.task.requester) say(`back. I can't see ${abandon[0].task.requester} from here, so I've stopped what I was doing for them`);
+    saveTasks();
+  };
   bot.senses = null;
   const ask = (q: Parameters<typeof inspect>[1]) => inspect(bot, q, { memory, ...(bot.senses ? { senses: bot.senses } : {}) });
   const kind = opts.locomotion ?? (process.env.LOCO === 'baseline' ? 'baseline' : 'ours');
@@ -166,7 +211,11 @@ export function createAgent(opts: AgentOptions): AgentBot {
     bot.locomotion.on('breath', (e: unknown) => log('breath', e as Record<string, unknown>));
     bot.locomotion.on('lava', (e: unknown) => log('lava', e as Record<string, unknown>));
     bot.tasks = new TaskRuntime(bot, bot.locomotion, bot.username, (text) => say(text));
+    // no writes once the connection ends: tasks cancelled by the disconnect are still unfinished
+    bot.prependOnceListener('end', () => { keepTasks = false; });
+    setTimeout(() => { if (bot.entity && bot.tasks) resumeRequests(); }, RESUME_AFTER_MS);
     bot.tasks.arbiter.on('task', (e: TaskEvent) => {
+      if (!e.task.parentId && e.task.source === 'player') saveTasks();
       log('task', { type: e.type, id: e.task.id, source: e.task.source, goal: describeGoal(e.task.goal), reason: e.task.reason, by: e.by });
       learnFrom(e);
       // what each player asked and how it ended, kept with the world (act/memory.ts)
@@ -200,7 +249,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
         bot, gateway, say, log, describeTask, ownSlot: OWN_SLOT, lastSaid: () => lastSayAt,
         execute: (plan, own, line) => execute('', plan, own, line),
         skills: { relevant: (text) => skills.relevant(text, 3), resolve: skillFor },
-        experience, goals, ...(bot.senses ? { senses: bot.senses } : {}), ...(view ? { view } : {}), inspect: ask,
+        experience, goals, ...(bot.senses ? { senses: bot.senses } : {}), ...(view ? { view } : {}), inspect: ask, places: () => memory.placesFor(bot.entity.position, dimOf(bot)),
         chat: { busy: () => chatBusy > 0, seq: () => seq, partner: () => lastPartner },
         options: typeof opts.mind === 'object' ? opts.mind : undefined,
       });
@@ -348,6 +397,16 @@ export function createAgent(opts: AgentOptions): AgentBot {
           addStep({ kind: 'program', program: a.args.program, label: `run ${label}`, learn: { line, skill: a.args.skill ?? null, entities } }, 'on it');
           break;
         }
+        case 'mark': {
+          // where the speaker stands when they said "this is my base" (if we can see them), else where we stand
+          const dim = dimOf(bot), who = own ? null : username;
+          if (a.args.forget) { const p = memory.unmark(a.args.name, who); lines.push(p ? `ok, forgot ${p.name}` : `I don't know a place called ${a.args.name}`); break; }
+          const ent = who ? bot.players[who]?.entity : undefined, here = (ent ?? bot.entity).position;
+          const pos: [number, number, number] = a.args.at ?? [Math.floor(here.x), Math.floor(here.y), Math.floor(here.z)];
+          const p = memory.mark(a.args.name, pos, dim, who);
+          if (p) { log('place_marked', { name: p.name, pos: p.pos, named_by: who }); lines.push(`ok, ${p.name} is at ${pos.join(' ')}`); }
+          break;
+        }
         case 'set_mode':
           // a parameter change, not a task: whatever is running carries on in the new style
           tasks.setPlayStyle(a.args.mode);
@@ -380,7 +439,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
       case 'task': {
         const t = bot.tasks?.arbiter.tasks().find((x) => x.state === 'running' && !x.parentId);
         // in words, not the task's internal form ("run mine iron", "have 5 oak_log")
-        const words = t ? describeTask(t).replace(/(^|, then )run /g, '$1').replace(/(^|, then )have (\d+) (\w+)/g, (_m, a: string, n: string, i: string) => `${a}getting ${n} ${i.replace(/_/g, ' ')}`) : '';
+        const words = t ? taskWords(t) : '';
         const own = goals.current?.text;
         if (t) return `right now: ${words}${own && t.source !== 'self' ? `, then back to ${own}` : own ? `, for my goal: ${own}` : ''}`;
         return own ? `working on my goal: ${own}` : 'nothing much, just standing around';
@@ -447,6 +506,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
       inventory: inventory(bot), task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot), time: timeOfDay(bot),
       body: selfState(bot, bot.senses ?? undefined), around: (({ time: _t, ...rest }) => rest)(surroundings(bot)), ...(bot.senses ? { noticed: bot.senses.recent() } : {}),
       inConversation, done: finished.map((f) => ({ ago_s: Math.round((Date.now() - f.at) / 1000), what: f.what, result: f.result })), goal: goals.describe(),
+      places: memory.placesFor(bot.entity.position, dimOf(bot)),
     };
   }
 
