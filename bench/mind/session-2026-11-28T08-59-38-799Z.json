@@ -1,0 +1,168 @@
+{
+  "run": "2026-11-28T08-59-38-799Z",
+  "commit": "9522084",
+  "dirty": false,
+  "stateDir": "artifacts/mind/session-2026-11-28T08-59-38-799Z",
+  "continued": false,
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "stick": 1,
+    "iron_pickaxe": 1,
+    "stone_sword": 1,
+    "raw_iron": 7,
+    "wooden_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "dirt": 132,
+    "cobblestone": 25
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.56408,
+  "usdPerPlayHour": 3.3845,
+  "mindUsdPerPlayHour": 3.0132,
+  "modelCalls": 36,
+  "callsPerMinute": 3.6,
+  "byPurpose": {
+    "mind": {
+      "calls": 32,
+      "usd": 0.5022,
+      "inputTokens": 253655,
+      "cachedInputTokens": 197160,
+      "outputTokens": 9868
+    },
+    "chat": {
+      "calls": 4,
+      "usd": 0.06188,
+      "inputTokens": 29206,
+      "cachedInputTokens": 17652,
+      "outputTokens": 430
+    }
+  },
+  "mindDecisions": 32,
+  "outcomes": {
+    "acted": 15,
+    "said": 1,
+    "nothing": 16,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 32,
+    "median": 2666,
+    "max": 3591
+  },
+  "deaths": 0,
+  "goalsDone": 1,
+  "tasksDone": 10,
+  "failedTasks": [
+    {
+      "atS": 213,
+      "id": "GMI_Play:11",
+      "source": "player",
+      "goal": "have 8 log",
+      "reason": "no_source"
+    },
+    {
+      "atS": 213,
+      "id": "GMI_Play:10",
+      "source": "player",
+      "goal": "have 8 log, then give 5 logs to Tester",
+      "reason": "no_source"
+    },
+    {
+      "atS": 217,
+      "id": "GMI_Play:13",
+      "source": "self",
+      "goal": "give 3 birch log to Tester",
+      "reason": "cant_get_there"
+    },
+    {
+      "atS": 217,
+      "id": "GMI_Play:12",
+      "source": "self",
+      "goal": "give 3 birch log to Tester, then have 10 raw_iron",
+      "reason": "cant_get_there"
+    },
+    {
+      "atS": 335,
+      "id": "GMI_Play:16",
+      "source": "self",
+      "goal": "run wall in for night",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 335,
+      "id": "GMI_Play:15",
+      "source": "self",
+      "goal": "run wall in for night, then have 16 raw_iron",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 349,
+      "id": "GMI_Play:17",
+      "source": "self",
+      "goal": "run shelter and smelt iron for pickaxe",
+      "reason": "occupied: dirt is at 3033 138 4069 already"
+    }
+  ],
+  "ownTasks": [
+    "have 8 log",
+    "have 1 wooden_pickaxe",
+    "have 1 stone_pickaxe",
+    "have 20 cobblestone",
+    "run mine two iron ore",
+    "have 1 stone_sword",
+    "run wall in for the night",
+    "have 1 furnace",
+    "have 5 raw_iron",
+    "give 3 birch log to Tester, then have 10 raw_iron",
+    "give 3 birch log to Tester",
+    "have 15 raw_iron",
+    "run wall in for night, then have 16 raw_iron",
+    "run wall in for night",
+    "run shelter and smelt iron for pickaxe",
+    "run wall in, smelt iron, craft pickaxe",
+    "have 8 coal"
+  ],
+  "goals": [
+    {
+      "atS": 7,
+      "type": "chosen",
+      "goal": "get stone tools and shelter",
+      "reason": "just joined with nothing, trees nearby"
+    },
+    {
+      "atS": 160,
+      "type": "done",
+      "goal": "get stone tools and shelter",
+      "reason": "have stone tools, shelter and 2 raw iron"
+    },
+    {
+      "atS": 160,
+      "type": "chosen",
+      "goal": "get iron tools",
+      "reason": "have stone tools, shelter and 2 raw iron"
+    }
+  ],
+  "said": [
+    "hi, I'm GMI_Play, an AI player",
+    "working on my goal: get stone tools and shelter",
+    "tester, you keep taking damage over there, you ok?",
+    "sure",
+    "I can't see any of that around here",
+    "np, but the logs didn't actually reach you, i couldn't get to you",
+    "yeah, zombies are already out to the northwest, i'm holed up for now and working on iron tools"
+  ],
+  "unprompted": [
+    {
+      "atS": 1,
+      "message": "hi, I'm GMI_Play, an AI player"
+    },
+    {
+      "atS": 170,
+      "message": "tester, you keep taking damage over there, you ok?"
+    }
+  ]
+}

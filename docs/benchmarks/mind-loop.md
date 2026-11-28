@@ -92,3 +92,14 @@ Read `goalsDone`, the length of `failedTasks`, `tasksDone` and `deaths` in each 
 | [Opus 5.5](../../bench/mind/session-2026-11-28T08-34-52-750Z.json) | 2 (stone tools; iron pickaxe, made at 188 s) | 6 | 15 | got 7 logs, gave 4 | 1 | $0.78287 |
 
 Opus met the play-session half of A11 "Better model" again; with set 11 (17/20 vs 10/20) the criterion is ticked. Haiku's failures were mostly mind programs whose checks failed (searches for iron, waiting for dawn) and crafting without a table. **Opus died the same way in both pairs:** at 468 s its "stair down for iron" program failed with "nothing to stand on at 3041 137 4069 (air under it)" and it fell to y=86. The grove's slab is four blocks thick over open air, so the bottom step of any staircase opens a shaft, and the bot then goes into it. In natural terrain the same step can meet a cave or ravine. Next action in STATUS.
+
+### Review pair (9522084 / 582fbbe, 2026-11-28)
+
+**Measured** by the independent review (`docs/reviews/2026-11-28-runner-review.md`): one after the other, fresh servers `.local/server-review-{opus,haiku}-27e736f`, the same seed and commands; `adapter/` identical to df35ba7, both `dirty: false`.
+
+| Model and saved run | Own goals marked done | Arbiter tasks failed | Arbiter tasks done | Player's log request | Deaths | Model spend |
+| --- | ---: | ---: | ---: | --- | ---: | ---: |
+| [Opus 5.5](../../bench/mind/session-2026-11-28T08-59-38-799Z.json) | 1 (stone tools and shelter) | 7 | 10 | failed: no logs in sight, then couldn't reach the player | 0 | $0.56408 ($3.38/h) |
+| [Haiku 5.5](../../bench/mind/session-2026-11-28T09-10-06-747Z.json) | 0 (dropped wood and tools at 159 s) | 7 | 21 | failed: throw refused, too far | 0 | $0.01504 |
+
+Opus at least as well on both counts, narrowly. By failures per task ended the pairs are about even (9cdf6d8: Opus 29%, Haiku 26%); the count is what the criterion names.

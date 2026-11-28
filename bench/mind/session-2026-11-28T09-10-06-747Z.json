@@ -1,0 +1,184 @@
+{
+  "run": "2026-11-28T09-10-06-747Z",
+  "commit": "582fbbe",
+  "dirty": false,
+  "stateDir": "artifacts/mind/session-2026-11-28T09-10-06-747Z",
+  "continued": false,
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "birch_log": 9,
+    "birch_planks": 3,
+    "stick": 3,
+    "iron_nugget": 18,
+    "stone_pickaxe": 1,
+    "cobblestone": 24
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-haiku-5-5",
+  "durationS": 600,
+  "spentUsd": 0.01504,
+  "usdPerPlayHour": 0.0902,
+  "mindUsdPerPlayHour": 0.0814,
+  "modelCalls": 43,
+  "callsPerMinute": 4.3,
+  "byPurpose": {
+    "mind": {
+      "calls": 39,
+      "usd": 0.01356,
+      "inputTokens": 306213,
+      "cachedInputTokens": 241642,
+      "outputTokens": 9372
+    },
+    "chat": {
+      "calls": 4,
+      "usd": 0.00148,
+      "inputTokens": 27992,
+      "cachedInputTokens": 17652,
+      "outputTokens": 545
+    }
+  },
+  "mindDecisions": 39,
+  "outcomes": {
+    "acted": 22,
+    "said": 1,
+    "nothing": 16,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 39,
+    "median": 2570,
+    "max": 3732
+  },
+  "deaths": 0,
+  "goalsDone": 0,
+  "tasksDone": 21,
+  "failedTasks": [
+    {
+      "atS": 213,
+      "id": "GMI_Play:13",
+      "source": "player",
+      "goal": "give 4 oak log to Tester",
+      "reason": "too_far_to_throw"
+    },
+    {
+      "atS": 270,
+      "id": "GMI_Play:18",
+      "source": "self",
+      "goal": "run placeholder",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 507,
+      "id": "GMI_Play:25",
+      "source": "self",
+      "goal": "run craft iron pickaxe from nuggets",
+      "reason": "needs_table"
+    },
+    {
+      "atS": 512,
+      "id": "GMI_Play:27",
+      "source": "self",
+      "goal": "run place table and craft iron pickaxe",
+      "reason": "occupied: stone is at 3043 141 4049 already"
+    },
+    {
+      "atS": 516,
+      "id": "GMI_Play:28",
+      "source": "self",
+      "goal": "run place table in clear cell and craft iron pickaxe",
+      "reason": "missing_ingredients: iron_pickaxe needs 3 iron_ingot"
+    },
+    {
+      "atS": 521,
+      "id": "GMI_Play:29",
+      "source": "self",
+      "goal": "run wait out the night, then craft iron pickaxe",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 528,
+      "id": "GMI_Play:30",
+      "source": "self",
+      "goal": "run clear cell and place table",
+      "reason": "no_crafting_table"
+    }
+  ],
+  "ownTasks": [
+    "have 8 log",
+    "have 1 crafting_table, then have 1 wooden_pickaxe",
+    "have 1 crafting_table",
+    "have 1 wooden_pickaxe",
+    "have 13 log",
+    "have 1 wooden_sword, then have 9 oak_log",
+    "have 1 wooden_sword",
+    "have 9 oak_log",
+    "have 1 stone_pickaxe",
+    "have 1 furnace, then have 3 raw_iron",
+    "have 1 furnace",
+    "have 3 raw_iron",
+    "go to Tester, then give 4 oak log to Tester",
+    "go to Tester",
+    "give 4 oak log to Tester",
+    "give 5 oak log to Tester",
+    "run placeholder",
+    "have 2 iron_ingot",
+    "have 1 iron_pickaxe",
+    "run wall in for night",
+    "run mine from inside the wall for iron",
+    "run stay sheltered until dawn",
+    "run wait out the night in shelter",
+    "run craft iron pickaxe from nuggets",
+    "have 1 crafting_table",
+    "run place table and craft iron pickaxe",
+    "run place table in clear cell and craft iron pickaxe",
+    "run wait out the night, then craft iron pickaxe",
+    "run clear cell and place table",
+    "run mine out of shelter for iron"
+  ],
+  "goals": [
+    {
+      "atS": 6,
+      "type": "chosen",
+      "goal": "gather wood and build basic tools",
+      "reason": "trees are right here and I have no tools or wood yet"
+    },
+    {
+      "atS": 159,
+      "type": "dropped",
+      "goal": "gather wood and build basic tools",
+      "reason": "for \"get iron tools\": iron ore and coal are right next to my crafting table"
+    },
+    {
+      "atS": 159,
+      "type": "chosen",
+      "goal": "get iron tools",
+      "reason": "iron ore and coal are right next to my crafting table"
+    }
+  ],
+  "said": [
+    "hi, I'm GMI_Play, an AI player",
+    "hey tester, cutting birch here for tools.",
+    "chopping wood right now, got 17 logs so far and a wooden pickaxe and sword. planning to make some basic tools next.",
+    "sure, sending you some oak logs.",
+    "I can't make it (too_far_to_throw)",
+    "got 2 iron ingots, making an iron pickaxe next.",
+    "np, glad to help.",
+    "yeah, it's night now. i'm sheltered in a stone wall, dawn in about 6 min. got iron nuggets and some logs, heading for iron tools after."
+  ],
+  "unprompted": [
+    {
+      "atS": 2,
+      "message": "hi, I'm GMI_Play, an AI player"
+    },
+    {
+      "atS": 92,
+      "message": "hey tester, cutting birch here for tools."
+    },
+    {
+      "atS": 294,
+      "message": "got 2 iron ingots, making an iron pickaxe next."
+    }
+  ]
+}

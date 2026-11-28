@@ -2,7 +2,7 @@
 
 The session handoff for any coding agent (start with `AGENTS.md` and `npm run resume`). Active milestone: **A11 Full control and learning** (reopened 2026-11-28), slice **S4 "Its own player"** continued. Criteria and evidence: `docs/ROADMAP.md` (`npm run roadmap`). Past mission logs: `docs/archive/` (read on demand) and git history.
 
-Runner (2026-11-27, merged bdd8324): `npm run dashboard` watches and controls it (pause, resume, stop, abort, live steering, settings); prompts may carry "Runner note" (stuck criterion) or "Founder steering" blocks (AGENTS.md "Autonomous runner"). First real session 2026-11-28 (A8 mission 7): a live steering message (the founder's answer to a `[decision]`) arrived mid-session and was acted on.
+Runner (2026-11-27, merged bdd8324): `npm run dashboard` watches and controls it; prompts may carry "Runner note" or "Founder steering" blocks (AGENTS.md "Autonomous runner").
 
 **Runner with two providers (2026-11-28, founder directive, TASTE):** Claude Code runs most sessions; Codex (ChatGPT Plus, sandboxed `codex exec`) runs reviews of Claude's work, stuck criteria, founder requests ("Ask Codex next"), fallback while Claude is limited and an occasional mission; Claude cross-reviews Codex's commits next (AGENTS.md "Autonomous runner"). Verified on real sessions of both and a fake-CLI failure simulation: `docs/reviews/2026-11-28-provider-activation.md`. First live Codex mission on main ran the A11 paired sessions below; Claude cross-reviewed it (kept, two doc fixes: `docs/reviews/2026-11-28-cross-review.md`).
 
@@ -18,6 +18,7 @@ Charter: compare Opus 5.5 and Haiku 5.5 through the same interface, at one commi
 - Blind set 11 (`scripts/noskill/holdout11.jsonl`, written blind to `BRIEF.md` by a separate agent, committed before its runs at df35ba7): first run **Opus 17/20, Haiku 10/20**. Each run lost one case to a harness fall death at the start spot before the line (now prevented: resistance V during setup, 9cdf6d8). Haiku's other misses were its own choices (`come` for "tame that wolf", the wrong trapdoor, one stonecutter click, walking instead of boating). Table: `docs/benchmarks/noskill.md`.
 - Grove pair at 9cdf6d8 (`adapter/` identical to df35ba7), run one after the other: goals done 2/2, failed tasks **Opus 6, Haiku 11**. Opus also did the give and made an iron pickaxe. Codex's 3dc0bfc pair (1/1 goals, 7/11 failed) agrees. Table: `docs/benchmarks/mind-loop.md`.
 - Caveats: one run per model per half.
+- **Independent review 2026-11-28** (`docs/reviews/2026-11-28-runner-review.md`): both A11 ticks reproduced on second servers. Set 11 rerun: Opus 19/20, Haiku 14/20. A third grove pair: goals 1 vs 0, failed 7 vs 7. Opus cost $3.38 per play-hour; the busiest session was $4.70, one Dragon Run leg $5.99 (that run averaged $3.06). Fixed: `dirty` ignores untracked bench output (582fbbe).
 
 **New finding (P1, gameplay):** in both Opus grove sessions (3dc0bfc and 9cdf6d8) a "stair down" program mined the bottom layer of the grove's 4-block slab and the bot then fell about 50-60 blocks into the void and lost its gear. The last `goto` was refused ("nothing to stand on ... air under it"), but the fall had already begun during the step before it. The fixture makes this lethal; the bot stepping into a drop it just opened is the defect (caves and ravines in natural terrain do the same).
 
@@ -34,6 +35,7 @@ S1 "Survive the night with me" (A3, Verified 5f52df0; playtest A pending). S2 "T
 ## Next action
 1. A11's last mission (above): the staircase fall first, then the splash and elytra cases of "Uncommon mechanics". Use the second server while the founder is on the main one (`MC_SERVER_DIR=.local/server-alt MC_PORT=25566 MC_RCON_PORT=25576`).
 2. Founder playtest E, then A-D when available. After A11: A9, then A7.
+3. From the review: future model comparisons should report failures per task and progression as well as counts, with more than one run per model; re-measure Cost after anything that grows the mind's prompt or wake rate (the margin is thin on busy play).
 
 ## Known limitations
 - Riding: reflexes and locomotion don't run in a vehicle (mineflayer's physics tick is off; only programs keep a clock); boats on still water only; mounts without charged jumps or dashes; pig/strider/camel steering not run.
