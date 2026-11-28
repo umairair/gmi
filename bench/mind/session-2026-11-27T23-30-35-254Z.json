@@ -1,0 +1,105 @@
+{
+  "run": "2026-11-27T23-30-35-254Z",
+  "commit": "a9db7c1",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-27T23-30-35-254Z",
+  "continued": false,
+  "dragon": {
+    "seed": "231304605593887",
+    "legs": 1,
+    "playedS": 600,
+    "deaths": [],
+    "nightSamples": 0,
+    "shelteredNightSamples": 0,
+    "shelter": {
+      "playS": 214,
+      "worldTime": 4279,
+      "leg": 1,
+      "pos": [
+        250,
+        61,
+        -94
+      ]
+    },
+    "worldTimeEnd": 11999,
+    "stages": {
+      "night": false,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": null,
+      "atS": {}
+    }
+  },
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "mangrove_log": 2
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.40865,
+  "usdPerPlayHour": 2.4519,
+  "mindUsdPerPlayHour": 2.4519,
+  "modelCalls": 31,
+  "callsPerMinute": 3.1,
+  "byPurpose": {
+    "mind": {
+      "calls": 31,
+      "usd": 0.40865,
+      "inputTokens": 235586,
+      "cachedInputTokens": 184388,
+      "outputTokens": 6505
+    }
+  },
+  "mindDecisions": 31,
+  "outcomes": {
+    "acted": 16,
+    "said": 0,
+    "nothing": 15,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 31,
+    "median": 2845,
+    "max": 5061
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "go to 46 63 -90",
+    "go to 46 63 -190",
+    "go to 146 60 -190",
+    "go to 246 63 -189",
+    "go to 246 70 -60",
+    "go to 246 63 60",
+    "go to 346 66 60",
+    "go to 446 68 60",
+    "go to 546 74 60",
+    "go to 646 69 60",
+    "go to 746 64 60",
+    "go to 846 71 60",
+    "go to 830 99 -40",
+    "go to 830 78 -140",
+    "go to 840 63 -145, then have 6 log",
+    "go to 840 63 -145",
+    "have 6 log"
+  ],
+  "goals": [
+    {
+      "atS": 7,
+      "type": "chosen",
+      "goal": "get wood and stone tools",
+      "reason": "just spawned with nothing"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 2,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}

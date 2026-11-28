@@ -1,0 +1,102 @@
+{
+  "run": "2026-11-27T23-40-44-744Z",
+  "commit": "a9db7c1",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-27T23-30-35-254Z",
+  "continued": true,
+  "dragon": {
+    "seed": "231304605593887",
+    "legs": 2,
+    "playedS": 1198,
+    "deaths": [],
+    "nightSamples": 249,
+    "shelteredNightSamples": 23,
+    "shelter": {
+      "playS": 214,
+      "worldTime": 4279,
+      "leg": 1,
+      "pos": [
+        250,
+        61,
+        -94
+      ]
+    },
+    "worldTimeEnd": 24019,
+    "nightShelter": {
+      "playS": 700,
+      "worldTime": 13999,
+      "leg": 2,
+      "pos": [
+        852,
+        63,
+        -160
+      ]
+    },
+    "stages": {
+      "night": false,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": 0.09,
+      "atS": {}
+    }
+  },
+  "inventoryStart": {
+    "mangrove_log": 2
+  },
+  "inventoryEnd": {
+    "mangrove_log": 6,
+    "mangrove_propagule": 1
+  },
+  "healthEnd": 11.37310791015625,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.12138,
+  "usdPerPlayHour": 0.7283,
+  "mindUsdPerPlayHour": 0.7283,
+  "modelCalls": 7,
+  "callsPerMinute": 0.7,
+  "byPurpose": {
+    "mind": {
+      "calls": 7,
+      "usd": 0.12138,
+      "inputTokens": 60668,
+      "cachedInputTokens": 41636,
+      "outputTokens": 1430
+    }
+  },
+  "mindDecisions": 7,
+  "outcomes": {
+    "acted": 1,
+    "said": 0,
+    "nothing": 6,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 7,
+    "median": 4839,
+    "max": 5758
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "have 8 mangrove_log"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get wood and stone tools",
+      "reason": "just spawned with nothing"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+{
+  "run": "2026-11-27T23-40-36-933Z",
+  "commit": "a9db7c1",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-27T23-20-28-979Z",
+  "continued": true,
+  "dragon": {
+    "seed": "-619861217655868",
+    "legs": 3,
+    "playedS": 1799,
+    "deaths": [],
+    "nightSamples": 250,
+    "shelteredNightSamples": 146,
+    "shelter": {
+      "playS": 201,
+      "worldTime": 4019,
+      "leg": 1,
+      "pos": [
+        -374,
+        79,
+        -68
+      ]
+    },
+    "worldTimeEnd": 36039,
+    "nightShelter": {
+      "playS": 650,
+      "worldTime": 13019,
+      "leg": 2,
+      "pos": [
+        -376,
+        78,
+        -67
+      ]
+    },
+    "firstDawn": {
+      "playS": 1202,
+      "worldTime": 24099,
+      "leg": 3,
+      "deathsBefore": 0
+    },
+    "stages": {
+      "night": true,
+      "shelter": true,
+      "ironAndShelter": false,
+      "nightShelteredShare": 0.58,
+      "atS": {
+        "night": 1202
+      }
+    }
+  },
+  "inventoryStart": {
+    "oak_planks": 3,
+    "stick": 5,
+    "stone_axe": 1,
+    "stone_sword": 1,
+    "wooden_pickaxe": 1,
+    "dirt": 3,
+    "cobblestone": 122,
+    "coal": 3
+  },
+  "inventoryEnd": {
+    "oak_planks": 3,
+    "jungle_log": 2,
+    "stick": 1,
+    "stone_axe": 1,
+    "stone_sword": 1,
+    "wooden_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "cobblestone": 242,
+    "dirt": 13,
+    "coal": 12,
+    "oak_sapling": 1,
+    "gravel": 2
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.82995,
+  "usdPerPlayHour": 4.9797,
+  "mindUsdPerPlayHour": 4.8602,
+  "modelCalls": 49,
+  "callsPerMinute": 4.9,
+  "byPurpose": {
+    "mind": {
+      "calls": 48,
+      "usd": 0.81004,
+      "inputTokens": 364623,
+      "cachedInputTokens": 285504,
+      "outputTokens": 18968
+    },
+    "look": {
+      "calls": 1,
+      "usd": 0.01992,
+      "inputTokens": 8612,
+      "cachedInputTokens": 5948,
+      "outputTokens": 344
+    }
+  },
+  "mindDecisions": 48,
+  "outcomes": {
+    "acted": 31,
+    "said": 0,
+    "nothing": 17,
+    "skipped": 0
+  },
+  "looks": 1,
+  "inspects": [],
+  "observationChars": {
+    "n": 48,
+    "median": 2889,
+    "max": 4694
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "run staircase north for iron",
+    "go to -370 85 -73, then have 3 log",
+    "go to -370 85 -73",
+    "run pillar up out of pit",
+    "run dig and pillar up to surface",
+    "run pillar out to surface",
+    "go to -420 86 -72",
+    "have 4 jungle_log",
+    "have 1 crafting_table, then have 1 stone_pickaxe",
+    "have 1 crafting_table",
+    "have 1 stone_pickaxe",
+    "run staircase north for iron",
+    "have 3 raw_iron",
+    "run dig down to stone",
+    "run stair down east",
+    "run dig down to stone",
+    "run staircase down east",
+    "run safe staircase down east",
+    "run dig down to y70",
+    "run tunnel west for ore",
+    "run tunnel west for ore",
+    "run tunnel further west for ore",
+    "run tunnel further west for ore",
+    "run dig down to y70",
+    "have 3 raw_iron",
+    "run make table and stone pickaxe",
+    "run staircase down south for ore",
+    "run staircase down south for ore",
+    "run wait out the night",
+    "run mine coal and wall in",
+    "run wait out the night"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get iron tools",
+      "reason": "stone tools and shelter done, iron next"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}
