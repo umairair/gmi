@@ -46,6 +46,8 @@ export interface BreathPolicy {
   topUpTicks: number;
 }
 export const MIN_RESERVE = 30; // 1.5 s: never cut it finer than this, whatever a mission asks
+/** refilling at the top with no need to stay under: let go once air is back to this (of 20) */
+export const RELEASE_AT_TOP = 10;
 export const DEFAULT_POLICY: BreathPolicy = { reserveTicks: 50, refillTo: 19, allowed: ['surface', 'pocket', 'door', 'bubble_column'], searchRadius: 28, topUpTicks: 20 };
 
 export interface BreathStatus {
@@ -288,7 +290,9 @@ export class Breath {
     if (mode === 'refilling') {
       if (underwater) { if (this.underSince < 0) this.underSince = tick; } else this.underSince = -1;
       if (underwater && tick - this.underSince > 15) { mode = 'going_for_air'; this.underSince = -1; } // really slipped back under
-      else if (i.oxygen >= this.policy.refillTo || (!(i.stayingUnder ?? true) && !underwater)) { mode = 'free'; target = null; } // done, or no need to fill up: we stay at the top
+      // done; or, staying at the top, half a bar back (about 2 s): let go with less and a route that
+      // dips back under drowns it (A8 mission 7 seed 4 was let go at 3 of 20 and went back down)
+      else if (i.oxygen >= this.policy.refillTo || (!(i.stayingUnder ?? true) && !underwater && i.oxygen >= RELEASE_AT_TOP)) { mode = 'free'; target = null; }
     }
     if (ticks === Infinity) { mode = 'free'; target = null; }
     this.last = { oxygen: i.oxygen, ticksLeft: ticks, underwater, protectedBy, sources, mode, target };

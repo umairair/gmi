@@ -1,0 +1,1179 @@
+{
+  "run": "2026-11-28T05-14-35-074Z",
+  "commit": "52fe5da",
+  "dirty": true,
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "follow_dive",
+      "impl": "ours",
+      "rep": 0,
+      "pass": true,
+      "reason": "route_complete",
+      "testerStuckLegs": 0,
+      "distP50": 2.91,
+      "distP95": 3.78,
+      "distMax": 4.05,
+      "tooCloseTicks": 0,
+      "farTicks": 0,
+      "lagStopTicks": 0,
+      "endDist": 2.91,
+      "maxFall": 14.6,
+      "hpLoss": 0,
+      "lava": false,
+      "timeS": 8.4,
+      "plans": 3,
+      "cpuPct": 6.4,
+      "eventLoopP99Ms": 6.4,
+      "tickIntervalP95Ms": 51.2,
+      "loco": {
+        "decisions": 6,
+        "fallbacks": 6,
+        "replans": {
+          "new_goal": 1,
+          "resume_follow": 1,
+          "target_moved": 1
+        },
+        "stuck": 0,
+        "planMsMax": 6.3,
+        "planMsP95": 6.3,
+        "planMs": [
+          0.9,
+          2,
+          6.3
+        ],
+        "decisionMsP95": 1.59
+      },
+      "metrics": {
+        "ticks": 178,
+        "durationS": 8.85,
+        "traveled": 9.75,
+        "straight": 8.75,
+        "avgSpeed": 1.1,
+        "progressSpeed": 0.99,
+        "pathEfficiency": 0.9,
+        "movingSpeedP50": 4.2,
+        "fracSprintJumpSpeed": 0.01,
+        "fracSprintSpeed": 0.02,
+        "fracSlow": 0.79,
+        "stops": 1,
+        "stoppedS": 5.2,
+        "collisionTicks": 0,
+        "collisionEpisodes": 0,
+        "jumps": 1,
+        "sprintJumps": 1,
+        "headingChangeDegPerBlock": 0,
+        "camYawRateP50": 0,
+        "camYawRateP95": 18.77,
+        "camYawRateMax": 29.64,
+        "camSnaps": 0,
+        "camPitchMean": -2.57,
+        "camPitchStd": 23.55,
+        "camMisalignP50": 0,
+        "camMisalignP95": 0,
+        "tickMsP50": 0.13,
+        "tickMsP95": 2.19,
+        "tickMsP99": 4.85,
+        "tickMsMax": 6.46
+      }
+    },
+    {
+      "scenario": "follow_dive",
+      "impl": "ours",
+      "rep": 1,
+      "pass": true,
+      "reason": "route_complete",
+      "testerStuckLegs": 0,
+      "distP50": 2.57,
+      "distP95": 3.65,
+      "distMax": 3.82,
+      "tooCloseTicks": 0,
+      "farTicks": 0,
+      "lagStopTicks": 0,
+      "endDist": 2.57,
+      "maxFall": 14.6,
+      "hpLoss": 0,
+      "lava": false,
+      "timeS": 8.45,
+      "plans": 4,
+      "cpuPct": 5.5,
+      "eventLoopP99Ms": 6.8,
+      "tickIntervalP95Ms": 51.3,
+      "loco": {
+        "decisions": 6,
+        "fallbacks": 6,
+        "replans": {
+          "new_goal": 1,
+          "resume_follow": 1,
+          "off_path": 1,
+          "target_moved": 1
+        },
+        "stuck": 0,
+        "planMsMax": 4.8,
+        "planMsP95": 4.8,
+        "planMs": [
+          0.3,
+          0.4,
+          1.8,
+          4.8
+        ],
+        "decisionMsP95": 2.37
+      },
+      "metrics": {
+        "ticks": 179,
+        "durationS": 8.9,
+        "traveled": 9.3,
+        "straight": 8.93,
+        "avgSpeed": 1.04,
+        "progressSpeed": 1,
+        "pathEfficiency": 0.96,
+        "movingSpeedP50": 4.25,
+        "fracSprintJumpSpeed": 0.01,
+        "fracSprintSpeed": 0.08,
+        "fracSlow": 0.83,
+        "stops": 2,
+        "stoppedS": 5.3,
+        "collisionTicks": 0,
+        "collisionEpisodes": 0,
+        "jumps": 1,
+        "sprintJumps": 1,
+        "headingChangeDegPerBlock": 0,
+        "camYawRateP50": 0,
+        "camYawRateP95": 16.47,
+        "camYawRateMax": 29.64,
+        "camSnaps": 0,
+        "camPitchMean": -4.51,
+        "camPitchStd": 23.76,
+        "camMisalignP50": 0,
+        "camMisalignP95": 0,
+        "tickMsP50": 0.25,
+        "tickMsP95": 1.92,
+        "tickMsP99": 5.29,
+        "tickMsMax": 5.98
+      }
+    },
+    {
+      "scenario": "follow_swim",
+      "impl": "ours",
+      "rep": 0,
+      "pass": true,
+      "reason": "route_complete",
+      "testerStuckLegs": 0,
+      "distP50": 5.17,
+      "distP95": 16.25,
+      "distMax": 17.99,
+      "tooCloseTicks": 0,
+      "farTicks": 139,
+      "lagStopTicks": 42,
+      "endDist": 4.62,
+      "testerTrace": [
+        [
+          10,
+          3005.7,
+          140.9,
+          3812.5
+        ],
+        [
+          20,
+          3007.6,
+          139.2,
+          3812.5
+        ],
+        [
+          30,
+          3009.5,
+          136.9,
+          3812.5
+        ],
+        [
+          40,
+          3011.5,
+          135.7,
+          3812.3
+        ],
+        [
+          50,
+          3013.3,
+          135.3,
+          3811.8
+        ],
+        [
+          60,
+          3015.2,
+          135,
+          3811.1
+        ],
+        [
+          70,
+          3017,
+          134.7,
+          3810.5
+        ],
+        [
+          80,
+          3018.6,
+          134.4,
+          3809.8
+        ],
+        [
+          90,
+          3020.5,
+          134.1,
+          3809.1
+        ],
+        [
+          100,
+          3022.5,
+          133.8,
+          3808.3
+        ],
+        [
+          110,
+          3024.3,
+          133.6,
+          3807.6
+        ],
+        [
+          120,
+          3026.1,
+          133.3,
+          3806.9
+        ],
+        [
+          130,
+          3027.9,
+          133.1,
+          3806.1
+        ],
+        [
+          140,
+          3029.4,
+          133,
+          3805.9
+        ],
+        [
+          150,
+          3030,
+          133,
+          3807
+        ],
+        [
+          160,
+          3030.2,
+          133,
+          3808.7
+        ],
+        [
+          170,
+          3030.1,
+          133,
+          3810.5
+        ],
+        [
+          180,
+          3030.1,
+          133,
+          3812.4
+        ],
+        [
+          190,
+          3030.1,
+          133,
+          3814.4
+        ],
+        [
+          200,
+          3030,
+          133,
+          3816.3
+        ],
+        [
+          210,
+          3029.6,
+          133,
+          3818.1
+        ],
+        [
+          220,
+          3028.5,
+          133,
+          3818.9
+        ],
+        [
+          230,
+          3026.6,
+          133,
+          3819.2
+        ],
+        [
+          240,
+          3024.7,
+          133,
+          3819.2
+        ],
+        [
+          250,
+          3022.8,
+          133,
+          3819.2
+        ],
+        [
+          260,
+          3020.9,
+          133,
+          3819.2
+        ],
+        [
+          270,
+          3018.9,
+          133,
+          3819.2
+        ],
+        [
+          280,
+          3017,
+          133,
+          3819.2
+        ],
+        [
+          290,
+          3015,
+          133,
+          3819.1
+        ],
+        [
+          300,
+          3013.1,
+          133,
+          3819
+        ],
+        [
+          310,
+          3011.8,
+          133.8,
+          3818.5
+        ],
+        [
+          320,
+          3012.4,
+          135.2,
+          3817.7
+        ],
+        [
+          330,
+          3013.8,
+          135.4,
+          3816.9
+        ],
+        [
+          340,
+          3015.4,
+          135.6,
+          3816.1
+        ],
+        [
+          350,
+          3017.2,
+          135.7,
+          3815.3
+        ],
+        [
+          360,
+          3018.9,
+          135.8,
+          3814.5
+        ],
+        [
+          370,
+          3020.6,
+          135.9,
+          3813.8
+        ],
+        [
+          380,
+          3022.3,
+          136,
+          3813
+        ],
+        [
+          390,
+          3023.4,
+          135.9,
+          3812.6
+        ],
+        [
+          400,
+          3023.5,
+          135.7,
+          3812.5
+        ],
+        [
+          410,
+          3023.5,
+          135.4,
+          3812.5
+        ],
+        [
+          420,
+          3023.5,
+          135.2,
+          3812.5
+        ],
+        [
+          430,
+          3023.5,
+          134.9,
+          3812.5
+        ],
+        [
+          440,
+          3023.5,
+          134.7,
+          3812.5
+        ],
+        [
+          450,
+          3024.1,
+          136,
+          3812.5
+        ],
+        [
+          460,
+          3025.5,
+          138.1,
+          3812.5
+        ],
+        [
+          470,
+          3027.3,
+          138.2,
+          3812.5
+        ],
+        [
+          480,
+          3029.2,
+          138.5,
+          3812.5
+        ],
+        [
+          490,
+          3031.2,
+          139.1,
+          3812.5
+        ],
+        [
+          500,
+          3033.1,
+          140.6,
+          3812.5
+        ],
+        [
+          510,
+          3034.7,
+          140.1,
+          3812.5
+        ],
+        [
+          520,
+          3035.2,
+          141.3,
+          3812.5
+        ],
+        [
+          530,
+          3037.3,
+          141,
+          3812.5
+        ],
+        [
+          540,
+          3037.4,
+          141,
+          3812.5
+        ],
+        [
+          550,
+          3037.4,
+          141,
+          3812.5
+        ],
+        [
+          560,
+          3037.4,
+          141,
+          3812.5
+        ],
+        [
+          570,
+          3037.4,
+          141,
+          3812.5
+        ],
+        [
+          580,
+          3037.4,
+          141,
+          3812.5
+        ],
+        [
+          590,
+          3037.4,
+          141,
+          3812.5
+        ]
+      ],
+      "seen": {
+        "underAgent": 416,
+        "seenSprint": 212,
+        "seenSwimFlag": 213,
+        "seenSwimPose": 213,
+        "poseSample": "[24,138,null,null,null,null,3,null]"
+      },
+      "freeGapP95": 5.59,
+      "breathS": 5.3,
+      "underShare": 0.87,
+      "swimTicks": 214,
+      "minOxygen": 5,
+      "surfacings": 14,
+      "testerUnderS": 24.1,
+      "hpLoss": 0,
+      "lava": false,
+      "timeS": 29.35,
+      "plans": 8,
+      "cpuPct": 7.1,
+      "eventLoopP99Ms": 7.3,
+      "tickIntervalP95Ms": 51.2,
+      "loco": {
+        "decisions": 5,
+        "fallbacks": 1,
+        "replans": {
+          "new_goal": 1,
+          "resume_follow": 6,
+          "swim_end": 1
+        },
+        "stuck": 0,
+        "planMsMax": 25.8,
+        "planMsP95": 25.8,
+        "planMs": [
+          0,
+          14.7,
+          4.1,
+          25.8,
+          6.8,
+          4.7,
+          2.2,
+          1.1
+        ],
+        "decisionMsP95": 5.43
+      },
+      "metrics": {
+        "ticks": 597,
+        "durationS": 29.8,
+        "traveled": 61.84,
+        "straight": 31.36,
+        "avgSpeed": 2.08,
+        "progressSpeed": 1.05,
+        "pathEfficiency": 0.51,
+        "movingSpeedP50": 2.65,
+        "fracSprintJumpSpeed": 0,
+        "fracSprintSpeed": 0,
+        "fracSlow": 0.69,
+        "stops": 5,
+        "stoppedS": 6.45,
+        "collisionTicks": 5,
+        "collisionEpisodes": 1,
+        "jumps": 0,
+        "sprintJumps": 0,
+        "headingChangeDegPerBlock": 5.49,
+        "camYawRateP50": 0.5,
+        "camYawRateP95": 5.76,
+        "camYawRateMax": 28.73,
+        "camSnaps": 0,
+        "camPitchMean": -3.12,
+        "camPitchStd": 15.74,
+        "camMisalignP50": 3.46,
+        "camMisalignP95": 9.37,
+        "tickMsP50": 0.32,
+        "tickMsP95": 4.89,
+        "tickMsP99": 7.38,
+        "tickMsMax": 11.66
+      }
+    },
+    {
+      "scenario": "follow_swim",
+      "impl": "ours",
+      "rep": 1,
+      "pass": true,
+      "reason": "route_complete",
+      "testerStuckLegs": 0,
+      "distP50": 5.27,
+      "distP95": 15.22,
+      "distMax": 16.93,
+      "tooCloseTicks": 0,
+      "farTicks": 105,
+      "lagStopTicks": 45,
+      "endDist": 2.23,
+      "testerTrace": [
+        [
+          10,
+          3005.4,
+          141,
+          3812.5
+        ],
+        [
+          20,
+          3007.4,
+          139.4,
+          3812.5
+        ],
+        [
+          30,
+          3009.5,
+          136.9,
+          3812.5
+        ],
+        [
+          40,
+          3011.5,
+          135.7,
+          3812.3
+        ],
+        [
+          50,
+          3013.3,
+          135.3,
+          3811.8
+        ],
+        [
+          60,
+          3015.2,
+          135,
+          3811.1
+        ],
+        [
+          70,
+          3017,
+          134.7,
+          3810.5
+        ],
+        [
+          80,
+          3018.8,
+          134.4,
+          3809.7
+        ],
+        [
+          90,
+          3020.6,
+          134.1,
+          3809
+        ],
+        [
+          100,
+          3022.5,
+          133.8,
+          3808.3
+        ],
+        [
+          110,
+          3024.3,
+          133.6,
+          3807.6
+        ],
+        [
+          120,
+          3026.1,
+          133.3,
+          3806.9
+        ],
+        [
+          130,
+          3027.9,
+          133.1,
+          3806.1
+        ],
+        [
+          140,
+          3029.3,
+          133,
+          3805.8
+        ],
+        [
+          150,
+          3030,
+          133,
+          3806.9
+        ],
+        [
+          160,
+          3030.1,
+          133,
+          3808.5
+        ],
+        [
+          170,
+          3030.1,
+          133,
+          3810.3
+        ],
+        [
+          180,
+          3030.1,
+          133,
+          3812.3
+        ],
+        [
+          190,
+          3030.1,
+          133,
+          3814.4
+        ],
+        [
+          200,
+          3030,
+          133,
+          3816.3
+        ],
+        [
+          210,
+          3029.6,
+          133,
+          3818.1
+        ],
+        [
+          220,
+          3028.3,
+          133,
+          3819
+        ],
+        [
+          230,
+          3026.6,
+          133,
+          3819.2
+        ],
+        [
+          240,
+          3024.7,
+          133,
+          3819.2
+        ],
+        [
+          250,
+          3022.8,
+          133,
+          3819.2
+        ],
+        [
+          260,
+          3021.1,
+          133,
+          3819.2
+        ],
+        [
+          270,
+          3019.1,
+          133,
+          3819.2
+        ],
+        [
+          280,
+          3017.2,
+          133,
+          3819.2
+        ],
+        [
+          290,
+          3015.2,
+          133,
+          3819.2
+        ],
+        [
+          300,
+          3013.3,
+          133,
+          3819
+        ],
+        [
+          310,
+          3011.8,
+          133.6,
+          3818.5
+        ],
+        [
+          320,
+          3012.3,
+          135.1,
+          3817.8
+        ],
+        [
+          330,
+          3013.7,
+          135.4,
+          3817
+        ],
+        [
+          340,
+          3015.3,
+          135.6,
+          3816.2
+        ],
+        [
+          350,
+          3017,
+          135.7,
+          3815.4
+        ],
+        [
+          360,
+          3018.8,
+          135.8,
+          3814.6
+        ],
+        [
+          370,
+          3020.6,
+          135.9,
+          3813.8
+        ],
+        [
+          380,
+          3022.3,
+          136,
+          3813
+        ],
+        [
+          390,
+          3023.4,
+          135.9,
+          3812.6
+        ],
+        [
+          400,
+          3023.5,
+          135.7,
+          3812.5
+        ],
+        [
+          410,
+          3023.5,
+          135.4,
+          3812.5
+        ],
+        [
+          420,
+          3023.5,
+          135.2,
+          3812.5
+        ],
+        [
+          430,
+          3023.5,
+          134.9,
+          3812.5
+        ],
+        [
+          440,
+          3023.5,
+          134.7,
+          3812.5
+        ],
+        [
+          450,
+          3024.1,
+          136,
+          3812.5
+        ],
+        [
+          460,
+          3025.5,
+          138.1,
+          3812.5
+        ],
+        [
+          470,
+          3027.3,
+          138.2,
+          3812.5
+        ],
+        [
+          480,
+          3029.2,
+          138.5,
+          3812.5
+        ],
+        [
+          490,
+          3031.2,
+          139.1,
+          3812.5
+        ],
+        [
+          500,
+          3033.1,
+          140.6,
+          3812.5
+        ],
+        [
+          510,
+          3034.7,
+          140.1,
+          3812.5
+        ],
+        [
+          520,
+          3035,
+          141.4,
+          3812.5
+        ],
+        [
+          530,
+          3037.2,
+          141,
+          3812.5
+        ],
+        [
+          540,
+          3037.4,
+          141,
+          3812.5
+        ],
+        [
+          550,
+          3037.4,
+          141,
+          3812.5
+        ],
+        [
+          560,
+          3037.4,
+          141,
+          3812.5
+        ],
+        [
+          570,
+          3037.4,
+          141,
+          3812.5
+        ],
+        [
+          580,
+          3037.4,
+          141,
+          3812.5
+        ],
+        [
+          590,
+          3037.4,
+          141,
+          3812.5
+        ]
+      ],
+      "seen": {
+        "underAgent": 407,
+        "seenSprint": 228,
+        "seenSwimFlag": 226,
+        "seenSwimPose": 226,
+        "poseSample": "[24,144,null,null,null,null,3,null]"
+      },
+      "freeGapP95": 6.67,
+      "breathS": 5,
+      "underShare": 0.84,
+      "swimTicks": 228,
+      "minOxygen": 5,
+      "surfacings": 10,
+      "testerUnderS": 24.1,
+      "hpLoss": 0,
+      "lava": false,
+      "timeS": 29.4,
+      "plans": 7,
+      "cpuPct": 8.7,
+      "eventLoopP99Ms": 8.2,
+      "tickIntervalP95Ms": 51.4,
+      "loco": {
+        "decisions": 5,
+        "fallbacks": 1,
+        "replans": {
+          "new_goal": 1,
+          "resume_follow": 6,
+          "swim_end": 2
+        },
+        "stuck": 0,
+        "planMsMax": 67.5,
+        "planMsP95": 67.5,
+        "planMs": [
+          0,
+          67.5,
+          7.1,
+          11.6,
+          4.6,
+          0.9,
+          0.6
+        ],
+        "decisionMsP95": 4.32
+      },
+      "metrics": {
+        "ticks": 598,
+        "durationS": 29.85,
+        "traveled": 64.32,
+        "straight": 33.72,
+        "avgSpeed": 2.15,
+        "progressSpeed": 1.13,
+        "pathEfficiency": 0.52,
+        "movingSpeedP50": 2.72,
+        "fracSprintJumpSpeed": 0,
+        "fracSprintSpeed": 0,
+        "fracSlow": 0.66,
+        "stops": 4,
+        "stoppedS": 5.9,
+        "collisionTicks": 7,
+        "collisionEpisodes": 2,
+        "jumps": 1,
+        "sprintJumps": 1,
+        "headingChangeDegPerBlock": 5.63,
+        "camYawRateP50": 0.45,
+        "camYawRateP95": 4.7,
+        "camYawRateMax": 26.3,
+        "camSnaps": 0,
+        "camPitchMean": -2.82,
+        "camPitchStd": 16.19,
+        "camMisalignP50": 4.61,
+        "camMisalignP95": 14.33,
+        "tickMsP50": 0.42,
+        "tickMsP95": 5.28,
+        "tickMsP99": 13.97,
+        "tickMsMax": 19.02
+      }
+    },
+    {
+      "scenario": "breath_pocket",
+      "impl": "ours",
+      "rep": 0,
+      "pass": true,
+      "reason": "refilled",
+      "minOxygen": 4,
+      "atPocket": true,
+      "dryTicksAtPocket": 65,
+      "firstBreath": [
+        3023.5,
+        138.4,
+        3806.5
+      ],
+      "hpLoss": 0,
+      "lava": false,
+      "timeS": 14.2,
+      "plans": 0,
+      "cpuPct": 6.5,
+      "eventLoopP99Ms": 7.5,
+      "tickIntervalP95Ms": 51.1,
+      "loco": {
+        "decisions": 0,
+        "fallbacks": 0,
+        "replans": {},
+        "stuck": 0,
+        "planMsMax": 0,
+        "planMsP95": 0,
+        "planMs": [],
+        "decisionMsP95": 0
+      },
+      "metrics": {
+        "ticks": 294,
+        "durationS": 14.65,
+        "traveled": 2.78,
+        "straight": 0.03,
+        "avgSpeed": 0.19,
+        "progressSpeed": 0,
+        "pathEfficiency": 0.01,
+        "movingSpeedP50": 1.37,
+        "fracSprintJumpSpeed": 0,
+        "fracSprintSpeed": 0,
+        "fracSlow": 1,
+        "stops": 1,
+        "stoppedS": 2.35,
+        "collisionTicks": 0,
+        "collisionEpisodes": 0,
+        "jumps": 0,
+        "sprintJumps": 0,
+        "headingChangeDegPerBlock": 0,
+        "camYawRateP50": 0,
+        "camYawRateP95": 20,
+        "camYawRateMax": 30,
+        "camSnaps": 0,
+        "camPitchMean": -19.77,
+        "camPitchStd": 29,
+        "camMisalignP50": 0,
+        "camMisalignP95": 0,
+        "tickMsP50": 0.09,
+        "tickMsP95": 3.63,
+        "tickMsP99": 6.34,
+        "tickMsMax": 7.27
+      }
+    },
+    {
+      "scenario": "breath_pocket",
+      "impl": "ours",
+      "rep": 1,
+      "pass": true,
+      "reason": "refilled",
+      "minOxygen": 4,
+      "atPocket": true,
+      "dryTicksAtPocket": 67,
+      "firstBreath": [
+        3023.5,
+        138.4,
+        3806.5
+      ],
+      "hpLoss": 0,
+      "lava": false,
+      "timeS": 14.3,
+      "plans": 0,
+      "cpuPct": 5.1,
+      "eventLoopP99Ms": 7,
+      "tickIntervalP95Ms": 51.2,
+      "loco": {
+        "decisions": 0,
+        "fallbacks": 0,
+        "replans": {},
+        "stuck": 0,
+        "planMsMax": 0,
+        "planMsP95": 0,
+        "planMs": [],
+        "decisionMsP95": 0
+      },
+      "metrics": {
+        "ticks": 296,
+        "durationS": 14.75,
+        "traveled": 2.78,
+        "straight": 0.03,
+        "avgSpeed": 0.19,
+        "progressSpeed": 0,
+        "pathEfficiency": 0.01,
+        "movingSpeedP50": 1.37,
+        "fracSprintJumpSpeed": 0,
+        "fracSprintSpeed": 0,
+        "fracSlow": 1,
+        "stops": 1,
+        "stoppedS": 2.45,
+        "collisionTicks": 0,
+        "collisionEpisodes": 0,
+        "jumps": 0,
+        "sprintJumps": 0,
+        "headingChangeDegPerBlock": 0,
+        "camYawRateP50": 0,
+        "camYawRateP95": 18.5,
+        "camYawRateMax": 30,
+        "camSnaps": 0,
+        "camPitchMean": -19.39,
+        "camPitchStd": 28.84,
+        "camMisalignP50": 0,
+        "camMisalignP95": 0,
+        "tickMsP50": 0.1,
+        "tickMsP95": 2.75,
+        "tickMsP99": 6.84,
+        "tickMsMax": 8.61
+      }
+    }
+  ]
+}
