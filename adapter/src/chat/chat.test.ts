@@ -202,6 +202,24 @@ test('gateway: a hanging provider times out to the fallback', async () => {
   assert.deepEqual(plan.actions, [{ tool: 'come', args: { player: 'Ana' } }]);
 });
 
+test('gateway: an answer that has begun is never an outage; a dropped connection is retried once', async () => {
+  // begun, then stalls: this call falls back, but the next one still goes to the model
+  let n = 0;
+  const p = new ScriptedProvider((req) => {
+    n++;
+    if (n === 1) { req.onEvent?.('start'); return new Promise(() => {}); }
+    if (n === 2) return Promise.reject(Object.assign(new Error('overloaded'), { status: 529 }));
+    return { text: 'sure', calls: [], usage: { inputTokens: 10, outputTokens: 2 } };
+  });
+  const gw = new ChatGateway({ provider: p, timeoutMs: 200, idleMs: 30 });
+  assert.equal((await gw.interpret('build me a big house sol', ctx)).source, 'fallback');
+  assert.equal(gw.status, 'ok');
+  const plan = await gw.interpret('what do you think of my house sol', ctx);
+  assert.equal(plan.source, 'model');
+  assert.equal(n, 3);
+  assert.deepEqual(plan.notices, []);
+});
+
 test('gateway: budget cap refuses a call that could exceed it', async () => {
   const p = new ScriptedProvider(() => ({ text: 'ok', calls: [], usage: { inputTokens: 2000, outputTokens: 200 } }), { inputPerMTok: 1, outputPerMTok: 5 });
   const gw = new ChatGateway({ provider: p, budgetUsd: 0.03 }); // the worst case of one call (2048 output tokens) must fit

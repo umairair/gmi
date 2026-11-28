@@ -40,7 +40,7 @@ export interface AnthropicOptions {
   apiKey: string;
   model?: string;
   effort?: Effort;
-  /** test seam: a client with the SDK's `beta.messages.create` shape */
+  /** test seam: a client with the SDK's `beta.messages.stream` shape */
   client?: Pick<Anthropic, 'beta'>;
 }
 
@@ -73,7 +73,8 @@ export class AnthropicProvider implements ModelProvider {
   async complete(req: ModelRequest): Promise<ModelResponse> {
     const off = req.think === false ? THINK_OFF[this.model] : undefined;
     const fallback = HAS_FALLBACK.has(this.model);
-    const res = await this.client.beta.messages.create({
+    // streamed so the gateway can tell a dead connection (no event at all) from a long answer still being written
+    const stream = this.client.beta.messages.stream({
       model: this.model,
       // a refusal on the big models is retried server-side on the model its category routes to
       ...(fallback ? { betas: [FALLBACK_BETA], fallbacks: 'default' as const } : {}),
@@ -95,6 +96,8 @@ export class AnthropicProvider implements ModelProvider {
       // every current model thinks adaptively by default; turning it off is per model (THINK_OFF)
       ...(off ? { thinking: { type: off } } : {}),
     }, { signal: req.signal });
+    stream.on('streamEvent', (e) => req.onEvent?.(e.type === 'message_start' ? 'start' : 'delta'));
+    const res = await stream.finalMessage();
     const cached = res.usage.cache_read_input_tokens ?? 0;
     const usage = { inputTokens: res.usage.input_tokens + cached + (res.usage.cache_creation_input_tokens ?? 0), cachedInputTokens: cached, outputTokens: res.usage.output_tokens };
     // a refusal or a cut-off answer carries nothing we should act on

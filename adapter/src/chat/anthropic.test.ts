@@ -9,7 +9,7 @@ const ctx: ChatContext = { self: 'Sol_AI', speaker: 'Ana', players: ['Ana', 'Ben
 
 function fakeClient(reply: Record<string, unknown>) {
   const sent: Array<Record<string, unknown>> = [];
-  const client = { beta: { messages: { create: async (body: Record<string, unknown>) => { sent.push(body); return { stop_reason: 'tool_use', usage: { input_tokens: 900, output_tokens: 40 }, content: [], ...reply }; } } } };
+  const client = { beta: { messages: { stream: (body: Record<string, unknown>) => { sent.push(body); return { on: () => {}, finalMessage: async () => ({ stop_reason: 'tool_use', usage: { input_tokens: 900, output_tokens: 40 }, content: [], ...reply }) }; } } } };
   return { client: client as unknown as ConstructorParameters<typeof AnthropicProvider>[0]['client'], sent };
 }
 

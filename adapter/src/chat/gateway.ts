@@ -16,7 +16,7 @@ import type { SkillSummary } from '../learn/library.ts';
 /** images: base64 PNGs shown after the text (sight); only ever on the request in flight, never kept in history */
 export interface ModelMessage { role: 'user' | 'assistant'; content: string; images?: string[] }
 /** think: false asks the provider to answer without a thinking pass (faster; the mind loop's choice) */
-export interface ModelRequest { system: string; messages: ModelMessage[]; tools: readonly ModelTool[]; maxTokens: number; signal: AbortSignal; think?: boolean; /** what the call is for, in the model_call log (cost by purpose) */ purpose?: 'chat' | 'replan' | 'adapt' | 'mind' | 'look' | 'inspect' }
+export interface ModelRequest { system: string; messages: ModelMessage[]; tools: readonly ModelTool[]; maxTokens: number; signal: AbortSignal; think?: boolean; /** what the call is for, in the model_call log (cost by purpose) */ purpose?: 'chat' | 'replan' | 'adapt' | 'mind' | 'look' | 'inspect'; /** set by the gateway: a streaming provider calls it on each event ('start' once the answer has begun), which tells a live connection from a dead one */ onEvent?: (kind: 'start' | 'delta') => void }
 /** usage.inputTokens counts every input token; cachedInputTokens of them were cache reads (billed at a tenth) */
 export interface ModelResponse { text: string; calls: ToolCall[]; usage: { inputTokens: number; cachedInputTokens?: number; outputTokens: number } }
 export interface ModelProvider {
@@ -86,7 +86,11 @@ export interface GatewayOptions {
   provider?: ModelProvider | null;
   /** hard cap on model spend for this session, USD; the next call is refused if it could exceed it */
   budgetUsd?: number;
+  /** ms to the first sign of life from the provider (a streaming provider's first event, else the whole answer) */
   timeoutMs?: number;
+  /** once an answer has begun: ms allowed between events, and in all */
+  idleMs?: number;
+  maxMs?: number;
   maxTokens?: number;
   /** strings that must never reach chat (API keys); key-like patterns are redacted regardless */
   secrets?: readonly string[];
@@ -237,6 +241,8 @@ export class ChatGateway {
   private provider: ModelProvider | null;
   private budget: number;
   private timeoutMs: number;
+  private idleMs: number;
+  private maxMs: number;
   private maxTokens: number;
   private secrets: readonly string[];
   private now: () => number;
@@ -254,8 +260,12 @@ export class ChatGateway {
   constructor(o: GatewayOptions = {}) {
     this.provider = o.provider ?? null;
     this.budget = o.budgetUsd ?? 1;
-    // a long request's program takes Haiku 4-5 s to write and Opus 5.5 past 7 s (a nether portal, uncommon set 2026-11-27); the keyword fallback's guess at it is worse than the wait
-    this.timeoutMs = o.timeoutMs ?? 15_000;
+    // a long program takes Opus 5.5 past 15 s to write (a house, founder playtest 2026-11-27: every one timed out and
+    // shut chat out with it), so the clock is on signs of life, not length: the answer must begin within timeoutMs,
+    // then keep streaming (idleMs between events, thinking included) up to maxMs in all
+    this.timeoutMs = o.timeoutMs ?? 10_000;
+    this.idleMs = o.idleMs ?? 30_000;
+    this.maxMs = o.maxMs ?? 90_000;
     this.maxTokens = o.maxTokens ?? 2048; // includes any thinking and a program (an 8-cell till-and-plant program ran ~950 tokens; 1024 cut some off empty)
     this.secrets = o.secrets ?? [];
     this.now = o.now ?? Date.now;
@@ -476,13 +486,26 @@ export class ChatGateway {
       notices.push("I've used up my thinking budget for this session, so simple commands only now (follow, come, stop, go to x z)");
       return null;
     }
-    const timer = setTimeout(() => ctl.abort(), this.timeoutMs);
     const t0 = this.now();
+    let started = false;
+    let why = 'timeout';
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = (ms: number, reason: string) => { clearTimeout(timer); timer = setTimeout(() => { why = reason; ctl.abort(); }, ms); };
+    arm(this.timeoutMs, 'timeout');
+    const cap = setTimeout(() => { why = 'too_slow'; ctl.abort(); }, this.maxMs);
+    const streamed: ModelRequest = { ...req, onEvent: () => { started = true; arm(this.idleMs, 'stalled'); } };
+    const aborted = new Promise<never>((_, rej) => ctl.signal.addEventListener('abort', () => rej(new Error(why)), { once: true }));
     try {
-      const res = await Promise.race([
-        p.complete(req),
-        new Promise<never>((_, rej) => ctl.signal.addEventListener('abort', () => rej(new Error('timeout')), { once: true })),
-      ]);
+      let res: ModelResponse;
+      try {
+        res = await Promise.race([p.complete(streamed), aborted]);
+      } catch (err) {
+        // an overloaded or dropped connection usually works on a second try at once; one retry, never after a timeout
+        if (started || ctl.signal.aborted || !transient(err)) throw err;
+        this.log('model_retry', { provider: p.name, error: (err as Error).message.slice(0, 120) });
+        await new Promise((r) => setTimeout(r, 750));
+        res = await Promise.race([p.complete(streamed), aborted]);
+      }
       const cached = res.usage.cachedInputTokens ?? 0;
       this.spentUsd += ((res.usage.inputTokens - cached * 0.9) * p.price.inputPerMTok + res.usage.outputTokens * p.price.outputPerMTok) / 1e6;
       this.log('model_call', { provider: p.name, purpose: req.purpose ?? 'chat', ms: this.now() - t0, inputTokens: res.usage.inputTokens, cachedInputTokens: cached, outputTokens: res.usage.outputTokens, spentUsd: +this.spentUsd.toFixed(5), calls: res.calls.length });
@@ -492,8 +515,13 @@ export class ChatGateway {
       onOk?.();
       return res;
     } catch (err) {
+      // the answer had begun: the connection is fine and this one call was too slow; no outage for the other calls
+      if (started) {
+        this.log('model_error', { provider: p.name, ms: this.now() - t0, error: (err as Error).message.slice(0, 120), outage: false });
+        return null;
+      }
       this.failures++;
-      this.downUntil = this.now() + Math.min(60_000, 5_000 * 2 ** (this.failures - 1));
+      this.downUntil = this.now() + Math.min(30_000, 5_000 * 2 ** (this.failures - 1));
       this.log('model_error', { provider: p.name, ms: this.now() - t0, error: (err as Error).message.slice(0, 120), failures: this.failures, retryInMs: this.downUntil - this.now() });
       if (notices && !this.toldDown) {
         this.toldDown = true;
@@ -502,6 +530,15 @@ export class ChatGateway {
       return null;
     } finally {
       clearTimeout(timer);
+      clearTimeout(cap);
     }
   }
+}
+
+/** Worth one immediate retry: rate limited, overloaded, a server error or a dropped connection (not a timeout or a bad request). */
+function transient(err: unknown): boolean {
+  const status = (err as { status?: number }).status;
+  if (typeof status === 'number') return status === 429 || status >= 500;
+  const name = (err as Error)?.constructor?.name ?? '';
+  return name === 'APIConnectionError' || /ECONNRESET|ETIMEDOUT|socket hang up|fetch failed/i.test((err as Error)?.message ?? '');
 }
