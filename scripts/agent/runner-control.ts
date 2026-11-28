@@ -24,6 +24,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, unlink
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import type { Provider, ProviderUsage } from './providers.ts';
 
 // ---- paths -------------------------------------------------------------------------------------
 
@@ -62,10 +63,12 @@ export type RunnerPaths = ReturnType<typeof runnerPaths>;
  * review-next   make the next session an independent review (one-shot)
  * wake          end a usage-limit backoff or pause-poll sleep early and retry now (one-shot)
  * forget-stuck  clear the stuck-criteria attempt counters at the next boundary (one-shot)
+ * codex-next    run the next session on Codex: an independent investigation of the pending founder steering,
+ *               or of the current work if there is none (one-shot; still within the Codex budget)
  */
-export const FLAGS = ['stop', 'pause', 'abort', 'wrap-up', 'review-next', 'wake', 'forget-stuck'] as const;
+export const FLAGS = ['stop', 'pause', 'abort', 'wrap-up', 'review-next', 'wake', 'forget-stuck', 'codex-next'] as const;
 export type Flag = (typeof FLAGS)[number];
-export const ONE_SHOT: readonly Flag[] = ['abort', 'wrap-up', 'review-next', 'wake', 'forget-stuck'];
+export const ONE_SHOT: readonly Flag[] = ['abort', 'wrap-up', 'review-next', 'wake', 'forget-stuck', 'codex-next'];
 
 export const hasFlag = (p: RunnerPaths, f: Flag) => existsSync(p.flag(f));
 export function setFlag(p: RunnerPaths, f: Flag, on = true) {
@@ -86,6 +89,8 @@ export const flagsSet = (p: RunnerPaths): Record<Flag, boolean> =>
 
 export const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'] as const;
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+/** Codex models on a ChatGPT plan (the CLI's model list, 2026-11); the first is the default. */
+export const CODEX_MODELS = ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6-luna'] as const;
 
 export interface RunnerConfig {
   model: (typeof MODELS)[number];
@@ -99,17 +104,36 @@ export interface RunnerConfig {
   quietTo: number;           // ... until this hour (equal = no quiet hours; 23 -> 7 spans midnight)
   dailyBudgetUsd: number;    // no new session once today's API-equivalent spend reaches this; 0 = no cap
   maxSessionsPerDay: number; // no new session once this many started today; 0 = no cap
+  // Providers (runner-lib chooseProvider). Claude is the default engine; Codex is used selectively.
+  claudeEnabled: boolean;
+  codexEnabled: boolean;
+  codexModel: (typeof CODEX_MODELS)[number];
+  codexEffort: (typeof EFFORTS)[number];
+  codexSharePct: number;     // target share of sessions (last 20) on Codex; also the cap on Codex taking ordinary missions
+  codexReservePct: number;   // of Codex's weekly limit, kept for founder requests and stuck problems: routine Codex use stops above 100 - this
+  codexMaxPerDay: number;    // Codex sessions per local day (all kinds); 0 = none
+  codexTimeoutMin: number;   // wall-clock cap on one Codex session
+  codexReviews: boolean;     // independent reviews of Claude's work go to Codex when it has budget
+  codexOnStuck: boolean;     // a criterion stuck for stuckThreshold sessions gets one independent Codex investigation
+  codexFallback: boolean;    // Claude at its usage limit: Codex takes a bounded mission within its routine budget
 }
 
 /** Founder instruction (TASTE 2026-11-26): Opus 5.5 at high effort unless the founder overrides it. */
 export const DEFAULT_CONFIG: RunnerConfig = {
   model: 'claude-opus-5-5', effort: 'high', sessionTimeoutMin: 240, idleTimeoutMin: 20, reviewEvery: 5, stuckThreshold: 3, maxFailures: 3,
   quietFrom: 0, quietTo: 0, dailyBudgetUsd: 0, maxSessionsPerDay: 0,
+  // Founder directive 2026-11-28 (TASTE): Claude ~85-90% of the work, Codex ~10-15% where independence pays, a reserve kept.
+  claudeEnabled: true, codexEnabled: true, codexModel: 'gpt-6.2-astra', codexEffort: 'high',
+  codexSharePct: 12, codexReservePct: 40, codexMaxPerDay: 3, codexTimeoutMin: 90, codexReviews: true, codexOnStuck: true, codexFallback: true,
 };
 
-const RANGES: Record<Exclude<keyof RunnerConfig, 'model' | 'effort'>, [number, number]> = {
+const BOOLS = ['claudeEnabled', 'codexEnabled', 'codexReviews', 'codexOnStuck', 'codexFallback'] as const;
+const ENUMS: Partial<Record<keyof RunnerConfig, readonly string[]>> = { model: MODELS, effort: EFFORTS, codexModel: CODEX_MODELS, codexEffort: EFFORTS };
+type NumKey = Exclude<keyof RunnerConfig, 'model' | 'effort' | 'codexModel' | 'codexEffort' | (typeof BOOLS)[number]>;
+export const RANGES: Record<NumKey, [number, number]> = {
   sessionTimeoutMin: [10, 720], idleTimeoutMin: [5, 240], reviewEvery: [0, 50], stuckThreshold: [2, 20], maxFailures: [1, 10],
   quietFrom: [0, 23], quietTo: [0, 23], dailyBudgetUsd: [0, 10000], maxSessionsPerDay: [0, 500],
+  codexSharePct: [0, 50], codexReservePct: [0, 90], codexMaxPerDay: [0, 20], codexTimeoutMin: [10, 240],
 };
 
 /** Keeps only valid keys and values; returns the cleaned overrides and a list of what was rejected. */
@@ -117,8 +141,9 @@ export function validateConfig(input: unknown): { overrides: Partial<RunnerConfi
   const overrides: Partial<RunnerConfig> = {}, rejected: string[] = [];
   if (!input || typeof input !== 'object') return { overrides, rejected: input === undefined ? [] : ['not an object'] };
   for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
-    if (k === 'model') { if ((MODELS as readonly unknown[]).includes(v)) overrides.model = v as RunnerConfig['model']; else rejected.push(`model ${String(v)}`); }
-    else if (k === 'effort') { if ((EFFORTS as readonly unknown[]).includes(v)) overrides.effort = v as RunnerConfig['effort']; else rejected.push(`effort ${String(v)}`); }
+    const allowed = ENUMS[k as keyof RunnerConfig];
+    if (allowed) { if (allowed.includes(v as string)) (overrides as Record<string, unknown>)[k] = v; else rejected.push(`${k} ${String(v)}`); }
+    else if ((BOOLS as readonly string[]).includes(k)) { if (typeof v === 'boolean') (overrides as Record<string, unknown>)[k] = v; else rejected.push(`${k} ${String(v)} (true or false)`); }
     else if (k in RANGES) {
       const [lo, hi] = RANGES[k as keyof typeof RANGES];
       if (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi) (overrides as Record<string, number>)[k] = v;
@@ -181,6 +206,22 @@ export interface LiveSession {
   outputTokens: number;     // summed from assistant message usage so far
   liveSteerable: boolean;   // stdin is open for live steering messages
   wrapUpSent: boolean;
+  provider?: Provider;      // absent: claude (records from before providers)
+  role?: string;            // why this provider: 'mission', 'review', 'investigate', 'cross-review' ... (chooseProvider)
+  why?: string;             // one line: why this provider and role were chosen
+}
+
+/** A provider as the dashboard shows it (runner.ts providerViews). */
+export interface ProviderView {
+  enabled: boolean;
+  ready: boolean;           // installed, logged in on the subscription, not at a limit
+  status: string;           // one line: 'ready', 'usage limit: back 15:20', 'not logged in: ...', 'disabled', 'routine budget used (reserve kept)'
+  until?: string;           // ISO: when a limit ends (provider-reported, or the runner's estimate)
+  usage?: ProviderUsage;    // last provider-reported usage; never invented
+  sessionsToday: number;
+  share20: number;          // share of the last 20 sessions, percent
+  model: string;
+  effort: string;
 }
 
 export interface RunnerState {
@@ -198,6 +239,9 @@ export interface RunnerState {
   sessionsDone: number;     // sessions finished by this runner process
   missionsLimit: number;    // 0 = until stopped
   head: string;
+  providers?: Record<Provider, ProviderView>;
+  next?: { provider: Provider | null; role: string; why: string }; // what the runner means to run next (between sessions)
+  codeChanged?: boolean;    // the runner's own code changed on disk: it restarts itself at the next boundary
 }
 
 export function readState(p: RunnerPaths): RunnerState | null {
@@ -233,6 +277,9 @@ export interface SessionRecord {
   ticked: string[];         // roadmap criteria the session ticked
   workedUnmet: string[];    // open criteria it edited but left unmet
   steered: string[];        // steering message ids delivered to it
+  provider?: Provider;      // absent: claude
+  role?: string;
+  why?: string;
 }
 
 export const appendSessionRecord = (p: RunnerPaths, r: SessionRecord) => appendJsonl(p.sessionsLog, r);

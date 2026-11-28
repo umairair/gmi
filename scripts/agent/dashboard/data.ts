@@ -10,7 +10,7 @@ import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } fr
 import { basename, join } from 'node:path';
 import type { AlertView, ConfigView, CriterionView, FounderItemView, GateView, SessionView, Snapshot } from './api.ts';
 import {
-  DEFAULT_CONFIG, EFFORTS, MODELS, envConfig, flagsSet, pidAlive, readConfigFile, readSessionRecords, readState, readSteerLog, runnerPaths,
+  CODEX_MODELS, DEFAULT_CONFIG, EFFORTS, MODELS, envConfig, flagsSet, pidAlive, readConfigFile, readSessionRecords, readState, readSteerLog, runnerPaths,
   type LiveSession, type RunnerConfig, type RunnerPaths, type RunnerState, type SessionRecord, type SteerReject,
 } from '../runner-control.ts';
 import { emptyCriteriaState, parseCriteria, parseFounderItems, type CriteriaState } from '../runner-lib.ts';
@@ -108,7 +108,7 @@ export const dashboardStartFile = (p: RunnerPaths) => join(p.dir, 'dashboard-sta
 /** The config as the page shows it, from config.json read once (`effective` is runner-control's effectiveConfig over that read). */
 export function configView(p: RunnerPaths, file: { overrides: Partial<RunnerConfig> } = readConfigFile(p)): ConfigView {
   const { overrides } = file;
-  return { effective: { ...DEFAULT_CONFIG, ...envConfig(), ...overrides }, overrides, defaults: DEFAULT_CONFIG, models: [...MODELS], efforts: [...EFFORTS] };
+  return { effective: { ...DEFAULT_CONFIG, ...envConfig(), ...overrides }, overrides, defaults: DEFAULT_CONFIG, models: [...MODELS], efforts: [...EFFORTS], codexModels: [...CODEX_MODELS] };
 }
 
 const INTEGRITY_MAX = 20, INTEGRITY_LINE = 200;

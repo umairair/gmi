@@ -40,11 +40,12 @@ export type ControlAction =
   | 'kill'         // SIGTERM the runner itself (it kills its session and exits)
   | 'review-next'  // next session is a review
   | 'wake'         // cut a usage-limit backoff short (409 unless the runner is backing off)
-  | 'forget-stuck';// clear stuck-criteria counters at the next boundary
+  | 'forget-stuck' // clear stuck-criteria counters at the next boundary
+  | 'codex-next';  // next session on Codex (founder request; within its budget)
 export interface ControlRequest { action: ControlAction; missions?: number }
 export interface SteerRequest { text: string; target: SteerTarget }
 
-export interface ConfigView { effective: RunnerConfig; overrides: Partial<RunnerConfig>; defaults: RunnerConfig; models: string[]; efforts: string[] }
+export interface ConfigView { effective: RunnerConfig; overrides: Partial<RunnerConfig>; defaults: RunnerConfig; models: string[]; efforts: string[]; codexModels: string[] }
 
 /** A finished session as the dashboard shows it: from sessions.jsonl, or reconstructed from status.log + old result files. */
 export interface SessionView extends Partial<Omit<SessionRecord, 'outcome'>> {

@@ -5,6 +5,7 @@
  *
  *   npm run runner                     run missions until stopped (pauses itself on a blocker)
  *   npm run runner -- --verify-handoff two short sessions that prove the handoff works, then exit
+ *   npm run runner -- --verify-providers <base>   Codex reviews <base>..HEAD, then Claude cross-reviews that review; exit
  *   npm run runner -- --missions 3     stop after N missions
  *   npm run runner:status              lock, state, flags, pending steering, recent log, founder items
  *   npm run runner:stop                stop after the current session (graceful)
@@ -23,8 +24,14 @@
  * written under artifacts/) is stopped as hung. Sessions take stream-json input, so founder steering
  * can reach a session while it works.
  *
- * Uses the founder's own Claude Code CLI login in auto permission mode; never an API key.
- * Every session runs on the configured model and effort (default: DEFAULT_CONFIG), never the CLI default.
+ * Two providers (providers.ts): Claude Code on the founder's Claude Max login (auto permission mode) is the
+ * default engine; OpenAI Codex on the founder's ChatGPT login (sandboxed `codex exec`) runs selectively:
+ * independent reviews of Claude's work, one investigation of a stuck criterion, founder requests, bounded
+ * missions while Claude is at its limit, an occasional mission under its share target (runner-lib
+ * chooseProvider, codexBudget). After a Codex session that changed code, the next Claude session reviews it
+ * first. Never an API key. Every session runs on the configured model and effort, never the CLI default.
+ * When its own code changes on disk (a pull), the runner re-executes itself at the next boundary (same pid,
+ * so the lock holds and no second runner appears).
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
@@ -42,6 +49,8 @@ import {
   pidAlive, readConfigFile, readSessionRecords, readState, readSteerLog, requeueSteers, runnerPaths, setFlag, steerPromptBlock, takeFlag, WRAP_UP_TEXT, writeState,
   type LiveSession, type RunnerConfig, type RunnerPhase, type RunnerState, type SessionRecord, type SteerMessage, type SteerTarget,
 } from './runner-control.ts';
+import { checkAuth as providerAuth, claudeUsageFromLine, codexLine, codexUsage, launchArgs, providerBin, providerEnv, PROVIDER_LABEL, PROVIDERS, type Provider, type ProviderUsage } from './providers.ts';
+import { chooseProvider, codexBudget, providerShare, type Choice, type Need } from './runner-lib.ts';
 
 const ROOT = process.env.RUNNER_ROOT ? resolve(process.env.RUNNER_ROOT) : fileURLToPath(new URL('../..', import.meta.url));
 const P = runnerPaths(ROOT);
@@ -54,7 +63,7 @@ let stopCurrent: ((why: string) => void) | null = null; // ends the live session
 
 const { values: args, positionals } = parseArgs({
   allowPositionals: true,
-  options: { 'verify-handoff': { type: 'boolean', default: false }, missions: { type: 'string', default: '0' }, now: { type: 'boolean', default: false } },
+  options: { 'verify-handoff': { type: 'boolean', default: false }, 'verify-providers': { type: 'string' }, missions: { type: 'string', default: '0' }, now: { type: 'boolean', default: false } },
 });
 
 // ---- small helpers ---------------------------------------------------------------------------
@@ -80,23 +89,46 @@ function alert(kind: string, text: string) {
   spawnSync('osascript', ['-e', `display notification "${esc(short(text, 200))}" with title "AI Player: ${esc(kind)}" sound name "Glass"`]);
 }
 
-function claudeBin(): string {
-  const cands = [process.env.CLAUDE_BIN, join(homedir(), '.local/bin/claude')].filter(Boolean) as string[];
-  for (const c of cands) if (existsSync(c)) return c;
-  const w = spawnSync('sh', ['-lc', 'command -v claude'], { encoding: 'utf8' }).stdout.trim();
-  if (w) return w;
-  throw new Error('Claude Code CLI not found (install it, or set CLAUDE_BIN)');
+// ---- providers: availability, usage and the runner's memory of them (.local/runner/providers.json) ----
+
+interface ProviderMemory {
+  until: Partial<Record<Provider, string>>;     // ISO: a usage limit (or repeated failure) keeps it out until then
+  usage: Partial<Record<Provider, ProviderUsage>>;
+  crossReview: { from: string; to: string; summary: string; session: string } | null; // Codex's last code change, for Claude to review
+  codexStuck: string[];                         // stuck criteria Codex has investigated (one investigation each)
+}
+const providersFile = join(P.dir, 'providers.json');
+function loadMem(): ProviderMemory {
+  const empty: ProviderMemory = { until: {}, usage: {}, crossReview: null, codexStuck: [] };
+  try { return { ...empty, ...JSON.parse(readFileSync(providersFile, 'utf8')) }; } catch { return empty; }
+}
+let mem: ProviderMemory = { until: {}, usage: {}, crossReview: null, codexStuck: [] };
+const saveMem = () => { try { mkdirSync(P.dir, { recursive: true }); writeFileSync(providersFile, JSON.stringify(mem, null, 1)); } catch { /* next save retries */ } };
+const auth: Record<Provider, string | null> = { claude: null, codex: null };
+const bins: Record<Provider, string | null> = { claude: null, codex: null };
+const limitedUntil = (p: Provider) => { const u = mem.until[p]; return u && Date.parse(u) > Date.now() ? u : null; };
+
+function providerViews(cfg: RunnerConfig): Record<Provider, NonNullable<RunnerState['providers']>[Provider]> {
+  const recs = readSessionRecords(P), today = new Date().toDateString();
+  const out = {} as Record<Provider, NonNullable<RunnerState['providers']>[Provider]>;
+  for (const p of PROVIDERS) {
+    const enabled = p === 'claude' ? cfg.claudeEnabled : cfg.codexEnabled;
+    const until = limitedUntil(p), usage = mem.usage[p];
+    const ready = enabled && !auth[p] && !until && !usage?.limited;
+    const status = !enabled ? 'disabled' : auth[p] ? auth[p]! : until ? `usage limit: back ${clock(new Date(until))}` : usage?.limited ? `at its limit (${usage.limited})` : 'ready';
+    out[p] = {
+      enabled, ready, status, ...(until ? { until } : {}), ...(usage ? { usage } : {}),
+      sessionsToday: recs.filter((r) => (r.provider ?? 'claude') === p && new Date(r.startedAt).toDateString() === today).length,
+      share20: providerShare(recs, p), model: p === 'claude' ? cfg.model : cfg.codexModel, effort: p === 'claude' ? cfg.effort : cfg.codexEffort,
+    };
+  }
+  return out;
 }
 
-/** The child environment: the founder's subscription login, never an API key (different billing). */
-function childEnv(): NodeJS.ProcessEnv {
-  const env = { ...process.env };
-  delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN;
-  delete env.RUNNER_KEY_FILE; // the session has no business with the steering key
-  env.AI_PLAYER_RUNNER_SESSION = '1'; // lets the Stop hook tell runner sessions from interactive ones; the runner CLI refuses founder controls
-  env.PATH = `${join(homedir(), '.local/bin')}:${env.PATH ?? ''}`;
-  return env;
-}
+/** The runner's own code, for self-restart after a pull: a hash of the files it runs. */
+const OWN_FILES = ['runner.ts', 'runner-lib.ts', 'runner-control.ts', 'providers.ts'].map((f) => join(ROOT, 'scripts/agent', f));
+const codeHash = () => createHash('sha1').update(OWN_FILES.map((f) => (existsSync(f) ? readFileSync(f) : '')).join('\0')).digest('hex');
+const startHash = codeHash();
 
 /**
  * Extra settings for every session: its file tools may not read or edit the steering key's directory
@@ -107,16 +139,6 @@ const sessionSettings = () => {
   const keyDir = `/${dirname(P.key)}/**`; // `//abs/path` is an absolute path in permission rules
   return JSON.stringify({ permissions: { deny: [`Read(${keyDir})`, `Edit(${keyDir})`] } });
 };
-
-function checkAuth(bin: string): string | null {
-  const r = spawnSync(bin, ['auth', 'status'], { encoding: 'utf8', env: childEnv(), timeout: 60_000 });
-  try {
-    const s = JSON.parse(r.stdout) as { loggedIn?: boolean; authMethod?: string };
-    if (!s.loggedIn) return 'the Claude Code CLI is not logged in: run `~/.local/bin/claude auth login` once (your Claude Max account)';
-    if (/api/i.test(s.authMethod ?? '')) return `the CLI is using ${s.authMethod}, not your subscription login; log in with \`claude auth login\``;
-    return null;
-  } catch { return `could not read \`claude auth status\`: ${short(r.stdout + r.stderr)}`; }
-}
 
 // ---- state.json: what the runner is doing, for the dashboard -------------------------------------
 
@@ -267,6 +289,18 @@ function reviewPrompt(s: CriteriaState): string {
   return `Independent review. ${RUNNER_NOTE} You are the reviewer, not the author: follow .agents/skills/independent-review/SKILL.md for ${since}, ${focus}. Reproduce each one's recorded evidence with its own command, the cheapest representative run within AGENTS.md's time caps (no single test run over ~10 minutes); with a player online, mark real-server checks Not checked rather than disturbing them. Untick any criterion whose evidence does not reproduce and log it under ROADMAP "Criteria changes"; write docs/reviews/<date>-runner-review.md; fix only small clear defects; put the rest in STATUS "Next action"; commit and push. Don't start new mission work in this session.`;
 }
 
+/** Every Codex session's opening: who it is, how it works with Claude, and what this runner can't do for it. */
+const codexPreamble = (cfg: RunnerConfig) => `You are OpenAI Codex, one of two coding agents developing AI Player under its session runner; the other is Claude Code (Anthropic), which does most sessions. You share one repository and its documents: AGENTS.md is your project instruction file (read it first; it applies to you exactly as to Claude), docs/STATUS.md is the handoff, and the skills in .agents/skills/ are yours too. Neither agent has authority over the other: evidence, correctness, gameplay quality, simplicity and the founder's taste (docs/TASTE.md) decide; agreeing that existing work is good is a fine outcome, and disagreement needs evidence, not volume. Your capacity is scarce (the founder's ChatGPT Plus plan): read what this assignment needs, not the whole repository; keep this session under ${cfg.codexTimeoutMin} minutes. Your shell is sandboxed to this checkout (with network); no Stop hook checks your handoff, so before you finish run \`npm run handoff\` and make it pass: commit and push your work (half-done work goes on a wip branch recorded in STATUS), never leave changes only on this machine. End with a short final message: what you did, what you verified (commands), your findings most important first (say which need fixing now and which can wait), and what you recommend next.`;
+
+/** A Codex investigation of criteria stuck for several sessions: a second mind on the problem, not a repeat. */
+const investigatePrompt = (stuck: string) => `Independent investigation. ${RUNNER_NOTE} ${stuck}\n\nYou were chosen for this because repeated attempts by the other agent have not met it. Read the attempts' record first (STATUS, the criterion's ROADMAP evidence, \`git log\` of the relevant files, benchmark notes), then form your own view of why they fell short: a wrong assumption, a missing mechanic, a measurement problem, or a better approach altogether. If you find a clear, bounded improvement, implement it, test it proportionately (AGENTS.md time caps) and commit it; if the honest answer is to reassess the criterion, write that case in STATUS with evidence. Record your diagnosis in two to five lines in STATUS under the mission, labelled with your name (Codex).`;
+
+/** A session the founder asked to run on Codex. */
+const founderCodexPrompt = () => `Founder request: an independent Codex session. ${RUNNER_NOTE} If founder steering below says what to look at, that is your assignment. If it doesn't, give an independent assessment of the current mission: read STATUS, the Active milestone in ROADMAP and the last ten commits, check the most consequential recent claim with its own command, and say whether the work is serving the product (docs/VISION.md) and where a different approach would clearly do better. Implement a fix only if it is small and clearly right; otherwise put recommendations in STATUS "Next action" with evidence. Commit and push.`;
+
+/** Prepended to the next Claude session after Codex changed code: Claude reviews it before its own mission. */
+const crossReviewBlock = (x: NonNullable<ProviderMemory['crossReview']>) => `First, a cross-review: the previous session was Codex (OpenAI), which committed ${x.from}..${x.to}. Its summary: "${short(x.summary, 600)}". Review that work before your own mission, proportionately: read the diff (\`git log -p ${x.from}..${x.to}\`), check its main claims with the cheapest representative command, and keep, fix or revert by evidence, not by authorship (a verdict that it is good is fine). Write a short verdict (kept / fixed / reverted, and why) in docs/reviews/<date>-cross-review.md, appending if it exists, and commit it. Then:`;
+
 interface SessionResult {
   ok: boolean;              // the mission turn finished, and the session was not aborted
   finished: boolean;        // some turn ended in a non-error result before the runner stopped the session
@@ -278,7 +312,8 @@ interface SessionResult {
   lost: string[];           // steering delivered in a turn that ended in a usage-limit error
 }
 
-async function runSession(bin: string, prompt: string, live: LiveSession, cfg: RunnerConfig, steers: SteerMessage[]): Promise<SessionResult> {
+async function runSession(provider: Provider, prompt: string, live: LiveSession, cfg: RunnerConfig, steers: SteerMessage[]): Promise<SessionResult> {
+  const bin = bins[provider]!;
   mkdirSync(P.sessionsDir, { recursive: true });
   pruneTranscripts();
   const transcript = join(ROOT, live.transcript);
@@ -286,14 +321,15 @@ async function runSession(bin: string, prompt: string, live: LiveSession, cfg: R
   const fd = openSync(transcript, 'a');
   const write = (line: string) => { try { writeSync(fd, line + '\n'); } catch { /* closed */ } };
   const note = (type: string, fields: Record<string, unknown>) => write(JSON.stringify({ type, _at: new Date().toISOString(), ...fields }));
-  note('runner_start', { kind: live.kind, prompt, model: live.model, effort: live.effort, head: live.head });
+  note('runner_start', { kind: live.kind, provider, role: live.role, why: live.why, prompt, model: live.model, effort: live.effort, head: live.head });
   const steered = steers.map((m) => m.id);
   for (const m of steers) note('runner_steer', { id: m.id, how: 'prompt', text: m.text });
 
   return await new Promise((resolveSession) => {
-    const child = spawn(bin, ['-p', '--model', cfg.model, '--effort', cfg.effort, '--permission-mode', 'auto', '--settings', sessionSettings(),
-      '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--replay-user-messages'],
-      { cwd: ROOT, env: childEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
+    const codex = provider === 'codex';
+    const child = spawn(bin, launchArgs(provider, { root: ROOT, model: live.model, effort: live.effort, settings: sessionSettings() }),
+      { cwd: ROOT, env: providerEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
+    let lastText = ''; // Codex: its last message is the session's result text
     current = child;
     let buf = '', stderr = '', timedOut = false, idle: string | null = null, aborted = false, lastEvent = Date.now(), lastWhat = 'start';
     let stoppedAt: number | null = null, stoppedBy: string | null = null; // when (and, for a runner stop, why) the runner stopped it
@@ -332,12 +368,23 @@ async function runSession(bin: string, prompt: string, live: LiveSession, cfg: R
     };
 
     child.on('error', (e) => { stderr += `${e.message}\n`; });
-    child.stdin.write(userMessage(prompt)); // its replay echo acknowledges nothing
-    live.liveSteerable = true;
+    if (codex) { child.stdin.end(prompt); input = { ...input, closed: true }; live.liveSteerable = false; } // no live input: steering waits for the next session
+    else { child.stdin.write(userMessage(prompt)); live.liveSteerable = true; } // its replay echo acknowledges nothing
     saveState();
 
-    const onLine = (l: string) => {
-      if (!l) return;
+    const onLine = (raw: string) => {
+      if (!raw) return;
+      let l: string = raw;
+      if (codex) {
+        const c = codexLine(raw, live.model);
+        if (!c) return;
+        const j = JSON.parse(c) as { type?: string; result?: string; message?: { content?: { type?: string; text?: string }[] } };
+        if (j.type === 'assistant') lastText = j.message?.content?.find((x) => x.type === 'text')?.text || lastText;
+        l = j.type === 'result' && !j.result ? JSON.stringify({ ...j, result: lastText }) : c;
+      } else {
+        const u = claudeUsageFromLine(l);
+        if (u) { mem.usage.claude = u; saveMem(); }
+      }
       write(stampLine(l, new Date().toISOString()));
       const e = streamEvent(l);
       const now = Date.now();
@@ -364,12 +411,14 @@ async function runSession(bin: string, prompt: string, live: LiveSession, cfg: R
     });
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', (d: string) => { stderr += d; lastEvent = Date.now(); note('runner_stderr', { text: d }); });
+    const capMin = codex ? cfg.codexTimeoutMin : cfg.sessionTimeoutMin;
     const timer = setTimeout(() => {
       if (exitCode !== undefined) return; // already gone: only its output is still draining
-      timedOut = true; log(`session ${live.n}: over ${cfg.sessionTimeoutMin} min; stopping it`); kill();
-    }, cfg.sessionTimeoutMin * 60_000);
+      timedOut = true; log(`session ${live.n}: over ${capMin} min; stopping it`); kill();
+    }, capMin * 60_000);
     // Hung-session watchdog: a silent stream AND nothing written under artifacts/ (a game run in progress).
-    const idleMs = cfg.idleTimeoutMin * 60_000;
+    // Codex streams only its messages (not each command), so it gets twice the silence.
+    const idleMs = cfg.idleTimeoutMin * 60_000 * (codex ? 2 : 1);
     const watch = setInterval(() => {
       const quiet = Date.now() - Math.max(lastEvent, lastFileWrite());
       if (quiet < idleMs || idle || exitCode !== undefined) return;
@@ -382,7 +431,8 @@ async function runSession(bin: string, prompt: string, live: LiveSession, cfg: R
       if (aborted) return;
       if (takeFlag(P, 'abort')) { aborted = true; log(`session ${live.n}: aborted from the dashboard; stopping it`); kill(); return; }
       if (takeFlag(P, 'wrap-up')) {
-        if (input.closed) log(`session ${live.n}: wrap-up request could not be delivered (the session's input is already closed)`);
+        if (codex) log(`session ${live.n}: wrap-up can't reach a Codex session (no live input); it ends by itself or at its ${capMin}-minute cap, or abort it`);
+        else if (input.closed) log(`session ${live.n}: wrap-up request could not be delivered (the session's input is already closed)`);
         else { send('wrap-up', WRAP_UP_TEXT); live.wrapUpSent = true; log(`session ${live.n}: wrap-up request sent`); saveState(); }
       }
       if (!input.closed) for (const m of verifiedPending('now')) {
@@ -442,7 +492,7 @@ function takeLock(missionsLimit: number) {
   mkdirSync(P.dir, { recursive: true });
   if (existsSync(P.lock)) {
     const pid = Number(readFileSync(P.lock, 'utf8'));
-    if (pidAlive(pid)) throw new Error(`a runner is already the writer for this checkout (pid ${pid})`);
+    if (pid !== process.pid && pidAlive(pid)) throw new Error(`a runner is already the writer for this checkout (pid ${pid})`); // own pid: a self-restart
   }
   writeFileSync(P.lock, String(process.pid));
   const now = new Date().toISOString();
@@ -524,30 +574,73 @@ function command(): boolean {
   }
 }
 
+/** Re-check both providers' install and login (startup, and after a provider failed to launch). */
+function refreshAuth() {
+  for (const p of PROVIDERS) { bins[p] = providerBin(p); auth[p] = providerAuth(p, bins[p]); }
+}
+
+/** Provider-reported Codex usage, read between sessions (no model call); a reached limit sets its `until`. */
+async function refreshCodexUsage(cfg: RunnerConfig) {
+  if (!cfg.codexEnabled || !bins.codex || auth.codex) return;
+  const u = await codexUsage(bins.codex);
+  if (!u) return; // unreadable: keep the last reading (shown with its time)
+  mem.usage.codex = u;
+  const full = [u.fiveHour, u.week].filter((w) => w && w.usedPct >= 100 && w.resetsAt).map((w) => Date.parse(w!.resetsAt));
+  if (u.limited || full.length) {
+    const until = full.length ? new Date(Math.max(...full) + 60_000) : new Date(Date.now() + 30 * 60_000);
+    if (!limitedUntil('codex')) log(`Codex reports a usage limit (${u.limited ?? 'window at 100%'}): no Codex sessions until ${clock(until)}`);
+    mem.until.codex = until.toISOString();
+  }
+  saveMem();
+}
+
+/** Restart in place (same pid: the lock and the dashboard's view carry over) to load new runner code. */
+function selfRestart(carry: Record<string, unknown>): boolean {
+  const execve = (process as unknown as { execve?: (file: string, args: string[], env: NodeJS.ProcessEnv) => never }).execve;
+  if (typeof execve !== 'function') return false;
+  log('runner code changed on disk: restarting in place to load it (same pid, lock kept)');
+  saveState(); saveMem();
+  execve(process.execPath, [process.execPath, ...process.execArgv, ...process.argv.slice(1)], { ...process.env, RUNNER_CARRY: JSON.stringify(carry) });
+  return true; // not reached
+}
+
 async function main() {
   if (command()) return;
   const verify = Boolean(args['verify-handoff']);
-  const maxMissions = verify ? 2 : Number(args.missions);
+  const vp = args['verify-providers'] ?? null; // a base commit: the cross-provider check
+  const maxMissions = verify || vp ? 2 : Number(args.missions);
+  const carried = (() => { try { return JSON.parse(process.env.RUNNER_CARRY ?? 'null') as { failures?: number; recovery?: string | null } | null; } catch { return null; } })();
+  delete process.env.RUNNER_CARRY;
   takeLock(maxMissions);
-  if (takeFlag(P, 'stop')) log('a stop request from before this start was cleared');
-  if (takeFlag(P, 'pause')) log('a pause from before this start was cleared');
+  if (!carried) {
+    if (takeFlag(P, 'stop')) log('a stop request from before this start was cleared');
+    if (takeFlag(P, 'pause')) log('a pause from before this start was cleared');
+  }
   dropIdleFlags();
-  const bin = claudeBin();
-  const authProblem = checkAuth(bin);
-  if (authProblem) { alert('blocked', `Runner can't start: ${authProblem}`); exitReason = `can't start: ${authProblem}`; process.exit(2); }
+  mem = loadMem();
+  refreshAuth();
+  if (auth.claude && auth.codex) {
+    const why = `Claude: ${auth.claude}; Codex: ${auth.codex}`;
+    alert('blocked', `Runner can't start: ${why}`); exitReason = `can't start: ${why}`; process.exit(2);
+  }
+  for (const p of PROVIDERS) if (auth[p]) alert('provider unavailable', `${PROVIDER_LABEL[p]}: ${auth[p]}. The runner carries on with the other provider.`);
 
   const startCfg = verifiedConfig();
-  log(`runner started (pid ${process.pid}, ${verify ? 'handoff verification: 2 sessions' : maxMissions ? `${maxMissions} missions` : 'until stopped'}, ${startCfg.model} effort ${startCfg.effort}, HEAD ${head()})`);
+  log(`runner ${carried ? 're' : ''}started (pid ${process.pid}, ${verify ? 'handoff verification: 2 sessions' : maxMissions ? `${maxMissions} missions` : 'until stopped'}, Claude ${startCfg.claudeEnabled ? `${startCfg.model} effort ${startCfg.effort}` : 'off'}, Codex ${startCfg.codexEnabled ? (auth.codex ? 'unavailable' : `${startCfg.codexModel} effort ${startCfg.codexEffort}`) : 'off'}, HEAD ${head()})`);
 
-  let failures = 0, backoffStep = 0, n = 0, recovery: string | null = null;
+  let failures = carried?.failures ?? 0, backoffStep = 0, n = 0, recovery: string | null = carried?.recovery ?? null;
   let pauseReason: string | null = null; // set when the runner paused itself
   let resumed = false;                   // the founder resumed: run the next session despite a [blocked] item
-  let backoff: number | null = null;     // a usage limit: wait this long (ms) before the next session
+  let backoff: number | null = null;     // nobody can run: wait this long (ms) before choosing again
   let gateOverride = false, gateLogged: string | null = null; // schedule/budget gate: 'Retry now' once; last reason logged
+  let waitLogged: string | null = null;
   const done = (reason: string) => { exitReason = reason; log(reason); };
   for (;;) {
     if (takeFlag(P, 'stop')) return done('stop requested: runner exits at the mission boundary');
     if (maxMissions && n >= maxMissions) return done(`done: ${n} sessions`);
+    if (!verify && !maxMissions && codeHash() !== startHash) {
+      if (!selfRestart({ failures, recovery })) { state!.codeChanged = true; saveState(); }
+    }
     if (hasFlag(P, 'pause')) {
       if ((await holdPaused(pauseReason ?? 'paused from the dashboard')) === 'stop') continue;
       log(`resumed${failures ? ` (failure count ${failures} reset)` : ''}`);
@@ -556,15 +649,15 @@ async function main() {
     }
     if (backoff !== null) {
       const until = new Date(Date.now() + backoff);
-      setPhase('backoff', `usage limit: retry ${clock(until)}`, { backoffUntil: until.toISOString() });
+      setPhase('backoff', `${state?.next?.why ?? 'usage limit'}: next try ${clock(until)}`, { backoffUntil: until.toISOString(), next: state?.next });
       const w = await interruptibleWait(backoff);
       backoff = null;
-      if (w === 'wake') log('backoff cut short (wake): retrying now');
+      if (w === 'wake') { log('wait cut short (wake): retrying now'); for (const p of PROVIDERS) delete mem.until[p]; saveMem(); }
       continue;
     }
     // Quiet hours, daily budget, daily session cap (dashboard Settings): wait, re-checking every few minutes so a
     // settings change applies; 'Retry now' (wake) runs one session anyway.
-    const gate = verify || gateOverride ? null : scheduleGate(verifiedConfig(), dayUse(readSessionRecords(P), new Date()), new Date());
+    const gate = verify || vp || gateOverride ? null : scheduleGate(verifiedConfig(), dayUse(readSessionRecords(P), new Date()), new Date());
     gateOverride = false;
     if (gate) {
       if (gateLogged !== gate.reason) { log(`waiting: ${gate.reason}; next session at ${clock(gate.until)} (Retry now in the dashboard runs one anyway)`); gateLogged = gate.reason; }
@@ -576,55 +669,104 @@ async function main() {
     gateLogged = null;
     setPhase('between', n ? `between sessions: preparing session ${n + 1}` : 'preparing the first session');
     dropIdleFlags();
-    if (takeFlag(P, 'forget-stuck')) { saveCriteria({ ...loadCriteria(), attempts: {} }); log('stuck-criteria counters cleared (dashboard)'); }
+    if (takeFlag(P, 'forget-stuck')) { saveCriteria({ ...loadCriteria(), attempts: {} }); mem.codexStuck = []; saveMem(); log('stuck-criteria counters cleared (dashboard)'); }
 
     const pull = git('pull', '--ff-only');
     if (pull.status !== 0) log(`git pull --ff-only failed: ${short(pull.stderr)}`);
+    if (!verify && !maxMissions && codeHash() !== startHash) continue; // the pull brought new runner code: restart before choosing
     const before = head();
     const pending = handoffProblem();
     const { blocked } = alertNewFounderItems();
-    if (blocked && !verify) {
+    if (blocked && !verify && !vp) {
       if (!resumed) { pauseReason = `STATUS reports a blocker: ${blocked}`; setFlag(P, 'pause'); continue; }
       log(`running despite the [blocked] item in STATUS: the founder resumed (${short(blocked, 100)})`);
     }
+
+    // ---- what the next session is for, and who runs it ----
+    const cfg = verifiedConfig();
+    await refreshCodexUsage(cfg);
+    let crit = loadCriteria();
+    const reviewAsked = !verify && hasFlag(P, 'review-next');
+    const codexAsked = !verify && hasFlag(P, 'codex-next');
+    const reviewWanted = !verify && (reviewAsked || reviewDue(crit, cfg.reviewEvery));
+    const stuckText = verify || reviewWanted ? null : stuckNote(crit, cfg.stuckThreshold);
+    const isRecovery = !verify && Boolean(recovery || pending);
+    const need: Need = isRecovery ? 'recovery' : reviewWanted ? 'review' : stuckText ? 'stuck' : 'mission';
+    const recs = readSessionRecords(P);
+    const views = providerViews(cfg);
+    const today = views.codex.sessionsToday;
+    const budget = codexBudget({
+      enabled: cfg.codexEnabled, ready: views.codex.ready, usedWeekPct: mem.usage.codex?.week?.usedPct ?? null, usedFiveHourPct: mem.usage.codex?.fiveHour?.usedPct ?? null,
+      reservePct: cfg.codexReservePct, maxPerDay: cfg.codexMaxPerDay, sessionsToday: today,
+    });
+    if (views.codex.ready && budget.level !== 'routine') views.codex.status = budget.why;
+    const stuckKeys = Object.entries(crit.attempts).filter(([, k]) => k >= cfg.stuckThreshold).map(([key]) => key);
+    const sinceReview = recs.filter((r) => !r.kind.includes('review') && r.commits > 0).slice(-Math.max(1, crit.missionsSinceReview));
+    const choice: Choice = verify ? { provider: views.claude.ready ? 'claude' : 'codex', role: 'mission', why: 'handoff check' }
+      : vp ? (n === 0 ? { provider: 'codex', role: 'review', why: 'provider check 1: Codex reviews Claude\'s change' } : { provider: 'claude', role: 'mission', why: 'provider check 2: Claude cross-reviews Codex\'s work' })
+      : chooseProvider({
+      need, founderAsked: codexAsked, claudeReady: views.claude.ready, codex: budget.level,
+      cfg, share20: views.codex.share20, lastProvider: (recs.at(-1)?.provider ?? (recs.length ? 'claude' : null)) as Provider | null,
+      reviewOfCodex: sinceReview.filter((r) => r.provider === 'codex').length * 2 > sinceReview.length,
+      stuckSeenByCodex: stuckKeys.every((k) => mem.codexStuck.includes(k)),
+    });
+    if (state) { state.providers = views; state.next = { provider: choice.provider, role: choice.role, why: choice.why }; }
+    if (!choice.provider) {
+      // Nobody can run: wait until the first provider is back (or 30 min, re-checking), then choose again.
+      const back = PROVIDERS.map(limitedUntil).filter(Boolean).map((u) => Date.parse(u!));
+      const wait = Math.max(60_000, Math.min(30 * 60_000, ...(back.length ? back.map((t) => t - Date.now()) : [30 * 60_000])));
+      if (waitLogged !== choice.why) { log(`waiting: ${choice.why} (Claude: ${views.claude.status}; Codex: ${views.codex.status})`); waitLogged = choice.why; }
+      backoff = wait; continue;
+    }
+    waitLogged = null;
+    const provider = choice.provider;
+    const codex = provider === 'codex';
+    if (codexAsked && choice.role === 'founder') takeFlag(P, 'codex-next');
+    const forcedReview = reviewAsked && choice.role === 'review' && takeFlag(P, 'review-next');
+    const review = choice.role === 'review';
     const wasResumed: boolean = resumed;
     resumed = false;
 
     n++;
-    const cfg = verifiedConfig();
     const diff = (Object.keys(cfg) as (keyof RunnerConfig)[]).filter((k) => cfg[k] !== DEFAULT_CONFIG[k]).map((k) => `${k} ${cfg[k]}`);
     if (diff.length) log(`session ${n} config (overrides): ${diff.join(', ')}`);
-    let crit = loadCriteria();
-    const forcedReview = !verify && takeFlag(P, 'review-next');
-    const review = !verify && (forcedReview || reviewDue(crit, cfg.reviewEvery));
-    const stuck = verify || review ? null : stuckNote(crit, cfg.stuckThreshold);
-    let prompt = review ? reviewPrompt(crit) : stuck ? `${MISSION_PROMPT}\n\n${stuck}` : MISSION_PROMPT;
+    const stuck = !review ? stuckText : null;
+    const cross = !codex && !review && mem.crossReview ? mem.crossReview : null;
+    let prompt = vp && n === 1 ? `Runner provider check 1 of 2. ${RUNNER_NOTE} You are the reviewer, not the author: follow .agents/skills/independent-review/SKILL.md for the commits ${vp}..HEAD on this branch (Claude's integration of Codex into the session runner and dashboard: scripts/agent/providers.ts, runner.ts, runner-lib.ts, runner-control.ts, the dashboard, the docs). Check it against the founder's directive as recorded in docs/TASTE.md (2026-11-28) and AGENTS.md: correctness of the provider choice, usage limits and fallback, subscription-only auth, sandboxing, recovery, self-restart, and whether anything is more complex than it needs to be. Reproduce with \`npm run check\` and the unit tests; do not start the runner, a Minecraft server or a bot. Write docs/reviews/2026-11-28-codex-provider-review.md (findings most important first, each marked fix-now or can-wait), fix only small clear defects, commit and push to this branch. Do not edit docs/STATUS.md or docs/ROADMAP.md in this check (another runner session owns them on main).`
+      : vp ? `Runner provider check 2 of 2. ${RUNNER_NOTE} Do the cross-review above if there is one; then read docs/reviews/2026-11-28-codex-provider-review.md and act on its fix-now findings where the evidence holds (say where you disagree and why, in that file under a "Response (Claude)" heading). Run \`npm run check\`, commit and push to this branch, and stop. Do not edit docs/STATUS.md or docs/ROADMAP.md, and do not start the runner, a Minecraft server or a bot.`
+      : review ? reviewPrompt(crit)
+      : choice.role === 'founder' ? founderCodexPrompt()
+      : choice.role === 'investigate' ? investigatePrompt(stuck!)
+      : stuck ? `${MISSION_PROMPT}\n\n${stuck}` : MISSION_PROMPT;
     if (verify) prompt = n === 1
       ? `Runner handoff check 1 of 2. ${RUNNER_NOTE} Do only AGENTS.md "Continue the current mission" steps 1-3 (npm run resume, read the core docs, npm run doctor and npm run check). Then add a line to docs/STATUS.md under a "## Runner" section (create it before "## Open branches" if missing): "- Handoff check 1 (${stamp()}): next action found = <the next action, in one line>; npm run check <passed|failed>." Commit with message "runner: handoff check 1", push, and stop. Do not start implementation.`
       : `Runner handoff check 2 of 2. ${RUNNER_NOTE} Run npm run resume. Confirm docs/STATUS.md "## Runner" has handoff check 1's line from the previous session and that its next action matches STATUS "Next action". Add "- Handoff check 2 (${stamp()}): found check 1 = <yes|no>; next action matches = <yes|no>; <one-line note>." Commit with message "runner: handoff check 2", push, and stop. Do not start implementation.`;
     else if (recovery || pending) prompt = `The previous session ended with: ${recovery ?? pending}. First recover per AGENTS.md "Recovering interrupted work" (inspect, finish or park on a wip branch, push), then: ${prompt}`;
+    if (cross) prompt = `${crossReviewBlock(cross)} ${prompt}`;
+    if (codex) prompt = `${codexPreamble(cfg)}\n\n${prompt}`;
     const steers: SteerMessage[] = verifiedPending();
     const block = steerPromptBlock(steers);
     if (block) prompt = `${prompt}\n\n${block}`;
-    const isRecovery = !verify && Boolean(recovery || pending);
-    const kindText = [verify && 'handoff check', review && (forcedReview ? `review (founder request, ${crit.tickedSinceReview.length} ticked criteria)` : `review of ${crit.tickedSinceReview.length} ticked criteria`), stuck && 'stuck-criteria note', isRecovery && 'recovery', steers.length && `${steers.length} steering message(s)`].filter(Boolean).join(', ');
-    const kind = [verify ? 'handoff check' : review ? 'review' : 'mission', forcedReview && 'founder request', stuck && 'stuck-criteria note', isRecovery && 'recovery', steers.length && 'steered'].filter((k): k is string => Boolean(k));
-    log(`session ${n} start${kindText ? ` (${kindText})` : ''} at ${before}`);
+    const kindText = [`${PROVIDER_LABEL[provider]} ${choice.role}: ${choice.why}`, verify && 'handoff check', review && (forcedReview ? `founder request, ${crit.tickedSinceReview.length} ticked criteria` : `${crit.tickedSinceReview.length} ticked criteria`), stuck && 'stuck-criteria note', cross && 'cross-review of Codex', isRecovery && 'recovery', steers.length && `${steers.length} steering message(s)`].filter(Boolean).join(', ');
+    const kind = [verify ? 'handoff check' : review ? 'review' : choice.role === 'investigate' ? 'investigation' : 'mission', (forcedReview || choice.role === 'founder') && 'founder request', stuck && 'stuck-criteria note', cross && 'cross-review', isRecovery && 'recovery', steers.length && 'steered'].filter((k): k is string => Boolean(k));
+    log(`session ${n} start (${kindText}) at ${before}`);
 
     const startedAt = new Date();
     const live: LiveSession = {
       n, id: startedAt.toISOString(), kind, startedAt: startedAt.toISOString(), head: before,
       transcript: rel(join(P.sessionsDir, `${startedAt.toISOString().replace(/[:.]/g, '-')}-s${n}.jsonl`)),
-      model: cfg.model, effort: cfg.effort, lastEvent: 'start', lastEventAt: startedAt.toISOString(), turns: 0, outputTokens: 0, liveSteerable: false, wrapUpSent: false,
+      model: codex ? cfg.codexModel : cfg.model, effort: codex ? cfg.codexEffort : cfg.effort,
+      lastEvent: 'start', lastEventAt: startedAt.toISOString(), turns: 0, outputTokens: 0, liveSteerable: false, wrapUpSent: false,
+      provider, role: choice.role, why: choice.why,
     };
     for (const m of steers) markSteerDelivered(P, { id: m.id, at: startedAt.toISOString(), how: 'prompt', session: live.id });
-    setPhase('session', `session ${n} running (${kind.join(', ')})`, { session: live, config: cfg });
-    const r = await runSession(bin, prompt, live, cfg, steers);
+    setPhase('session', `session ${n} running (${PROVIDER_LABEL[provider]}, ${kind.join(', ')})`, { session: live, config: cfg, providers: views });
+    const r = await runSession(provider, prompt, live, cfg, steers);
 
     // What the session did, recorded for the dashboard before deciding what comes next.
     const mins = Math.round(r.durationMs / 60_000);
     const wait = !r.aborted && r.limitText !== null ? limitWait(r.limitText, backoffStep) : null;
-    const retry = wait !== null && !r.finished; // the limit came before any turn finished: run it again, uncounted
+    const retry = wait !== null && !r.finished; // the limit came before any turn finished: run it again (another provider may take it), uncounted
     const noWork = retry || live.turns === 0;   // it did nothing with what it was handed
     const after = head();
     const commits = Number(git('rev-list', '--count', `${before}..${after}`).stdout.trim() || 0);
@@ -639,33 +781,39 @@ async function main() {
     try {
       appendSessionRecord(P, {
         id: live.id, n, runnerPid: process.pid, kind, startedAt: live.startedAt, endedAt: new Date().toISOString(), durationMin: Math.round(r.durationMs / 6_000) / 10,
-        model: cfg.model, effort: cfg.effort, headBefore: before, headAfter: after, commits, turns: r.turns, costUsd: r.cost, usage: r.usage,
+        model: live.model, effort: live.effort, headBefore: before, headAfter: after, commits, turns: r.turns, costUsd: r.cost, usage: r.usage,
         outcome, handoffOk: !problem, summary: r.summary, transcript: rel(r.transcript), ticked: delta.ticked, workedUnmet: delta.workedUnmet, steered: r.steered,
+        provider, role: choice.role, why: choice.why,
       });
     } catch (e) { log(`could not record session ${n}: ${(e as Error).message}`); }
     state!.sessionsDone++;
     setPhase('between', `session ${n} ended: ${outcome}`);
 
     // What it was handed and did nothing with goes to the next session: steering, a founder-requested
-    // review, and the founder's resume past a [blocked] item.
+    // review or Codex session, and the founder's resume past a [blocked] item.
     const requeue = noWork ? r.steered : r.lost;
     if (requeue.length) {
       requeueSteers(P, requeue, live.id);
       log(`session ${n}: ${requeue.length} steering message(s) pending again for the next session (${noWork ? 'it did no work on them' : 'their turn hit a usage limit'})`);
     }
     if (noWork && forcedReview) { setFlag(P, 'review-next'); log(`session ${n}: the founder-requested review moves to the next session`); }
+    if (noWork && choice.role === 'founder') { setFlag(P, 'codex-next'); log(`session ${n}: the founder's Codex request moves to the next session Codex can take`); }
     if (noWork) resumed = wasResumed;
+    // A usage limit keeps that provider out until it resets; the other one may carry on meanwhile.
     backoffStep = wait !== null ? backoffStep + 1 : 0;
-    if (wait !== null) backoff = wait;
+    if (wait !== null) { mem.until[provider] = new Date(Date.now() + wait).toISOString(); saveMem(); }
+    if (!noWork && codex && commits > 0 && (!review || vp)) { mem.crossReview = { from: before, to: after, summary: r.summary, session: live.id }; saveMem(); }
+    if (cross && r.ok) { mem.crossReview = null; saveMem(); }
+    if (choice.role === 'investigate' && !noWork) { mem.codexStuck = [...new Set([...mem.codexStuck, ...stuckKeys])]; saveMem(); }
 
     if (retry) {
       n--;
-      log(`session hit a usage limit after ${mins} min: waiting ${Math.round(wait / 60_000)} min, then running it again (${short(r.text, 120)})`);
+      log(`session hit a ${PROVIDER_LABEL[provider]} usage limit after ${mins} min: ${PROVIDER_LABEL[provider]} is out until ${clock(new Date(Date.now() + wait))}; choosing again (${short(r.text, 120)})`);
     } else {
       const cost = r.cost !== undefined ? `, $${r.cost.toFixed(2)} API-equivalent` : '';
       const later = r.finished && (r.timedOut || r.idle) ? ' in a later turn' : '';
-      log(`session ${n} end: ${mins} min, ${r.turns ?? '?'} turns${cost}, ${commits} commit(s), handoff ${problem ? 'NOT ok' : 'ok'}${r.aborted ? ', ABORTED' : ''}${r.timedOut ? `, TIMED OUT${later}` : ''}${r.idle ? `, HUNG${later} (${r.idle})` : ''}${r.ok || r.aborted ? '' : ', session error'}: ${short(r.text)}`);
-      if (wait !== null) log(`session ${n}: a turn after its mission hit a usage limit: waiting ${Math.round(wait / 60_000)} min before the next session (${short(r.limitText ?? '', 120)})`);
+      log(`session ${n} end (${PROVIDER_LABEL[provider]}): ${mins} min, ${r.turns ?? '?'} turns${cost}, ${commits} commit(s), handoff ${problem ? 'NOT ok' : 'ok'}${r.aborted ? ', ABORTED' : ''}${r.timedOut ? `, TIMED OUT${later}` : ''}${r.idle ? `, HUNG${later} (${r.idle})` : ''}${r.ok || r.aborted ? '' : ', session error'}: ${short(r.text)}`);
+      if (wait !== null) log(`session ${n}: a turn after its mission hit a usage limit: ${PROVIDER_LABEL[provider]} is out for ${Math.round(wait / 60_000)} min (${short(r.limitText ?? '', 120)})`);
       alertNewFounderItems();
 
       // What the session did to the roadmap: ticks feed the next review, unmet edits count as attempts.
@@ -682,6 +830,7 @@ async function main() {
     if (stopping) { process.exitCode = 130; return done(`runner ${stopping}: session ${n} ended (${outcome}) and is recorded`); }
     if (retry) continue;
 
+    if (vp) { log(`provider check ${n}: ${PROVIDER_LABEL[provider]} ${outcome}, ${commits} commit(s), handoff ${problem ? 'NOT ok' : 'ok'}`); continue; }
     if (verify) {
       const st = readFileSync(join(ROOT, 'docs/STATUS.md'), 'utf8');
       const line = st.match(new RegExp(`^- Handoff check ${n} .*$`, 'm'))?.[0];
@@ -698,7 +847,8 @@ async function main() {
       failures++; state!.failures = failures;
       recovery = problem
         ?? (r.idle ? `the runner stopping it as hung: ${r.idle} (its transcript: ${rel(r.transcript)}); don't repeat a wait on output that may never come, bound every wait with a timeout`
-        : !r.ok ? `a session error (${short(r.text, 120)})` : 'no commits (no progress)');
+        : !r.ok ? `a ${PROVIDER_LABEL[provider]} session error (${short(r.text, 120)})` : 'no commits (no progress)');
+      if (!r.ok && !r.finished && live.turns === 0) refreshAuth(); // it never got going: a lost login shows up as unavailable
       if (failures >= cfg.maxFailures) {
         alert('blocked', `Runner paused after ${failures} failed sessions in a row. Last: ${recovery}. Log: .local/runner/status.log`);
         pauseReason = `${failures} failed sessions in a row (last: ${short(recovery, 120)})`;

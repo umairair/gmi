@@ -188,3 +188,81 @@ export function dayUse(records: { startedAt: string; costUsd?: number }[], now: 
   return { sessions: mine.length, costUsd: mine.reduce((s, r) => s + (r.costUsd ?? 0), 0) };
 }
 
+
+// ---- provider choice: which agent runs the next session, and in what role --------------------------
+
+export type ProviderName = 'claude' | 'codex';
+/** What the next session is for, before a provider is chosen. */
+export type Need = 'mission' | 'review' | 'stuck' | 'recovery';
+export type Role = 'mission' | 'review' | 'investigate' | 'founder' | 'recovery';
+
+export interface CodexBudgetIn {
+  enabled: boolean; ready: boolean;
+  usedWeekPct: number | null; usedFiveHourPct: number | null; // provider-reported; null if unknown
+  reservePct: number; maxPerDay: number; sessionsToday: number;
+}
+/** How much Codex may be used now: 'routine' (anything), 'reserve' (founder requests, stuck problems), 'none'; with why. */
+export function codexBudget(b: CodexBudgetIn): { level: 'routine' | 'reserve' | 'none'; why: string } {
+  if (!b.enabled) return { level: 'none', why: 'disabled' };
+  if (!b.ready) return { level: 'none', why: 'not available' };
+  if (b.sessionsToday >= b.maxPerDay) return { level: 'none', why: `today's cap reached (${b.sessionsToday} of ${b.maxPerDay})` };
+  const week = b.usedWeekPct, five = b.usedFiveHourPct;
+  if ((week ?? 0) >= 97 || (five ?? 0) >= 95) return { level: 'none', why: `near its limit (week ${week ?? '?'}%, 5 h ${five ?? '?'}%)` };
+  // Without a reading, stay conservative: the reserve (founder, stuck) only.
+  if (week === null) return { level: 'reserve', why: 'usage unknown: reserve use only' };
+  if (week > 100 - b.reservePct || (five ?? 0) > 80) return { level: 'reserve', why: `routine budget used (week ${week}% of ${100 - b.reservePct}%); reserve kept for founder requests and stuck problems` };
+  return { level: 'routine', why: `within budget (week ${week}%, 5 h ${five ?? '?'}%)` };
+}
+
+export interface ChoiceIn {
+  need: Need;
+  founderAsked: boolean;        // the codex-next flag
+  claudeReady: boolean;         // enabled, logged in, not at its limit
+  codex: 'routine' | 'reserve' | 'none';
+  cfg: { codexReviews: boolean; codexOnStuck: boolean; codexFallback: boolean; codexSharePct: number };
+  share20: number;              // Codex's share of the last 20 sessions, percent
+  lastProvider: ProviderName | null;
+  reviewOfCodex: boolean;       // the work under review came mostly from Codex sessions
+  stuckSeenByCodex: boolean;    // every stuck criterion has had its Codex investigation already
+}
+export interface Choice { provider: ProviderName | null; role: Role; why: string }
+
+/**
+ * The provider policy (simple and predictable; founder directive 2026-11-28): Claude is the default
+ * engine. Codex runs when independence or a second mind is likely to pay: an independent review of
+ * Claude's work, one investigation of a stuck criterion, a founder request, or a bounded mission while
+ * Claude is at its usage limit, plus an occasional mission while its share is under target. Never two
+ * Codex sessions in a row unless the founder asked or Claude is unavailable. Null: nobody can run now.
+ */
+export function chooseProvider(c: ChoiceIn): Choice {
+  const can = (lvl: 'routine' | 'reserve') => c.codex === 'routine' || (lvl === 'reserve' && c.codex === 'reserve');
+  if (c.founderAsked && can('reserve')) return { provider: 'codex', role: 'founder', why: 'the founder asked for Codex' };
+  if (c.need === 'recovery') {
+    if (c.claudeReady) return { provider: 'claude', role: 'recovery', why: 'recovering the last session' };
+    if (c.cfg.codexFallback && can('routine')) return { provider: 'codex', role: 'recovery', why: 'Claude is unavailable: Codex recovers the last session' };
+    return { provider: null, role: 'recovery', why: 'no provider available' };
+  }
+  if (c.need === 'review') {
+    if (c.reviewOfCodex) {
+      if (c.claudeReady) return { provider: 'claude', role: 'review', why: 'the work under review is mostly Codex\'s: Claude reviews it' };
+    } else if (c.cfg.codexReviews && can('routine')) return { provider: 'codex', role: 'review', why: 'independent review of Claude\'s work by the other model' };
+    if (c.claudeReady) return { provider: 'claude', role: 'review', why: c.cfg.codexReviews ? 'review (Codex has no routine budget now)' : 'review (Codex reviews off)' };
+    if (can('routine')) return { provider: 'codex', role: 'review', why: 'review (Claude is unavailable)' };
+    return { provider: null, role: 'review', why: 'no provider available' };
+  }
+  if (c.need === 'stuck' && c.cfg.codexOnStuck && !c.stuckSeenByCodex && c.lastProvider !== 'codex' && can('reserve'))
+    return { provider: 'codex', role: 'investigate', why: 'a criterion is stuck: an independent investigation by the other model' };
+  if (c.claudeReady) {
+    if (c.need === 'mission' && c.lastProvider !== 'codex' && can('routine') && c.share20 < c.cfg.codexSharePct / 2)
+      return { provider: 'codex', role: 'mission', why: `Codex's share is ${c.share20}% (target ${c.cfg.codexSharePct}%): it takes this mission` };
+    return { provider: 'claude', role: 'mission', why: c.need === 'stuck' ? 'mission with the stuck-criteria note' : 'default engine' };
+  }
+  if (c.cfg.codexFallback && can('routine')) return { provider: 'codex', role: 'mission', why: 'Claude is unavailable: Codex takes a bounded mission' };
+  return { provider: null, role: 'mission', why: c.codex === 'none' ? 'Claude is unavailable and Codex has no budget' : 'Claude is unavailable; Codex fallback is off or over its routine budget' };
+}
+
+/** Codex's share (percent, rounded) of the last `n` session records (records without a provider are Claude's). */
+export const providerShare = (records: { provider?: string }[], p: ProviderName, n = 20) => {
+  const last = records.slice(-n);
+  return last.length ? Math.round((100 * last.filter((r) => (r.provider ?? 'claude') === p).length) / last.length) : 0;
+};

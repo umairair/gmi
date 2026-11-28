@@ -935,3 +935,18 @@ dialog::backdrop { background: var(--backdrop); }
 @media (forced-colors: active) {
   .bar, .meter-fill, .hbar-fill, .pip { forced-color-adjust: none; }
 }
+
+/* ---- agents (providers) ---- */
+.agent-chip { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; font-size: 11px; color: var(--ink-2); white-space: nowrap; vertical-align: middle; }
+.agent-codex { color: var(--ink); border-color: var(--ink-3); }
+.c-n .agent-chip { margin: 0 6px; }
+.hero-kinds .agent-chip { margin-right: 6px; }
+.ag-row { padding: 10px 0; border-top: 1px solid var(--line); }
+.ag-row:first-of-type { border-top: 0; }
+.ag-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.ag-model { margin-left: auto; font-size: 12px; }
+.ag-usage { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.ag-src { flex-basis: 100%; font-size: 12px; }
+.ag-next { margin: 0 0 6px; font-size: 13px; }
+.ag-next .agent-chip { margin: 0 2px; }
+.form-sub { margin: 20px 0 4px; }

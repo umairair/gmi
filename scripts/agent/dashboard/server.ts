@@ -93,7 +93,7 @@ const STATIC: Record<string, [file: string, type: string]> = {
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const BASE_HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
 
-const ACTIONS: readonly ControlAction[] = ['start', 'pause', 'resume', 'stop', 'cancel-stop', 'wrap-up', 'abort', 'kill', 'review-next', 'wake', 'forget-stuck'];
+const ACTIONS: readonly ControlAction[] = ['start', 'pause', 'resume', 'stop', 'cancel-stop', 'wrap-up', 'abort', 'kill', 'review-next', 'wake', 'forget-stuck', 'codex-next'];
 const TARGETS: readonly SteerTarget[] = ['now', 'next'];
 const TRANSCRIPT_FILE = /^[\w.-]+\.jsonl?$/;
 
@@ -177,6 +177,7 @@ export function createDashboard(opts: DashboardOptions) {
         if (own?.phase !== 'backoff') throw new HttpError(409, `the runner is not backing off after a usage limit, so there is nothing to wake${stale('backoff')}`);
         return flagAction('wake', true, 'Wake requested: the usage-limit backoff ends now and the runner retries.');
       case 'forget-stuck': return flagAction('forget-stuck', true, 'Stuck-criteria counters are cleared at the next session boundary.');
+      case 'codex-next': return flagAction('codex-next', true, 'The next session runs on Codex if it has budget (otherwise as soon as it does).');
       case 'kill': {
         needAlive('kill');
         const cmd = await run('ps', ['-p', String(pid), '-o', 'command='], root, 3000);

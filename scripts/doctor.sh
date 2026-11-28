@@ -22,6 +22,10 @@ else line MISSING "rust/cargo $want_rust (https://rustup.rs)"; ok=0; fi
 command -v git >/dev/null && line ok "$(git --version)" || { line MISSING git; ok=0; }
 for t in curl openssl; do command -v "$t" >/dev/null || { line MISSING "$t (server setup)"; ok=0; }; done
 command -v shasum >/dev/null || command -v sha1sum >/dev/null || { line MISSING "shasum or sha1sum (server setup)"; ok=0; }
+if command -v codex >/dev/null; then
+  if codex login status 2>&1 | grep -qi 'logged in using chatgpt'; then line ok "$(codex --version) on the ChatGPT login (runner's second provider)"
+  else line note "$(codex --version) not on the ChatGPT login: run \`codex login\` (the runner uses Claude only until then)"; fi
+else line note "codex not installed (optional; the runner's second provider: brew install --cask codex)"; fi
 command -v gh >/dev/null && line ok "gh $(gh --version | head -1 | awk '{print $3}') (optional)" || line note "gh not installed (optional; git push over https works without it)"
 [[ -d node_modules ]] || { line MISSING "node_modules (run npm ci)"; ok=0; }
 [[ -f .eula-local ]] && line ok "Minecraft EULA accepted locally" || line note "Minecraft EULA not accepted on this machine (.eula-local missing; the founder accepts it, see docs/DEVELOPMENT.md)"

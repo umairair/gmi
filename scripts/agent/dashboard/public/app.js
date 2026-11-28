@@ -24,7 +24,7 @@ const TAB_ICON = { live: 'pulse', feedback: 'inbox', analytics: 'chart', roadmap
 const STEER_MAX = 4000; // runner-control.ts STEER_MAX
 const MISSIONS_MAX = 100; // server.ts startRunner accepts 0-100
 // runner-control.ts RANGES (the server validates again; these only bound the steppers)
-const RANGES = { sessionTimeoutMin: [10, 720], idleTimeoutMin: [5, 240], reviewEvery: [0, 50], stuckThreshold: [2, 20], maxFailures: [1, 10], quietFrom: [0, 23], quietTo: [0, 23], dailyBudgetUsd: [0, 10000], maxSessionsPerDay: [0, 500] };
+const RANGES = { sessionTimeoutMin: [10, 720], idleTimeoutMin: [5, 240], reviewEvery: [0, 50], stuckThreshold: [2, 20], maxFailures: [1, 10], quietFrom: [0, 23], quietTo: [0, 23], dailyBudgetUsd: [0, 10000], maxSessionsPerDay: [0, 500], codexSharePct: [0, 50], codexReservePct: [0, 90], codexMaxPerDay: [0, 20], codexTimeoutMin: [10, 240] };
 const LIVE_TAIL = 400;
 const DRAWER_TAIL = 1500;
 const TAIL_MAX = 2000; // server.ts clamps ?tail= to 2000, and its transcript readers keep the last 2000 items
@@ -242,8 +242,13 @@ function oneLine(t, n = 140) { const x = String(t ?? '').replace(/\s+/g, ' ').tr
 const firstLine = (t) => String(t ?? '').split('\n').find((l) => l.trim()) ?? '';
 function modelLabel(id) {
   const m = String(id ?? '').match(/^claude-([a-z]+)-(\d+)-(\d+)/);
-  return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}.${m[3]}` : String(id ?? '—');
+  if (m) return `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}.${m[3]}`;
+  const g = String(id ?? '').match(/^gpt-([\d.]+)-([a-z]+)$/);
+  return g ? `GPT-${g[1]} ${g[2][0].toUpperCase()}${g[2].slice(1)}` : String(id ?? '—');
 }
+const AGENT = { claude: 'Claude', codex: 'Codex' };
+const agentOf = (x) => x?.provider ?? 'claude';
+const agentChip = (x) => h('span', { class: `agent-chip agent-${agentOf(x)}`, title: x?.why ?? '' }, AGENT[agentOf(x)]);
 const sum = (xs) => xs.reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
 function median(xs) { const a = xs.filter(Number.isFinite).sort((p, q) => p - q); if (!a.length) return null; const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
 
@@ -731,6 +736,7 @@ const CONTROLS = [
   { id: 'wake', label: 'Retry now', long: 'Retry now (end the backoff)', icon: 'refresh', group: 'flow', title: 'Start a session now: ends a usage-limit backoff, or overrides quiet hours or a daily cap once', avail: (c) => c.alive && c.modern && c.phase === 'backoff' && !c.f.wake },
   { id: 'wrap-up', label: 'Wrap up now', long: 'Wrap up the session now', icon: 'bolt', group: 'session', title: 'Tell the session to finish its unit at a clean boundary, push and end', avail: (c) => c.phase === 'session' && c.steerable && !c.s?.wrapUpSent && !c.f['wrap-up'] },
   { id: 'abort', label: 'Abort session', long: 'Abort the current session', icon: 'ban', tone: 'danger', group: 'session', title: 'Kill the current session now; the runner carries on', avail: (c) => c.phase === 'session' && !c.f.abort },
+  { id: 'codex-next', label: 'Ask Codex next', long: 'Run the next session on Codex', icon: 'eye', group: 'next', title: 'The next session runs on Codex (within its budget): it acts on your pending steering, or independently assesses the current work', avail: (c) => (c.modern || !c.alive) && !c.f['codex-next'] && S.snap?.config?.effective?.codexEnabled !== false },
   { id: 'review-next', label: 'Force a review next', long: 'Force a review next', icon: 'eye', group: 'next', title: 'Make the next session an independent review', avail: (c) => (c.modern || !c.alive) && !c.f['review-next'] },
   { id: 'forget-stuck', label: 'Clear stuck counters', long: 'Clear the stuck-criteria counters', icon: 'eraser', group: 'next', title: 'Forget the attempt counts at the next boundary', avail: (c) => (c.modern || !c.alive) && c.attemptsCount > 0 && !c.f['forget-stuck'] },
   { id: 'kill', label: 'Kill runner', long: 'Kill the runner', icon: 'power', tone: 'danger', group: 'danger', title: 'Stop the runner and its session immediately', avail: (c) => c.alive },
@@ -742,7 +748,7 @@ const CONTROL_DONE = {
   start: 'Runner starting', pause: 'Pause requested: it takes effect after this session', resume: 'Resumed',
   stop: 'Stop requested: the runner exits after this session', 'cancel-stop': 'Stop cancelled', 'wrap-up': 'Wrap-up sent to the session',
   abort: 'Session aborted: the runner carries on and the next session recovers', kill: 'Runner killed', 'review-next': 'The next session will be an independent review',
-  wake: 'Retrying now', 'forget-stuck': 'Stuck counters clear at the next boundary',
+  wake: 'Retrying now', 'forget-stuck': 'Stuck counters clear at the next boundary', 'codex-next': 'The next session runs on Codex (if it has budget)',
 };
 
 async function runControl(ctl) {
@@ -1058,7 +1064,7 @@ function heroSession(el, c) {
   });
   put(el,
     h('div', { class: 'hero-top' },
-      h('div', { class: 'hero-kinds' }, h('span', { class: 'hero-n' }, `Session ${s.n}`), kindBadges(s.kind)),
+      h('div', { class: 'hero-kinds' }, h('span', { class: 'hero-n' }, `Session ${s.n}`), agentChip(s), kindBadges(s.kind)),
       h('div', { class: 'hero-model' }, h('span', null, modelLabel(s.model)), h('span', { class: 'sep' }, '·'), h('span', null, `${s.effort} effort`))),
     h('div', { class: 'hero-main' },
       h('div', { class: 'hero-time' },
@@ -1123,7 +1129,7 @@ function heroBackoff(el, c, last) {
   heroState(el, {
     tone: 'warn', ico: 'clock', title: 'Usage limit: backing off', text: c.st?.detail, last,
     big: h('div', { class: 'hero-count' }, h('span', { class: 'hero-clock', data: { until } }, clock(toMs(until) - Date.now())), h('span', { class: 'hero-time-sub' }, `until ${hm(until)}`)),
-    note: 'The subscription hit a usage limit. The runner retries on its own when the window resets.',
+    note: 'No agent can run now (usage limits, budget or settings; see Agents). The runner retries on its own when a window resets.',
     actions: [ctlBtn('wake', c), ctlBtn('stop', c)],
   });
 }
@@ -1820,7 +1826,7 @@ function renderDigest() {
             snap.founder.length ? stat(int(snap.founder.length), 'waiting for you', 'tone-text-warn') : null),
           ticked.length ? h('ul', { class: 'mini-list dg-ticked' }, ticked.slice(0, 6).map((k) => h('li', { class: 'ok-t' }, `✓ ${oneLine(k, 140)}`))) : null,
           since.length ? h('ol', { class: 'dg-sessions' }, since.slice(-5).reverse().map((x) => h('li', null,
-            outcomeBadge(x), ' ', h('span', { class: 'muted-t' }, `${whenShort(x.startedAt)} · `), oneLine(String(x.summary ?? '').replace(/[*_`#]/g, ''), 220)))) : null,
+            outcomeBadge(x), ' ', agentChip(x), ' ', h('span', { class: 'muted-t' }, `${whenShort(x.startedAt)} · `), oneLine(String(x.summary ?? '').replace(/[*_`#]/g, ''), 220)))) : null,
           delivered ? h('p', { class: 'muted-t dg-foot' }, `${plural(delivered, 'steering or feedback message')} delivered.`) : null,
           pt ? h('p', { class: 'muted-t dg-foot' }, `Playtest ${pt.step === 'done' ? 'ran' : pt.step} for ${pt.player}${pt.commit ? ` on ${pt.commit}` : ''}.`) : null]
         : h('p', { class: 'muted-t' }, 'Nothing finished meanwhile.'));
@@ -1829,7 +1835,37 @@ function renderDigest() {
 }
 
 function renderLive() {
-  renderIntegrity(); renderDigest(); renderHero(); renderLiveMeta(); renderSteerComposer(); renderSteerLists(); renderInbox();
+  renderIntegrity(); renderDigest(); renderHero(); renderLiveMeta(); renderSteerComposer(); renderSteerLists(); renderAgents(); renderInbox();
+}
+
+/** Both agents: availability, provider-reported usage (never estimated), what each did lately, and what runs next. */
+function renderAgents() {
+  const snap = S.snap, st = snap.runner.state, c = ctx();
+  const pv = st?.providers ?? {}, next = st?.next;
+  section('agents', [pv, next, c.alive, c.phase, sessionsKey(snap.sessions), c.f['codex-next']], () => {
+    const usage = (u) => {
+      if (!u) return h('span', { class: 'muted-t' }, 'no reading yet');
+      const w = (label, x) => x ? h('span', { class: 'ag-win' }, h('span', { class: 'num' }, `${Math.round(x.usedPct)}%`), ` ${label}`, x.resetsAt ? h('span', { class: 'muted-t' }, ` · resets ${whenShort(x.resetsAt)}`) : null) : null;
+      return h('span', { class: 'ag-usage' }, w('of 5 h', u.fiveHour), w('of week', u.week),
+        h('span', { class: 'muted-t ag-src', title: `${u.source}, ${absTime(u.at)}` }, `reported by ${u.source} ${ago(u.at)}`));
+    };
+    const fin = snap.sessions.filter((x) => x.outcome !== 'running');
+    const row = (p) => {
+      const v = pv[p], lastS = [...fin].reverse().find((x) => agentOf(x) === p);
+      const tone = !v ? 'muted' : !v.enabled ? 'muted' : v.ready ? (v.status === 'ready' ? 'ok' : 'warn') : 'bad';
+      return h('div', { class: 'ag-row' },
+        h('div', { class: 'ag-head' }, h('span', { class: `agent-chip agent-${p}` }, AGENT[p]), badge(v ? v.status : 'unknown until the runner starts', tone),
+          v ? h('span', { class: 'muted-t ag-model' }, `${modelLabel(v.model)} · ${v.effort}`) : null),
+        v ? h('dl', { class: 'kvs' },
+          kv('Usage', usage(v.usage)),
+          kv('Sessions', `${int(v.sessionsToday)} today · ${v.share20}% of the last 20`),
+          lastS ? kv('Last', h('span', null, outcomeBadge(lastS), ' ', h('span', { class: 'muted-t' }, `${whenShort(lastS.startedAt)} · ${lastS.role ?? (lastS.kind ?? []).join(', ')} · `), oneLine(String(lastS.summary ?? '').replace(/[*_`#]/g, ''), 160))) : null) : null);
+    };
+    put($('#agents-card'),
+      cardHead('Agents', c.f['codex-next'] ? badge('Codex queued next', 'info') : ctlBtn('codex-next', c)),
+      next && c.alive && c.phase !== 'session' ? h('p', { class: 'ag-next' }, h('span', { class: 'muted-t' }, 'Next: '), next.provider ? h('span', { class: `agent-chip agent-${next.provider}` }, AGENT[next.provider]) : 'waiting', ` ${next.role} · ${next.why}`) : null,
+      row('claude'), row('codex'));
+  });
 }
 
 // ==== charts (hand-written SVG) ====================================================================
@@ -2179,7 +2215,7 @@ function renderHistory() {
       body.append(h('tr', { class: `row${open ? ' open' : ''}`, on: { click: (e) => { if (!e.target.closest('button, a')) toggle(); } } },
         h('td', null, h('div', { class: 'c-when' }, h('button', { type: 'button', class: 'disclose', 'data-fk': `disclose:${x.id}`, 'aria-expanded': String(open), 'aria-label': `${open ? 'Hide' : 'Show'} the summary of session ${x.n ?? x.ord}`, on: { click: toggle } }, icon('chevRight')),
           h('span', { title: absTime(x.startedAt) }, whenShort(x.startedAt)))),
-        h('td', { class: 'c-n' }, h('span', { class: 'n' }, x.n ? `s${x.n}` : `#${x.ord}`), h('span', { class: 'kinds' }, kindBadges(x.kind, true))),
+        h('td', { class: 'c-n' }, h('span', { class: 'n' }, x.n ? `s${x.n}` : `#${x.ord}`), agentChip(x), h('span', { class: 'kinds' }, kindBadges(x.kind, true))),
         h('td', null, outcomeBadge(x)),
         h('td', { class: 'r num' }, x.outcome === 'running' ? h('span', { data: { since: x.startedAt } }, clock(Date.now() - toMs(x.startedAt))) : dur(x.durationMin)),
         h('td', { class: 'r num hide-sm' }, x.outcome === 'running' ? liveCell(x, 'turns') : int(x.turns)),
@@ -2242,7 +2278,8 @@ function sessionDetail(x) {
     h('dl', { class: 'detail-side kvs' },
       x.endedAt ? kv('Ended', h('span', { title: absTime(x.endedAt) }, whenShort(x.endedAt))) : null,
       x.headBefore || x.headAfter ? kv('HEAD', h('span', { class: 'mono' }, shortHash(x.headBefore) || '?', ' → ', shortHash(x.headAfter) || '?')) : null,
-      x.model ? kv('Model', `${modelLabel(x.model)}${x.effort ? ` · ${x.effort}` : ''}`) : null,
+      x.model ? kv('Agent', `${AGENT[agentOf(x)]} · ${modelLabel(x.model)}${x.effort ? ` · ${x.effort}` : ''}`) : null,
+      x.why ? kv('Why', `${x.role ?? ''}${x.role ? ': ' : ''}${x.why}`) : null,
       x.handoffOk !== undefined ? kv('Handoff', x.handoffOk ? h('span', { class: 'ok-t' }, 'ok') : h('span', { class: 'bad-t' }, 'not ok')) : null,
       x.usage?.output && !running ? kv('Tokens', `${compact(x.usage.output)} out · ${compact((x.usage.cacheRead ?? 0) + (x.usage.input ?? 0) + (x.usage.cacheCreate ?? 0))} in`) : null,
       x.steered?.length ? kv('Steering', plural(x.steered.length, 'message')) : null,
@@ -2473,6 +2510,19 @@ const FIELDS = [
   { key: 'dailyBudgetUsd', label: 'Daily budget', unit: 'USD', help: 'No new session once today\'s API-equivalent spend reaches this (it counts against your plan\'s usage limits). 0 = no cap.' },
   { key: 'maxSessionsPerDay', label: 'Sessions per day', unit: 'max', help: 'No new session once this many started today. 0 = no cap. "Retry now" runs one anyway.' },
 ];
+const CODEX_FIELDS = [
+  { key: 'codexSharePct', label: 'Codex share target', unit: '%', help: 'Share of the last 20 sessions Codex aims for; it takes an ordinary mission only while under half of this.' },
+  { key: 'codexReservePct', label: 'Codex reserve', unit: '% of week', help: 'Kept for your requests and stuck problems: routine Codex use (reviews, fallback, missions) stops when its weekly use passes 100 minus this.' },
+  { key: 'codexMaxPerDay', label: 'Codex sessions per day', unit: 'max', help: 'All kinds. 0 = no Codex sessions.' },
+  { key: 'codexTimeoutMin', label: 'Codex session cap', unit: 'min', help: 'Wall-clock cap on one Codex session.' },
+];
+const SWITCHES = [
+  { key: 'claudeEnabled', label: 'Claude Code', help: 'The default engine for missions.' },
+  { key: 'codexEnabled', label: 'Codex', help: 'Used selectively, within the limits below.' },
+  { key: 'codexReviews', label: 'Codex reviews Claude\'s work', help: 'Independent reviews go to Codex when it has routine budget (Claude reviews Codex\'s work either way).' },
+  { key: 'codexOnStuck', label: 'Codex on stuck problems', help: 'A criterion stuck for the stuck threshold gets one independent Codex investigation.' },
+  { key: 'codexFallback', label: 'Codex when Claude is limited', help: 'While Claude is at its usage limit, Codex takes bounded missions within its routine budget.' },
+];
 const EFFORT_LABEL = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'X-high', max: 'Max' };
 
 function renderSettings() {
@@ -2505,10 +2555,12 @@ function renderSettings() {
       (cfg.models.length ? cfg.models : [f.model]).filter(Boolean).map((m) => h('option', { value: m, selected: m === f.model }, `${modelLabel(m)}${m === d.model ? ' (default)' : ''}`)));
     const effortSeg = () => seg((cfg.efforts.length ? cfg.efforts : ['low', 'medium', 'high', 'xhigh', 'max']).map((e) => [e, EFFORT_LABEL[e] ?? e]), f.effort, (v) => { f.effort = v; put(effortHost, effortSeg()); update(); }, 'Effort');
     const effortHost = h('div', null, effortSeg());
+    const codexEffortSeg = () => seg(['low', 'medium', 'high', 'xhigh', 'max'].map((e) => [e, EFFORT_LABEL[e] ?? e]), f.codexEffort, (v) => { f.codexEffort = v; put(codexEffortHost, codexEffortSeg()); update(); }, 'Codex effort');
+    const codexEffortHost = h('div', null, codexEffortSeg());
     const mk = (k) => { const m = marker(k); markers.push(m); return m; };
     put($('#config-card'), 
       cardHead('Runner config'),
-      h('p', { class: 'muted-t card-lead' }, 'Opus 5.5 at high effort is the founder-pinned default (TASTE 2026-11-26). Changes here are overrides in .local/runner/config.json and apply from the next session; the running one keeps its settings.'),
+      h('p', { class: 'muted-t card-lead' }, 'Opus 5.5 at high effort is the founder-pinned default (TASTE 2026-11-26); Claude does most sessions and Codex is used selectively (TASTE 2026-11-28). Changes here are overrides in .local/runner/config.json and apply from the next session; the running one keeps its settings.'),
       h('div', { class: 'form' },
         h('div', { class: 'field-row' },
           h('label', { class: 'field-lbl', for: 'cfg-model' }, h('span', { class: 'field-l' }, 'Model', mk('model')), h('span', { class: 'field-hint' }, `Default ${modelLabel(d.model)}`)),
@@ -2516,15 +2568,29 @@ function renderSettings() {
         h('div', { class: 'field-row' },
           h('div', { class: 'field-lbl' }, h('span', { class: 'field-l' }, 'Effort', mk('effort')), h('span', { class: 'field-hint' }, `Default ${EFFORT_LABEL[d.effort] ?? d.effort ?? '—'}`)),
           effortHost),
-        FIELDS.map((fd) => {
+        FIELDS.map((fd) => numField(fd))),
+      h('h3', { class: 'label form-sub' }, 'Agents'),
+      h('div', { class: 'form' },
+        SWITCHES.map((sw) => h('div', { class: 'field-row' },
+          h('label', { class: 'field-lbl', for: `cfg-${sw.key}` }, h('span', { class: 'field-l' }, sw.label, mk(sw.key)), h('span', { class: 'field-hint' }, sw.help)),
+          h('input', { type: 'checkbox', role: 'switch', class: 'switch', id: `cfg-${sw.key}`, checked: f[sw.key] !== false, on: { change: (e) => { f[sw.key] = e.target.checked; update(); } } }))),
+        h('div', { class: 'field-row' },
+          h('label', { class: 'field-lbl', for: 'cfg-codexModel' }, h('span', { class: 'field-l' }, 'Codex model', mk('codexModel')), h('span', { class: 'field-hint' }, `Default ${modelLabel(d.codexModel)}. Astra is the most capable; Sol is faster and lighter on the plan.`)),
+          h('select', { id: 'cfg-codexModel', class: 'select', on: { change: (e) => { f.codexModel = e.target.value; update(); } } },
+            (cfg.codexModels ?? [f.codexModel]).filter(Boolean).map((m) => h('option', { value: m, selected: m === f.codexModel }, `${modelLabel(m)}${m === d.codexModel ? ' (default)' : ''}`)))),
+        h('div', { class: 'field-row' },
+          h('div', { class: 'field-lbl' }, h('span', { class: 'field-l' }, 'Codex effort', mk('codexEffort')), h('span', { class: 'field-hint' }, `Default ${EFFORT_LABEL[d.codexEffort] ?? d.codexEffort ?? '—'}`)),
+          codexEffortHost),
+        CODEX_FIELDS.map((fd) => numField(fd))),
+      foot);
+    update();
+    function numField(fd) {
           const [lo, hi] = RANGES[fd.key];
           const input = h('input', { type: 'number', id: `cfg-${fd.key}`, class: 'num-input', min: lo, max: hi, step: 1, inputmode: 'numeric', value: String(f[fd.key] ?? '') });
           return h('div', { class: 'field-row' },
             h('label', { class: 'field-lbl', for: `cfg-${fd.key}` }, h('span', { class: 'field-l' }, fd.label, mk(fd.key)), h('span', { class: 'field-hint' }, `${fd.help} Default ${d[fd.key] ?? '—'}; ${lo}-${hi}.`)),
             h('div', { class: 'field-ctl' }, stepper(input, lo, hi, (v) => { f[fd.key] = Number.isFinite(v) ? v : f[fd.key]; update(); }), h('span', { class: 'unit' }, fd.unit)));
-        })),
-      foot);
-    update();
+    }
   });
   section('prefs', [S.theme, S.notify, typeof Notification === 'undefined' ? 'none' : Notification.permission], () => {
     const perm = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;

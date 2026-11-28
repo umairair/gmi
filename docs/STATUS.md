@@ -58,4 +58,5 @@ Tagged lines are alerted by the session runner (AGENTS.md "Autonomous runner"); 
 - [playtest] Chat on Haiku 5.5 and bodyguard (S2): playtest C (`--arena field --night`); talk to it in your own words, multi-step too, and try things no command covers ("put a torch on that block", "close that trapdoor"). Feeds the A5 founder criterion.
 
 ## Open branches
+- `feat/codex-provider` (worktree `../ai-player-codex`, 2026-11-28, interactive session): Codex as the runner's second provider (founder directive, TASTE 2026-11-28; DECISIONS 2026-11-28). Merged into main once its cross-provider check passes and the running mission session ends; until then the runner on main keeps the old code.
 - `roleplay` (origin, 6e724d1, 2026-11-27 02:38, unrecorded until now): chat `set_persona` tool ("be a pirate" talks in character, "be yourself" clears it). Not merged and not reviewed; it predates the A11 tools and touches `tools.ts`/`gateway.ts`/`agent.ts`, so it needs a rebase. Merge only if the founder wants personas (A5/A8 personality); otherwise leave it.
