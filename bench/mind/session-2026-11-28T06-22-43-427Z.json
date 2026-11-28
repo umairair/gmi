@@ -1,0 +1,200 @@
+{
+  "run": "2026-11-28T06-22-43-427Z",
+  "commit": "6f780c3",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-28T06-02-36-458Z",
+  "continued": true,
+  "dragon": {
+    "seed": "1303818310291928",
+    "legs": 3,
+    "playedS": 1799,
+    "deaths": [
+      {
+        "playS": 1341,
+        "worldTime": 26879,
+        "leg": 3
+      }
+    ],
+    "nightSamples": 250,
+    "shelteredNightSamples": 0,
+    "shelterRule": "enclosed",
+    "walledNightSamples": 170,
+    "shelter": {
+      "playS": 291,
+      "worldTime": 5819,
+      "leg": 1,
+      "pos": [
+        69,
+        59,
+        -27
+      ]
+    },
+    "worldTimeEnd": 36039,
+    "ironPickaxe": {
+      "playS": 1027,
+      "worldTime": 20559,
+      "leg": 2
+    },
+    "firstDawn": {
+      "playS": 1202,
+      "worldTime": 24099,
+      "leg": 3,
+      "deathsBefore": 0
+    },
+    "stages": {
+      "night": true,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": 0,
+      "shelterRule": "enclosed",
+      "walledShare": 0.68,
+      "atS": {
+        "night": 1202
+      }
+    }
+  },
+  "inventoryStart": {
+    "spruce_planks": 1,
+    "raw_iron": 3,
+    "dirt": 19,
+    "coal": 2,
+    "stick": 2,
+    "stone_sword": 1,
+    "stone_axe": 1,
+    "raw_copper": 3,
+    "cobblestone": 196,
+    "granite": 21,
+    "spruce_sapling": 1,
+    "iron_sword": 1,
+    "iron_pickaxe": 1,
+    "wooden_pickaxe": 1,
+    "diorite": 19,
+    "stone_pickaxe": 2,
+    "andesite": 22
+  },
+  "inventoryEnd": {
+    "spruce_log": 2,
+    "stick": 3,
+    "spruce_planks": 1,
+    "cobblestone": 54,
+    "stone_sword": 1,
+    "coal": 2,
+    "iron_ingot": 3,
+    "dirt": 3,
+    "stone_pickaxe": 1,
+    "wooden_pickaxe": 1,
+    "crafting_table": 1,
+    "granite": 17,
+    "diorite": 23,
+    "andesite": 11
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.74978,
+  "usdPerPlayHour": 4.4986,
+  "mindUsdPerPlayHour": 4.4986,
+  "modelCalls": 45,
+  "callsPerMinute": 4.5,
+  "byPurpose": {
+    "mind": {
+      "calls": 45,
+      "usd": 0.74978,
+      "inputTokens": 360219,
+      "cachedInputTokens": 286200,
+      "outputTokens": 16961
+    }
+  },
+  "mindDecisions": 45,
+  "outcomes": {
+    "acted": 27,
+    "said": 0,
+    "nothing": 18,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 45,
+    "median": 3146,
+    "max": 4309
+  },
+  "deaths": 1,
+  "ownTasks": [
+    "run climb out onto dirt",
+    "run pillar up toward surface",
+    "run staircase up north",
+    "run staircase up north",
+    "run stair up north 4 steps",
+    "run dig and pillar straight up",
+    "run dig and pillar straight up",
+    "run dig and pillar straight up",
+    "run mine up and pillar",
+    "run dig out of suffocation",
+    "have 6 log",
+    "have 1 wooden_pickaxe",
+    "run staircase down for cobblestone",
+    "run mine nearby stone for cobblestone, then have 1 stone_pickaxe",
+    "run mine nearby stone for cobblestone",
+    "run grab cobble and mine stone, then have 1 stone_pickaxe",
+    "run grab cobble and mine stone",
+    "have 1 stone_pickaxe",
+    "run mine nearby coal",
+    "run mine coal ores and stone",
+    "have 18 cobblestone, then have 1 stone_sword",
+    "have 18 cobblestone",
+    "have 1 stone_sword",
+    "have 1 iron_pickaxe",
+    "run mine iron ores here",
+    "run mine last two iron ores",
+    "run mine ore and smelt iron, then have 1 iron_pickaxe",
+    "run mine ore and smelt iron",
+    "have 1 iron_pickaxe"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get iron sword and armor",
+      "reason": "iron pickaxe done, iron ore right here"
+    },
+    {
+      "atS": 149,
+      "type": "dropped",
+      "goal": "get iron sword and armor",
+      "reason": "for \"re-tool after dying\": lost everything deep underground, no pickaxe"
+    },
+    {
+      "atS": 149,
+      "type": "chosen",
+      "goal": "re-tool after dying",
+      "reason": "lost everything deep underground, no pickaxe"
+    },
+    {
+      "atS": 367,
+      "type": "done",
+      "goal": "re-tool after dying",
+      "reason": "re-tooled with stone, underground already"
+    },
+    {
+      "atS": 367,
+      "type": "chosen",
+      "goal": "get iron pickaxe again",
+      "reason": "re-tooled with stone, underground already"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player",
+    "ugh, suffocated in a wall (my stuff's at 57 29 -28)"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    },
+    {
+      "atS": 145,
+      "message": "ugh, suffocated in a wall (my stuff's at 57 29 -28)"
+    }
+  ]
+}

@@ -1,0 +1,184 @@
+{
+  "run": "2026-11-28T06-23-03-132Z",
+  "commit": "426ff10",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-28T06-02-56-684Z",
+  "continued": true,
+  "dragon": {
+    "seed": "-386758836666265",
+    "legs": 3,
+    "playedS": 1800,
+    "deaths": [
+      {
+        "playS": 63,
+        "worldTime": 1259,
+        "leg": 1
+      },
+      {
+        "playS": 83,
+        "worldTime": 1659,
+        "leg": 1
+      },
+      {
+        "playS": 190,
+        "worldTime": 3799,
+        "leg": 1
+      }
+    ],
+    "nightSamples": 250,
+    "shelteredNightSamples": 250,
+    "shelterRule": "enclosed",
+    "walledNightSamples": 170,
+    "shelter": {
+      "playS": 435,
+      "worldTime": 8699,
+      "leg": 1,
+      "pos": [
+        -2,
+        67,
+        48
+      ]
+    },
+    "worldTimeEnd": 36019,
+    "nightShelter": {
+      "playS": 651,
+      "worldTime": 13039,
+      "leg": 2,
+      "pos": [
+        19,
+        55,
+        37
+      ]
+    },
+    "firstDawn": {
+      "playS": 1203,
+      "worldTime": 24079,
+      "leg": 3,
+      "deathsBefore": 3
+    },
+    "ironPickaxe": {
+      "playS": 1373,
+      "worldTime": 27479,
+      "leg": 3
+    },
+    "stages": {
+      "night": false,
+      "shelter": true,
+      "ironAndShelter": true,
+      "nightShelteredShare": 1,
+      "shelterRule": "enclosed",
+      "walledShare": 0.68,
+      "atS": {
+        "ironAndShelter": 1373
+      }
+    }
+  },
+  "inventoryStart": {
+    "oak_sapling": 1,
+    "diorite": 16,
+    "oak_planks": 2,
+    "raw_iron": 8,
+    "gravel": 5,
+    "flint": 1,
+    "cobblestone": 149,
+    "stone_axe": 1,
+    "wooden_pickaxe": 1,
+    "dirt": 11,
+    "andesite": 26,
+    "granite": 27,
+    "coal": 8
+  },
+  "inventoryEnd": {
+    "oak_sapling": 1,
+    "raw_copper": 13,
+    "diorite": 23,
+    "iron_ingot": 3,
+    "coal": 6,
+    "gravel": 5,
+    "flint": 1,
+    "stick": 1,
+    "raw_iron": 8,
+    "iron_sword": 1,
+    "iron_pickaxe": 1,
+    "stone_axe": 1,
+    "cobblestone": 171,
+    "wooden_pickaxe": 1,
+    "dirt": 23,
+    "andesite": 26,
+    "granite": 27
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.71748,
+  "usdPerPlayHour": 4.3048,
+  "mindUsdPerPlayHour": 4.3048,
+  "modelCalls": 40,
+  "callsPerMinute": 4,
+  "byPurpose": {
+    "mind": {
+      "calls": 40,
+      "usd": 0.71748,
+      "inputTokens": 321246,
+      "cachedInputTokens": 254400,
+      "outputTokens": 17417
+    }
+  },
+  "mindDecisions": 40,
+  "outcomes": {
+    "acted": 22,
+    "said": 0,
+    "nothing": 18,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 40,
+    "median": 3242,
+    "max": 4343
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "run climb to surface, then have 4 log",
+    "run climb to surface",
+    "run dig up toward surface",
+    "run dig stairless shaft up to surface",
+    "run climb out of shaft",
+    "have 1 iron_pickaxe",
+    "run smelt 5 raw iron",
+    "have 1 iron_sword",
+    "run tunnel east 8 more",
+    "run staircase down east from surface",
+    "run stair down east 5",
+    "run seal stair behind me, then run stair down east 5",
+    "run seal stair behind me",
+    "run stair down east 5",
+    "run clear step and go down east",
+    "run seal behind, stair down east 3",
+    "run stair down east 4",
+    "run stair down east 4 more",
+    "run wall off hole, stair down south 3",
+    "run stair down west 2",
+    "run mine iron ore beside me",
+    "run mine rest of iron vein",
+    "run enclose and stair down south"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "mine for coal and iron",
+      "reason": "stone tools and shelter done, night coming"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}
