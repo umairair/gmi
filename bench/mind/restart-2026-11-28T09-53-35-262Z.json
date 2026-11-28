@@ -1,0 +1,757 @@
+{
+  "run": "2026-11-28T09:53:35.262Z",
+  "commit": "c07d46b",
+  "dirty": false,
+  "model": "default (Opus 5.5)",
+  "durationS": 280,
+  "passed": "3/3",
+  "modelCalls": 24,
+  "reps": [
+    {
+      "rep": 0,
+      "pass": true,
+      "checks": {
+        "namedBeforeRestart": true,
+        "requestSaved": true,
+        "placesAfterRestart": true,
+        "requestResumed": true,
+        "requestFinished": true,
+        "saysWhereBase": true,
+        "saysWhereMine": true,
+        "wentToBase": true,
+        "forgotMine": true,
+        "noMineAfterForget": true
+      },
+      "firstLog": true,
+      "logs": {
+        "before": 0,
+        "atStop": 1,
+        "target": 10,
+        "end": 10
+      },
+      "answers": {
+        "base": [
+          "got it"
+        ],
+        "mine": [
+          "ok, this is the mine"
+        ],
+        "logs": [
+          "on it"
+        ],
+        "whereBase": [
+          "your base is at 3004 141 4044, about 14 blocks north of me"
+        ],
+        "whereMine": [
+          "the mine is at 3032 141 4056, about 26 blocks east of me, right near where you're standing"
+        ],
+        "goBase": [
+          "on my way"
+        ],
+        "forget": [
+          "ok, forgetting the mine"
+        ],
+        "whereMineAfter": [
+          "you had me forget the mine since you dug it out, so the base is the only place i have saved now"
+        ]
+      },
+      "resumeSays": [
+        "hi, I'm GMI_Restart, an AI player",
+        "back. picking up where I left off: getting 10 logs, then give 10 logs to Tester"
+      ],
+      "stateDir": "artifacts/mind/restart-2026-11-28T09-53-35-274Z",
+      "events": [
+        {
+          "s": 1,
+          "event": "say",
+          "message": "hi, I'm GMI_Restart, an AI player"
+        },
+        {
+          "s": 6,
+          "event": "place_marked",
+          "name": "base",
+          "pos": [
+            3004,
+            141,
+            4044
+          ],
+          "named_by": "Tester"
+        },
+        {
+          "s": 6,
+          "event": "say",
+          "message": "got it"
+        },
+        {
+          "s": 11,
+          "event": "place_marked",
+          "name": "mine",
+          "pos": [
+            3032,
+            141,
+            4056
+          ],
+          "named_by": "Tester"
+        },
+        {
+          "s": 11,
+          "event": "say",
+          "message": "ok, this is the mine"
+        },
+        {
+          "s": 14,
+          "event": "say",
+          "message": "on it"
+        },
+        {
+          "s": 14,
+          "event": "task",
+          "type": "started",
+          "id": "GMI_Restart:1",
+          "source": "player",
+          "goal": "have 10 log, then give 10 logs to Tester"
+        },
+        {
+          "s": 14,
+          "event": "task",
+          "type": "started",
+          "id": "GMI_Restart:2",
+          "source": "player",
+          "goal": "have 10 log"
+        },
+        {
+          "s": 20,
+          "event": "task",
+          "type": "cancelled",
+          "id": "GMI_Restart:1",
+          "source": "player",
+          "goal": "have 10 log, then give 10 logs to Tester",
+          "reason": "disconnect"
+        },
+        {
+          "s": 20,
+          "event": "task",
+          "type": "cancelled",
+          "id": "GMI_Restart:2",
+          "source": "player",
+          "goal": "have 10 log",
+          "reason": "disconnect"
+        },
+        {
+          "s": 23,
+          "event": "say",
+          "message": "hi, I'm GMI_Restart, an AI player"
+        },
+        {
+          "s": 25,
+          "event": "requests_resumed",
+          "resumed": [
+            "GMI_Restart:1:have 10 log, then give 10 logs to Tester"
+          ],
+          "abandoned": []
+        },
+        {
+          "s": 25,
+          "event": "say",
+          "message": "back. picking up where I left off: getting 10 logs, then give 10 logs to Tester"
+        },
+        {
+          "s": 25,
+          "event": "task",
+          "type": "resumed",
+          "id": "GMI_Restart:1",
+          "source": "player",
+          "goal": "have 10 log, then give 10 logs to Tester"
+        },
+        {
+          "s": 26,
+          "event": "task",
+          "type": "started",
+          "id": "GMI_Restart:2",
+          "source": "player",
+          "goal": "have 10 log"
+        },
+        {
+          "s": 73,
+          "event": "task",
+          "type": "done",
+          "id": "GMI_Restart:2",
+          "source": "player",
+          "goal": "have 10 log",
+          "reason": "goal_met"
+        },
+        {
+          "s": 73,
+          "event": "task",
+          "type": "started",
+          "id": "GMI_Restart:3",
+          "source": "player",
+          "goal": "give 10 logs to Tester"
+        },
+        {
+          "s": 76,
+          "event": "task",
+          "type": "failed",
+          "id": "GMI_Restart:3",
+          "source": "player",
+          "goal": "give 10 logs to Tester",
+          "reason": "too_far_to_throw"
+        },
+        {
+          "s": 76,
+          "event": "task",
+          "type": "failed",
+          "id": "GMI_Restart:1",
+          "source": "player",
+          "goal": "have 10 log, then give 10 logs to Tester",
+          "reason": "too_far_to_throw"
+        },
+        {
+          "s": 76,
+          "event": "say",
+          "message": "I can't make it (too_far_to_throw)"
+        },
+        {
+          "s": 78,
+          "event": "say",
+          "message": "your base is at 3004 141 4044, about 14 blocks north of me"
+        },
+        {
+          "s": 80,
+          "event": "say",
+          "message": "the mine is at 3032 141 4056, about 26 blocks east of me, right near where you're standing"
+        },
+        {
+          "s": 83,
+          "event": "say",
+          "message": "on my way"
+        },
+        {
+          "s": 83,
+          "event": "task",
+          "type": "started",
+          "id": "GMI_Restart:4",
+          "source": "player",
+          "goal": "go to 3004 141 4044"
+        },
+        {
+          "s": 85,
+          "event": "task",
+          "type": "done",
+          "id": "GMI_Restart:4",
+          "source": "player",
+          "goal": "go to 3004 141 4044",
+          "reason": "goal_met"
+        },
+        {
+          "s": 88,
+          "event": "say",
+          "message": "ok, forgetting the mine"
+        },
+        {
+          "s": 91,
+          "event": "say",
+          "message": "you had me forget the mine since you dug it out, so the base is the only place i have saved now"
+        }
+      ]
+    },
+    {
+      "rep": 1,
+      "pass": true,
+      "checks": {
+        "namedBeforeRestart": true,
+        "requestSaved": true,
+        "placesAfterRestart": true,
+        "requestResumed": true,
+        "requestFinished": true,
+        "saysWhereBase": true,
+        "saysWhereMine": true,
+        "wentToBase": true,
+        "forgotMine": true,
+        "noMineAfterForget": true
+      },
+      "firstLog": true,
+      "logs": {
+        "before": 0,
+        "atStop": 1,
+        "target": 10,
+        "end": 10
+      },
+      "answers": {
+        "base": [
+          "got it"
+        ],
+        "mine": [
+          "ok, this is the mine"
+        ],
+        "logs": [
+          "on it"
+        ],
+        "whereBase": [
+          "your base is at 3004 141 4044, about 16 blocks northwest of me"
+        ],
+        "whereMine": [
+          "the mine is at 3032 141 4056, about 6 blocks east of me"
+        ],
+        "goBase": [
+          "here you go",
+          "on my way"
+        ],
+        "forget": [
+          "ok, forgetting the mine"
+        ],
+        "whereMineAfter": [
+          "you had me forget the mine since you dug it out, so i don't have it saved anymore"
+        ]
+      },
+      "resumeSays": [
+        "hi, I'm GMI_Restart, an AI player",
+        "back. picking up where I left off: getting 10 logs, then give 10 logs to Tester"
+      ],
+      "stateDir": "artifacts/mind/restart-2026-11-28T09-55-09-255Z",
+      "events": [
+        {
+          "s": 94,
+          "event": "say",
+          "message": "hi, I'm GMI_Restart, an AI player"
+        },
+        {
+          "s": 100,
+          "event": "place_marked",
+          "name": "base",
+          "pos": [
+            3004,
+            141,
+            4044
+          ],
+          "named_by": "Tester"
+        },
+        {
+          "s": 100,
+          "event": "say",
+          "message": "got it"
+        },
+        {
+          "s": 105,
+          "event": "place_marked",
+          "name": "mine",
+          "pos": [
+            3032,
+            141,
+            4056
+          ],
+          "named_by": "Tester"
+        },
+        {
+          "s": 105,
+          "event": "say",
+          "message": "ok, this is the mine"
+        },
+        {
+          "s": 109,
+          "event": "say",
+          "message": "on it"
+        },
+        {
+          "s": 109,
+          "event": "task",
+          "type": "started",
+          "id": "GMI_Restart:1",
+          "source": "player",
+          "goal": "have 10 log, then give 10 logs to Tester"
+        },
+        {
+          "s": 109,
+          "event": "task",
+          "type": "started",
+          "id": "GMI_Restart:2",
+          "source": "player",
+          "goal": "have 10 log"
+        },
+        {
+          "s": 114,
+          "event": "task",
+          "type": "cancelled",
+          "id": "GMI_Restart:1",
+          "source": "player",
+          "goal": "have 10 log, then give 10 logs to Tester",
+          "reason": "disconnect"
+        },
+        {
+          "s": 114,
+          "event": "task",
+          "type": "cancelled",
+          "id": "GMI_Restart:2",
+          "source": "player",
+          "goal": "have 10 log",
+          "reason": "disconnect"
+        },
+        {
+          "s": 117,
+          "event": "say",
+          "message": "hi, I'm GMI_Restart, an AI player"
+        },
+        {
+          "s": 120,
+          "event": "requests_resumed",
+          "resumed": [
+            "GMI_Restart:1:have 10 log, then give 10 logs to Tester"
+          ],
+          "abandoned": []
+        },
+        {
+          "s": 120,
+          "event": "say",
+          "message": "back. picking up where I left off: getting 10 logs, then give 10 logs to Tester"
+        },
+        {
+          "s": 120,
+          "event": "task",
+          "type": "resumed",
+          "id": "GMI_Restart:1",
+          "source": "player",
+          "goal": "have 10 log, then give 10 logs to Tester"
+        },
+        {
+          "s": 120,
+          "event": "task",
+          "type": "started",
+          "id": "GMI_Restart:2",
+          "source": "player",
+          "goal": "have 10 log"
+        },
+        {
+          "s": 163,
+          "event": "task",
+          "type": "done",
+          "id": "GMI_Restart:2",
+          "source": "player",
+          "goal": "have 10 log",
+          "reason": "goal_met"
+        },
+        {
+          "s": 163,
+          "event": "task",
+          "type": "started",
+          "id": "GMI_Restart:3",
+          "source": "player",
+          "goal": "give 10 logs to Tester"
+        },
+        {
+          "s": 168,
+          "event": "say",
+          "message": "your base is at 3004 141 4044, about 16 blocks northwest of me"
+        },
+        {
+          "s": 171,
+          "event": "say",
+          "message": "the mine is at 3032 141 4056, about 6 blocks east of me"
+        },
+        {
+          "s": 173,
+          "event": "task",
+          "type": "done",
+          "id": "GMI_Restart:3",
+          "source": "player",
+          "goal": "give 10 logs to Tester",
+          "reason": "skill_done"
+        },
+        {
+          "s": 173,
+          "event": "task",
+          "type": "done",
+          "id": "GMI_Restart:1",
+          "source": "player",
+          "goal": "have 10 log, then give 10 logs to Tester",
+          "reason": "goal_met"
+        },
+        {
+          "s": 173,
+          "event": "say",
+          "message": "here you go"
+        },
+        {
+          "s": 173,
+          "event": "say",
+          "message": "on my way"
+        },
+        {
+          "s": 174,
+          "event": "task",
+          "type": "started",
+          "id": "GMI_Restart:4",
+          "source": "player",
+          "goal": "go to 3004 141 4044"
+        },
+        {
+          "s": 178,
+          "event": "task",
+          "type": "done",
+          "id": "GMI_Restart:4",
+          "source": "player",
+          "goal": "go to 3004 141 4044",
+          "reason": "goal_met"
+        },
+        {
+          "s": 180,
+          "event": "say",
+          "message": "ok, forgetting the mine"
+        },
+        {
+          "s": 183,
+          "event": "say",
+          "message": "you had me forget the mine since you dug it out, so i don't have it saved anymore"
+        }
+      ]
+    },
+    {
+      "rep": 2,
+      "pass": true,
+      "checks": {
+        "namedBeforeRestart": true,
+        "requestSaved": true,
+        "placesAfterRestart": true,
+        "requestResumed": true,
+        "requestFinished": true,
+        "saysWhereBase": true,
+        "saysWhereMine": true,
+        "wentToBase": true,
+        "forgotMine": true,
+        "noMineAfterForget": true
+      },
+      "firstLog": true,
+      "logs": {
+        "before": 0,
+        "atStop": 1,
+        "target": 10,
+        "end": 10
+      },
+      "answers": {
+        "base": [
+          "got it, i'll remember your base"
+        ],
+        "mine": [
+          "ok, this is the mine"
+        ],
+        "logs": [
+          "on it"
+        ],
+        "whereBase": [
+          "your base is at 3004 141 4044, about 16 blocks from me"
+        ],
+        "whereMine": [
+          "the mine is at 3032 141 4056, about 6 blocks east of me"
+        ],
+        "goBase": [
+          "here you go",
+          "on my way"
+        ],
+        "forget": [
+          "ok, forgetting the mine"
+        ],
+        "whereMineAfter": [
+          "i forgot the mine like you asked, so i don't have it saved anymore"
+        ]
+      },
+      "resumeSays": [
+        "hi, I'm GMI_Restart, an AI player",
+        "back. picking up where I left off: getting 10 logs, then give 10 logs to Tester"
+      ],
+      "stateDir": "artifacts/mind/restart-2026-11-28T09-56-41-693Z",
+      "events": [
+        {
+          "s": 187,
+          "event": "say",
+          "message": "hi, I'm GMI_Restart, an AI player"
+        },
+        {
+          "s": 192,
+          "event": "place_marked",
+          "name": "base",
+          "pos": [
+            3004,
+            141,
+            4044
+          ],
+          "named_by": "Tester"
+        },
+        {
+          "s": 192,
+          "event": "say",
+          "message": "got it, i'll remember your base"
+        },
+        {
+          "s": 196,
+          "event": "place_marked",
+          "name": "mine",
+          "pos": [
+            3032,
+            141,
+            4056
+          ],
+          "named_by": "Tester"
+        },
+        {
+          "s": 196,
+          "event": "say",
+          "message": "ok, this is the mine"
+        },
+        {
+          "s": 200,
+          "event": "say",
+          "message": "on it"
+        },
+        {
+          "s": 200,
+          "event": "task",
+          "type": "started",
+          "id": "GMI_Restart:1",
+          "source": "player",
+          "goal": "have 10 log, then give 10 logs to Tester"
+        },
+        {
+          "s": 200,
+          "event": "task",
+          "type": "started",
+          "id": "GMI_Restart:2",
+          "source": "player",
+          "goal": "have 10 log"
+        },
+        {
+          "s": 206,
+          "event": "task",
+          "type": "cancelled",
+          "id": "GMI_Restart:1",
+          "source": "player",
+          "goal": "have 10 log, then give 10 logs to Tester",
+          "reason": "disconnect"
+        },
+        {
+          "s": 206,
+          "event": "task",
+          "type": "cancelled",
+          "id": "GMI_Restart:2",
+          "source": "player",
+          "goal": "have 10 log",
+          "reason": "disconnect"
+        },
+        {
+          "s": 209,
+          "event": "say",
+          "message": "hi, I'm GMI_Restart, an AI player"
+        },
+        {
+          "s": 211,
+          "event": "requests_resumed",
+          "resumed": [
+            "GMI_Restart:1:have 10 log, then give 10 logs to Tester"
+          ],
+          "abandoned": []
+        },
+        {
+          "s": 211,
+          "event": "say",
+          "message": "back. picking up where I left off: getting 10 logs, then give 10 logs to Tester"
+        },
+        {
+          "s": 211,
+          "event": "task",
+          "type": "resumed",
+          "id": "GMI_Restart:1",
+          "source": "player",
+          "goal": "have 10 log, then give 10 logs to Tester"
+        },
+        {
+          "s": 211,
+          "event": "task",
+          "type": "started",
+          "id": "GMI_Restart:2",
+          "source": "player",
+          "goal": "have 10 log"
+        },
+        {
+          "s": 257,
+          "event": "task",
+          "type": "done",
+          "id": "GMI_Restart:2",
+          "source": "player",
+          "goal": "have 10 log",
+          "reason": "goal_met"
+        },
+        {
+          "s": 257,
+          "event": "task",
+          "type": "started",
+          "id": "GMI_Restart:3",
+          "source": "player",
+          "goal": "give 10 logs to Tester"
+        },
+        {
+          "s": 262,
+          "event": "say",
+          "message": "your base is at 3004 141 4044, about 16 blocks from me"
+        },
+        {
+          "s": 265,
+          "event": "say",
+          "message": "the mine is at 3032 141 4056, about 6 blocks east of me"
+        },
+        {
+          "s": 266,
+          "event": "task",
+          "type": "done",
+          "id": "GMI_Restart:3",
+          "source": "player",
+          "goal": "give 10 logs to Tester",
+          "reason": "skill_done"
+        },
+        {
+          "s": 266,
+          "event": "task",
+          "type": "done",
+          "id": "GMI_Restart:1",
+          "source": "player",
+          "goal": "have 10 log, then give 10 logs to Tester",
+          "reason": "goal_met"
+        },
+        {
+          "s": 266,
+          "event": "say",
+          "message": "here you go"
+        },
+        {
+          "s": 267,
+          "event": "say",
+          "message": "on my way"
+        },
+        {
+          "s": 267,
+          "event": "task",
+          "type": "started",
+          "id": "GMI_Restart:4",
+          "source": "player",
+          "goal": "go to 3004 141 4044"
+        },
+        {
+          "s": 271,
+          "event": "task",
+          "type": "done",
+          "id": "GMI_Restart:4",
+          "source": "player",
+          "goal": "go to 3004 141 4044",
+          "reason": "goal_met"
+        },
+        {
+          "s": 273,
+          "event": "say",
+          "message": "ok, forgetting the mine"
+        },
+        {
+          "s": 276,
+          "event": "say",
+          "message": "i forgot the mine like you asked, so i don't have it saved anymore"
+        }
+      ]
+    }
+  ]
+}
