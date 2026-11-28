@@ -23,6 +23,7 @@ S4 on A11 (2026-11-27): every input as a primitive, programs at 20 Hz, the mind 
 2. Founder playtest E, then A-D when available.
 3. If the founder declines deferring the two Uncommon cases: splash first (judge the burst on the target's inflated box; the hypothesis is in the archive), then the elytra landing.
 4. From the review: future model comparisons should report failures per task and progression as well as counts, with more than one run per model. Re-measure Cost after anything that grows the mind's prompt or wake rate (the margin is thin on busy play; `structures_seen` and `people` add tokens only when there is something to say).
+5. From the A9 review (`docs/reviews/2026-11-28-a9-runner-review.md`, all A9 criteria and A7 "protect me" reproduced; three small fixes): when cheap and on the way (P2), drop a mob sighting it saw die (`entityDead`), and check why "what was the last thing I asked?" gets the order wrong (2 of 5 scored reps).
 
 ## Known limitations
 - Riding: reflexes and locomotion don't run in a vehicle (mineflayer's physics tick is off; only programs keep a clock); boats on still water only; mounts without charged jumps or dashes; pig/strider/camel steering not run.

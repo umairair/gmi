@@ -48,6 +48,7 @@ Limits: one fixed scene and question order (a follow-up such as "and where is th
 | `artifacts/mind/perception-2026-11-28T10-41-34-159Z.json` (not saved) | 0270f73 | 34/35 | the two zombies as two records of one (an 8-block cell edge between them) | named zombies, lava, drops, village, ravine. Fixed in 9282135: one record per group by distance |
 | `bench/mind/perception-2026-11-28T10-44-24-434Z.json` | 9282135 | 35/35 | zombie (most 2), lava, drop depth 25, village (bell, villagers by beds, 2 beds), ravine | "zombies were last seen around 3024 141 3109 ... lava is near 3027 140 3117 ... a 25 block drop"; "a village about 21 blocks away near 3020 141 3124, and a ravine around 3042 140 3110" |
 | `bench/mind/perception-2026-11-28T10-57-05-445Z.json` | 2a1a627 | 35/35 | the same | the same places; 98 s, $0.008 |
+| `bench/mind/perception-2026-11-28T11-21-37-013Z.json` | 60baa6d | 35/35 | the same; lava and drops now stay where first seen (6 moat drop records, >= 12 apart; were 13, some 2 apart) | the same places (review, `docs/reviews/2026-11-28-a9-runner-review.md`) |
 
 A rep between them hung 10 min in the scripted tester's dig (a client keepalive timeout): a harness glitch, now bounded at 10 s (2a1a627). The drops near the room are real: the arena's moat beyond its barrier walls.
 

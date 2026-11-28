@@ -1,0 +1,30 @@
+# Independent review: A9 Basic persistence (and A7 "protect me"), 2026-11-28
+
+Reviewer: Claude (Opus 5.5), runner review session. Range `0451d2a..ea6a2f9` (19 commits), centred on the four A9 criteria ticked in it: restart recall, the inspectable local store, the memory probe set, and remembered sightings. The A7 "protect me" tick (ea6a2f9) is in the range too, so it got one rep. Nobody was on the main server; every real-server run used the second server (`MC_SERVER_DIR=.local/server-alt MC_PORT=25566 MC_RCON_PORT=25576`). Clean tree at ea6a2f9 unless a commit is named.
+
+## Verdict: all five criteria kept; two harness/memory defects fixed
+
+| Claim | Command (this review) | Result |
+|---|---|---|
+| `npm run doctor`, `npm run check` | at ea6a2f9 | **Reproduced**: environment OK; all tests, roadmap check, typecheck and Rust pass (207 TS tests after the fixes below) |
+| A9 restart recall (3/3 twice) | `npm run mind:restart -- --reps 1` | **Reproduced** 1/1 (`artifacts/mind/restart-2026-11-28T11-08-58-316Z.json`): resumed "getting 10 logs, then give 10 logs to Tester", base and mine with coordinates, went to the base, forgot the mine. But the give **failed** `too_far_to_throw` and the rep still passed: harness defect, fixed below, rerun 1/1 with the give done (`...11-15-21-948Z.json`, dirty only by that fix, committed as ba0a46e) |
+| A9 store: per world, inspectable, deletable, every record names agent and time | read the two fresh state dirs; `npm run memory -- --dir <copy>` list, `forget place base`, `forget player Tester`, `forget tasks` | **Reproduced**: 18 and 22 records (seen, deaths, places, sightings, people, dealings, tasks.json), none without an agent and a time; list and forget work. Gap: the sightings added by mission 3 were neither listed nor deletable except by `forget world`; fixed below |
+| A9 memory probe (>= 90%, 0 fabricated) | `npm run mind:memory -- --reps 1` | **Reproduced** 25/26, 0 fabricated, history 10/10 (`artifacts/mind/memory-2026-11-28T11-11-07-552Z.json`). All 26 judge verdicts read by hand: agree. The miss is `last_request` again (it said the 3 logs, not the 64 then stop); that is now 2 of the 5 scored reps on the same question |
+| A9 remembered sightings (35/35 twice) | `npm run mind:perception` | **Reproduced** 35/35 at ba0a46e (`...perception-2026-11-28T11-17-13-774Z.json`), raw iron found again 40 blocks off, room shut, zombies (most 2), lava, drop 25, village, ravine; and 35/35 at 60baa6d after the fix below (`bench/mind/perception-2026-11-28T11-21-37-013Z.json`, clean) |
+| A7 "protect me" (3/3, recorded at 8f9c3bf with a dirty tree: the scenario was not committed yet) | `npm run scenarios -- --scenario protect_trip --reps 1` | **Reproduced** 1/1 at clean ea6a2f9 (`artifacts/scenarios/2026-11-28T11-19-21-213Z`): in band 100%, p50 2.25, p95 4.34, engaged each zombie in 5 ticks, back in 1.1-3.8 s, 0 hits on the tester |
+
+## Defects found and fixed (bd6c4ec, ba0a46e, 60baa6d)
+
+1. **Restart scenario counted a request finished that wasn't** (`scripts/mind/restart.ts`). It stopped waiting as soon as the agent held 10 logs, then teleported the player for the next question, so the planned give failed `too_far_to_throw` while `requestFinished` (logs held) passed. It happened in the review's first rep and in rep 0 of the c07d46b run (noted there as "not scored"). Its wait also matched any `task` event, because the agent's task log has no `parentId` (a sub-step's `done` ended it). Now it waits for the resumed request's own id to end and passes only when that ends `done` (its completion predicate includes the give). Rerun: 1/1, give `skill_done`, request `goal_met`. The criterion holds: the recorded e6c7bd5 run completed its gives ("here you go" in each rep), and this rerun did too.
+2. **`npm run memory` couldn't show or delete sightings** (`scripts/memory.ts`). Mission 3 stored threats and villagers in `seen.json` after the store criterion was ticked; the CLI kept them but never listed them, and only `forget world` removed them. Now `list` prints them (kind, most, depth, where, first, last, agent) and `forget sighting <kind>` deletes them. Checked on a copy of a probe's state dir: 11 listed, `forget sighting zombie` removed 2.
+3. **Lava and drop sightings left near-duplicates along long edges** (`adapter/src/act/memory.ts` `sighted`). A merged sighting moved to its newest cell, so one record walked along a moat or lava pool to its far end and a scan from somewhere else started another nearby. The grove moat left 13 drop records, four of them 2-4 blocks apart (the claim was one record per group within 12). With 10 latest threats shown, a ravine or the arena moat could crowd mobs out. Now lava and drop records stay where they were first seen; a drop moves only to a strictly deeper column, and mobs still move to where they were last seen. New unit-test case (walk along a cliff edge and back): it failed before with records 10 blocks apart and passes now. In-world: 6 drop records on the moat, at least 12.0 blocks apart.
+
+## Open (STATUS "Next action", not fixed here)
+
+- **A mob it saw die is still a remembered threat.** In both perception runs the zombie killed in an earlier stage stays as "zombie 61 s ago", and the model once answered "and two more near 3048 141 3110" (it saw one there). ROADMAP already says "mobs are not forgotten when gone, only aged". A kill in sight (`entityDead`, which senses already notices) could drop that sighting or mark it killed. P2: rare to matter in play, but cheap.
+- **"What was the last thing I asked you?" got the order wrong in 2 of 5 scored reps.** It happens even when the agent has just listed both requests in order. A hypothesis: `people.recent` and `done_recently` are oldest-first lists inside a latest-first section. Above the 90% bar, so this is not a reason to untick; worth checking when the chat context is next touched.
+- `structures_seen` and `people` add prompt tokens (already in STATUS item 4: re-measure Cost).
+
+## Not checked
+
+- Crash mid-write of `tasks.json` and process-level restart (the criterion's own recorded limits); multi-rep reruns (cap and cost: one rep per probe).
