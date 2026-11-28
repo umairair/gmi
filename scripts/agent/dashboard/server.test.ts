@@ -84,7 +84,7 @@ test('server: the token only via the printed address, guards on every route, and
     const entry = await call(port, 'GET', '/?t=t0ken');
     assert.deepEqual([entry.status, entry.headers.location], [303, '/']);
     const cookie = String(entry.headers['set-cookie']);
-    assert.match(cookie, new RegExp(`^runner_dashboard_${port}=t0ken; HttpOnly; SameSite=Strict; Path=/$`));
+    assert.match(cookie, new RegExp(`^runner_dashboard_${port}=t0ken; HttpOnly; SameSite=Strict; Path=/; Max-Age=\\d+$`));
     const index = await call(port, 'GET', '/', { headers: { cookie: cookie.split(';')[0]! } });
     assert.equal(index.body, '<meta name="dashboard-token" content="t0ken">');
     assert.equal((await call(port, 'GET', '/', { headers: { cookie: `runner_dashboard_${port}=old` } })).body, bare.body);
