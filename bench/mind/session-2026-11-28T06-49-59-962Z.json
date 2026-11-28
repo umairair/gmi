@@ -1,0 +1,99 @@
+{
+  "run": "2026-11-28T06-49-59-962Z",
+  "commit": "6472679",
+  "dirty": false,
+  "stateDir": "artifacts/mind/session-2026-11-28T06-49-59-962Z",
+  "continued": false,
+  "dragon": {
+    "seed": "-2116482224013152",
+    "legs": 1,
+    "playedS": 598,
+    "deaths": [],
+    "nightSamples": 0,
+    "shelteredNightSamples": 0,
+    "shelterRule": "enclosed",
+    "walledNightSamples": 0,
+    "worldTimeEnd": 11999,
+    "stages": {
+      "night": false,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": null,
+      "shelterRule": "enclosed",
+      "walledShare": null,
+      "atS": {}
+    }
+  },
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "birch_log": 5,
+    "stick": 3,
+    "cobblestone": 12,
+    "birch_planks": 1,
+    "wooden_pickaxe": 1,
+    "stone_sword": 1,
+    "feather": 2,
+    "chicken": 1,
+    "stone_pickaxe": 1
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.2826,
+  "usdPerPlayHour": 1.6956,
+  "mindUsdPerPlayHour": 1.6956,
+  "modelCalls": 18,
+  "callsPerMinute": 1.8,
+  "byPurpose": {
+    "mind": {
+      "calls": 18,
+      "usd": 0.2826,
+      "inputTokens": 150234,
+      "cachedInputTokens": 108120,
+      "outputTokens": 3545
+    }
+  },
+  "mindDecisions": 18,
+  "outcomes": {
+    "acted": 6,
+    "said": 0,
+    "nothing": 12,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 18,
+    "median": 3462,
+    "max": 4325
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "have 8 log",
+    "have 1 wooden_pickaxe",
+    "have 12 cobblestone",
+    "have 1 stone_pickaxe, then have 1 stone_sword",
+    "have 1 stone_pickaxe",
+    "have 1 stone_sword",
+    "run hunt chicken for food",
+    "have 31 cobblestone, then have 1 furnace",
+    "have 31 cobblestone"
+  ],
+  "goals": [
+    {
+      "atS": 7,
+      "type": "chosen",
+      "goal": "get stone tools and a night shelter",
+      "reason": "just joined with nothing, forest around"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 2,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}
