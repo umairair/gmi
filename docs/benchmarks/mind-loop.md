@@ -1,6 +1,6 @@
 # Mind loop (ROADMAP A11)
 
-`npm run mind:probe -- --save` on the second server (`MC_SERVER_DIR=.local/server-alt MC_PORT=25566 MC_RCON_PORT=25576`), live Claude Haiku 5.5, effort low, no thinking pass (the default; `AI_PLAYER_MIND_THINK=on` adds it). One run is about 2 minutes: alone in the grove with nothing asked; a player walks into view; "come here"; 3 damage; dusk and dawn; "stop", then an empty field for 65 s. Committed summaries: `bench/mind/probe-*.json`.
+`npm run mind:probe -- --save` on the second server (`MC_SERVER_DIR=.local/server-alt MC_PORT=25566 MC_RCON_PORT=25576`), live Claude Haiku 5.5, effort low, no thinking pass (the default; `GMI_MIND_THINK=on` adds it). One run is about 2 minutes: alone in the grove with nothing asked; a player walks into view; "come here"; 3 damage; dusk and dawn; "stop", then an empty field for 65 s. Committed summaries: `bench/mind/probe-*.json`.
 
 **Measured:** 5 runs, 2026-11-27, commits 74949e4 (3) and b2baa28 (2).
 
@@ -60,7 +60,7 @@ Over a longer stretch, the Opus 10-minute session above finished its first goal 
 
 ## A11 paired play sessions (2026-11-28)
 
-**Measured at 3dc0bfc.** One 600-second grove session per model. Both used fresh worlds with seed `ai-player-a11-pair`, empty inventories, fresh agent memory, the same noon start, difficulty and player script. Both summaries record a clean checkout. The only gameplay setting varied was `AI_PLAYER_CHAT_MODEL`.
+**Measured at 3dc0bfc.** One 600-second grove session per model. Both used fresh worlds with seed `ai-player-a11-pair`, empty inventories, fresh agent memory, the same noon start, difficulty and player script. Both summaries record a clean checkout. The only gameplay setting varied was `GMI_CHAT_MODEL`.
 
 | Model and saved run | Own goals marked done | Arbiter tasks failed | Arbiter tasks done | Player's log request | Deaths | Model spend |
 | --- | ---: | ---: | ---: | --- | ---: | ---: |
@@ -74,8 +74,8 @@ Haiku finished with a stone pickaxe and seven raw iron. Opus lost its gear and l
 **Reproduction.** Start from the gameplay revision above with the locally accepted EULA and configured runtime key. Use two previously unused server directories so that each gets a fresh world. In the checkout root run each command once, then stop any server started for it.
 
 ```sh
-MC_SEED=ai-player-a11-pair MC_SERVER_DIR=.local/server-a11-haiku-3dc0bfc MC_PORT=25581 MC_RCON_PORT=25591 AI_PLAYER_CHAT_MODEL=claude-haiku-5-5 npm run mind:session -- --minutes 10 --save
-MC_SEED=ai-player-a11-pair MC_SERVER_DIR=.local/server-a11-opus-3dc0bfc MC_PORT=25582 MC_RCON_PORT=25592 AI_PLAYER_CHAT_MODEL=claude-opus-5-5 npm run mind:session -- --minutes 10 --save
+MC_SEED=ai-player-a11-pair MC_SERVER_DIR=.local/server-a11-haiku-3dc0bfc MC_PORT=25581 MC_RCON_PORT=25591 GMI_CHAT_MODEL=claude-haiku-5-5 npm run mind:session -- --minutes 10 --save
+MC_SEED=ai-player-a11-pair MC_SERVER_DIR=.local/server-a11-opus-3dc0bfc MC_PORT=25582 MC_RCON_PORT=25592 GMI_CHAT_MODEL=claude-opus-5-5 npm run mind:session -- --minutes 10 --save
 ```
 
 Read `goalsDone`, the length of `failedTasks`, `tasksDone` and `deaths` in each summary. The local `artifacts/mind/session-<run>.json` file retains the full event stream. **Verified** both saved summaries against their events, including task failure IDs, model calls (50 Haiku, 44 Opus), zero model errors, empty starting inventory and 600 s duration. World ticks, mobs and model responses can vary on a rerun.

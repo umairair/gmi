@@ -6,7 +6,7 @@
  * whether a player's request went ahead of its own task (and its own task came back after), and
  * model spend. Use the second server while anyone is on the main one (DEVELOPMENT.md).
  *
- *   npm run mind:probe [-- --save]      (needs AI_PLAYER_ANTHROPIC_API_KEY; a few cents at most)
+ *   npm run mind:probe [-- --save]      (needs GMI_ANTHROPIC_API_KEY; a few cents at most)
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ import { ARENAS, buildArena, ensureArenas, world } from '../movement/arenas.ts';
 import { assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11', PORT = Number(process.env.MC_PORT ?? 25565);
-const AGENT = 'Sol_Mind', TESTER = 'Tester';
+const AGENT = 'GMI_Mind', TESTER = 'Tester';
 type Ev = { t: number; event: string; [k: string]: unknown };
 
 async function waitFor(pred: () => boolean, ms: number): Promise<number | null> {
@@ -45,7 +45,7 @@ function experienceCheck(dir: string, mindDecisions: number) {
 
 async function main() {
   const conf = chatProviderFromEnv();
-  if (!conf) throw new Error('needs AI_PLAYER_ANTHROPIC_API_KEY (env or .env.local)');
+  if (!conf) throw new Error('needs GMI_ANTHROPIC_API_KEY (env or .env.local)');
   if (spawnSync('bash', ['scripts/server.sh', 'start'], { stdio: 'inherit' }).status !== 0) throw new Error('server failed to start');
   const rcon = await Rcon.connect({ host: '127.0.0.1', port: Number(process.env.MC_RCON_PORT ?? 25575), password: readFileSync('.local/rcon-password', 'utf8').trim() });
   const cmd = (c: string) => rcon.send(c);

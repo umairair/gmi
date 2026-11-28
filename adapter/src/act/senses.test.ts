@@ -32,9 +32,9 @@ function world(blocks: Record<string, string> = {}) {
   const set = (k: string, name: string) => w.setBlockStateId(new Vec3(...(k.split(',').map(Number) as [number, number, number])), registry.blocksByName[name].defaultState);
   for (const [k, name] of Object.entries(blocks)) set(k, name);
   const bot = Object.assign(new EventEmitter(), {
-    username: 'Sol_AI', registry, world: w, blockAt: (p: Vec3) => w.getBlock(p.floored()),
+    username: 'GMI_Alpha', registry, world: w, blockAt: (p: Vec3) => w.getBlock(p.floored()),
     game: { minY: -64, height: 384, dimension: 'overworld' }, time: { timeOfDay: 6000 }, isRaining: false, thunderState: 0,
-    entity: { id: 1, type: 'player', username: 'Sol_AI', position: new Vec3(0.5, 64, 0.5), velocity: new Vec3(0, 0, 0), yaw: 0, height: 1.8, effects: {} },
+    entity: { id: 1, type: 'player', username: 'GMI_Alpha', position: new Vec3(0.5, 64, 0.5), velocity: new Vec3(0, 0, 0), yaw: 0, height: 1.8, effects: {} },
     entities: {} as Record<number, any>, players: {}, inventory: { slots: [] as any[], items: () => [] }, heldItem: null, experience: { level: 0 },
   });
   bot.entities[1] = bot.entity;
@@ -85,7 +85,7 @@ test('others\' inventories and health stay hidden: only what they visibly hold a
 test('memory: an ore seen once is recalled after walking away, labelled remembered; seen gone, it is forgotten', () => {
   const { bot, set } = world({ '2,64,-3': 'iron_ore' });
   let now = 1_000_000;
-  const mem = new WorldMemory('Sol_AI', null, () => {}, () => now);
+  const mem = new WorldMemory('GMI_Alpha', null, () => {}, () => now);
   mem.update(bot, true);
   assert.equal(mem.recall('iron', bot.entity.position, 'overworld').length, 1);
   // it walks off behind a wall: the ore is out of sight, still remembered with its age
@@ -168,7 +168,7 @@ test('senses: a mob it hits itself is not news; one hurt by something else is', 
 test('people: where it last saw a player and what passed between them, recalled by name', () => {
   const { bot } = world();
   let now = 0;
-  const mem = new WorldMemory('Sol_AI', null, () => {}, () => now);
+  const mem = new WorldMemory('GMI_Alpha', null, () => {}, () => now);
   (bot.entities as any)[3] = mob(3, 'player', new Vec3(3.5, 64, 0.5), { username: 'umairforce', type: 'player' });
   mem.update(bot, true);
   mem.dealt('umairforce', 'asked you to get 3 oak_log: done');

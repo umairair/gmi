@@ -1,5 +1,5 @@
 {"text": "follow me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
-{"text": "sol come here", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "alpha come here", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
 {"text": "stay there", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
 {"text": "hold up", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
 {"text": "eat something", "expect": [{"tool": "eat", "args": {}}], "tag": "simple"}
@@ -14,7 +14,7 @@
 {"text": "grab a bite", "expect": [{"tool": "eat", "args": {}}], "tag": "simple"}
 {"text": "can you come to me real quick", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
 {"text": "keep up with me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
-{"text": "sol stop", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
+{"text": "alpha stop", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
 {"text": "STOP", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
 {"text": "dont move", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
 {"text": "Would you mind following me for a bit please?", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
@@ -24,8 +24,8 @@
 {"text": "walk with me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
 {"text": "stay put", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
 {"text": "come back", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
-{"text": "sol eat", "expect": [{"tool": "eat", "args": {}}], "tag": "simple"}
-{"text": "hey sol could you come over to where i am", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "alpha eat", "expect": [{"tool": "eat", "args": {}}], "tag": "simple"}
+{"text": "hey alpha could you come over to where i am", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
 {"text": "follow", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
 {"text": "quit following me", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
 {"text": "you can stop now", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
@@ -34,7 +34,7 @@
 {"text": "lets go, follow", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
 {"text": "halt", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
 {"text": "folow me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "typo"}
-{"text": "foloow me sol", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "typo"}
+{"text": "foloow me alpha", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "typo"}
 {"text": "cmoe here", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "typo"}
 {"text": "come hre", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "typo"}
 {"text": "stpo", "expect": [{"tool": "stop", "args": {}}], "tag": "typo"}
@@ -102,7 +102,7 @@
 {"text": "head to -300 70 150, then eat", "expect": [{"tool": "goto", "args": {"x": -300, "y": 70, "z": 150}}, {"tool": "eat", "args": {}}], "tag": "multi"}
 {"text": "eat first then follow ben", "expect": [{"tool": "eat", "args": {}}, {"tool": "follow", "args": {"player": "Ben"}}], "tag": "multi"}
 {"text": "stop, eat, then come here", "expect": [{"tool": "stop", "args": {}}, {"tool": "eat", "args": {}}, {"tool": "come", "args": {"player": "Ana"}}], "tag": "multi"}
-{"text": "hi sol", "expect": [], "tag": "none"}
+{"text": "hi alpha", "expect": [], "tag": "none"}
 {"text": "thanks!", "expect": [], "tag": "none"}
 {"text": "lol", "expect": [], "tag": "none"}
 {"text": "gg", "expect": [], "tag": "none"}

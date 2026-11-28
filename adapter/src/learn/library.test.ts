@@ -17,7 +17,7 @@ const shear = prog({ body: [{ op: 'approach', target: { entity: 41 }, distance: 
 const learnWheat = (lib: SkillLibrary) => lib.learn({ name: 'Put wheat in chest', line: 'put the wheat in that chest', program: wheat, anchorBlock: 'chest', entities: {} });
 
 test('skill library: learns a checked program and offers it for a request about the same thing', () => {
-  const lib = new SkillLibrary('Sol');
+  const lib = new SkillLibrary('Alpha');
   learnWheat(lib);
   const [s] = lib.relevant('can you stash the wheat in the chest again');
   assert.equal(s?.name, 'put wheat in chest');
@@ -27,7 +27,7 @@ test('skill library: learns a checked program and offers it for a request about 
 });
 
 test('skill library: the same program again is counted; a different one is a new version', () => {
-  const lib = new SkillLibrary('Sol');
+  const lib = new SkillLibrary('Alpha');
   learnWheat(lib);
   learnWheat(lib);
   assert.equal(lib.get('put wheat in chest')?.version, 1);
@@ -38,7 +38,7 @@ test('skill library: the same program again is counted; a different one is a new
 });
 
 test('skill library: a skill moves with at and targets the nearest entity of the type it learned', () => {
-  const lib = new SkillLibrary('Sol');
+  const lib = new SkillLibrary('Alpha');
   const s = learnWheat(lib);
   const moved = instantiate(s, [20, 65, 0], () => null);
   assert.deepEqual((moved.body[0] as { target: { pos: number[] } }).target.pos, [20, 65, 0]);
@@ -52,7 +52,7 @@ test('skill library: a skill moves with at and targets the nearest entity of the
 });
 
 test('skill library: a skill that keeps failing is demoted and no longer offered; a new working program brings it back', () => {
-  const lib = new SkillLibrary('Sol');
+  const lib = new SkillLibrary('Alpha');
   learnWheat(lib);
   lib.outcome('put wheat in chest', true);
   for (let i = 0; i < DEMOTE_STREAK; i++) lib.outcome('put wheat in chest', false, 'no_container');
@@ -66,19 +66,19 @@ test('skill library: a skill that keeps failing is demoted and no longer offered
 test('skill library: kept in its file across restarts, one per agent', () => {
   const dir = mkdtempSync(join(tmpdir(), 'skills-'));
   try {
-    const file = join(dir, 'Sol', 'skills.json');
-    learnWheat(new SkillLibrary('Sol', file));
-    const again = new SkillLibrary('Sol', file);
+    const file = join(dir, 'Alpha', 'skills.json');
+    learnWheat(new SkillLibrary('Alpha', file));
+    const again = new SkillLibrary('Alpha', file);
     assert.equal(again.get('put wheat in chest')?.line, 'put the wheat in that chest');
     assert.equal(new SkillLibrary('Ash', join(dir, 'Ash', 'skills.json')).size, 0);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('skill step: validated into a run of the learned program, moved and checked again; unknown or demoted skills refused', () => {
-  const lib = new SkillLibrary('Sol');
+  const lib = new SkillLibrary('Alpha');
   learnWheat(lib);
   const ctx = {
-    self: 'Sol', speaker: 'Ana', players: [],
+    self: 'Alpha', speaker: 'Ana', players: [],
     skill: (name: string, at: [number, number, number] | null) => { const s = lib.get(name); return !s ? 'no skill' : s.status === 'demoted' ? 'demoted' : { name: s.name, program: instantiate(s, at, () => null) }; },
   };
   const v = validateCall({ name: 'skill', args: { name: 'put wheat in chest', at: [11, 64, 3] } }, ctx);
@@ -90,5 +90,5 @@ test('skill step: validated into a run of the learned program, moved and checked
   assert.deepEqual(a.program.check, wheat.check);
   assert.equal(validateCall({ name: 'skill', args: { name: 'fly to the moon', at: null } }, ctx).ok, false);
   assert.equal(validateCall({ name: 'skill', args: { name: 'put wheat in chest', at: [0, 999, 0] } }, ctx).ok, false);
-  assert.equal(validateCall({ name: 'skill', args: { name: 'put wheat in chest', at: null } }, { self: 'Sol', speaker: 'Ana', players: [] }).ok, false);
+  assert.equal(validateCall({ name: 'skill', args: { name: 'put wheat in chest', at: null } }, { self: 'Alpha', speaker: 'Ana', players: [] }).ok, false);
 });

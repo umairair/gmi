@@ -43,7 +43,7 @@ const isoFromEpoch = (s: unknown) => (typeof s === 'number' && Number.isFinite(s
 export function providerEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const env = { ...base };
   for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY', 'CODEX_API_KEY', 'OPENAI_BASE_URL', 'RUNNER_KEY_FILE']) delete env[k];
-  env.AI_PLAYER_RUNNER_SESSION = '1'; // lets hooks tell runner sessions from interactive ones; the runner CLI refuses founder controls
+  env.GMI_RUNNER_SESSION = '1'; // lets hooks tell runner sessions from interactive ones; the runner CLI refuses founder controls
   env.PATH = `${join(homedir(), '.local/bin')}:/opt/homebrew/bin:${env.PATH ?? ''}`;
   return env;
 }
@@ -181,7 +181,7 @@ export function codexUsage(bin: string, timeoutMs = 20_000): Promise<ProviderUsa
       }
     });
     child.stdin!.on('error', () => finish(null));
-    child.stdin!.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { clientInfo: { name: 'ai-player-runner', version: '1' } } }) + '\n');
+    child.stdin!.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { clientInfo: { name: 'gmi-runner', version: '1' } } }) + '\n');
   });
 }
 

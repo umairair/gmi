@@ -8,7 +8,7 @@
  * providers hold their own API keys, and every reply is sanitized before it can reach chat
  * (no slash commands, one line, short, no key-like strings, never claims to be human).
  */
-import { addressedToOther, parseFallback, strictCommand } from './fallback.ts';
+import { addressedToOther, mentions, parseFallback, strictCommand } from './fallback.ts';
 import { PLAN_TOOL, expandPlanCalls, planSay, validateCalls, type Action, type ModelTool, type Role, type ToolCall, type ToolContext } from './tools.ts';
 import type { StyleName } from '../playstyle.ts';
 import type { SkillSummary } from '../learn/library.ts';
@@ -250,7 +250,7 @@ export class ChatGateway {
   private now: () => number;
   private log: (event: string, data?: Record<string, unknown>) => void;
   spentUsd = 0;
-  /** whether mind decisions get a thinking pass (AI_PLAYER_MIND_THINK=on); off by default for latency */
+  /** whether mind decisions get a thinking pass (GMI_MIND_THINK=on); off by default for latency */
   mindThinks: boolean;
   private downUntil = 0;
   private failures = 0;
@@ -298,7 +298,7 @@ export class ChatGateway {
       return plan({ actions: [], reply: disclosureLine(ctx.self), rejected: [], source: 'disclosure' });
     }
     const fallback = parseFallback(line, ctx);
-    const mentioned = new RegExp(`\\b(${ctx.self}|${ctx.self.split('_')[0]})\\b`, 'i').test(line);
+    const mentioned = mentions(line, ctx.self);
     // between humans: un-named chit-chat isn't for us (and isn't worth a model call)
     if (!mentioned && !ctx.inConversation && ctx.players.filter((p) => p !== ctx.speaker).length > 0 && fallback.length === 0) {
       return plan({ actions: [], reply: null, rejected: [], source: 'ignored' });

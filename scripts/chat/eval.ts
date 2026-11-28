@@ -11,8 +11,8 @@
  *   npm run chat:eval -- --set holdout2   # second held-out set (110 lines, written 2026-11-27 by an agent
  *                                          # that saw only tools.ts, after the prompt was tuned on the first)
  *   npm run chat:eval -- --label x    # label for the saved file
- *   npm run chat:eval -- --provider anthropic   # the configured model (AI_PLAYER_ANTHROPIC_API_KEY,
- *                                                 # AI_PLAYER_CHAT_MODEL/_EFFORT); records latency too
+ *   npm run chat:eval -- --provider anthropic   # the configured model (GMI_ANTHROPIC_API_KEY,
+ *                                                 # GMI_CHAT_MODEL/_EFFORT); records latency too
  * Costs real money with a provider: the held-out set is ~120 calls (about $0.01 on Haiku 5.5).
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -28,14 +28,14 @@ const providerName = flag('--provider') ?? 'fallback';
 let provider: ModelProvider | null = null, secrets: string[] = [];
 if (providerName === 'anthropic') {
   const c = chatProviderFromEnv();
-  if (!c) { console.error('no AI_PLAYER_ANTHROPIC_API_KEY in the environment or .env.local'); process.exit(2); }
+  if (!c) { console.error('no GMI_ANTHROPIC_API_KEY in the environment or .env.local'); process.exit(2); }
   provider = c.provider; secrets = c.secrets;
 } else if (providerName !== 'fallback') { console.error(`unknown provider ${providerName} (fallback | anthropic)`); process.exit(2); }
 
 const setName = { dev: 'intents.dev.jsonl', holdout2: 'intents.holdout2.jsonl' }[flag('--set') ?? ''] ?? 'intents.jsonl';
 const rows: Row[] = readFileSync(new URL(`./${setName}`, import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 const ctx: ChatContext = {
-  self: 'Sol_AI', speaker: 'Ana', players: ['Ana', 'Ben'], pos: [10, 64, 10], health: 20, food: 20,
+  self: 'GMI_Alpha', speaker: 'Ana', players: ['Ana', 'Ben'], pos: [10, 64, 10], health: 20, food: 20,
   inventory: { bread: 3 }, task: null, role: 'companion', inConversation: true,
 };
 

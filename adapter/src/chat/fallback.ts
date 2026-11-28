@@ -26,9 +26,21 @@ function nearWord(a: string, b: string): boolean {
   return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
 }
 
+/**
+ * What players call the agent, lower-case: its full name and each part of it but the disclosure tags
+ * (GMI_Alpha: gmi_alpha, gmi, alpha; Wren_AI: wren_ai, wren).
+ */
+export function callNames(self: string): string[] {
+  const full = self.toLowerCase();
+  return [...new Set([full, ...full.split('_').filter((w) => w.length >= 2 && !/^(ai|bot)$/.test(w))])];
+}
+/** The line names the agent (any of its call names, as a word). */
+export const mentions = (text: string, self: string) =>
+  new RegExp(`(^|[^a-z0-9_])(${callNames(self).join('|')})(?![a-z0-9_])`, 'i').test(text);
+
 /** Lower-case, drop the agent's name and filler, fix typos. Digits, signs and commas stay for coordinates. */
 export function normalize(text: string, self: string): string {
-  const names = new Set([self.toLowerCase(), self.toLowerCase().split('_')[0]!]);
+  const names = new Set(callNames(self));
   const words = text.toLowerCase().replace(/0/g, (m, i, s) => (/[a-z]/.test(s[i - 1] ?? '') && /[a-z]/.test(s[i + 1] ?? '') ? 'o' : m))
     .replace(/[^a-z0-9'\-,.=?\s]/g, ' ').split(/\s+/).filter(Boolean);
   const out: string[] = [];

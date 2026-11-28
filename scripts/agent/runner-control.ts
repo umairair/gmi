@@ -15,7 +15,7 @@
  * Integrity: the session the runner supervises can write .local/runner/ too (it works in this repo with
  * full file access), so founder-authority records are signed: every steer.jsonl and steer-done.jsonl line
  * and config.json carry an HMAC-SHA256 (`mac`, `_mac`) under a key kept outside the repo
- * (~/.config/ai-player-runner/control.key, 0600, created on first use; RUNNER_KEY_FILE overrides it).
+ * (~/.config/gmi-runner/control.key, 0600, created on first use; RUNNER_KEY_FILE overrides it).
  * Readers drop unsigned, mis-signed or malformed records and report them (readSteerLog, readConfigFile),
  * so a planted line is neither delivered as founder steering nor shown as sent by the founder.
  * Flag files are not signed: each only makes the runner do less (pause, stop, abort) or is benign.
@@ -30,7 +30,7 @@ import type { Provider, ProviderUsage } from './providers.ts';
 
 /** The signing key for founder-authority records: outside the repo, so a runner session's file tools never see it. */
 export const runnerKeyFile = (env: NodeJS.ProcessEnv = process.env) =>
-  env.RUNNER_KEY_FILE ? resolve(env.RUNNER_KEY_FILE) : join(homedir(), '.config/ai-player-runner/control.key');
+  env.RUNNER_KEY_FILE ? resolve(env.RUNNER_KEY_FILE) : join(homedir(), '.config/gmi-runner/control.key');
 
 export function runnerPaths(root: string, opts: { keyFile?: string } = {}) {
   const dir = join(root, '.local/runner');
@@ -123,7 +123,7 @@ export const DEFAULT_CONFIG: RunnerConfig = {
   model: 'claude-opus-5-5', effort: 'high', sessionTimeoutMin: 240, idleTimeoutMin: 20, reviewEvery: 5, stuckThreshold: 3, maxFailures: 3,
   quietFrom: 0, quietTo: 0, dailyBudgetUsd: 0, maxSessionsPerDay: 0,
   // Founder directive 2026-11-28 (TASTE): Claude ~85-90% of the work, Codex ~10-15% where independence pays, a reserve kept.
-  claudeEnabled: true, codexEnabled: true, codexModel: 'gpt-6.2-astra', codexEffort: 'high',
+  claudeEnabled: true, codexEnabled: true, codexModel: 'gpt-6.2-sol', codexEffort: 'high',
   codexSharePct: 12, codexReservePct: 40, codexMaxPerDay: 3, codexTimeoutMin: 90, codexReviews: true, codexOnStuck: true, codexFallback: true,
 };
 

@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { Rcon } from 'rcon-client';
 import { ARENAS, buildArena, CONSUMED, ensureArenas, world } from './arenas.ts';
 
-const { values: args } = parseArgs({ options: { player: { type: 'string' }, arena: { type: 'string', default: 'field' }, bot: { type: 'string', default: 'Sol_AI' }, list: { type: 'boolean', default: false }, night: { type: 'boolean', default: false } } });
+const { values: args } = parseArgs({ options: { player: { type: 'string' }, arena: { type: 'string', default: 'field' }, bot: { type: 'string', default: 'GMI_Alpha' }, list: { type: 'boolean', default: false }, night: { type: 'boolean', default: false } } });
 if (args.list || !args.player) {
   for (const a of Object.values(ARENAS)) console.log(`${a.name.padEnd(10)} ${a.note}`);
   if (!args.player) console.log('\nusage: npm run arena -- --player <YourName> --arena <name>');

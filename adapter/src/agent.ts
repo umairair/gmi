@@ -10,7 +10,7 @@
  */
 import mineflayer, { type Bot } from 'mineflayer';
 import { Vec3 } from 'vec3';
-import { addressedToOther } from './chat/fallback.ts';
+import { addressedToOther, mentions } from './chat/fallback.ts';
 import { ChatGateway, sanitizeReply, type ChatContext, type ChatPlan, type Failure, type ModelProvider } from './chat/gateway.ts';
 import { watchChanges, type ChangeKind } from './tasks/disrupt.ts';
 import type { Action, Role } from './chat/tools.ts';
@@ -526,7 +526,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     // looks up as soon as they're spoken to); movement replaces this with its own camera
     const speaking = bot.players[username]?.entity;
     const forUs = !addressedToOther(message, { self: bot.username, speaker: username, players: others })
-      && (inConversation || others.length <= 1 || message.toLowerCase().includes(bot.username.split('_')[0]!.toLowerCase()));
+      && (inConversation || others.length <= 1 || mentions(message, bot.username));
     if (speaking && forUs && speaking.position.distanceTo(bot.entity.position) <= 16) bot.locomotion.attend(speaking, true);
     chatBusy++;
     const ctx = chatContext(username, inConversation, message);

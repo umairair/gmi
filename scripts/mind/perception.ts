@@ -8,7 +8,7 @@
  * agent's own words are recorded too, not scored). The ore it walked away from must come back
  * through `inspect`, labelled remembered. Use the second server while anyone is on the main one.
  *
- *   npm run mind:perception [-- --save]   (needs AI_PLAYER_ANTHROPIC_API_KEY; a few cents on Haiku 5.5)
+ *   npm run mind:perception [-- --save]   (needs GMI_ANTHROPIC_API_KEY; a few cents on Haiku 5.5)
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ import { ARENAS, buildArena, world } from '../movement/arenas.ts';
 import { assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11', PORT = Number(process.env.MC_PORT ?? 25565);
-const AGENT = 'Sol_Probe', TESTER = 'Tester';
+const AGENT = 'GMI_Probe', TESTER = 'Tester';
 type Ev = { t: number; event: string; [k: string]: unknown };
 const spawned = (b: Bot) => new Promise<void>((res, rej) => { b.once('spawn', () => res()); b.once('kicked', (r) => rej(new Error(`kicked: ${String(r)}`))); b.once('error', rej); });
 async function waitFor(pred: () => boolean, ms: number): Promise<boolean> {
@@ -69,9 +69,9 @@ const ROWS: Array<[string, RegExp]> = [
 ];
 
 async function main() {
-  process.env.AI_PLAYER_CHAT_MODEL ||= 'claude-haiku-5-5';
+  process.env.GMI_CHAT_MODEL ||= 'claude-haiku-5-5';
   const conf = chatProviderFromEnv();
-  if (!conf) throw new Error('needs AI_PLAYER_ANTHROPIC_API_KEY (env or .env.local)');
+  if (!conf) throw new Error('needs GMI_ANTHROPIC_API_KEY (env or .env.local)');
   if (spawnSync('bash', ['scripts/server.sh', 'start'], { stdio: 'inherit' }).status !== 0) throw new Error('server failed to start');
   const rcon = await Rcon.connect({ host: '127.0.0.1', port: Number(process.env.MC_RCON_PORT ?? 25575), password: readFileSync('.local/rcon-password', 'utf8').trim() });
   const cmd = async (c: string) => { const r = await rcon.send(c); log.push({ t: Date.now(), event: 'rcon', c, r: r.slice(0, 160) }); return r; };
@@ -150,8 +150,8 @@ async function main() {
     return log.slice(n).filter((e) => e.event === 'say').map((e) => String(e.message));
   };
   const answers: Record<string, string[]> = {};
-  answers.body = await ask('Sol, what are you holding and wearing, and how is your pickaxe?');
-  answers.me = await ask('Sol, what am I holding?');
+  answers.body = await ask('Alpha, what are you holding and wearing, and how is your pickaxe?');
+  answers.me = await ask('Alpha, what am I holding?');
 
   stage('things happen: a zombie sound behind the wall, the player builds and breaks, the zombie is hurt and killed');
   tester.setControlState('sneak', false);
@@ -178,12 +178,12 @@ async function main() {
   await sleep(6000);
   await cmd(`kill @e[type=minecraft:zombie,x=${cx},y=${cy},z=${cz},distance=..20]`);
   await sleep(2500);
-  answers.noticed = await ask('Sol, what happened around here just now? did you hear anything?');
-  answers.door = await ask(`Sol, inspect the door at ${at(-2, 0, -3)}: is it open, and which way does it face?`);
+  answers.noticed = await ask('Alpha, what happened around here just now? did you hear anything?');
+  answers.door = await ask(`Alpha, inspect the door at ${at(-2, 0, -3)}: is it open, and which way does it face?`);
   // the player walks towards it while asking: where it is heading comes from inspect
   tester.lookAt(agent.entity.position.offset(0, 1.6, 0));
   tester.setControlState('back', true);
-  answers.heading = await ask('Sol, inspect me: am I moving, and which way?');
+  answers.heading = await ask('Alpha, inspect me: am I moving, and which way?');
   tester.setControlState('back', false);
 
   stage('it walks off out of sight of the iron, then is asked where it saw iron');
@@ -193,32 +193,32 @@ async function main() {
   await cmd(`fill ${at(-30, 0, 18)} ${at(-20, 4, 18)} minecraft:stone`);
   await sleep(2500);
   const ironInSight = perceive(agent).blocks.some((b) => b.block === 'iron_ore');
-  answers.iron = await ask('Sol, where did you see iron?', 30_000);
+  answers.iron = await ask('Alpha, where did you see iron?', 30_000);
 
   stage('asked for raw iron with none in sight: it goes back to the ore it remembers');
   const nGet = log.length;
-  answers.get = await ask('Sol, get me 1 raw iron');
+  answers.get = await ask('Alpha, get me 1 raw iron');
   const gotIron = await waitFor(() => (agent.inventory.items().find((i) => i.name === 'raw_iron')?.count ?? 0) >= 1, 60_000);
   const revisits = log.slice(nGet).filter((e) => e.event === 'work' && (e as { kind?: string }).kind === 'revisit');
   await sleep(1000);
 
   stage('the player asks for something, then what it remembers of them');
-  answers.come = await ask('Sol, come here');
+  answers.come = await ask('Alpha, come here');
   await waitFor(() => log.some((e) => e.event === 'task' && e.type === 'done' && e.source === 'player'), 15_000);
   await sleep(1000);
-  answers.player = await ask('Sol, inspect what you remember about me: what have I asked you so far, and did it work out?', 30_000);
+  answers.player = await ask('Alpha, inspect what you remember about me: what have I asked you so far, and did it work out?', 30_000);
 
   stage('night: where it is dark enough for mobs');
   await cmd('time set 18000');
   await sleep(1000);
-  answers.dark = await ask('Sol, inspect where it is dark enough for mobs to spawn near you');
+  answers.dark = await ask('Alpha, inspect where it is dark enough for mobs to spawn near you');
 
   stage('a goat horn blown: its cooldown');
   await cmd(`give ${AGENT} minecraft:goat_horn`);
   await sleep(700);
   const horn = agent.inventory.items().find((i) => i.name === 'goat_horn');
   if (horn) { await agent.equip(horn, 'hand'); agent.activateItem(); await sleep(400); agent.deactivateItem(); }
-  answers.cooldown = await ask('Sol, can you blow that horn again right now?');
+  answers.cooldown = await ask('Alpha, can you blow that horn again right now?');
 
   stage('under water, a glass lid above: in water, air going down');
   const ap = agent.entity.position.floored();
@@ -226,14 +226,14 @@ async function main() {
   await box(0, 2, 'minecraft:water');
   await box(3, 3, 'minecraft:glass');
   await sleep(3500);
-  answers.water = await ask('Sol, you ok in there?');
+  answers.water = await ask('Alpha, you ok in there?');
   await box(0, 3, 'minecraft:air');
 
   stage('the nether roof: its dimension');
   await cmd(`execute in minecraft:the_nether run tp ${AGENT} 0.5 128 0.5`);
   await waitFor(() => String(agent.game.dimension).includes('nether'), 15_000);
   await sleep(2000);
-  answers.nether = await ask('Sol, where are you now?');
+  answers.nether = await ask('Alpha, where are you now?');
   await cmd(`execute in minecraft:overworld run tp ${AGENT} ${cx + 0.5} ${cy} ${cz + 0.5}`);
   await waitFor(() => String(agent.game.dimension).includes('overworld'), 15_000);
   await sleep(2000);
@@ -242,7 +242,7 @@ async function main() {
   await cmd(`kill ${AGENT}`);
   await waitFor(() => log.some((e) => e.event === 'respawned'), 20_000);
   await sleep(2000);
-  answers.death = await ask('Sol, inspect where you died');
+  answers.death = await ask('Alpha, inspect where you died');
 
   agent.quit(); tester.quit();
   await sleep(500);
@@ -257,7 +257,7 @@ async function main() {
   const result = {
     run: new Date(t0).toISOString(), commit: spawnSync('git', ['rev-parse', '--short', 'HEAD']).stdout.toString().trim(),
     dirty: spawnSync('git', ['status', '--porcelain', 'adapter', 'scripts']).stdout.toString().trim().length > 0,
-    model: process.env.AI_PLAYER_CHAT_MODEL, durationS: Math.round((Date.now() - t0) / 1000),
+    model: process.env.GMI_CHAT_MODEL, durationS: Math.round((Date.now() - t0) / 1000),
     rowsReached: `${rows.filter((r) => r.reachedModel).length}/${rows.length}`, rows,
     boundary: { diamondOreBehindWallOutOfSight: boundaryOk, ironOutOfSightAfterWalkingAway: !ironInSight },
     // A9 "Remembers what it saw": a resource seen once is found again after walking out of sight of it

@@ -10,8 +10,8 @@
 {"text": "keep up with me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
 {"text": "get over here", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
 {"text": "come to me", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
-{"text": "sol come here", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
-{"text": "Sol, follow me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "alpha come here", "expect": [{"tool": "come", "args": {"player": "Ana"}}], "tag": "simple"}
+{"text": "Alpha, follow me", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}
 {"text": "ok stop following me", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
 {"text": "you can stop now", "expect": [{"tool": "stop", "args": {}}], "tag": "simple"}
 {"text": "tag along", "expect": [{"tool": "follow", "args": {"player": "Ana"}}], "tag": "simple"}

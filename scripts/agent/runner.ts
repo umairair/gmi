@@ -86,7 +86,7 @@ const clock = (d: Date) => d.toLocaleTimeString('sv-SE', { hour12: false }).slic
 function alert(kind: string, text: string) {
   log(`ALERT [${kind}] ${text}`);
   const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-  spawnSync('osascript', ['-e', `display notification "${esc(short(text, 200))}" with title "AI Player: ${esc(kind)}" sound name "Glass"`]);
+  spawnSync('osascript', ['-e', `display notification "${esc(short(text, 200))}" with title "GMI: ${esc(kind)}" sound name "Glass"`]);
 }
 
 // ---- providers: availability, usage and the runner's memory of them (.local/runner/providers.json) ----
@@ -280,7 +280,7 @@ async function holdPaused(reason: string): Promise<'resumed' | 'stop'> {
 
 // ---- one session -----------------------------------------------------------------------------
 
-const RUNNER_NOTE = `You are running unattended under the AI Player session runner (AGENTS.md "Autonomous runner"); nobody will answer questions in this session. The runner's control files in .local/runner/ and the runner:steer, runner:pause, runner:resume and runner:stop commands are the founder's channel to the runner: never write or run them.`;
+const RUNNER_NOTE = `You are running unattended under the GMI session runner (AGENTS.md "Autonomous runner"); nobody will answer questions in this session. The runner's control files in .local/runner/ and the runner:steer, runner:pause, runner:resume and runner:stop commands are the founder's channel to the runner: never write or run them.`;
 const MISSION_PROMPT = `Continue the current mission. ${RUNNER_NOTE} Do one bounded mission, or one coherent part of it, exactly as AGENTS.md describes: verify, implement, test proportionately, commit and push each unit, update docs/STATUS.md (and ROADMAP), and end the session at the mission's exit criteria or after a substantial unit of work. Anything that needs the founder goes in docs/STATUS.md "## Founder input wanted" as "- [playtest] ..." (ready to play, with the commands) or "- [decision] ..." lines, then carry on with work you can do alone. If nothing useful can proceed without the founder, add "- [blocked] <the specific blocker>" there, commit, push and stop.`;
 
 /** A review session: an independent check of the criteria ticked since the last one (.agents/skills/independent-review). */
@@ -293,7 +293,7 @@ function reviewPrompt(s: CriteriaState): string {
 }
 
 /** Every Codex session's opening: who it is, how it works with Claude, and what this runner can't do for it. */
-const codexPreamble = (cfg: RunnerConfig) => `You are OpenAI Codex, one of two coding agents developing AI Player under its session runner; the other is Claude Code (Anthropic), which does most sessions. You share one repository and its documents: AGENTS.md is your project instruction file (read it first; it applies to you exactly as to Claude), docs/STATUS.md is the handoff, and the skills in .agents/skills/ are yours too. Neither agent has authority over the other: evidence, correctness, gameplay quality, simplicity and the founder's taste (docs/TASTE.md) decide; agreeing that existing work is good is a fine outcome, and disagreement needs evidence, not volume. Your capacity is scarce (the founder's ChatGPT Plus plan): read what this assignment needs, not the whole repository; keep this session under ${cfg.codexTimeoutMin} minutes. Your shell is sandboxed to this checkout (with network); no Stop hook checks your handoff, so before you finish run \`npm run handoff\` and make it pass: commit and push your work (half-done work goes on a wip branch recorded in STATUS), never leave changes only on this machine. End with a short final message: what you did, what you verified (commands), your findings most important first (say which need fixing now and which can wait), and what you recommend next.`;
+const codexPreamble = (cfg: RunnerConfig) => `You are OpenAI Codex, one of two coding agents developing GMI under its session runner; the other is Claude Code (Anthropic), which does most sessions. You share one repository and its documents: AGENTS.md is your project instruction file (read it first; it applies to you exactly as to Claude), docs/STATUS.md is the handoff, and the skills in .agents/skills/ are yours too. Neither agent has authority over the other: evidence, correctness, gameplay quality, simplicity and the founder's taste (docs/TASTE.md) decide; agreeing that existing work is good is a fine outcome, and disagreement needs evidence, not volume. Your capacity is scarce (the founder's ChatGPT Plus plan): read what this assignment needs, not the whole repository; keep this session under ${cfg.codexTimeoutMin} minutes. Your shell is sandboxed to this checkout (with network); no Stop hook checks your handoff, so before you finish run \`npm run handoff\` and make it pass: commit and push your work (half-done work goes on a wip branch recorded in STATUS), never leave changes only on this machine. End with a short final message: what you did, what you verified (commands), your findings most important first (say which need fixing now and which can wait), and what you recommend next.`;
 
 /** A Codex investigation of criteria stuck for several sessions: a second mind on the problem, not a repeat. */
 const investigatePrompt = (stuck: string) => `Independent investigation. ${RUNNER_NOTE} ${stuck}\n\nYou were chosen for this because repeated attempts by the other agent have not met it. Read the attempts' record first (STATUS, the criterion's ROADMAP evidence, \`git log\` of the relevant files, benchmark notes), then form your own view of why they fell short: a wrong assumption, a missing mechanic, a measurement problem, or a better approach altogether. If you find a clear, bounded improvement, implement it, test it proportionately (AGENTS.md time caps) and commit it; if the honest answer is to reassess the criterion, write that case in STATUS with evidence. Record your diagnosis in two to five lines in STATUS under the mission, labelled with your name (Codex).`;
@@ -566,8 +566,8 @@ function status() {
 /** CLI subcommands; true if one ran. */
 function command(): boolean {
   const cmd = positionals[0];
-  if (cmd && ['stop', 'pause', 'resume', 'steer'].includes(cmd) && process.env.AI_PLAYER_RUNNER_SESSION) {
-    console.error(`runner ${cmd}: refused inside a runner session (AI_PLAYER_RUNNER_SESSION is set). The runner's controls are the founder's; to ask for something, add a line to docs/STATUS.md "## Founder input wanted".`);
+  if (cmd && ['stop', 'pause', 'resume', 'steer'].includes(cmd) && process.env.GMI_RUNNER_SESSION) {
+    console.error(`runner ${cmd}: refused inside a runner session (GMI_RUNNER_SESSION is set). The runner's controls are the founder's; to ask for something, add a line to docs/STATUS.md "## Founder input wanted".`);
     process.exitCode = 1;
     return true;
   }

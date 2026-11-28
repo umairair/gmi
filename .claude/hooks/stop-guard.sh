@@ -9,6 +9,6 @@ else active="$(grep -o '"stop_hook_active"[[:space:]]*:[[:space:]]*true' <<<"$in
 # While the session runner is the writer, its sessions own the uncommitted work: only they are held to the check.
 root="${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}"
 lock="$root/.local/runner/lock"
-if [[ -z "${AI_PLAYER_RUNNER_SESSION:-}" && -f "$lock" ]] && kill -0 "$(cat "$lock")" 2>/dev/null; then exit 0; fi
+if [[ -z "${GMI_RUNNER_SESSION:-}" && -f "$lock" ]] && kill -0 "$(cat "$lock")" 2>/dev/null; then exit 0; fi
 "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}"/scripts/agent/handoff-check.sh >/dev/null || exit 2
 exit 0

@@ -1,6 +1,6 @@
-# AI Player — development workspace
+# GMI (General Minecraft Intelligence) — development workspace
 
-Working title only. The goal: the world's best Minecraft AI player, a persistent, autonomous player that can feel like a friend and, underneath, rivals the best human players (survival, resource gathering, building, combat, parkour, beating the game), with Human / Expert / Unrestrained modes within legitimate mechanics. Full ambition: `docs/VISION.md`; roadmap: `docs/ROADMAP.md`. Today: an independent agent with its own locomotion controller (sprint-jumping, smoothed camera, pace-matched following, swimming and breath management) runs on a disposable local test server, with a reproducible movement benchmark against stock Mineflayer Pathfinder; see `docs/STATUS.md` and `docs/benchmarks/movement.md`.
+The goal: the world's best Minecraft AI player, a persistent, autonomous player that can feel like a friend and, underneath, rivals the best human players (survival, resource gathering, building, combat, parkour, beating the game), with Human / Expert / Unrestrained modes within legitimate mechanics. Full ambition: `docs/VISION.md`; roadmap: `docs/ROADMAP.md`. Today: an independent agent with its own locomotion controller (sprint-jumping, smoothed camera, pace-matched following, swimming and breath management) runs on a disposable local test server, with a reproducible movement benchmark against stock Mineflayer Pathfinder; see `docs/STATUS.md` and `docs/benchmarks/movement.md`.
 
 ## Start here
 - **Coding agents (any provider):** read `AGENTS.md`. To pick up the work, open the repo and say "Continue the current mission".

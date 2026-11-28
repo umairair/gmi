@@ -1,5 +1,5 @@
 /*
- * AI Player · Runner dashboard: one vanilla ES module, no build step, no dependencies.
+ * GMI · Runner dashboard: one vanilla ES module, no build step, no dependencies.
  * Data contract: scripts/agent/dashboard/api.ts (Snapshot, TranscriptChunk, ControlAction ...) and
  * scripts/agent/runner-control.ts (RunnerState, SessionRecord, SteerView, RunnerConfig).
  *
@@ -882,7 +882,7 @@ function renderPill() {
     else if (st.until) { time.dataset.until = st.until; time.textContent = clock(toMs(st.until) - Date.now()); }
     else time.textContent = '';
     time.hidden = !st.since && !st.until;
-    document.title = `${st.label} · Runner · AI Player`;
+    document.title = `${st.label} · Runner · GMI`;
   });
 }
 function renderConn() {

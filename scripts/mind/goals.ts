@@ -7,7 +7,7 @@
  * the same goal. Checks come from the agent's goal log (`goals.jsonl`), its tasks and what it said.
  * Use the second server while anyone is on the main one (DEVELOPMENT.md).
  *
- *   npm run mind:goals [-- --save]     (needs AI_PLAYER_ANTHROPIC_API_KEY; about 4 minutes)
+ *   npm run mind:goals [-- --save]     (needs GMI_ANTHROPIC_API_KEY; about 4 minutes)
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ import { ARENAS, buildArena, world } from '../movement/arenas.ts';
 import { assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11', PORT = Number(process.env.MC_PORT ?? 25565);
-const AGENT = 'Sol_Goals', TESTER = 'Tester';
+const AGENT = 'GMI_Goals', TESTER = 'Tester';
 type Ev = { t: number; session: number; event: string; [k: string]: unknown };
 
 async function waitFor(pred: () => boolean, ms: number): Promise<number | null> {
@@ -35,7 +35,7 @@ const shares = (a: string, b: string) => { const x = words(a); for (const w of w
 
 async function main() {
   const conf = chatProviderFromEnv();
-  if (!conf) throw new Error('needs AI_PLAYER_ANTHROPIC_API_KEY (env or .env.local)');
+  if (!conf) throw new Error('needs GMI_ANTHROPIC_API_KEY (env or .env.local)');
   if (spawnSync('bash', ['scripts/server.sh', 'start'], { stdio: 'inherit' }).status !== 0) throw new Error('server failed to start');
   const rcon = await Rcon.connect({ host: '127.0.0.1', port: Number(process.env.MC_RCON_PORT ?? 25575), password: readFileSync('.local/rcon-password', 'utf8').trim() });
   const cmd = (c: string) => rcon.send(c);
@@ -95,7 +95,7 @@ async function main() {
     return since(n).filter((e) => e.event === 'say').map((e) => String(e.message)).join(' / ');
   };
   const goalBeforeAsk = agent.goals.current?.text ?? '';
-  const upTo = await ask('hey sol, what are you up to?');
+  const upTo = await ask('hey alpha, what are you up to?');
   const why = await ask('why that?');
   const goalAtAsk = agent.goals.current ? { ...agent.goals.current } : null;
 

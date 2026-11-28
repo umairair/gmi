@@ -97,7 +97,7 @@ test('subscription only: no API keys reach either CLI; Codex pinned to ChatGPT l
 });
 
 test('only a successful status confirming the subscription can authorize launch', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'ai-player-auth-'));
+  const dir = mkdtempSync(join(tmpdir(), 'gmi-auth-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const bin = join(dir, 'provider');
   const status = (provider: 'claude' | 'codex', output: string, exit = 0) => {

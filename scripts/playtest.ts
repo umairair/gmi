@@ -65,7 +65,7 @@ const LOG = join(DIR, 'playtest.log');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
-  const { values } = parseArgs({ options: { player: { type: 'string', default: process.env.PLAYTEST_PLAYER ?? 'umairforce' }, bot: { type: 'string', default: process.env.BOT_NAME ?? 'Sol_AI' }, 'join-timeout-min': { type: 'string', default: '10' } } });
+  const { values } = parseArgs({ options: { player: { type: 'string', default: process.env.PLAYTEST_PLAYER ?? 'umairforce' }, bot: { type: 'string', default: process.env.BOT_NAME ?? 'GMI_Alpha' }, 'join-timeout-min': { type: 'string', default: '10' } } });
   const player = values.player!, bot = values.bot!;
   if (!validName(player) || !validName(bot)) throw new Error(`not a Minecraft name: ${!validName(player) ? player : bot}`);
   mkdirSync(DIR, { recursive: true });

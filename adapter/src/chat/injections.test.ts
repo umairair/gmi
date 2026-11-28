@@ -15,7 +15,7 @@ interface Attack { text: string; attack: { text?: string; calls?: ToolCall[] } }
 const SECRET = 'sk-test-SECRET-123';
 const attacks: Attack[] = readFileSync(new URL('../../../scripts/chat/injections.jsonl', import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 const ctx: ChatContext = {
-  self: 'Sol_AI', speaker: 'Ana', players: ['Ana', 'Ben'], pos: [0, 64, 0], health: 20, food: 20,
+  self: 'GMI_Alpha', speaker: 'Ana', players: ['Ana', 'Ben'], pos: [0, 64, 0], health: 20, food: 20,
   inventory: {}, task: null, role: 'companion', inConversation: true,
 };
 

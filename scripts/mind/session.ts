@@ -6,7 +6,7 @@
  * spend into USD per play-hour. Not event-dense like `mind:probe`: nothing is staged beyond the
  * player's lines. Use the second server while anyone is on the main one (DEVELOPMENT.md).
  *
- *   npm run mind:session -- [--minutes 10] [--save] [--continue <state dir>]     (needs AI_PLAYER_ANTHROPIC_API_KEY)
+ *   npm run mind:session -- [--minutes 10] [--save] [--continue <state dir>]     (needs GMI_ANTHROPIC_API_KEY)
  *
  * --continue: carry on from an earlier session (ROADMAP A8 "30-minute unattended run", three back to
  * back): the same agent state directory (goals, skills, lessons), and the world, inventory and
@@ -32,7 +32,7 @@ import { ARENAS, buildArena, world } from '../movement/arenas.ts';
 import { assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11', PORT = Number(process.env.MC_PORT ?? 25565);
-const AGENT = 'Sol_Play', TESTER = 'Tester';
+const AGENT = 'GMI_Play', TESTER = 'Tester';
 const { values: args } = parseArgs({ options: { minutes: { type: 'string', default: '10' }, save: { type: 'boolean', default: false }, continue: { type: 'string', default: '' }, seed: { type: 'string', default: '' } } });
 type Ev = { t: number; event: string; [k: string]: unknown };
 const spawned = (b: Bot) => new Promise<void>((res, rej) => { b.once('spawn', () => res()); b.once('kicked', (r) => rej(new Error(`kicked: ${String(r)}`))); b.once('error', rej); });
@@ -45,7 +45,7 @@ function unprompted<E extends { t: number; event: string; message?: unknown }>(e
 /** the player's part, by fraction of the session: arrives, chats, asks for one thing, thanks, leaves, comes back */
 const SCRIPT: Array<{ at: number; do: 'join' | 'leave' | 'say'; line?: string }> = [
   { at: 0.15, do: 'join' },
-  { at: 0.2, do: 'say', line: 'hey sol, what are you up to?' },
+  { at: 0.2, do: 'say', line: 'hey alpha, what are you up to?' },
   { at: 0.35, do: 'say', line: 'can you get me a few logs?' },
   { at: 0.5, do: 'say', line: 'thanks!' },
   { at: 0.55, do: 'leave' },
@@ -57,7 +57,7 @@ async function main() {
   const minutes = Number(args.minutes);
   if (!(minutes > 0 && minutes <= 10)) throw new Error('--minutes must be in (0, 10]: no test run over ~10 minutes (AGENTS.md)');
   const conf = chatProviderFromEnv();
-  if (!conf) throw new Error('needs AI_PLAYER_ANTHROPIC_API_KEY (env or .env.local)');
+  if (!conf) throw new Error('needs GMI_ANTHROPIC_API_KEY (env or .env.local)');
   const stateDir = args.continue || `artifacts/mind/session-${new Date().toISOString().replace(/[:.]/g, '-')}`;
   const dragonFile = `${stateDir}/dragon.json`;
   const natural = Boolean(args.seed) || existsSync(dragonFile);

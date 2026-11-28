@@ -6,7 +6,7 @@
  *   in order -> a model outage (told once, keeps obeying through the fallback) and recovery.
  * Chat goes through a scripted model (the keyword parser behind the model interface, switchable
  * down/up) so the model path and the outage run without a network or a key.
- * `--live` adds a last stage on the configured real model (AI_PLAYER_ANTHROPIC_API_KEY): paraphrased
+ * `--live` adds a last stage on the configured real model (GMI_ANTHROPIC_API_KEY): paraphrased
  * requests from 10 blocks away, timing line -> the agent's first movement (the A5 latency criterion
  * end to end) and checking the right goal started. Costs a few model calls (well under $0.01).
  * Writes a machine-readable result to artifacts/smoke-<timestamp>.json. Exit code 0 = all passed.
@@ -24,7 +24,7 @@ import { parseFallback } from '../adapter/src/chat/fallback.ts';
 
 const VERSION = '1.21.11';
 const PORT = Number(process.env.MC_PORT ?? 25565);
-const AGENT = 'Sol_Smoke'; // distinct from the playtest bot (Sol_AI)
+const AGENT = 'GMI_Smoke'; // distinct from the playtest bot (GMI_Alpha)
 const TESTER = 'Tester';
 const ANCHOR = { x: 64, z: 7 }; // dry ground near world spawn for the pinned seed
 
@@ -292,7 +292,7 @@ async function main() {
     };
     const n = said.length;
     t0 = Date.now();
-    tester.chat('sol do the tricky thing');
+    tester.chat('alpha do the tricky thing');
     const ok = await waitFor(() => said.slice(n).some((x) => x.m === 'second try worked'), 15000);
     await sleep(1000);
     const lines = said.slice(n).map((x) => x.m);
@@ -304,16 +304,16 @@ async function main() {
     // Live model, end to end: paraphrases (not the fast path) from 10 blocks away; time from the
     // line to the first visible movement, and the goal kinds that started.
     const conf = chatProviderFromEnv();
-    if (!conf) throw new Error('--live needs AI_PLAYER_ANTHROPIC_API_KEY (env or .env.local)');
+    if (!conf) throw new Error('--live needs GMI_ANTHROPIC_API_KEY (env or .env.local)');
     live = conf.provider;
     tester.chat('ok back to normal mode');
     await sleep(2500);
     const runs: Array<{ line: string; source?: string; firstMoveMs: number | null; goals: string[]; said: string[] }> = [];
     for (const [line, want] of [
-      ['yo sol could u wander over to me', ['come']],
+      ['yo alpha could u wander over to me', ['come']],
       ['can you make your way to where i am standing', ['come']],
       ['hmm swing by me first and after that wander to TX TZ', ['come', 'goto']],
-      ['sol head on over to TX TZ would ya', ['goto']],
+      ['alpha head on over to TX TZ would ya', ['goto']],
       ['walk with me for a bit, wherever i go', ['follow']],
     ] as const) {
       tester.chat('stop');

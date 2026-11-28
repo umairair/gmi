@@ -32,7 +32,7 @@ import { validateProgram, type Program } from '../../adapter/src/act/program.ts'
 import { canonicalItem, knownItem } from '../../adapter/src/chat/tools.ts';
 
 const VERSION = '1.21.11';
-const AGENT_NAME = 'Sol_Bench';
+const AGENT_NAME = 'GMI_Bench';
 const TESTER_NAME = 'Tester';
 const PORT = Number(process.env.MC_PORT ?? 25565);
 const LOCK = '.local/movement-harness.lock'; // one harness on the server at a time, whichever kind

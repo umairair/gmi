@@ -256,11 +256,11 @@ export function createDashboard(opts: DashboardOptions) {
     if (question.length > 2000) throw new HttpError(400, 'question is over 2000 characters');
     if (asking) throw new HttpError(409, 'another question is being answered; try again in a moment');
     const bin = [process.env.CLAUDE_BIN, join(homedir(), '.local/bin/claude')].find((b) => b && existsSync(b)) ?? 'claude';
-    const prompt = `The founder is asking about the AI Player project (this repository) from its runner dashboard. Answer from what the repo shows: docs/STATUS.md, the Active milestone in docs/ROADMAP.md, docs/TASTE.md, docs/DECISIONS.md, the code, and the runner's log and session records (.local/runner/status.log, .local/runner/sessions.jsonl). You can only read, which is all this needs. Answer in plain, concise words (a few short paragraphs or bullets at most), say what is verified versus claimed, and name files as paths. Don't make changes or suggest running commands unless asked.\n\nQuestion: ${question.trim()}`;
+    const prompt = `The founder is asking about the GMI project (this repository) from its runner dashboard. Answer from what the repo shows: docs/STATUS.md, the Active milestone in docs/ROADMAP.md, docs/TASTE.md, docs/DECISIONS.md, the code, and the runner's log and session records (.local/runner/status.log, .local/runner/sessions.jsonl). You can only read, which is all this needs. Answer in plain, concise words (a few short paragraphs or bullets at most), say what is verified versus claimed, and name files as paths. Don't make changes or suggest running commands unless asked.\n\nQuestion: ${question.trim()}`;
     asking = true;
     const t0 = Date.now();
     try {
-      const env = { ...process.env }; delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN; delete env.AI_PLAYER_RUNNER_SESSION;
+      const env = { ...process.env }; delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN; delete env.GMI_RUNNER_SESSION;
       const r = await run(bin, ['-p', prompt, '--model', 'claude-sonnet-5-5', '--effort', 'low', '--tools', 'Read,Grep,Glob', '--allowedTools', 'Read,Grep,Glob', '--setting-sources', 'user', '--output-format', 'json'], root, 240_000, env);
       let j: { result?: string; is_error?: boolean; total_cost_usd?: number };
       try { j = JSON.parse(r.out); } catch { throw new HttpError(502, `Claude did not answer${r.out ? `: ${r.out.slice(0, 200)}` : ' (timed out or the CLI failed)'}`); }

@@ -1,10 +1,10 @@
 /**
  * Anthropic Messages API provider for the chat gateway. Default model Claude Opus 5.5 (founder,
  * TASTE 2026-11-27: "make it use stronger models"); Haiku 5.5 / Sonnet 5.5 / Fable 5.2 via
- * `AI_PLAYER_CHAT_MODEL`. Holds its own key; the gateway never sees it. No SDK retries: the gateway owns
+ * `GMI_CHAT_MODEL`. Holds its own key; the gateway never sees it. No SDK retries: the gateway owns
  * timeouts, outage backoff and the fallback, so a failed call returns control to it at once.
  *
- * Key: `AI_PLAYER_ANTHROPIC_API_KEY`, from the environment or the gitignored `.env.local` at the
+ * Key: `GMI_ANTHROPIC_API_KEY`, from the environment or the gitignored `.env.local` at the
  * repo root. Deliberately not `ANTHROPIC_API_KEY`, which would switch Claude Code to API billing.
  */
 import { readFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ import { parseEnv } from 'node:util';
 import Anthropic from '@anthropic-ai/sdk';
 import type { ModelProvider, ModelRequest, ModelResponse } from './gateway.ts';
 
-export const KEY_VAR = 'AI_PLAYER_ANTHROPIC_API_KEY';
+export const KEY_VAR = 'GMI_ANTHROPIC_API_KEY';
 
 export const DEFAULT_MODEL = 'claude-opus-5-5';
 
@@ -110,9 +110,9 @@ export class AnthropicProvider implements ModelProvider {
 
 /** The chat provider configured for this machine, or null (offline: keyword fallback only). */
 export function chatProviderFromEnv(env: NodeJS.ProcessEnv = process.env, root = process.cwd()): { provider: AnthropicProvider; secrets: string[] } | null {
-  if (env.AI_PLAYER_CHAT_PROVIDER === 'none') return null;
+  if (env.GMI_CHAT_PROVIDER === 'none') return null;
   const apiKey = loadApiKey(root, env);
   if (!apiKey) return null;
-  const effort = (['low', 'medium', 'high'] as const).find((e) => e === env.AI_PLAYER_CHAT_EFFORT);
-  return { provider: new AnthropicProvider({ apiKey, model: env.AI_PLAYER_CHAT_MODEL || undefined, effort }), secrets: [apiKey] };
+  const effort = (['low', 'medium', 'high'] as const).find((e) => e === env.GMI_CHAT_EFFORT);
+  return { provider: new AnthropicProvider({ apiKey, model: env.GMI_CHAT_MODEL || undefined, effort }), secrets: [apiKey] };
 }

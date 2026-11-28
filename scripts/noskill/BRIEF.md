@@ -44,7 +44,7 @@ their data, the AI's inventory and position) when the agent is idle afterwards.
 ```
 Scene rules: a flat open grass field; positions are relative to it, with the ground surface at y=1
 (blocks at y=0 are the dirt floor, y=-1 is free to replace), x and z within -20..20. The AI player
-("Sol") stands at `ai.pos` facing `ai.yaw` (Minecraft degrees: 180 north, 0 south, 90 west, -90 east);
+("GMI_Alpha") stands at `ai.pos` facing `ai.yaw` (Minecraft degrees: 180 north, 0 south, 90 west, -90 east);
 the speaker ("Tester") at `speaker.pos`. Everything the request needs must be in the scene: items in
 the AI's hotbar (`slot0`-`slot8`), blocks with full block states, entities with NBT (`NoAI:1b` and
 `PersistenceRequired:1b` keep animals in place; tag look-alikes `Tags:["target"]` / `["other"]` so the

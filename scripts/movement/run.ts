@@ -25,8 +25,8 @@ import { ARENAS, UNDERGROUND_DOORS, UNDERGROUND_LANES, buildArena, ensureArenas,
 import { assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11';
-// distinct from the playtest bot (Sol_AI) so a test run can never kick it
-const AGENT_NAME = 'Sol_Bench';
+// distinct from the playtest bot (GMI_Alpha) so a test run can never kick it
+const AGENT_NAME = 'GMI_Bench';
 const TESTER_NAME = 'Tester';
 const PORT = Number(process.env.MC_PORT ?? 25565);
 type Impl = 'ours' | 'baseline';

@@ -42,7 +42,7 @@ agent is idle afterwards.
 ```
 Scene rules: a flat open grass field; positions are relative to it, with the ground surface at y=1
 (blocks at y=0 are the dirt floor, y=-1 is free to replace), x and z within -20..20, and blocks may
-be built up to y=20 (a tower to jump from). The AI player ("Sol") stands at `ai.pos` facing `ai.yaw`
+be built up to y=20 (a tower to jump from). The AI player ("GMI_Alpha") stands at `ai.pos` facing `ai.yaw`
 (Minecraft degrees: 180 north, 0 south, 90 west, -90 east); the speaker ("Tester") at `speaker.pos`.
 Everything the request needs must be in the scene: items in the AI's hotbar (`slot0`-`slot8`, and the
 off-hand), with item components where they matter (`minecraft:firework_rocket[fireworks={flight_duration:1}]`),

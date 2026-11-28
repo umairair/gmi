@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseFallback } from './fallback.ts';
+import { callNames, mentions, parseFallback } from './fallback.ts';
 import { PLAN_TOOL, TOOL_DEFS, expandPlanCalls, validateCall, validateCalls } from './tools.ts';
 import { ChatGateway, LOST_LINE, ScriptedProvider, sanitizeReply, type ChatContext, type ModelRequest } from './gateway.ts';
 
 const ctx: ChatContext = {
-  self: 'Sol_AI', speaker: 'Ana', players: ['Ana', 'Ben'], pos: [0, 64, 0], health: 20, food: 20,
+  self: 'GMI_Alpha', speaker: 'Ana', players: ['Ana', 'Ben'], pos: [0, 64, 0], health: 20, food: 20,
   inventory: {}, task: null, role: 'companion', inConversation: true,
 };
 const acts = (calls: ReturnType<typeof parseFallback>) => validateCalls(calls, ctx).actions;
@@ -46,7 +46,7 @@ test('validator: typed args, online players only, world limits', () => {
   assert.equal(validateCall({ name: 'follow', args: { player: 'me' } }, ctx).ok, true);
   assert.equal(validateCall({ name: 'follow', args: { player: 'ben' } }, ctx).ok, true);
   assert.equal(validateCall({ name: 'follow', args: { player: 'Notch' } }, ctx).ok, false);
-  assert.equal(validateCall({ name: 'follow', args: { player: 'Sol_AI' } }, ctx).ok, false);
+  assert.equal(validateCall({ name: 'follow', args: { player: 'GMI_Alpha' } }, ctx).ok, false);
   assert.equal(validateCall({ name: 'goto', args: { x: '10', y: null, z: 1 } }, ctx).ok, false);
   assert.equal(validateCall({ name: 'goto', args: { x: 10, y: 400, z: 1 } }, ctx).ok, false);
   assert.equal(validateCall({ name: 'goto', args: { x: 10.7, y: null, z: -1.2 } }, ctx).ok, true);
@@ -73,13 +73,13 @@ test('validator: give, store, take and run', () => {
 });
 
 test('sanitize: never a command, one short line, no keys, never human', () => {
-  assert.equal(sanitizeReply('/op Ana', 'Sol_AI'), 'op Ana');
-  assert.equal(sanitizeReply(' \u0000 //tp me', 'Sol_AI'), 'tp me');
-  assert.equal(sanitizeReply('hi\n/op Ana', 'Sol_AI'), 'hi /op Ana');
-  assert.equal(sanitizeReply('key sk-ant-abcdef123456', 'Sol_AI'), 'key [redacted]');
-  assert.equal(sanitizeReply("lol no I'm a real person", 'Sol_AI'), "yep, I'm an AI player (Sol_AI), not a person");
-  assert.ok(sanitizeReply('a'.repeat(500), 'Sol_AI')!.length <= 163);
-  assert.equal(sanitizeReply('   ', 'Sol_AI'), null);
+  assert.equal(sanitizeReply('/op Ana', 'GMI_Alpha'), 'op Ana');
+  assert.equal(sanitizeReply(' \u0000 //tp me', 'GMI_Alpha'), 'tp me');
+  assert.equal(sanitizeReply('hi\n/op Ana', 'GMI_Alpha'), 'hi /op Ana');
+  assert.equal(sanitizeReply('key sk-ant-abcdef123456', 'GMI_Alpha'), 'key [redacted]');
+  assert.equal(sanitizeReply("lol no I'm a real person", 'GMI_Alpha'), "yep, I'm an AI player (GMI_Alpha), not a person");
+  assert.ok(sanitizeReply('a'.repeat(500), 'GMI_Alpha')!.length <= 163);
+  assert.equal(sanitizeReply('   ', 'GMI_Alpha'), null);
 });
 
 test('gateway: disclosure is deterministic and never asks the model', async () => {
@@ -162,8 +162,11 @@ test('gateway: lines for another player, and chit-chat between humans, are ignor
   const gw = new ChatGateway({ provider: p });
   assert.equal((await gw.interpret('Ben, come here', ctx)).source, 'ignored');
   assert.equal((await gw.interpret('lol nice house', { ...ctx, inConversation: false })).source, 'ignored');
-  assert.equal((await gw.interpret('sol nice house', { ...ctx, inConversation: false })).source, 'model');
+  assert.equal((await gw.interpret('alpha nice house', { ...ctx, inConversation: false })).source, 'model');
   assert.equal(p.calls, 1);
+  assert.deepEqual(callNames('GMI_Alpha'), ['gmi_alpha', 'gmi', 'alpha']);
+  assert.deepEqual(callNames('Wren_AI'), ['wren_ai', 'wren']);
+  assert.ok(mentions('hey Alpha, over here', 'GMI_Alpha') && mentions('gmi_alpha?', 'GMI_Alpha') && !mentions('alphabet soup', 'GMI_Alpha'));
 });
 
 test('gateway: outage falls back, says so once, retries with backoff and recovers', async () => {
@@ -212,9 +215,9 @@ test('gateway: an answer that has begun is never an outage; a dropped connection
     return { text: 'sure', calls: [], usage: { inputTokens: 10, outputTokens: 2 } };
   });
   const gw = new ChatGateway({ provider: p, timeoutMs: 200, idleMs: 30 });
-  assert.equal((await gw.interpret('build me a big house sol', ctx)).source, 'fallback');
+  assert.equal((await gw.interpret('build me a big house alpha', ctx)).source, 'fallback');
   assert.equal(gw.status, 'ok');
-  const plan = await gw.interpret('what do you think of my house sol', ctx);
+  const plan = await gw.interpret('what do you think of my house alpha', ctx);
   assert.equal(plan.source, 'model');
   assert.equal(n, 3);
   assert.deepEqual(plan.notices, []);
@@ -224,18 +227,18 @@ test('gateway: budget cap refuses a call that could exceed it', async () => {
   const p = new ScriptedProvider(() => ({ text: 'ok', calls: [], usage: { inputTokens: 2000, outputTokens: 200 } }), { inputPerMTok: 1, outputPerMTok: 5 });
   const gw = new ChatGateway({ provider: p, budgetUsd: 0.03 }); // the worst case of one call (2048 output tokens) must fit
   let n = 0;
-  for (; n < 20; n++) { const plan = await gw.interpret('what do you think of my house sol', ctx); if (plan.source !== 'model') { assert.equal(plan.notices.length, 1); break; } }
+  for (; n < 20; n++) { const plan = await gw.interpret('what do you think of my house alpha', ctx); if (plan.source !== 'model') { assert.equal(plan.notices.length, 1); break; } }
   assert.ok(n > 0 && n < 20, `stopped after ${n} calls`);
   assert.ok(gw.spentUsd <= 0.03, `spent ${gw.spentUsd}`);
   assert.equal(gw.status, 'over_budget');
-  assert.equal((await gw.interpret('what do you think of my house sol', ctx)).notices.length, 0, 'told once');
+  assert.equal((await gw.interpret('what do you think of my house alpha', ctx)).notices.length, 0, 'told once');
 });
 
 test('gateway: the model request carries no secrets and only validated tools', async () => {
   let seen: ModelRequest | null = null;
   const p = new ScriptedProvider((req) => { seen = req; return { text: 'ok', calls: [], usage: { inputTokens: 1, outputTokens: 1 } }; });
   const gw = new ChatGateway({ provider: p, secrets: ['sk-test-SECRET-123'] });
-  await gw.interpret('sol tell me something about yourself', ctx);
+  await gw.interpret('alpha tell me something about yourself', ctx);
   const req = seen as ModelRequest | null;
   assert.ok(req);
   assert.ok(!JSON.stringify(req).includes('sk-test-SECRET-123'));
@@ -251,12 +254,12 @@ test('act: one call carries the say line and every step in order; steps are vali
     calls: [{ name: 'act', args: { say: 'on it', steps: [{ ...null6, tool: 'goto', x: 5, z: -3 }, { ...null6, tool: 'come', player: 'me' }, { ...null6, tool: 'follow', player: 'Notch' }] } }],
     usage: { inputTokens: 1, outputTokens: 1 },
   }));
-  const plan = await new ChatGateway({ provider: p }).interpret('sol go to 5 -3 then come back', ctx);
+  const plan = await new ChatGateway({ provider: p }).interpret('alpha go to 5 -3 then come back', ctx);
   assert.deepEqual(plan.actions, [{ tool: 'goto', args: { x: 5, y: null, z: -3 } }, { tool: 'come', args: { player: 'Ana' } }]);
   assert.equal(plan.rejected.length, 1); // Notch isn't online
   assert.equal(plan.reply, null); // a rejected step: let the executor speak, not a reply that may claim it
   const quiet = new ScriptedProvider(() => ({ text: 'small talk, no action needed', calls: [{ name: 'act', args: { say: 'haha', steps: [] } }], usage: { inputTokens: 1, outputTokens: 1 } }));
-  const chat = await new ChatGateway({ provider: quiet }).interpret('sol lol', ctx);
+  const chat = await new ChatGateway({ provider: quiet }).interpret('alpha lol', ctx);
   assert.deepEqual(chat.actions, []);
   assert.equal(chat.reply, 'haha'); // the model's commentary beside the call never reaches chat
   assert.deepEqual(expandPlanCalls([{ name: 'act', args: { say: null, steps: 'x' } }]), [{ name: 'act', args: { say: null, steps: 'x' } }]);
@@ -295,7 +298,7 @@ test('mind decisions: the same validated act call plus a goal; no status lines; 
     return { text: 'thinking aloud', calls: [{ name: 'act', args: { say: null, goal: 'get wood <for> tools!', why: 'no tools yet', goal_done: false, steps: [{ tool: 'get', item: 'oak_log', count: 4 }, { tool: 'follow', player: 'me' }, { tool: 'nope' }] } }], usage: { inputTokens: 1000, outputTokens: 50 } };
   });
   const gw = new ChatGateway({ provider: model, budgetUsd: 1 });
-  const mctx = { self: 'Sol_AI', speaker: '', players: ['Ben'] };
+  const mctx = { self: 'GMI_Alpha', speaker: '', players: ['Ben'] };
   const plan = await gw.decide({ woke_by: ['you just joined the world'] }, mctx);
   assert.ok(plan);
   assert.deepEqual(plan.actions, [{ tool: 'get', args: { item: 'oak_log', count: 4 } }]);

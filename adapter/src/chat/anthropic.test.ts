@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { AnthropicProvider, chatProviderFromEnv, loadApiKey, KEY_VAR } from './anthropic.ts';
 import { ChatGateway, type ChatContext } from './gateway.ts';
 
-const ctx: ChatContext = { self: 'Sol_AI', speaker: 'Ana', players: ['Ana', 'Ben'], pos: [0, 64, 0], health: 20, food: 20, inventory: {}, task: null, role: 'companion', inConversation: true };
+const ctx: ChatContext = { self: 'GMI_Alpha', speaker: 'Ana', players: ['Ana', 'Ben'], pos: [0, 64, 0], health: 20, food: 20, inventory: {}, task: null, role: 'companion', inConversation: true };
 
 function fakeClient(reply: Record<string, unknown>) {
   const sent: Array<Record<string, unknown>> = [];
@@ -44,7 +44,7 @@ test('API key: env first, then .env.local; absent means offline; never echoed in
   writeFileSync(`${dir}/.env.local`, `# local\n${KEY_VAR}=sk-ant-test-123456789\nOTHER=1\n`);
   assert.equal(loadApiKey(dir, {}), 'sk-ant-test-123456789');
   assert.equal(loadApiKey(dir, { [KEY_VAR]: 'from-env' }), 'from-env');
-  assert.equal(chatProviderFromEnv({ AI_PLAYER_CHAT_PROVIDER: 'none' }, dir), null);
+  assert.equal(chatProviderFromEnv({ GMI_CHAT_PROVIDER: 'none' }, dir), null);
   const c = chatProviderFromEnv({}, dir)!;
   assert.equal(c.provider.name, 'anthropic:claude-opus-5-5');
   const { client } = fakeClient({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'my key is sk-ant-test-123456789 lol' }] });

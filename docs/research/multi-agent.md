@@ -1,6 +1,6 @@
 # Multi-agent coordination: research note (2026-11-26)
 
-Scope: enough evidence to choose a coordination shape for AI Player teams (2-3 agents first, 100 eventually) and to keep the single-agent foundations compatible. Time-boxed; re-research when slice S7 starts. Labels follow AGENTS.md "Evidence".
+Scope: enough evidence to choose a coordination shape for GMI teams (2-3 agents first, 100 eventually) and to keep the single-agent foundations compatible. Time-boxed; re-research when slice S7 starts. Labels follow AGENTS.md "Evidence".
 
 ## What the sources say
 | Source | Claim relevant to us | Label |

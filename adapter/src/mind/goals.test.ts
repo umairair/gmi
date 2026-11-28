@@ -9,7 +9,7 @@ const log = (dir: string) => readFileSync(join(dir, 'goals.jsonl'), 'utf8').trim
 
 test('a goal is chosen with its reason, rewording keeps it, a different one drops it, done ends it', () => {
   const dir = mkdtempSync(join(tmpdir(), 'goals-'));
-  const g = new Goals('Sol', dir);
+  const g = new Goals('Alpha', dir);
   assert.equal(g.update('gather wood', 'no tools yet')?.type, 'chosen');
   assert.equal(g.update('gather wood for tools', null), null, 'reworded: same goal');
   assert.equal(g.current?.text, 'gather wood');
@@ -19,11 +19,11 @@ test('a goal is chosen with its reason, rewording keeps it, a different one drop
   assert.equal(g.current, null);
   assert.deepEqual(log(dir).map((e) => e.type), ['chosen', 'dropped', 'chosen', 'done']);
   assert.match(log(dir)[1]!.reason, /for "get iron tools": stone breaks fast/);
-  assert.ok(log(dir).every((e) => e.agent === 'Sol' && e.reason));
+  assert.ok(log(dir).every((e) => e.agent === 'Alpha' && e.reason));
 });
 
 test('done with a new goal ends the old one and starts the next', () => {
-  const g = new Goals('Sol');
+  const g = new Goals('Alpha');
   g.update('build a shelter', 'night soon');
   const r = g.update('find iron', 'shelter is built, need better tools', true);
   assert.equal(r?.type, 'chosen');
@@ -33,8 +33,8 @@ test('done with a new goal ends the old one and starts the next', () => {
 
 test('the goal survives a restart and is logged as resumed', () => {
   const dir = mkdtempSync(join(tmpdir(), 'goals-'));
-  new Goals('Sol', dir).update('build a house by the lake', 'somewhere to keep things');
-  const again = new Goals('Sol', dir);
+  new Goals('Alpha', dir).update('build a house by the lake', 'somewhere to keep things');
+  const again = new Goals('Alpha', dir);
   assert.equal(again.current?.text, 'build a house by the lake');
   assert.equal(again.describe()?.why, 'somewhere to keep things');
   again.resumed();
