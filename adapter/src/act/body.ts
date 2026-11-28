@@ -107,3 +107,49 @@ export function blocksWithin(bot: Bot, match: (name: string) => boolean, range: 
   out.sort((a, b) => a.d - b.d);
   return out.slice(0, count === Infinity ? undefined : count).map((o) => o.p);
 }
+
+/** a block lookup, as `bot.blockAt` answers (only the fields the floor checks read) */
+export type BlockLookup = (p: Vec3) => { name: string; boundingBox: string } | null;
+const SAFE_FALL = 3; // blocks a player falls without damage
+const solidAt = (at: BlockLookup, p: Vec3) => at(p)?.boundingBox === 'block';
+const catches = (at: BlockLookup, p: Vec3) => { const b = at(p); return b?.boundingBox === 'block' || /water/.test(b?.name ?? ''); };
+
+/**
+ * Would breaking `cell` drop us further than a safe fall (A11 grove sessions: a staircase step
+ * mined the floor under the bot's own feet over a 50-block void)? Only when `cell` is the last
+ * block holding up our 0.6-wide footprint and nothing (a block, water) catches us within 3 blocks
+ * under it, or lava is the first thing there. Not when we aren't standing (swimming, climbing).
+ */
+export function floorDrop(at: BlockLookup, feet: Vec3, cell: Vec3, onGround: boolean): boolean {
+  if (!onGround || /water|ladder|vine|scaffolding/.test(at(feet.floored())?.name ?? '')) return false;
+  const y = Math.floor(feet.y - 0.01), xs = new Set([Math.floor(feet.x - 0.3), Math.floor(feet.x + 0.3)]), zs = new Set([Math.floor(feet.z - 0.3), Math.floor(feet.z + 0.3)]);
+  if (cell.y !== y || !xs.has(cell.x) || !zs.has(cell.z)) return false; // not under us
+  for (const x of xs) for (const z of zs) if ((x !== cell.x || z !== cell.z) && solidAt(at, new Vec3(x, y, z))) return false; // something else holds us up
+  for (let d = 1; d <= SAFE_FALL; d++) {
+    const p = cell.offset(0, -d, 0);
+    if (/lava|fire|magma/.test(at(p)?.name ?? '')) return true;
+    if (catches(at, p)) return false;
+  }
+  return true;
+}
+
+/**
+ * Somewhere next to us to stand while we break `cell` (a player steps back off the block before
+ * mining it out over a drop): a neighbouring spot with a floor, room for feet and head, no lava,
+ * not over `cell`, and with `cell` within `reach` of the eye there. Nearest first; null if none.
+ */
+export function stepOffSpot(at: BlockLookup, feet: Vec3, cell: Vec3, reach: number): Vec3 | null {
+  const f = feet.floored(), open = (p: Vec3) => { const b = at(p); return !!b && b.boundingBox === 'empty' && !/lava|fire|water/.test(b.name); };
+  const spots: Vec3[] = [];
+  for (const dy of [0, 1, -1]) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+    if (!dx && !dz) continue;
+    const s = f.offset(dx, dy, dz);
+    if (s.x === cell.x && s.z === cell.z) continue;
+    if (!solidAt(at, s.offset(0, -1, 0)) || !open(s) || !open(s.offset(0, 1, 0))) continue;
+    if (dx && dz && !(open(f.offset(dx, dy, 0)) || open(f.offset(0, dy, dz)))) continue; // a diagonal squeezed between two blocks
+    if (s.offset(0.5, EYE, 0.5).distanceTo(cell.offset(0.5, 0.5, 0.5)) > reach) continue;
+    spots.push(s);
+  }
+  const d = (s: Vec3) => s.offset(0.5, 0, 0.5).distanceTo(feet) + Math.abs(s.y - f.y);
+  return spots.sort((a, b) => d(a) - d(b))[0] ?? null;
+}

@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,program_stair_drop,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -663,6 +663,8 @@ const countIn = (items: string, id: string) => items.split('}').filter((seg) => 
 
 /** a program as a model writes it (optional fields left out): the scenario validates it before it runs */
 const asModel = (p: unknown) => p as Program;
+/** program_stair_drop: the agent's lowest feet y during the run */
+let stairLow = Infinity;
 
 /** Submit a program goal; the run ends when the task ends (plus `settleTicks`), and `judge` decides. */
 function programScenario(name: string, timeoutS: number, o: {
@@ -883,6 +885,33 @@ const PROGRAM_SCENARIOS: Scenario[] = [
       const sealed = c.work.some((w) => w.kind === 'placed');
       const air = c.agent.oxygenLevel ?? 20;
       return { pass: end?.type === 'failed' && /water_behind/.test(end.reason ?? '') && sealed && wall !== 'water' && wall !== 'air' && wet.length === 0, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { wall, sealed, wet: wet.length, air } };
+    },
+  }),
+  // its own staircase mines through the bottom of a 4-thick slab over a deep drop (A11 grove
+  // sessions 3dc0bfc and 9cdf6d8: Opus's "stair down" fell ~50 blocks): the step that opens the
+  // hole must not walk it in (the drop falling down the shaft is not worth chasing), and the
+  // goto onto the hole is refused
+  programScenario('program_stair_drop', 60, {
+    async setup(c, a) {
+      const [x0, y0, z0] = world(a, 6, 20, 6), [x1, y1, z1] = world(a, 14, 23, 18);
+      await c.cmd(`fill ${x0} ${y0} ${z0} ${x1} ${y1} ${z1} minecraft:stone`);
+      await setInventory(c, [['stone_pickaxe', 1]]);
+      await place(c, c.agent, v(a, [10, 24, 10]), v(a, [10, 24, 20]));
+      stairLow = Infinity;
+    },
+    // as the model wrote it: three cells per step (head, feet, floor-to-be), then step down
+    program: (_c, a) => ({ maxTicks: 1600, check: null, body: [0, 1, 2, 3].flatMap((i) => [
+      { op: 'mine' as const, pos: world(a, 10, 25 - i, 11 + i) },
+      { op: 'mine' as const, pos: world(a, 10, 24 - i, 11 + i) },
+      { op: 'mine' as const, pos: world(a, 10, 23 - i, 11 + i) },
+      { op: 'goto' as const, pos: world(a, 10, 23 - i, 11 + i), range: 0.5 },
+    ]) }),
+    settleTicks: 40,
+    onTick: (c) => { const y = c.agent.entity.position.y; stairLow = Math.min(stairLow, y); },
+    judge: (c, a, end) => {
+      const low = stairLow; stairLow = Infinity;
+      const floor = world(a, 0, 20, 0)[1]; // the slab's bottom layer: standing on it, feet are at floor + 1
+      return { pass: low >= floor + 0.9 && c.agent.health > 0 && end?.type === 'failed' && /nothing to stand on/.test(end.reason ?? ''), reason: `${end?.type}:${end?.reason ?? ''}`, extra: { lowestFeetAboveFloor: +(low - floor).toFixed(2), health: c.agent.health } };
     },
   }),
   // "sleep in that bed" at night

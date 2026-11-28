@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
 import type { Bot } from 'mineflayer';
-import { blocksWithin } from './body.ts';
+import { blocksWithin, floorDrop, stepOffSpot, type BlockLookup } from './body.ts';
 
 /** a flat world of air sections (single-value) with a few blocks set, as prismarine-chunk lays them out */
 function fakeBot(at: Vec3, blocks: Array<[number, number, number, number]>): Bot {
@@ -41,4 +41,36 @@ test('launchPitch: thrown and shot things aim over a far target for the drop, an
   assert.ok(bow > 2 && bow < 8, `a bow 30 blocks out aims a few degrees up (${bow})`);
   assert.equal(launchPitch(8, -1.3, { speed: 0.5, gravity: 0.05, up: 20 }), null, 'a splash potion does not carry 8 blocks');
   assert.notEqual(launchPitch(5, -1.3, { speed: 0.5, gravity: 0.05, up: 20 }), null);
+});
+
+/** a lookup over a set of solid cells (everything else air; `fluids` names some cells) */
+function world(solid: Array<[number, number, number]>, fluids: Record<string, string> = {}): BlockLookup {
+  const set = new Set(solid.map((p) => p.join(',')));
+  return (p) => { const k = `${p.x},${p.y},${p.z}`; return fluids[k] ? { name: fluids[k]!, boundingBox: 'empty' } : set.has(k) ? { name: 'stone', boundingBox: 'block' } : { name: 'air', boundingBox: 'empty' }; };
+}
+// a staircase cut into a 4-thick slab (y 0-3) with a void under it: the bot stands on the bottom layer at z=4
+const slab: Array<[number, number, number]> = [];
+for (let x = -2; x <= 2; x++) for (let z = 0; z <= 8; z++) for (let y = 0; y <= 3; y++) slab.push([x, y, z]);
+const cut = (cells: Array<[number, number, number]>) => slab.filter((c) => !cells.some((d) => d.join() === c.join()));
+const stair = cut([[0, 1, 4], [0, 2, 4], [0, 3, 4], [0, 1, 3], [0, 2, 3], [0, 3, 3], [0, 3, 2], [0, 2, 2]]);
+
+test('floorDrop: the last block under our feet over a void is a fall; with another block under the footprint, or a floor within 3, it is not', () => {
+  const at = world(stair);
+  assert.equal(floorDrop(at, new Vec3(0.5, 1, 4.5), new Vec3(0, 0, 4), true), true, 'standing squarely on it over the void');
+  assert.equal(floorDrop(at, new Vec3(0.5, 1, 4.1), new Vec3(0, 0, 4), true), false, 'our hitbox also rests on the step behind (0 0 3)');
+  assert.equal(floorDrop(world(stair), new Vec3(0.5, 1, 4.5), new Vec3(0, 0, 5), true), false, 'not the block under us');
+  assert.equal(floorDrop(at, new Vec3(0.5, 1, 4.5), new Vec3(0, 0, 4), false), false, 'not standing (mid-jump, swimming)');
+  assert.equal(floorDrop(world([...stair, [0, -3, 4]]), new Vec3(0.5, 1, 4.5), new Vec3(0, 0, 4), true), false, 'a floor 3 under it: a safe fall');
+  assert.equal(floorDrop(world(stair, { '0,-1,4': 'lava' }), new Vec3(0.5, 1, 4.5), new Vec3(0, 0, 4), true), true, 'lava under it');
+  assert.equal(floorDrop(world(stair, { '0,-2,4': 'water' }), new Vec3(0.5, 1, 4.5), new Vec3(0, 0, 4), true), false, 'water catches us');
+  const edge = world(cut([[0, 1, 4], [0, 2, 4], [0, 1, 3], [0, 2, 3]])); // z=3's floor (y 0) still there
+  assert.equal(floorDrop(edge, new Vec3(0.5, 1, 4.2), new Vec3(0, 0, 4), true), false, 'half on the block behind us: it holds us up');
+});
+
+test('stepOffSpot: back onto the previous step, in reach of the cell; null when boxed in', () => {
+  const at = world(stair);
+  // the step behind: feet at 0 1 3, on 0 0 3
+  const s = stepOffSpot(at, new Vec3(0.5, 1, 4.5), new Vec3(0, 0, 4), 4.5);
+  assert.deepEqual(s && [s.x, s.y, s.z], [0, 1, 3]);
+  assert.equal(stepOffSpot(world(cut([[0, 1, 4], [0, 2, 4]])), new Vec3(0.5, 1, 4.5), new Vec3(0, 0, 4), 4.5), null, 'a 1x1 shaft: nowhere to stand');
 });

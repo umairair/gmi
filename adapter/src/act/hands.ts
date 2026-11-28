@@ -20,7 +20,7 @@ import { equipFor, fluidBeside, GatherSkill, inventory, lineOfSight, sealCells }
 import type { SkillCtl } from '../tasks/arbiter.ts';
 import { CombatSkill, type CombatMover } from '../tasks/combat.ts';
 import { DEG, pitchTo, yawTo } from '../locomotion/motion.ts';
-import { aimAt, blocksWithin, EYE, eyeOf, syncInventory, walkTo, type WorkMover } from './body.ts';
+import { aimAt, blocksWithin, EYE, eyeOf, floorDrop, stepOffSpot, syncInventory, walkTo, type WorkMover } from './body.ts';
 import { rememberContents } from './perceive.ts';
 import { ProgramFailure, type ProgramEnv } from './interpreter.ts';
 import type { EventSpec, Frame, Pred, Prim, Target } from './program.ts';
@@ -490,12 +490,21 @@ export class BotHands implements ProgramEnv {
         const b = await this.reachBlock(p.pos, stopped);
         if (b.boundingBox === 'empty' && /^(air|cave_air|void_air|water|lava)$/.test(b.name)) fail(`nothing_there: ${b.name} at ${p.pos.join(' ')}`);
         if ((b as unknown as { diggable?: boolean }).diggable === false) fail('unbreakable');
+        // never mine out the floor under our own feet over a drop (a staircase whose drop pickup walked
+        // us onto the next step's floor, A11 grove sessions): step back beside it first, as a player does
+        const cell = new Vec3(...p.pos), look = (q: Vec3) => bot.blockAt(q);
+        if (floorDrop(look, bot.entity.position, cell, bot.entity.onGround)) {
+          const spot = stepOffSpot(look, bot.entity.position, cell, BLOCK_REACH);
+          if (spot) await walkTo(bot, this.loco, spot.offset(0.5, 0, 0.5), { range: 0.3, maxTicks: 100, cancelled: stopped });
+          if (floorDrop(look, bot.entity.position, cell, bot.entity.onGround) || !lineOfSight(bot, eyeOf(bot), cell)) fail(`would_fall: ${p.pos.join(' ')} is the block you stand on, over a drop of more than 3 blocks; stand beside it to mine it`);
+          await this.aim(cell.offset(0.5, 0.5, 0.5), stopped);
+        }
         await equipFor(bot, b); // a player mines with the right tool they carry (stone by hand drops nothing)
         const t0 = Date.now();
         await bot.dig(b, 'ignore');
         this.o.onWork?.({ kind: 'mined', block: b.name, pos: p.pos, tool: bot.heldItem?.name ?? null, ms: Date.now() - t0 });
         // it opened onto water or lava (an aquifer behind the wall): put a block back before it pours in, and say so
-        const cell = new Vec3(...p.pos), feet = bot.entity.position.floored();
+        const feet = bot.entity.position.floored();
         const fluid = fluidBeside(bot, cell, [feet, feet.offset(0, 1, 0)]); // the water we swim in isn't behind the wall
         if (fluid) {
           await sealCells(bot, [cell], (q) => this.aim(q, stopped), this.o.onWork);
@@ -1060,11 +1069,13 @@ export class BotHands implements ProgramEnv {
   /** walk over dropped items in sight within `within` of `centre` until none are left (or the ones left can't be reached) */
   private async collectDrops(centre: () => Vec3, within: number, wanted: (name: string) => boolean, stopped: () => boolean): Promise<void> {
     const bot = this.bot, skip = new Set<number>();
+    const fallingAway = (q: Vec3) => { const f = q.floored(); for (let d = 0; d <= 4; d++) { const b = bot.blockAt(f.offset(0, -d, 0)); if (!b || b.boundingBox === 'block' || /water|lava/.test(b.name)) return false; } return true; };
     for (let i = 0; i < 12 && !stopped(); i++) {
       const c = centre(), me = bot.entity.position, eye = eyeOf(bot);
       const drop = Object.values(bot.entities)
         .filter((e) => e.name === 'item' && !skip.has(e.id) && e.position.distanceTo(c) <= within
-          && wanted(e.getDroppedItem?.()?.name ?? '') && lineOfSight(bot, eye, e.position.offset(0, 0.25, 0).floored()))
+          && wanted(e.getDroppedItem?.()?.name ?? '') && lineOfSight(bot, eye, e.position.offset(0, 0.25, 0).floored())
+          && !fallingAway(e.position)) // falling down a shaft we opened: not worth following
         .sort((a, b) => a.position.distanceTo(me) - b.position.distanceTo(me))[0];
       if (!drop) return;
       await walkTo(bot, this.loco, drop.position.clone(), { range: 0.3, maxTicks: 100, cancelled: stopped });

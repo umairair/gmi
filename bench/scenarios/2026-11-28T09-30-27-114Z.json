@@ -1,0 +1,33 @@
+{
+  "run": "2026-11-28T09-30-27-114Z",
+  "commit": "0451d2a",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "program_stair_drop",
+      "rep": 0,
+      "pass": false,
+      "reason": "failed:cant_get_there: nothing to stand on at 3010 160 3094 (air under it; a spot on top of a block is the cell above it)",
+      "lowestFeetAboveFloor": -19,
+      "health": 6,
+      "hpLoss": 17,
+      "timeS": 21.45,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "program_stair_drop",
+      "rep": 1,
+      "pass": false,
+      "reason": "failed:cant_get_there: nothing to stand on at 3010 160 3094 (air under it; a spot on top of a block is the cell above it)",
+      "lowestFeetAboveFloor": -19,
+      "health": 6,
+      "hpLoss": 17,
+      "timeS": 22.05,
+      "tickIntervalP95Ms": 51.2
+    }
+  ]
+}
