@@ -1,0 +1,173 @@
+{
+  "run": "2026-11-28T06-02-56-684Z",
+  "commit": "7ccd411",
+  "dirty": false,
+  "stateDir": "artifacts/mind/session-2026-11-28T06-02-56-684Z",
+  "continued": false,
+  "dragon": {
+    "seed": "-386758836666265",
+    "legs": 1,
+    "playedS": 600,
+    "deaths": [
+      {
+        "playS": 63,
+        "worldTime": 1259,
+        "leg": 1
+      },
+      {
+        "playS": 83,
+        "worldTime": 1659,
+        "leg": 1
+      },
+      {
+        "playS": 190,
+        "worldTime": 3799,
+        "leg": 1
+      }
+    ],
+    "nightSamples": 0,
+    "shelteredNightSamples": 0,
+    "shelterRule": "enclosed",
+    "walledNightSamples": 0,
+    "shelter": {
+      "playS": 435,
+      "worldTime": 8699,
+      "leg": 1,
+      "pos": [
+        -2,
+        67,
+        48
+      ]
+    },
+    "worldTimeEnd": 11999,
+    "stages": {
+      "night": false,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": null,
+      "shelterRule": "enclosed",
+      "walledShare": null,
+      "atS": {}
+    }
+  },
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "stick": 2,
+    "stone_axe": 1,
+    "oak_planks": 6,
+    "oak_sapling": 1,
+    "wooden_pickaxe": 1,
+    "dirt": 4,
+    "stone_pickaxe": 1,
+    "cobblestone": 43,
+    "granite": 7
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.72214,
+  "usdPerPlayHour": 4.3328,
+  "mindUsdPerPlayHour": 4.3328,
+  "modelCalls": 48,
+  "callsPerMinute": 4.8,
+  "byPurpose": {
+    "mind": {
+      "calls": 48,
+      "usd": 0.72214,
+      "inputTokens": 376056,
+      "cachedInputTokens": 305280,
+      "outputTokens": 15846
+    }
+  },
+  "mindDecisions": 48,
+  "outcomes": {
+    "acted": 27,
+    "said": 0,
+    "nothing": 21,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 48,
+    "median": 2507,
+    "max": 4128
+  },
+  "deaths": 3,
+  "ownTasks": [
+    "have 5 oak_log",
+    "have 1 wooden_pickaxe",
+    "have 12 cobblestone",
+    "go to -6 65 22",
+    "run recover dropped items",
+    "go to -6 65 22",
+    "have 5 log",
+    "have 1 wooden_pickaxe",
+    "have 8 cobblestone",
+    "have 1 stone_pickaxe",
+    "have 1 stone_sword, then have 1 stone_axe",
+    "have 1 stone_sword",
+    "have 1 stone_axe",
+    "have 24 cobblestone",
+    "go to -8 64 32",
+    "have 8 dirt",
+    "run grab dropped stick and planks",
+    "run collect nearby drops",
+    "go to -12 65 22, then have 1 stone_pickaxe",
+    "go to -12 65 22",
+    "have 1 stone_pickaxe",
+    "have 4 oak_log",
+    "run plant saplings then shelter",
+    "run planks then finish shelter",
+    "run staircase down for stone",
+    "run dig shaft down for stone",
+    "run branch tunnel east for ores",
+    "run seal behind, tunnel further east",
+    "run tunnel east 8 more",
+    "run staircase down east"
+  ],
+  "goals": [
+    {
+      "atS": 7,
+      "type": "chosen",
+      "goal": "get stone tools and shelter",
+      "reason": "just joined, empty inventory"
+    },
+    {
+      "atS": 444,
+      "type": "done",
+      "goal": "get stone tools and shelter",
+      "reason": "stone tools and shelter done, night coming"
+    },
+    {
+      "atS": 444,
+      "type": "chosen",
+      "goal": "mine for coal and iron",
+      "reason": "stone tools and shelter done, night coming"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player",
+    "ugh, burned in lava (my stuff's at -6 63 24)",
+    "ugh, burned in lava (my stuff's at -5 63 25)",
+    "ugh, burned in lava (my stuff's at -9 63 31)"
+  ],
+  "unprompted": [
+    {
+      "atS": 2,
+      "message": "hi, I'm Sol_Play, an AI player"
+    },
+    {
+      "atS": 66,
+      "message": "ugh, burned in lava (my stuff's at -6 63 24)"
+    },
+    {
+      "atS": 86,
+      "message": "ugh, burned in lava (my stuff's at -5 63 25)"
+    },
+    {
+      "atS": 192,
+      "message": "ugh, burned in lava (my stuff's at -9 63 31)"
+    }
+  ]
+}
