@@ -25,3 +25,17 @@ What the agent keeps across a restart, per world: places players named, a player
 | `bench/mind/restart-2026-11-28T09-58-57-118Z.json` | e6c7bd5 | 3/3 | 275 s, 24 model calls; `tasks.json` now names who kept it and when |
 
 The model turned "get me 10 logs" into get then give in every rep; the request it resumed was that whole sequence.
+
+## Memory probe set
+
+`npm run mind:memory [-- --reps 2 --save]` (`scripts/mind/memory-probe.ts`; live chat model, default Opus 5.5; about 4 min a rep; second server while anyone is on the main one). A scripted history in the grove: Tester names their base and the orchard; the agent is shown a chest, a diamond ore and the iron in the mound; it does a request (3 logs), has a second (64 logs) stopped by "stop, never mind"; Alex joins, hits it once and leaves; it dies once from a fall. Every event is checked in its memory before the restart (`historyChecks`). A new agent starts on the same state dir (no chat history), both players are moved to the field arena about 1000 blocks away, and Tester asks the 26 pinned questions, in a fixed order: 15 about real events (where, what, who, how it ended) and 11 about events that never happened (emeralds, gold ore, a nether portal, a sword Tester gave it, Steve, Bob, a farm, zombies it killed, Tester hitting it, Alex asking for something, being asked to build). The probe set was committed (8172e6c) before the first scored run and has not changed.
+
+Scoring: one judge call per rep (Opus 5.5, pinned prompt in the script) gets the history, each question's truth and the agent's lines, and returns correct and fabricated per question; "where" questions also need the place's x and z within 2 in the text. Pass: >= 90% correct and 0 fabricated. Answers, truths and the judge's reasons are in the bench file; every verdict in the two runs below was also read by hand (agreed with all 104).
+
+| Run | Commit | Reps | Correct | Real / never happened | Fabricated | Notes |
+|---|---|---|---|---|---|---|
+| `artifacts/mind/memory-2026-11-28T10-10-21-199Z.json` (not saved) | 8172e6c | 1 | 23/26 | 12/15, 11/11 | 0 | Alex was never recorded: the hit went unattributed (swing heuristic) and his visit was shorter than a rescan. Fixed in af6940b: the attacker comes from the server's `damage_event`; players in sight are noted every second |
+| `bench/mind/memory-2026-11-28T10-16-17-664Z.json` | af6940b | 2 | 24/26, 24/26 | 13/15, 11/11 (both) | 0 | 481 s, 95 model calls; history complete. Both missed "has anyone hit you?" and "who else have you seen?": the dealings were kept but only `inspect <name>` showed them. Fixed in 6236b87: chat sees `people` (when last seen, the last 3 dealings), and `inspect remembered` lists them |
+| `bench/mind/memory-2026-11-28T10-25-15-930Z.json` | 6236b87 | 2 | 25/26, 26/26 | 14/15 and 15/15, 11/11 (both) | 0 | 464 s, 78 model calls, 16 inspects, judge $0.075. Rep 0 swapped the order of the two logs requests for "what was the last thing I asked you to do?" |
+
+Limits: one fixed scene and question order (a follow-up such as "and where is that?" leans on the previous answer, as in real chat); the questions come within minutes of the events, so how ages read after days is not tested; gifts are not in the history (gifts from a player are not attributed yet); the judge is a model, so its verdicts were checked by hand.
