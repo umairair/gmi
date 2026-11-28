@@ -96,6 +96,9 @@ function parseClause(c: string, ctx: ToolContext, lastPlayer: string | null, pre
   if (/\b(inventory|what (do )?you (have|got)|what items|on you)\b/.test(c)) return { name: 'report', args: { what: 'inventory' } };
   if (/\b(what (are )?you (doing|up to)|wyd|busy)\b/.test(c)) return { name: 'report', args: { what: 'task' } };
 
+  // "let's mine" (mining together, no item named: "let's mine some iron" is a get)
+  if ((/\b(let'?s|lets) (go )?(mine|mining)( together)?$|\b(come|help me) mine( with me| this( out)?)?$|\bmine (with me|together)\b|\bmining (with me|together)\b/.test(c) || (named !== null && /\bmine with\b/.test(c)))) return { name: 'mine_with', args: { player: who } };
+
   const n = (w?: string) => (w && /\d/.test(w) ? Number(w) : w === 'a' || w === 'an' ? 1 : null);
   const give = c.match(/\b(?:give|hand|pass|toss|throw)(?: (me|us|him|her|them|[a-z0-9_]{3,16}))?(?: (all|some|a|an|\d+))?(?: (?:of )?(?:your|the|my))? ([a-z_ ]+?)(?: to (me|us|[a-z0-9_]{3,16}))?(?: please| pls)?$/);
   if (give) {

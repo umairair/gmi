@@ -283,10 +283,26 @@ function grove(): Omit<Arena, 'origin'> {
   return { name: 'grove', size: { x: L, z: W }, ops, start: [4, 1, 16], goal: [30, 1, 16], note: 'oak and birch trees, a stone mound with surface and buried coal/iron: gathering, crafting, mining' };
 }
 
-/** arenas that play consumes (mining): rebuilt before each use */
-export const CONSUMED = new Set(['grove']);
+/**
+ * Mining together (A7 "let's mine"): open ground on the west, then a solid block of stone 30 long and
+ * 4 high to the barrier, its west face at x = 14. The tester tunnels east along z = 10; a lane three
+ * blocks to either side (z = 13, z = 7) shows ore in its walls and ceiling, a coal vein runs from
+ * the z = 13 lane's wall back to the tester's (22, 2, 11: beside the tester's tunnel, never to be
+ * taken from it), and iron that a wooden pickaxe can't harvest. Rebuilt before each run.
+ */
+function quarry(): Omit<Arena, 'origin'> {
+  const L = 44, W = 24;
+  const ops = frame(L, W);
+  ops.push([14, 0, 0, L - 1, 4, W - 1, 'stone']);
+  for (const [x, y, z] of [[18, 2, 14], [19, 2, 14], [22, 2, 12], [22, 2, 11], [27, 3, 13], [31, 1, 14], [31, 1, 15], [20, 2, 6], [26, 1, 8], [30, 3, 7]]) ops.push([x!, y!, z!, x!, y!, z!, 'coal_ore']);
+  ops.push([24, 1, 12, 24, 1, 12, 'iron_ore'], [28, 2, 6, 28, 2, 6, 'iron_ore']);
+  return { name: 'quarry', size: { x: L, z: W }, ops, start: [10, 1, 13], goal: [36, 1, 13], note: 'open ground, then solid stone with ore beside two lanes: mining alongside a tunnelling player' };
+}
 
-const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool, cliff, underground, grove];
+/** arenas that play consumes (mining): rebuilt before each use */
+export const CONSUMED = new Set(['grove', 'quarry']);
+
+const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool, cliff, underground, grove, quarry];
 
 export const ARENAS: Record<string, Arena> = Object.fromEntries(
   DEFS.map((f, i) => {

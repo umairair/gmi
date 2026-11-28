@@ -12,6 +12,7 @@ import { CombatSkill, type AttackLog, type CombatMover } from './combat.ts';
 import type { PlayStyle } from '../playstyle.ts';
 import { GatherSkill, inventory, type WorkLog, type WorkMover } from './gather.ts';
 import { ProgramSkill } from '../act/interpreter.ts';
+import { CoMineSkill } from './comine.ts';
 import type { BotHands } from '../act/hands.ts';
 
 export type Mover = Locomotion | BaselineLocomotion;
@@ -131,6 +132,8 @@ export function makeSkillFactory(bot: Bot, loco: Mover, deps: SkillDeps = { isDe
       }
       case 'fed':
         return new EatSkill(bot, loco, g.atLeast);
+      case 'mine_with':
+        return new CoMineSkill(bot, loco as unknown as WorkMover, g.player, deps.onWork);
       case 'have':
         return new GatherSkill(bot, loco as unknown as WorkMover, g.item, g.count, deps.onWork);
       case 'program':

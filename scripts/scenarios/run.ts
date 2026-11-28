@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,protect_trip,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,program_stair_drop,approach_distance,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,protect_trip,co_mine,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,program_stair_drop,approach_distance,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -686,6 +686,111 @@ const PROTECT_TRIP: Scenario = {
         };
       },
       cleanup: () => { c.agent.removeListener('entityDead', onDead); c.tester.removeListener('entityHurt', onHurt); c.tester.clearControlStates(); c.rt.guard(null); },
+    };
+  },
+};
+
+/**
+ * "Let's mine" (A7): in the quarry, a survival tester with a stone pickaxe tunnels east into solid
+ * stone along z = 10 at a player's pace (a 1x2 tunnel, 22 cells, a second and a half's look round
+ * after each). The agent starts beside it with 5 oak logs and a stone sword, no pickaxe, and is
+ * given `mine_with` (what "let's mine" becomes). Once it is 6 cells into its own tunnel, a zombie
+ * turns up at the mouth of that tunnel behind it. Measured: the pickaxe it made, the cells of its
+ * own tunnel (the lane z = 13 or 7), blocks it broke or placed in or beside the tester's tunnel
+ * (z 9-11 inside the rock; bar 0) and ticks it stood in the tester's tunnel ahead of the tester (bar 0), the
+ * ore it took, the fight, and how long after it it was digging its lane again.
+ * Pass: a pickaxe made, >= 15 lane cells, 0 in the tester's way, the zombie dead and the agent alive,
+ * the co-mining task resumed after the fight and digging its lane again within 10 s.
+ */
+const CO_MINE: Scenario = {
+  name: 'co_mine', arena: 'quarry', timeoutS: 170, rebuild: true, allowDamage: true,
+  async setup(c, a) {
+    await clearMobs(c, a);
+    await c.cmd(`effect give ${c.tester.username} minecraft:resistance 200 3 true`);
+    await c.cmd(`give ${c.tester.username} minecraft:stone_pickaxe 1`);
+    await place(c, c.tester, v(a, [12, 1, 10]), v(a, [20, 1, 10]));
+    await place(c, c.agent, v(a, [9, 1, 13]), v(a, [12, 1, 10]));
+    await setInventory(c, [['oak_log', 5], ['stone_sword', 1]]);
+    const pick = c.tester.inventory.items().find((i) => i.name === 'stone_pickaxe');
+    if (pick) await c.tester.equip(pick, 'hand');
+  },
+  async run(c, a) {
+    const B = (x: number, y: number, z: number) => new Vec3(...world(a, x, y, z));
+    const rx = (x: number) => x - a.origin.x, rz = (z: number) => z - a.origin.z;
+    const FACE = 14, END = 35, TZ = 10;
+    let testerDone = false, testerCells = 0, stopTester = false;
+    // the tester: dig the next cell (head, then feet), step into it, look round, repeat
+    void (async () => {
+      const t = c.tester;
+      for (let x = FACE; x <= END && !stopTester; x++) {
+        for (const y of [2, 1]) {
+          const b = t.blockAt(B(x, y, TZ));
+          if (b && b.boundingBox === 'block') await t.dig(b, true).catch(() => {});
+        }
+        const to = v(a, [x, 1, TZ]);
+        for (let i = 0; i < 60 && Math.abs(t.entity.position.x - to.x) > 0.25 && !stopTester; i++) {
+          await t.look(yawTo(t.entity.position.x, t.entity.position.z, to.x, to.z), 0, true);
+          t.setControlState('forward', true);
+          await t.waitForTicks(1);
+        }
+        t.clearControlStates();
+        testerCells = x - FACE + 1;
+        await t.waitForTicks(30);
+      }
+      testerDone = true;
+    })();
+    const task = c.rt.arbiter.submit({ kind: 'mine_with', player: c.tester.username }, { slot: 'directive' })!;
+    let mobId = -1, spawnTick = -1, fightEnd: number | null = null, backTick: number | null = null, spawning = false, dead = false, inFront = 0;
+    const laneZ = (z: number) => z === 13 || z === 7;
+    const mined = () => c.work.filter((w) => w.kind === 'mined') as Array<Extract<WorkLog, { kind: 'mined' }> & { at: number }>;
+    const inRock = (p: number[]) => rx(p[0]!) >= FACE;
+    const laneCells = () => new Set(mined().filter((w) => inRock(w.pos) && laneZ(rz(w.pos[2]!)) && rx(w.pos[0]!) <= 43).map((w) => rx(w.pos[0]!))).size;
+    const onDead = (e: { id: number }) => { if (e.id === mobId) dead = true; };
+    c.agent.on('entityDead', onDead);
+    const fighting = () => Boolean(c.rt.arbiter.find((t) => t.slot === COMBAT_SLOT));
+    const onTick = () => {
+      const me = c.agent.entity.position, tp = c.tester.entity.position;
+      const cx = Math.floor(rx(me.x)), cz = Math.floor(rz(me.z));
+      if (cx >= FACE && cz >= 9 && cz <= 11 && me.x > tp.x + 0.5) inFront++;
+      const lane = mined().filter((w) => inRock(w.pos) && laneZ(rz(w.pos[2]!)));
+      if (mobId < 0 && !spawning && laneCells() >= 6) {
+        const z = rz(lane[0]!.pos[2]!);
+        spawning = true;
+        void summon(c, 'zombie', v(a, [FACE + 1, 1, z])).then((id) => { mobId = id; spawnTick = c.tick(); }).catch((e) => console.log(`summon: ${(e as Error).message}`)).finally(() => { spawning = false; });
+      }
+      if (mobId >= 0 && dead && fightEnd === null && !fighting()) fightEnd = c.tick();
+      if (fightEnd !== null && backTick === null && lane.some((w) => w.at > fightEnd!)) backTick = c.tick();
+    };
+    return {
+      onTick,
+      done: () => c.deaths.length > 0 || Boolean(c.events.find((e) => e.ev.task.id === task.id && ['failed', 'cancelled'].includes(e.ev.type)))
+        || (testerDone && backTick !== null && laneCells() >= Math.min(20, testerCells - 2)),
+      evaluate: () => {
+        const all = mined();
+        const intrusions = all.filter((w) => inRock(w.pos) && rz(w.pos[2]!) >= 9 && rz(w.pos[2]!) <= 11).map((w) => [rx(w.pos[0]!), w.pos[1]! - a.origin.y, rz(w.pos[2]!), w.block]);
+        const placedIn = c.work.filter((w) => w.kind === 'placed' && inRock(w.pos) && rz(w.pos[2]) >= 9 && rz(w.pos[2]) <= 11).length;
+        const ores = all.filter((w) => w.block.endsWith('_ore')).map((w) => w.block);
+        const crafted = c.work.filter((w) => w.kind === 'crafted').map((w) => (w as { item: string }).item);
+        const hasPick = c.agent.inventory.items().some((i) => i.name.endsWith('_pickaxe'));
+        const eps = episodes(c, task.id);
+        const resumed = eps.length > 0 && eps.every((e) => e.resumedAt !== null);
+        const backS = backTick !== null && fightEnd !== null ? +((backTick - fightEnd) / 20).toFixed(2) : null;
+        const end = c.events.find((e) => e.ev.task.id === task.id && ['done', 'failed', 'cancelled'].includes(e.ev.type));
+        const lanes = laneCells();
+        const pass = hasPick && crafted.some((i) => i.endsWith('_pickaxe')) && lanes >= 15 && intrusions.length === 0 && placedIn === 0 && inFront === 0
+          && dead && c.deaths.length === 0 && resumed && backS !== null && backS <= 10 && !end;
+        return {
+          pass,
+          reason: c.deaths.length ? 'agent_died' : end ? `task_${end.ev.type}:${end.ev.task.reason ?? ''}` : !hasPick ? 'no_pickaxe' : intrusions.length || placedIn || inFront ? 'in_their_way' : !dead ? 'zombie_alive' : !resumed ? 'not_resumed' : backS === null || backS > 10 ? 'not_back' : lanes < 15 ? 'short_lane' : 'mined_together',
+          extra: {
+            crafted, laneCells: lanes, testerCells, intrusions, placedIn, inFrontTicks: inFront, ores, minedTotal: all.length,
+            zombieSpawnTick: spawnTick, fightEndTick: fightEnd, backS, episodes: eps.length, resumed, hp: c.agent.health,
+            lanes: c.work.filter((w) => w.kind === 'explore').map((w) => (w as { stop: string }).stop),
+            agentEnd: [+rx(c.agent.entity.position.x).toFixed(1), +rz(c.agent.entity.position.z).toFixed(1)], testerEnd: [+rx(c.tester.entity.position.x).toFixed(1), +rz(c.tester.entity.position.z).toFixed(1)],
+          },
+        };
+      },
+      cleanup: () => { stopTester = true; c.agent.removeListener('entityDead', onDead); c.tester.clearControlStates(); },
     };
   },
 };
@@ -1407,6 +1512,7 @@ const SCENARIOS: Scenario[] = [
   guardScenario('bodyguard'),
   guardScenario('companion'),
   PROTECT_TRIP,
+  CO_MINE,
   NIGHT_FOLLOW,
   DEATH_SCENARIO,
   LAVA_SCENARIO,

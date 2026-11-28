@@ -19,6 +19,7 @@ export type ReportKind = (typeof REPORTS)[number];
 export type Action =
   | { tool: 'follow'; args: { player: string } }
   | { tool: 'come'; args: { player: string } }
+  | { tool: 'mine_with'; args: { player: string } }
   | { tool: 'stop'; args: Record<string, never> }
   | { tool: 'goto'; args: { x: number; y: number | null; z: number } }
   | { tool: 'eat'; args: Record<string, never> }
@@ -81,6 +82,7 @@ const obj = (properties: Record<string, unknown>, required: string[] = []) => ({
 export const TOOL_DEFS: readonly ToolDef[] = [
   { name: 'follow', description: 'Keep following a player around until told otherwise.', parameters: obj({ player }, ['player']) },
   { name: 'come', description: 'Walk (or go find) a player once and stop next to them.', parameters: obj({ player }, ['player']) },
+  { name: 'mine_with', description: "Mine together with a player (\"let's mine\", \"come mine with me\", \"help me mine\"): bring a pickaxe (make one if you have none), then dig your own tunnel beside theirs at their pace and take the ore it shows, never in their way; keeps going until told otherwise.", parameters: obj({ player }, ['player']) },
   { name: 'stop', description: 'Stop what you are doing and stay where you are.', parameters: obj({}) },
   {
     name: 'goto', description: 'Walk to block coordinates. When only two numbers (x and z) were given, y is null: never fill it in yourself.',
@@ -252,7 +254,8 @@ export function validateCall(call: ToolCall, ctx: ToolContext): Validation {
   for (const k of Object.keys(args)) if (!Object.hasOwn(def.parameters.properties, k)) return fail(`unknown field ${JSON.stringify(k).slice(0, 40)}`);
   switch (def.name) {
     case 'follow':
-    case 'come': {
+    case 'come':
+    case 'mine_with': {
       const p = resolvePlayer(args.player, ctx);
       return typeof p === 'string' ? { ok: true, action: { tool: def.name, args: { player: p } } } : p;
     }

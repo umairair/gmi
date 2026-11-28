@@ -84,6 +84,7 @@ const FAIL_LINES: Record<string, string> = {
   no_progress: "I can't get at it from here",
   too_long: "this is taking too long, I'll stop",
   no_skill: "I don't know how to do that yet",
+  lane_blocked: "I can't dig on beside you here",
 };
 
 /** after spawning, how long until saved requests are judged (the players around arrive over the first second or two) */
@@ -117,7 +118,7 @@ function parseDetail(d: string): unknown {
 export function failLine(reason: string): string {
   const short = /^missing_ingredients: \S+ needs ([^;]+)/.exec(reason)?.[1];
   if (short) return `I don't have what that takes (${short})`;
-  return FAIL_LINES[reason] ?? (reason.startsWith('no_tool_for_') ? "I can't get the tool I'd need for that" : reason.startsWith('gather:') ? "I couldn't finish getting that" : `I can't make it (${reason})`);
+  return FAIL_LINES[reason] ?? (reason.startsWith('no_tool_for_') ? "I can't get the tool I'd need for that" : reason.startsWith('gather:') ? "I couldn't finish getting that" : reason.startsWith('no_pickaxe') ? "I can't make a pickaxe here" : reason.startsWith('lane_blocked') ? FAIL_LINES.lane_blocked! : `I can't make it (${reason})`);
 }
 
 /** One short line after a respawn: what killed us, where our things are, and what happens now. */
@@ -333,6 +334,12 @@ export function createAgent(opts: AgentOptions): AgentBot {
           const who = a.args.player === username ? '' : ` ${a.args.player}`;
           const line = who ? (a.tool === 'come' ? `going to${who}` : `following${who}`) : TEMPLATE[a.tool]!;
           addStep(a.tool === 'come' ? { kind: 'near_player', player: a.args.player, distance: 3.6 } : { kind: 'follow', player: a.args.player, distance: followDistance() }, line);
+          break;
+        }
+        case 'mine_with': {
+          if (!bot.players[a.args.player]?.entity) { lines.push(a.args.player === username ? `I can't see you from here, ${username}. Send me coords?` : `I can't see ${a.args.player} from here`); break; }
+          const pick = bot.inventory.items().some((i) => i.name.endsWith('_pickaxe'));
+          addStep({ kind: 'mine_with', player: a.args.player }, pick ? "let's go, I'll dig beside you" : "sure, I'll make a pickaxe and dig beside you");
           break;
         }
         case 'goto': {

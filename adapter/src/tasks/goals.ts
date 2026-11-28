@@ -18,6 +18,8 @@ export type AgentId = string;
 export type GoalSpec =
   /** stay close to a player until told otherwise (maintained, never "complete") */
   | { kind: 'follow'; player: string; distance: number }
+  /** mine alongside a player ("let's mine"): our own tunnel beside theirs, at their pace (maintained, never "complete") */
+  | { kind: 'mine_with'; player: string }
   /** be within `distance` of a player (come here) */
   | { kind: 'near_player'; player: string; distance: number }
   /** be within `range` of a point (`xz`: only horizontal distance counts) */
@@ -40,7 +42,7 @@ export type GoalSpec =
 export type StepGoal = Exclude<GoalSpec, { kind: 'sequence' }>;
 
 /** Maintained goals never complete on their own, so nothing can come after one in a sequence. */
-export function isMaintained(g: GoalSpec): boolean { return g.kind === 'follow'; }
+export function isMaintained(g: GoalSpec): boolean { return g.kind === 'follow' || g.kind === 'mine_with'; }
 
 /** The goal a task is working on now: a sequence's current step, else the goal itself. */
 export function currentStep(g: GoalSpec, step = 0): StepGoal | null {
@@ -65,6 +67,7 @@ export interface WorldView {
 export function isComplete(goal: GoalSpec, w: WorldView): boolean | null {
   switch (goal.kind) {
     case 'follow':
+    case 'mine_with':
     case 'sequence': // completed by the arbiter, step by step
     case 'program': // the interpreter checks the program's own `check` when it ends
       return null;
@@ -97,6 +100,7 @@ export function splitGoal(goal: GoalSpec, parts: number): GoalSpec[] {
 export function describeGoal(g: GoalSpec): string {
   switch (g.kind) {
     case 'follow': return `follow ${g.player}`;
+    case 'mine_with': return `mine with ${g.player}`;
     case 'near_player': return `go to ${g.player}`;
     case 'at': return `go to ${g.pos.map(Math.floor).join(' ')}`;
     case 'fed': return `eat (food >= ${g.atLeast})`;

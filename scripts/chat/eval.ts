@@ -11,6 +11,7 @@
  *   npm run chat:eval -- --set holdout2   # second held-out set (110 lines, written 2026-11-27 by an agent
  *                                          # that saw only tools.ts, after the prompt was tuned on the first)
  *   npm run chat:eval -- --label x    # label for the saved file
+ *   npm run chat:eval -- --tag comine # only the lines with these tags (comma-separated)
  *   npm run chat:eval -- --provider anthropic   # the configured model (GMI_ANTHROPIC_API_KEY,
  *                                                 # GMI_CHAT_MODEL/_EFFORT); records latency too
  * Costs real money with a provider: the held-out set is ~120 calls (about $0.01 on Haiku 5.5).
@@ -33,7 +34,8 @@ if (providerName === 'anthropic') {
 } else if (providerName !== 'fallback') { console.error(`unknown provider ${providerName} (fallback | anthropic)`); process.exit(2); }
 
 const setName = { dev: 'intents.dev.jsonl', holdout2: 'intents.holdout2.jsonl' }[flag('--set') ?? ''] ?? 'intents.jsonl';
-const rows: Row[] = readFileSync(new URL(`./${setName}`, import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+const tags = flag('--tag')?.split(',');
+const rows: Row[] = readFileSync(new URL(`./${setName}`, import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Row).filter((r) => !tags || tags.includes(r.tag));
 const ctx: ChatContext = {
   self: 'GMI_Alpha', speaker: 'Ana', players: ['Ana', 'Ben'], pos: [10, 64, 10], health: 20, food: 20,
   inventory: { bread: 3 }, task: null, role: 'companion', inConversation: true,
@@ -42,7 +44,8 @@ const ctx: ChatContext = {
 const results = [];
 for (const row of rows) {
   // fresh gateway per line: no history carried between unrelated test lines; a model error shows as a fallback answer
-  const gw = new ChatGateway({ provider, secrets, budgetUsd: 0.05 });
+  // the budget bounds one line's worst case (max output tokens priced in): $0.05 was under Opus 5.5's, so every line fell back unseen
+  const gw = new ChatGateway({ provider, secrets, budgetUsd: 0.5 });
   const plan = await gw.interpret(row.text, ctx);
   const got = plan.actions.map((a) => ({ tool: a.tool, args: a.args }));
   const pass = JSON.stringify(got) === JSON.stringify(row.expect);
@@ -63,6 +66,7 @@ const pct = (q: number) => modelMs[Math.min(modelMs.length - 1, Math.floor(q * m
 const latency = modelMs.length ? { n: modelMs.length, p50: pct(0.5), p95: pct(0.95), max: modelMs.at(-1) } : null;
 const sources: Record<string, number> = {};
 for (const r of results) sources[r.source] = (sources[r.source] ?? 0) + 1;
+if (provider && sources.fallback) console.log(`WARNING: ${sources.fallback} line(s) fell back to the keyword parser: the model did not answer them (budget, timeout or an error)`);
 console.log(`sources ${JSON.stringify(sources)}${latency ? `; model plan ms p50 ${latency.p50}, p95 ${latency.p95}, max ${latency.max} (n=${latency.n})` : ''}`);
 
 if (argv.includes('--save')) {

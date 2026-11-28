@@ -1,0 +1,420 @@
+{
+ "run": "2026-11-28T11-45-42-513Z",
+ "commit": "f50157f",
+ "provider": "anthropic:claude-opus-5-5",
+ "set": "scripts/chat/intents.dev.jsonl",
+ "n": 16,
+ "passed": 14,
+ "accuracy": 0.875,
+ "byTag": {
+  "role": {
+   "pass": 8,
+   "n": 9
+  },
+  "get": {
+   "pass": 1,
+   "n": 2
+  },
+  "comine": {
+   "pass": 5,
+   "n": 5
+  }
+ },
+ "sources": {
+  "model": 16
+ },
+ "latency": {
+  "n": 16,
+  "p50": 1644,
+  "p95": 2053,
+  "max": 2053
+ },
+ "results": [
+  {
+   "text": "be my bodyguard",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1638
+  },
+  {
+   "text": "protect me",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1010
+  },
+  {
+   "text": "guard me while I mine",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1644
+  },
+  {
+   "text": "you're on your own now, do your thing",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "independent"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "independent"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 2053
+  },
+  {
+   "text": "go do your own thing",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "independent"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "independent"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1017
+  },
+  {
+   "text": "just be my buddy and hang out with me",
+   "tag": "role",
+   "pass": false,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "companion"
+     }
+    },
+    {
+     "tool": "follow",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "companion"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1947
+  },
+  {
+   "text": "let's compete, you're my rival now",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "rival"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "rival"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1128
+  },
+  {
+   "text": "keep me safe",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "bodyguard"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1948
+  },
+  {
+   "text": "ok, normal mode, just keep me company",
+   "tag": "role",
+   "pass": true,
+   "got": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "companion"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "set_role",
+     "args": {
+      "role": "companion"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1436
+  },
+  {
+   "text": "get me 10 oak logs",
+   "tag": "get",
+   "pass": false,
+   "got": [
+    {
+     "tool": "get",
+     "args": {
+      "item": "oak_log",
+      "count": 10
+     }
+    },
+    {
+     "tool": "give",
+     "args": {
+      "player": "Ana",
+      "item": "oak_log",
+      "count": 10
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "get",
+     "args": {
+      "item": "oak_log",
+      "count": 10
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1814
+  },
+  {
+   "text": "mine some diamonds",
+   "tag": "get",
+   "pass": true,
+   "got": [
+    {
+     "tool": "get",
+     "args": {
+      "item": "diamond",
+      "count": 8
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "get",
+     "args": {
+      "item": "diamond",
+      "count": 8
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1138
+  },
+  {
+   "text": "let's mine",
+   "tag": "comine",
+   "pass": true,
+   "got": [
+    {
+     "tool": "mine_with",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "mine_with",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1565
+  },
+  {
+   "text": "come mine with me",
+   "tag": "comine",
+   "pass": true,
+   "got": [
+    {
+     "tool": "mine_with",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "mine_with",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1003
+  },
+  {
+   "text": "wanna go mining together?",
+   "tag": "comine",
+   "pass": true,
+   "got": [
+    {
+     "tool": "mine_with",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "mine_with",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1702
+  },
+  {
+   "text": "help me mine this out",
+   "tag": "comine",
+   "pass": true,
+   "got": [
+    {
+     "tool": "mine_with",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "mine_with",
+     "args": {
+      "player": "Ana"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1751
+  },
+  {
+   "text": "go mine with Ben",
+   "tag": "comine",
+   "pass": true,
+   "got": [
+    {
+     "tool": "mine_with",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "expect": [
+    {
+     "tool": "mine_with",
+     "args": {
+      "player": "Ben"
+     }
+    }
+   ],
+   "source": "model",
+   "ms": 1671
+  }
+ ]
+}

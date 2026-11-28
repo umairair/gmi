@@ -43,6 +43,7 @@ export function planAfterRespawn(tasks: readonly TaskRecord[], w: WorldView, dea
     if ((deaths.get(t.id) ?? 0) >= MAX_DEATHS_PER_TASK) { abandon.push({ task: t, reason: 'died_again' }); continue; }
     switch (g.kind) {
       case 'follow':
+      case 'mine_with':
       case 'near_player':
         if (w.playerPos(g.player)) resume.push(t); else abandon.push({ task: t, reason: 'cant_see_player' });
         break;

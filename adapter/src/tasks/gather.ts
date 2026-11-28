@@ -549,23 +549,8 @@ export class GatherSkill implements Skill {
   }
 
   /** Dig out one tunnel cell (falling gravel refills it, so dig until it stays open). */
-  private async digCell(ctl: SkillCtl, p: Vec3): Promise<'dug' | 'open' | 'blocked'> {
-    let dug = false;
-    for (let i = 0; i < 6; i++) {
-      const b = this.bot.blockAt(p);
-      if (!b) return 'blocked';
-      if (b.boundingBox === 'empty' && !FLUID.test(b.name)) return dug ? 'dug' : 'open';
-      if (!TUNNEL.test(b.name)) return 'blocked';
-      await this.equipFor(b, null);
-      await this.aim(ctl, p.offset(0.5, 0.5, 0.5));
-      const t0 = Date.now();
-      await this.bot.dig(b, 'ignore');
-      this.check(ctl);
-      this.onWork?.({ kind: 'mined', block: b.name, pos: [p.x, p.y, p.z], tool: this.bot.heldItem?.name ?? null, ms: Date.now() - t0 });
-      dug = true;
-      await this.bot.waitForTicks(4); // let gravel fall
-    }
-    return 'blocked';
+  private digCell(ctl: SkillCtl, p: Vec3): Promise<'dug' | 'open' | 'blocked'> {
+    return digOpen(this.bot, p, (q) => this.aim(ctl, q), this.onWork, () => this.check(ctl));
   }
 
   private passable(p: Vec3): boolean { const b = this.bot.blockAt(p); return Boolean(b) && b!.boundingBox === 'empty' && !FLUID.test(b!.name); }
@@ -606,6 +591,29 @@ export class GatherSkill implements Skill {
   }
 
   private equipFor(block: Block, tool: string | null): Promise<void> { return equipFor(this.bot, block, tool); }
+}
+
+/**
+ * Dig one cell open (a tunnel's): only natural blocks (`TUNNEL`), never someone's build; falling
+ * gravel refills it, so dig until it stays open. `check` throws to stop (a cancelled skill).
+ */
+export async function digOpen(bot: Bot, p: Vec3, aim: (p: Vec3) => Promise<void>, onWork?: (w: WorkLog) => void, check?: () => void): Promise<'dug' | 'open' | 'blocked'> {
+  let dug = false;
+  for (let i = 0; i < 6; i++) {
+    const b = bot.blockAt(p);
+    if (!b) return 'blocked';
+    if (b.boundingBox === 'empty' && !FLUID.test(b.name)) return dug ? 'dug' : 'open';
+    if (!TUNNEL.test(b.name)) return 'blocked';
+    await equipFor(bot, b, null);
+    await aim(p.offset(0.5, 0.5, 0.5));
+    const t0 = Date.now();
+    await bot.dig(b, 'ignore');
+    check?.();
+    onWork?.({ kind: 'mined', block: b.name, pos: [p.x, p.y, p.z], tool: bot.heldItem?.name ?? null, ms: Date.now() - t0 });
+    dug = true;
+    await bot.waitForTicks(4); // let gravel fall
+  }
+  return 'blocked';
 }
 
 /** The water or lava beside a cell (an opened tunnel cell shows its neighbours), or null; `skip`: cells not to count (where we stand). */

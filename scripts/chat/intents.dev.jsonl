@@ -122,3 +122,8 @@
 {"text": "unrestrained mode please", "expect": [{"tool": "set_mode", "args": {"mode": "unrestrained"}}], "tag": "mode"}
 {"text": "chill, play like a human again", "expect": [{"tool": "set_mode", "args": {"mode": "human"}}], "tag": "mode"}
 {"text": "be my bodyguard and go expert mode", "expect": [{"tool": "set_role", "args": {"role": "bodyguard"}}, {"tool": "set_mode", "args": {"mode": "expert"}}], "tag": "mode"}
+{"text": "let's mine", "expect": [{"tool": "mine_with", "args": {"player": "Ana"}}], "tag": "comine"}
+{"text": "come mine with me", "expect": [{"tool": "mine_with", "args": {"player": "Ana"}}], "tag": "comine"}
+{"text": "wanna go mining together?", "expect": [{"tool": "mine_with", "args": {"player": "Ana"}}], "tag": "comine"}
+{"text": "help me mine this out", "expect": [{"tool": "mine_with", "args": {"player": "Ana"}}], "tag": "comine"}
+{"text": "go mine with Ben", "expect": [{"tool": "mine_with", "args": {"player": "Ben"}}], "tag": "comine"}
