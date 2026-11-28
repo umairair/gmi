@@ -43,7 +43,8 @@
     "runner:pause": "tsx scripts/agent/runner.ts pause",
     "runner:resume": "tsx scripts/agent/runner.ts resume",
     "runner:steer": "tsx scripts/agent/runner.ts steer",
-    "dashboard": "tsx scripts/agent/dashboard/server.ts"
+    "dashboard": "tsx scripts/agent/dashboard/server.ts",
+    "playtest": "tsx scripts/playtest.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",

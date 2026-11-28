@@ -19,7 +19,8 @@ import {
   DEFAULT_CONFIG, STEER_MAX, appendSteer, dashboardToken, runnerPaths, cancelSteer, pidAlive, readConfigOverrides, readSteerViews, setFlag, validateConfig, writeConfigOverrides,
   type Flag, type RunnerConfig, type SteerTarget, type SteerView,
 } from '../runner-control.ts';
-import { DataSource, configView, dashboardStartFile, readLockPid, readRunner, run } from './data.ts';
+import { DataSource, configView, dashboardStartFile, readLockPid, readPlaytest, readRunner, run } from './data.ts';
+import { validName } from '../../playtest.ts';
 import { TranscriptFile } from './transcript.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -182,6 +183,24 @@ export function createDashboard(opts: DashboardOptions) {
         return `SIGTERM sent to the runner (pid ${pid}); it stops its session and exits.`;
       }
     }
+  }
+
+  /** scripts/playtest.ts, detached: latest pushed code, server restart, the bot, then both meet in the open world. */
+  async function startPlaytest(player: unknown): Promise<string> {
+    if (!validName(player)) throw new HttpError(400, 'player must be a Minecraft name (3-16 letters, digits or _)');
+    const last = readPlaytest(root);
+    if (last?.running) throw new HttpError(409, `a playtest is already starting (step: ${last.step})`);
+    const tsx = join(root, 'node_modules/.bin/tsx');
+    if (!existsSync(tsx)) throw new HttpError(500, 'node_modules/.bin/tsx is missing: run npm ci');
+    const dir = join(root, '.local/playtest');
+    mkdirSync(dir, { recursive: true });
+    const fd = openSync(join(dir, 'script.out'), 'w');
+    let child: ChildProcess;
+    try { child = spawn(tsx, ['scripts/playtest.ts', '--player', player], { cwd: root, detached: true, stdio: ['ignore', fd, fd] }); }
+    finally { closeSync(fd); }
+    await new Promise<void>((ok, fail) => { child.once('spawn', ok); child.once('error', (e) => fail(new HttpError(500, `could not start the playtest: ${e.message}`))); });
+    child.unref();
+    return `Playtest starting for ${player}: restarting the server with the latest pushed code. Join localhost when it says so.`;
   }
 
   async function startRunner(missions: unknown): Promise<string> {
@@ -347,6 +366,7 @@ export function createDashboard(opts: DashboardOptions) {
       case '/api/steer/cancel': cancel(body.id); out = {}; break;
       case '/api/config': out = config(body); break;
       case '/api/founder/answer': out = { message: founderAnswer(body) }; break;
+      case '/api/playtest': out = { message: await startPlaytest(body.player) }; break;
       default: throw new HttpError(404, 'no such endpoint');
     }
     json(res, 200, { ok: true, ...out });

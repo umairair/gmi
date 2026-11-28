@@ -2,6 +2,8 @@
 
 The scripts the STATUS "Founder input wanted" `[playtest]` lines refer to (moved out of STATUS to keep the handoff small). Agents: update a script when the behaviour it tests changes; remove it once its criterion is ticked or rejected (TASTE records the verdict).
 
+**Open-world playtest in one click:** the dashboard's **Start playtest** (or `npm run playtest -- --player <name>`, default `umairforce`) restarts the test server, runs the bot on the latest pushed code, and once you join puts you both in survival at the same fresh spot 1500-4000 blocks out, with your spawn set there (`scripts/playtest.ts`). For the scripted playtests below:
+
 Minecraft launcher: release 1.21.11 -> Multiplayer -> Direct Connect `localhost`. Start the server and the bot first (`npm run server:start`, then `npm run bot` in another tab). The bot now also acts on its own between requests; for A-D, `AI_PLAYER_MIND=off npm run bot` if that gets in the way.
 
 **E. Its own player (S4, about 10 minutes):** `npm run arena -- --player <YourName> --arena grove`, then stay out of sight for a minute and ask it nothing: it should pick its own work (wood, a table, tools). Walk up to it (one short greeting at most), ask it for something mid-task (yours goes first, then it goes back to its own work), stand around at dusk (with no bed or house it should wall itself in with blocks it carries, and dig out in the morning). Build something small in front of it (leave a block out, or spell a letter in wool) and ask "does that look right?": it should look (a rendered picture of what it sees) and answer about what is actually there. Questions: does it feel like it is doing what it wants, or like a script? Too chatty or too quiet? Any dumb choices?

@@ -19,11 +19,13 @@
  *   POST /api/config    { overrides } | { reset: true }  -> { ok, config: ConfigView, rejected: string[] }
  *                       (an override set to null removes it; anything invalid -> 400 with `rejected`, nothing applied)
  *   POST /api/founder/answer  { item: string, answer: string, target: SteerTarget } -> { ok, message: SteerView }
+ *   POST /api/playtest  { player }              -> { ok, message } (restarts the test server; 409 while one is running)
  *
  * Errors: HTTP 4xx/5xx with { ok: false, error }.
  */
 import type { Flag, RunnerConfig, RunnerState, SessionRecord, SteerTarget, SteerView } from '../runner-control.ts';
 import type { CriteriaState } from '../runner-lib.ts';
+import type { PlaytestState } from '../../playtest.ts';
 
 export type ControlAction =
   | 'start'        // spawn the runner detached (body.missions: optional N); refused if one is alive
@@ -120,6 +122,8 @@ export interface Snapshot {
     outcomes?: Record<string, number>; // every known session, by outcome
     recent?: { judged: number; ok: number; okRate: number | null }; // the last 20 judged sessions
   };
+  // The last founder playtest (POST /api/playtest { player }; scripts/playtest.ts), null if none yet.
+  playtest?: (PlaytestState & { running: boolean; botAlive: boolean; log: string[] }) | null;
 }
 
 /** One display item parsed from a stream-json transcript line. */

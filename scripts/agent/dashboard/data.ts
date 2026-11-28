@@ -15,6 +15,7 @@ import {
 } from '../runner-control.ts';
 import { emptyCriteriaState, parseCriteria, parseFounderItems, type CriteriaState } from '../runner-lib.ts';
 import { TranscriptFile, cut, readResultFile, type ResultInfo } from './transcript.ts';
+import type { PlaytestState } from '../../playtest.ts';
 
 const MIN = 60_000;
 const MATCH_MS = 2 * MIN; // log times have minute precision
@@ -39,6 +40,14 @@ export function run(cmd: string, args: string[], cwd: string, timeout = 5000, en
 }
 
 /** The last `n` lines of a file, reading at most its last `maxBytes`. */
+/** The last playtest (scripts/playtest.ts state), with whether its script and its bot are still alive. */
+export function readPlaytest(root: string): Snapshot['playtest'] {
+  let st: PlaytestState;
+  try { st = JSON.parse(readFileSync(join(root, '.local/playtest/state.json'), 'utf8')) as PlaytestState; } catch { return null; }
+  const alive = (pid?: number) => { if (!pid) return false; try { process.kill(pid, 0); return true; } catch { return false; } };
+  return { ...st, running: alive(st.pid) && st.step !== 'done' && st.step !== 'failed', botAlive: alive(st.botPid), log: tailLines(join(root, '.local/playtest/playtest.log'), 12, 8 << 10) };
+}
+
 export function tailLines(f: string, n: number, maxBytes = 64 << 10): string[] {
   let fd: number | undefined;
   try {
@@ -482,6 +491,7 @@ export class DataSource {
         playerCount: serverRunning ? this.players.count : null, playerNames: serverRunning ? this.players.names : [],
       },
       stats: computeStats(all, now),
+      playtest: readPlaytest(p.root),
     };
   }
 

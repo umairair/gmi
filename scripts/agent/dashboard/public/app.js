@@ -734,6 +734,7 @@ const CONTROLS = [
   { id: 'review-next', label: 'Force a review next', long: 'Force a review next', icon: 'eye', group: 'next', title: 'Make the next session an independent review', avail: (c) => (c.modern || !c.alive) && !c.f['review-next'] },
   { id: 'forget-stuck', label: 'Clear stuck counters', long: 'Clear the stuck-criteria counters', icon: 'eraser', group: 'next', title: 'Forget the attempt counts at the next boundary', avail: (c) => (c.modern || !c.alive) && c.attemptsCount > 0 && !c.f['forget-stuck'] },
   { id: 'kill', label: 'Kill runner', long: 'Kill the runner', icon: 'power', tone: 'danger', group: 'danger', title: 'Stop the runner and its session immediately', avail: (c) => c.alive },
+  { id: 'playtest', label: 'Start playtest', long: 'Start a playtest (restart the server, latest code)', icon: 'server', tone: 'primary', group: 'playtest', title: 'Restart the test server with the latest pushed code, start the AI player, and meet it in the open survival world', avail: () => !S.snap?.playtest?.running },
 ];
 const labelOf = (ctl, c) => (typeof ctl.label === 'function' ? ctl.label(c) : ctl.label);
 
@@ -747,6 +748,7 @@ const CONTROL_DONE = {
 async function runControl(ctl) {
   const c = ctx();
   if (ctl.id === 'start') return openStartDialog();
+  if (ctl.id === 'playtest') return openPlaytestDialog();
   if (ctl.id === 'abort') {
     const n = c.s?.n;
     const ok = await confirmDialog({
@@ -797,6 +799,44 @@ async function openStartDialog() {
   });
   if (missions === null) return;
   return control('start', missions ? { missions } : {});
+}
+
+const PLAYER_KEY = 'runner-dash:playtestPlayer';
+async function openPlaytestDialog() {
+  const input = h('input', { type: 'text', id: 'playtest-player', class: 'text-input', value: localStorage.getItem(PLAYER_KEY) || 'umairforce', maxlength: 16, autocomplete: 'off', spellcheck: 'false' });
+  const c = ctx();
+  const content = h('div', { class: 'dlg-fields' },
+    h('label', { class: 'field', for: 'playtest-player' }, h('span', { class: 'field-l' }, 'Your Minecraft name'), h('span', { class: 'field-hint' }, 'You and the AI player meet here'), input));
+  const player = await confirmDialog({
+    title: 'Start a playtest', confirm: 'Start playtest', icon: 'server', content,
+    body: `Restarts the test server (**everyone is disconnected**), runs the AI player on the **latest pushed code** (origin/main), and once you join \`localhost\` (Minecraft 1.21.11) puts you both in survival at the same fresh spot of the open world, with your spawn set there.${c.phase === 'session' ? '\n\nThe runner keeps working; its tests that need the server wait while you are online.' : ''}`,
+    read: () => input.value.trim(),
+  });
+  if (player === null) return;
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(player)) return toast('That is not a Minecraft name (3-16 letters, digits or _)', 'err');
+  localStorage.setItem(PLAYER_KEY, player);
+  S.busy.add('playtest'); renderDock();
+  try { toast((await api('/api/playtest', { player }))?.message ?? 'Playtest starting', 'ok'); await refreshSnapshot(); }
+  catch (e) { toast(`Playtest: ${e.message}`, 'err'); }
+  finally { S.busy.delete('playtest'); invalidate('dock'); renderDock(); }
+}
+
+/** The playtest's progress as a dock chip: what it is doing, or where you meet, or why it failed. */
+function playtestChip(pt) {
+  if (!pt) return null;
+  const age = Date.now() - Date.parse(pt.updatedAt || pt.startedAt);
+  if (pt.step === 'done' && age > 30 * 60_000) return null;
+  if (pt.step === 'failed' && age > 10 * 60_000) return null;
+  const cur = pt.steps?.find((s) => s.id === pt.step);
+  const n = (pt.steps?.findIndex((s) => s.id === pt.step) ?? -1) + 1;
+  if (pt.step === 'done') {
+    const at = pt.location ? ` at ${pt.location.x} ${pt.location.y} ${pt.location.z}` : '';
+    return badge(`Playtest ready${at} · ${pt.bot} on ${pt.commit ?? 'latest'}${pt.botAlive ? '' : ' (AI player has exited)'}`, pt.botAlive ? 'ok' : 'warn');
+  }
+  if (pt.step === 'failed') return badge(`Playtest failed: ${oneLine(pt.error, 120)}`, 'bad');
+  if (!pt.running) return badge('Playtest stopped before it finished', 'warn');
+  const text = pt.step === 'join' ? `Playtest: join localhost now as ${pt.player} (Minecraft 1.21.11)` : `Playtest ${n}/${pt.steps.length}: ${cur?.label ?? pt.step}${cur?.detail ? ` · ${oneLine(cur.detail, 60)}` : ''}`;
+  return badge(text, pt.step === 'join' ? 'accent' : 'info');
 }
 
 /** A number input with − and + buttons. */
@@ -904,8 +944,10 @@ function renderDock() {
   const c = ctx();
   const st = c.st;
   const integ = integrityOf(snap);
-  section('dock', [c.alive, c.phase, c.f, c.s?.wrapUpSent, c.steerable, c.attemptsCount, [...S.busy], c.blocked, st?.detail, st?.missionsLimit, st?.sessionsDone, st?.failures, st?.config?.maxFailures, Boolean(c.legacy), snap.runner.state?.exitReason, integ.n, integ.configProblem], () => {
+  section('dock', [c.alive, c.phase, c.f, c.s?.wrapUpSent, c.steerable, c.attemptsCount, [...S.busy], c.blocked, st?.detail, st?.missionsLimit, st?.sessionsDone, st?.failures, st?.config?.maxFailures, Boolean(c.legacy), snap.runner.state?.exitReason, integ.n, integ.configProblem, snap.playtest?.updatedAt, snap.playtest?.running, snap.playtest?.botAlive], () => {
     const chips = [];
+    const ptChip = playtestChip(snap.playtest);
+    if (ptChip) chips.push(ptChip);
     if (integ.n) {
       chips.push(fk(h('button', {
         type: 'button', class: 'badge tone-warn badge-btn', on: { click: showIntegrity },
@@ -926,7 +968,7 @@ function renderDock() {
     else if (!c.modern) detail = 'This runner predates the dashboard: only Stop and Kill reach it. Restart it to get live telemetry, pause and steering.';
     else detail = st?.detail ? st.detail[0].toUpperCase() + st.detail.slice(1) : '';
 
-    const groups = { flow: [], session: [], next: [], danger: [] };
+    const groups = { playtest: [], flow: [], session: [], next: [], danger: [] };
     for (const ctl of CONTROLS) {
       if (!ctl.avail(c)) continue;
       groups[ctl.group].push(btn(labelOf(ctl, c), { icon: ctl.icon, tone: ctl.tone ?? '', title: ctl.title, busy: S.busy.has(ctl.id), onClick: () => runControl(ctl) }));

@@ -361,6 +361,8 @@ textarea {
 }
 textarea::placeholder, input::placeholder { color: var(--ink-4); }
 textarea:focus-visible, .select:focus-visible { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+.text-input { height: 34px; width: 100%; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface-2); color: var(--ink); font-size: 14px; outline: none; transition: border-color var(--t-fast), box-shadow var(--t-fast); }
+.text-input:focus-visible { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
 .select { height: 32px; min-width: 180px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface-2); color: var(--ink); font-size: 13px; }
 
 .stepper { display: inline-flex; align-items: stretch; height: 32px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface-2); overflow: hidden; }
