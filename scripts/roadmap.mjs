@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Validates docs/ROADMAP.md and prints the readiness snapshot computed from it.
-// Usage: node scripts/roadmap.mjs [--check]   (--check: validate only, exit 1 on problems)
+// Usage: node scripts/roadmap.mjs [--check|--json]   (--check: validate only, exit 1 on problems; --json: counts as JSON)
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -89,6 +89,28 @@ for (const b of backlog) {
   if (b.fields.Priority && !/^P[12]$/.test(b.fields.Priority)) problems.push(`backlog ${b.id}: priority must be P1 or P2 (P0 can't be deferred)`);
   const g = b.fields['Resolve by']?.match(/^Gate (\w)/)?.[1];
   if (b.fields['Resolve by'] && !gateIds.includes(g)) problems.push(`backlog ${b.id}: "Resolve by" must name a gate (e.g. "Gate A")`);
+}
+
+// --json: the same counts, machine-readable (the runner dashboard reads it); printed even with problems.
+if (process.argv.includes('--json')) {
+  const metOf = (cs) => cs.filter((c) => c.met).length;
+  console.log(JSON.stringify({
+    active: active ?? null,
+    missionBudget: activeMs?.fields['Mission budget'] ?? null,
+    gates: gates.map((g) => {
+      const crit = g.milestones.flatMap((m) => m.criteria);
+      const done = g.milestones.filter((m) => m.fields.Status === 'Done').length;
+      return {
+        id: g.id, name: g.name, passed: done === g.milestones.length && metOf(g.exit) === g.exit.length,
+        milestonesDone: done, milestonesTotal: g.milestones.length, met: metOf(crit), total: crit.length,
+        exitMet: metOf(g.exit), exitTotal: g.exit.length,
+        milestones: g.milestones.map((m) => ({ id: m.id, title: m.title, status: m.fields.Status ?? '', met: metOf(m.criteria), total: m.criteria.length, active: m.id === active })),
+      };
+    }),
+    backlog: { total: backlog.length, p1: backlog.filter((b) => b.fields.Priority === 'P1').length, p2: backlog.filter((b) => b.fields.Priority === 'P2').length },
+    problems,
+  }));
+  process.exit(problems.length ? 1 : 0);
 }
 
 if (problems.length) {

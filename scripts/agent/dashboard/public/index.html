@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dashboard-token" content="%%DASHBOARD_TOKEN%%">
+<meta name="color-scheme" content="dark light">
+<title>Runner · AI Player</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="top-row">
+    <div class="brand">
+      <img class="brand-mark" src="/favicon.svg" alt="" width="22" height="22">
+      <span class="brand-name">AI Player</span><span class="brand-sep" aria-hidden="true">·</span><span class="brand-sub">Runner</span>
+    </div>
+    <div id="status-pill" class="pill" role="status" aria-live="polite"><span class="dot"></span><span class="pill-label">Connecting…</span></div>
+    <div class="top-right">
+      <button id="head-chip" class="chip chip-btn mono" type="button" hidden></button>
+      <span id="conn" class="conn" title="Event stream"><span class="dot"></span><span class="conn-label">Connecting</span></span>
+      <button id="palette-btn" class="kbd-btn" type="button" aria-label="Open command palette">
+        <span class="kbd-btn-label">Search &amp; commands</span><kbd id="palette-kbd">⌘K</kbd>
+      </button>
+      <button id="theme-btn" class="btn icon ghost" type="button" aria-label="Theme"></button>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" type="button" id="tab-live" data-tab="live" aria-controls="panel-live" aria-selected="true">Live<span class="tab-badge" hidden></span></button>
+    <button class="tab" role="tab" type="button" id="tab-analytics" data-tab="analytics" aria-controls="panel-analytics" aria-selected="false" tabindex="-1">Analytics<span class="tab-badge" hidden></span></button>
+    <button class="tab" role="tab" type="button" id="tab-roadmap" data-tab="roadmap" aria-controls="panel-roadmap" aria-selected="false" tabindex="-1">Roadmap<span class="tab-badge" hidden></span></button>
+    <button class="tab" role="tab" type="button" id="tab-system" data-tab="system" aria-controls="panel-system" aria-selected="false" tabindex="-1">Repo &amp; machine<span class="tab-badge" hidden></span></button>
+    <button class="tab" role="tab" type="button" id="tab-settings" data-tab="settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Settings<span class="tab-badge" hidden></span></button>
+  </nav>
+</header>
+
+<div id="banner" class="banner" role="alert" hidden></div>
+
+<section id="dock" class="dock" aria-label="Runner controls"></section>
+
+<main id="main" tabindex="-1">
+
+  <!-- Live: what the runner is doing now, the transcript, steering and the founder inbox -->
+  <section id="panel-live" class="panel" role="tabpanel" aria-labelledby="tab-live">
+    <div class="live-grid">
+      <div class="live-main">
+        <article id="hero" class="card hero" aria-label="Current session"></article>
+        <article class="card tl-card">
+          <header class="card-h">
+            <h2 class="label" id="live-tl-title">Live transcript</h2>
+            <div class="card-h-right" id="live-tl-meta"></div>
+          </header>
+          <div id="live-tl" class="tl-host tl-host-live"></div>
+        </article>
+      </div>
+
+      <aside class="live-side">
+        <article class="card steer-card" aria-labelledby="steer-title">
+          <header class="card-h">
+            <h2 class="label" id="steer-title">Steer the runner</h2>
+            <div class="seg" role="radiogroup" aria-label="Deliver" id="steer-target">
+              <button type="button" role="radio" class="seg-btn" data-target="now" aria-checked="true">Now</button>
+              <button type="button" role="radio" class="seg-btn" data-target="next" aria-checked="false">Next session</button>
+            </div>
+          </header>
+          <div class="composer">
+            <label class="sr-only" for="steer-text">Steering message</label>
+            <textarea id="steer-text" rows="3" maxlength="4000" placeholder="Tell the runner…" spellcheck="true"></textarea>
+            <div class="composer-foot">
+              <span id="steer-hint" class="hint"></span>
+              <span class="composer-actions">
+                <span id="steer-count" class="count" aria-live="off"></span>
+                <button id="steer-send" type="button" class="btn primary" disabled>Send <kbd class="kbd-inline">⌘↵</kbd></button>
+              </span>
+            </div>
+          </div>
+          <div id="steer-queue" class="steer-queue"></div>
+          <div id="steer-history" class="steer-history"></div>
+        </article>
+
+        <article class="card" aria-labelledby="inbox-title">
+          <header class="card-h">
+            <h2 class="label" id="inbox-title">Founder inbox</h2>
+            <span class="card-h-right" id="inbox-count"></span>
+          </header>
+          <div id="inbox"></div>
+        </article>
+
+      </aside>
+    </div>
+  </section>
+
+  <!-- Analytics: KPIs, charts and the session history -->
+  <section id="panel-analytics" class="panel" role="tabpanel" aria-labelledby="tab-analytics" hidden>
+    <div id="kpis" class="kpis" aria-label="Key figures"></div>
+    <div class="chart-grid">
+      <article class="card chart-card" id="c-duration"></article>
+      <article class="card chart-card" id="c-cost"></article>
+      <article class="card chart-card" id="c-commits"></article>
+      <article class="card chart-card" id="c-tools"></article>
+      <article class="card chart-card span-2" id="c-days"></article>
+    </div>
+    <article class="card" aria-labelledby="history-title">
+      <header class="card-h">
+        <h2 class="label" id="history-title">Session history</h2>
+        <div class="card-h-right" id="history-tools"></div>
+      </header>
+      <div id="history"></div>
+    </article>
+  </section>
+
+  <!-- Roadmap: gates, milestones, the active milestone's criteria, review and stuck counters -->
+  <section id="panel-roadmap" class="panel" role="tabpanel" aria-labelledby="tab-roadmap" hidden>
+    <div id="gates" class="gates"></div>
+    <div class="roadmap-grid">
+      <article class="card" id="review-card"></article>
+      <article class="card" id="stuck-card"></article>
+    </div>
+    <article class="card" id="criteria-card"></article>
+    <article class="card" id="milestones-card"></article>
+  </section>
+
+  <!-- Repo and machine: git, the test server, STATUS, alerts and the runner log -->
+  <section id="panel-system" class="panel" role="tabpanel" aria-labelledby="tab-system" hidden>
+    <div class="system-grid">
+      <article class="card" id="repo-card"></article>
+      <article class="card" id="machine-card"></article>
+    </div>
+    <article class="card" id="status-card"></article>
+    <article class="card" id="alerts-card"></article>
+    <article class="card" id="log-card"></article>
+  </section>
+
+  <!-- Settings: runner config (applies from the next session) and dashboard preferences -->
+  <section id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-settings" hidden>
+    <div class="settings-grid">
+      <article class="card" id="config-card"></article>
+      <div class="settings-side">
+        <article class="card" id="prefs-card"></article>
+        <article class="card" id="keys-card"></article>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Overlays (content is built by app.js) -->
+<dialog id="dlg" class="dlg" aria-labelledby="dlg-title"></dialog>
+
+<dialog id="palette" class="palette" aria-label="Command palette">
+  <div class="palette-box">
+    <div class="palette-input">
+      <span class="palette-icon" id="palette-icon" aria-hidden="true"></span>
+      <input id="palette-q" type="text" autocomplete="off" spellcheck="false" placeholder="Search controls and sections, or type a steering message…" aria-label="Command" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list">
+      <kbd>esc</kbd>
+    </div>
+    <ul id="palette-list" class="palette-list" role="listbox" aria-label="Results"></ul>
+    <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> run</span><span><kbd>esc</kbd> close</span></div>
+  </div>
+</dialog>
+
+<dialog id="drawer" class="drawer" aria-labelledby="drawer-title">
+  <div class="drawer-box">
+    <header class="drawer-h">
+      <div class="drawer-h-main">
+        <h2 id="drawer-title" class="drawer-title">Transcript</h2>
+        <div id="drawer-sub" class="drawer-sub"></div>
+      </div>
+      <button id="drawer-close" type="button" class="btn icon ghost" aria-label="Close transcript"></button>
+    </header>
+    <div id="drawer-summary" class="drawer-summary"></div>
+    <div id="drawer-tl" class="tl-host tl-host-drawer"></div>
+  </div>
+</dialog>
+
+<div id="toasts" class="toasts" popover="manual" role="status" aria-live="polite" aria-atomic="false"></div>
+<div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+</body>
+</html>

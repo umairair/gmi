@@ -1,0 +1,364 @@
+/**
+ * The runner dashboard's local server: `npm run dashboard [-- --open]` (RUNNER_DASHBOARD_PORT, default 4777;
+ * RUNNER_ROOT to watch another checkout). node:http only. It serves public/ and the API in api.ts, and
+ * controls the runner only through runner-control's files (plus starting and SIGTERM-ing the process).
+ * Local only: binds 127.0.0.1, rejects any other Host header (DNS rebinding), and every /api call needs
+ * the per-start token injected into index.html; POSTs must be JSON from our own origin.
+ */
+import { spawn, type ChildProcess } from 'node:child_process';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, writeFileSync, writeSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { basename, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { ControlAction, Snapshot, TranscriptChunk } from './api.ts';
+import {
+  DEFAULT_CONFIG, STEER_MAX, appendSteer, cancelSteer, pidAlive, readConfigOverrides, readState, readSteerViews, setFlag, validateConfig, writeConfigOverrides,
+  type Flag, type RunnerConfig, type SteerTarget, type SteerView,
+} from '../runner-control.ts';
+import { DataSource, configView, dashboardStartFile, readLockPid, run } from './data.ts';
+import { TranscriptFile } from './transcript.ts';
+
+const HERE = fileURLToPath(new URL('.', import.meta.url));
+const BODY_MAX = 64 << 10;
+const SSE_MAX = 8;
+const TICK_MS = 2000, BEAT_MS = 15_000, FIRST_TAIL = 200;
+
+// ---- request checks (pure) ---------------------------------------------------------------------
+
+/** DNS-rebinding guard: only our own loopback names, with our port. */
+export const hostAllowed = (host: string | undefined, port: number) => host === `127.0.0.1:${port}` || host === `localhost:${port}`;
+/** A POST's Origin, when the browser sends one, must be this page. */
+export const originAllowed = (origin: string | undefined, port: number) =>
+  origin === undefined || origin === `http://127.0.0.1:${port}` || origin === `http://localhost:${port}`;
+/** Constant-time token comparison. */
+export function tokenMatches(given: string | null | undefined, token: string): boolean {
+  if (typeof given !== 'string' || !token) return false;
+  const a = Buffer.from(given), b = Buffer.from(token);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+const STATIC: Record<string, [file: string, type: string]> = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
+  '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
+};
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const BASE_HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
+
+const ACTIONS: readonly ControlAction[] = ['start', 'pause', 'resume', 'stop', 'cancel-stop', 'wrap-up', 'abort', 'kill', 'review-next', 'wake', 'forget-stuck'];
+const TARGETS: readonly SteerTarget[] = ['now', 'next'];
+const TRANSCRIPT_FILE = /^[\w.-]+\.jsonl?$/;
+
+class HttpError extends Error { constructor(readonly status: number, message: string, readonly extra: Record<string, unknown> = {}) { super(message); } }
+
+function send(res: ServerResponse, status: number, body: string | Buffer, type: string, extra: Record<string, string> = {}) {
+  res.writeHead(status, { ...BASE_HEADERS, 'content-type': type, 'content-length': String(Buffer.byteLength(body)), ...extra });
+  res.end(body);
+}
+const json = (res: ServerResponse, status: number, value: unknown) => send(res, status, JSON.stringify(value), 'application/json; charset=utf-8');
+
+function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  return new Promise((resolveBody, reject) => {
+    if (Number(req.headers['content-length'] ?? 0) > BODY_MAX) { reject(new HttpError(413, 'request body over 64 KB')); req.resume(); return; }
+    const chunks: Buffer[] = [];
+    let size = 0, failed = false;
+    req.on('data', (c: Buffer) => {
+      if (failed) return;
+      size += c.length;
+      if (size > BODY_MAX) { failed = true; reject(new HttpError(413, 'request body over 64 KB')); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (failed) return;
+      try {
+        const v: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not an object');
+        resolveBody(v as Record<string, unknown>);
+      } catch { reject(new HttpError(400, 'body must be a JSON object')); }
+    });
+    req.on('error', () => { if (!failed) { failed = true; reject(new HttpError(400, 'request aborted')); } });
+  });
+}
+
+const hashSnapshot = (s: Snapshot) => createHash('sha1').update(JSON.stringify({ ...s, now: '' })).digest('hex');
+
+// ---- the server --------------------------------------------------------------------------------
+
+export interface DashboardOptions { root: string; port: number; token?: string; publicDir?: string }
+
+export function createDashboard(opts: DashboardOptions) {
+  const { root, port } = opts;
+  const token = opts.token ?? randomBytes(24).toString('hex');
+  const publicDir = opts.publicDir ?? join(HERE, 'public');
+  const data = new DataSource(root);
+  const p = data.p;
+  const readers = new Map<string, TranscriptFile>(); // the last few transcripts viewed, most recent last
+  let lastStart: { pid: number; at: number } | null = null;
+
+  function reader(file: string): TranscriptFile {
+    let r = readers.get(file);
+    if (r) readers.delete(file);
+    else r = new TranscriptFile(join(p.sessionsDir, file), root, 2000);
+    readers.set(file, r);
+    while (readers.size > 6) readers.delete(readers.keys().next().value!);
+    return r;
+  }
+
+  // ---- control -----------------------------------------------------------------------------
+
+  const runnerAlive = () => { const pid = readLockPid(p); return { pid, alive: pid !== null && pidAlive(pid) }; };
+  const flagAction = (f: Flag, on: boolean, msg: string) => { setFlag(p, f, on); return msg; };
+
+  async function control(body: Record<string, unknown>): Promise<string> {
+    const action = body.action as ControlAction;
+    if (!ACTIONS.includes(action)) throw new HttpError(400, `unknown action ${String(body.action)}`);
+    const { pid, alive } = runnerAlive();
+    const needAlive = (what: string) => { if (!alive) throw new HttpError(409, `the runner is not running, so there is nothing to ${what}`); };
+    const inSession = () => { if (!alive || readState(p)?.phase !== 'session') throw new HttpError(409, 'no session is running'); };
+    switch (action) {
+      case 'start': return startRunner(body.missions);
+      case 'pause': needAlive('pause'); return flagAction('pause', true, 'Pause requested: the runner holds at the next session boundary (the running session finishes first).');
+      case 'resume': return flagAction('pause', false, alive ? 'Resumed: the runner carries on.' : 'Pause cleared.');
+      case 'stop': needAlive('stop'); return flagAction('stop', true, 'Stop requested: the runner exits at the next session boundary.');
+      case 'cancel-stop': return flagAction('stop', false, 'Stop request cancelled.');
+      case 'wrap-up': inSession(); return flagAction('wrap-up', true, 'Wrap-up requested: the session is asked to finish at a clean boundary and end.');
+      case 'abort': inSession(); return flagAction('abort', true, 'Abort requested: the runner kills the current session; the next one recovers.');
+      case 'review-next': return flagAction('review-next', true, 'The next session will be an independent review.');
+      case 'wake': // only a usage-limit backoff consumes it; one raised at another time would cut the next backoff short
+        if (!alive || readState(p)?.phase !== 'backoff') throw new HttpError(409, 'the runner is not backing off after a usage limit, so there is nothing to wake');
+        return flagAction('wake', true, 'Wake requested: the usage-limit backoff ends now and the runner retries.');
+      case 'forget-stuck': return flagAction('forget-stuck', true, 'Stuck-criteria counters are cleared at the next session boundary.');
+      case 'kill': {
+        needAlive('kill');
+        const cmd = await run('ps', ['-p', String(pid), '-o', 'command='], root, 3000);
+        if (!cmd.out.includes('runner.ts')) throw new HttpError(409, `pid ${pid} is not a runner process (stale lock?); not signalling it`);
+        process.kill(pid!, 'SIGTERM');
+        return `SIGTERM sent to the runner (pid ${pid}); it stops its session and exits.`;
+      }
+    }
+  }
+
+  async function startRunner(missions: unknown): Promise<string> {
+    if (missions !== undefined && missions !== null && !(Number.isInteger(missions) && (missions as number) >= 0 && (missions as number) <= 100))
+      throw new HttpError(400, 'missions must be an integer 0-100 (0 = until stopped)');
+    const n = (missions as number | undefined) ?? 0;
+    const { pid, alive } = runnerAlive();
+    if (alive) throw new HttpError(409, `a runner is already running (pid ${pid})`);
+    if (lastStart && Date.now() - lastStart.at < 15_000 && pidAlive(lastStart.pid)) throw new HttpError(409, `a runner was just started (pid ${lastStart.pid}); it takes a few seconds to appear`);
+    const tsx = join(root, 'node_modules/.bin/tsx');
+    if (!existsSync(tsx)) throw new HttpError(500, 'node_modules/.bin/tsx is missing: run npm ci');
+    mkdirSync(p.dir, { recursive: true });
+    const args = ['scripts/agent/runner.ts', ...(n ? ['--missions', String(n)] : [])];
+    const fd = openSync(p.runnerOut, 'a');
+    let child: ChildProcess;
+    try {
+      writeSync(fd, `\n---- ${new Date().toISOString()} started from the dashboard: tsx ${args.join(' ')}\n`);
+      child = spawn(tsx, args, { cwd: root, detached: true, stdio: ['ignore', fd, fd] });
+    } finally { closeSync(fd); }
+    await new Promise<void>((ok, fail) => { child.once('spawn', ok); child.once('error', (e) => fail(new HttpError(500, `could not start the runner: ${e.message}`))); });
+    child.unref();
+    lastStart = { pid: child.pid!, at: Date.now() };
+    writeFileSync(dashboardStartFile(p), JSON.stringify({ pid: child.pid, at: new Date().toISOString(), missions: n }));
+    return `Runner starting (pid ${child.pid}, ${n ? `${n} missions` : 'until stopped'}); output in .local/runner/runner.out.`;
+  }
+
+  // ---- steering and config -------------------------------------------------------------------
+
+  function steer(text: unknown, target: unknown): SteerView {
+    if (typeof text !== 'string' || !text.trim()) throw new HttpError(400, 'text must be a non-empty string');
+    if (text.length > STEER_MAX) throw new HttpError(400, `text is over ${STEER_MAX} characters`);
+    if (!TARGETS.includes(target as SteerTarget)) throw new HttpError(400, 'target must be "now" or "next"');
+    return { ...appendSteer(p, text, target as SteerTarget, 'dashboard'), status: 'pending' };
+  }
+
+  function founderAnswer(body: Record<string, unknown>): SteerView {
+    const { item, answer } = body;
+    if (typeof item !== 'string' || !item.trim()) throw new HttpError(400, 'item must be a non-empty string');
+    if (typeof answer !== 'string' || !answer.trim()) throw new HttpError(400, 'answer must be a non-empty string');
+    const text = `Answer to the "Founder input wanted" item "${item.trim().slice(0, 300)}": ${answer.trim()}`;
+    if (text.length > STEER_MAX) throw new HttpError(400, `answer is too long (the message must fit in ${STEER_MAX} characters)`);
+    return steer(text, body.target);
+  }
+
+  function cancel(id: unknown) {
+    if (typeof id !== 'string' || !/^[0-9a-f]{12}$/.test(id)) throw new HttpError(400, 'id must be a steering message id');
+    const v = readSteerViews(p).find((m) => m.id === id);
+    if (!v) throw new HttpError(404, `no steering message ${id}`);
+    if (v.status !== 'pending') throw new HttpError(409, `steering message ${id} is already ${v.status}`);
+    cancelSteer(p, id);
+  }
+
+  function config(body: Record<string, unknown>) {
+    if (body.reset === true) { writeConfigOverrides(p, {}); return { config: configView(p), rejected: [] as string[] }; }
+    const input = body.overrides;
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new HttpError(400, 'expected { overrides: {...} } or { reset: true }');
+    const entries = Object.entries(input as Record<string, unknown>);
+    const removed = entries.filter(([, v]) => v === null).map(([k]) => k);
+    const { overrides, rejected } = validateConfig(Object.fromEntries(entries.filter(([, v]) => v !== null)));
+    for (const k of removed) if (!(k in DEFAULT_CONFIG)) rejected.push(`unknown key ${k}`);
+    if (rejected.length) throw new HttpError(400, `rejected: ${rejected.join('; ')}`, { rejected, config: configView(p) });
+    const merged: Partial<RunnerConfig> = { ...readConfigOverrides(p), ...overrides };
+    for (const k of removed) delete merged[k as keyof RunnerConfig];
+    writeConfigOverrides(p, merged);
+    return { config: configView(p), rejected };
+  }
+
+  // ---- transcripts and the event stream -------------------------------------------------------
+
+  async function transcript(url: URL): Promise<TranscriptChunk> {
+    const file = url.searchParams.get('file') ?? '';
+    if (!TRANSCRIPT_FILE.test(file)) throw new HttpError(400, 'file must be a session file name (*.json or *.jsonl)');
+    let names: string[] = [];
+    try { names = readdirSync(p.sessionsDir); } catch { /* none yet */ }
+    if (!names.includes(file)) throw new HttpError(404, `no session file ${file}`);
+    const tail = Math.min(2000, Math.max(1, Number.parseInt(url.searchParams.get('tail') ?? '', 10) || 400));
+    const r = reader(file);
+    await r.update();
+    const live = data.liveTranscript(await data.snapshot());
+    return r.chunk(file, tail, live !== null && basename(live) === file);
+  }
+
+  interface Client { res: ServerResponse; hash: string; file: string | null; gen: number; seq: number }
+  const clients = new Set<Client>();
+  let timers: NodeJS.Timeout[] = [], busy = false, lastLive: string | null = null;
+  const sse = (c: Client, event: string, value: unknown) => { try { c.res.write(`event: ${event}\ndata: ${JSON.stringify(value)}\n\n`); } catch { /* closed */ } };
+
+  /** Push a changed snapshot and new live-transcript items to `targets` (every client on a tick, or one that just connected). */
+  async function push(targets: Iterable<Client>, tick = false) {
+    const snap = await data.snapshot();
+    const hash = hashSnapshot(snap);
+    const livePath = data.liveTranscript(snap);
+    // A session that ended since the last tick: read its file once more so its last lines (result, exit) still reach
+    // the pages that followed it, even when the next session has already started.
+    const ended = tick && lastLive && lastLive !== livePath ? basename(lastLive) : null;
+    if (tick) lastLive = livePath;
+    const er = ended ? reader(ended) : null;
+    if (er) await er.update();
+    const r = livePath ? reader(basename(livePath)) : null;
+    if (r) await r.update();
+    for (const c of targets) {
+      if (c.hash !== hash) { sse(c, 'snapshot', snap); c.hash = hash; }
+      if (er && ended && c.file === ended && er.total > c.seq) sse(c, 'transcript', er.chunk(ended, er.total - c.seq, false, false));
+      if (!r || !livePath) { c.file = null; continue; }
+      const file = basename(livePath);
+      if (c.file !== file || c.gen !== r.gen || c.seq < r.total - r.items.length) sse(c, 'transcript', r.chunk(file, FIRST_TAIL, true, true));
+      else if (r.total > c.seq) sse(c, 'transcript', r.chunk(file, r.total - c.seq, true, false));
+      Object.assign(c, { file, gen: r.gen, seq: r.total });
+    }
+  }
+
+  function startTimers() {
+    if (timers.length) return;
+    timers = [
+      setInterval(() => {
+        if (busy || !clients.size) return;
+        busy = true;
+        push(clients, true).catch((e) => console.error(`dashboard: update failed: ${(e as Error).message}`)).finally(() => { busy = false; });
+      }, TICK_MS),
+      // The heartbeat is the snapshot itself (api.ts): forget what each page has, so the next tick resends it even
+      // if unchanged. EventSource never surfaces SSE comments, and the page treats 45 s of silence as a dead stream.
+      setInterval(() => { for (const c of clients) c.hash = ''; }, BEAT_MS),
+    ];
+  }
+  const stopTimers = () => { for (const t of timers) clearInterval(t); timers = []; };
+
+  async function events(req: IncomingMessage, res: ServerResponse) {
+    if (clients.size >= SSE_MAX) throw new HttpError(503, `too many open dashboard pages (max ${SSE_MAX})`);
+    res.writeHead(200, { ...BASE_HEADERS, 'content-type': 'text/event-stream; charset=utf-8', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+    res.write('retry: 3000\n\n');
+    const c: Client = { res, hash: '', file: null, gen: -1, seq: 0 };
+    clients.add(c);
+    req.on('close', () => { clients.delete(c); if (!clients.size) stopTimers(); });
+    startTimers();
+    await push([c]);
+  }
+
+  // ---- routing -------------------------------------------------------------------------------
+
+  async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
+    const path = url.pathname;
+    const header = req.headers['x-dashboard-token'];
+    const given = typeof header === 'string' ? header : path === '/api/events' ? url.searchParams.get('token') : null;
+    if (!tokenMatches(given, token)) throw new HttpError(401, 'missing or wrong dashboard token (reload the page)');
+    if (req.method === 'GET') {
+      if (path === '/api/snapshot') return json(res, 200, await data.snapshot());
+      if (path === '/api/events') return events(req, res);
+      if (path === '/api/transcript') return json(res, 200, await transcript(url));
+      throw new HttpError(404, 'no such endpoint');
+    }
+    if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
+    if ((req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json') throw new HttpError(415, 'content-type must be application/json');
+    if (!originAllowed(req.headers.origin, port)) throw new HttpError(403, 'foreign origin');
+    const body = await readJsonBody(req);
+    let out: Record<string, unknown>;
+    switch (path) {
+      case '/api/control': out = { message: await control(body) }; break;
+      case '/api/steer': out = { message: steer(body.text, body.target) }; break;
+      case '/api/steer/cancel': cancel(body.id); out = {}; break;
+      case '/api/config': out = config(body); break;
+      case '/api/founder/answer': out = { message: founderAnswer(body) }; break;
+      default: throw new HttpError(404, 'no such endpoint');
+    }
+    json(res, 200, { ok: true, ...out });
+    afterWrite();
+  }
+
+  /** Show a write's effect on every open page now rather than on the next tick. */
+  function afterWrite() {
+    data.invalidate();
+    if (busy || !clients.size) return;
+    busy = true;
+    push(clients, true).catch(() => undefined).finally(() => { busy = false; });
+  }
+
+  async function handle(req: IncomingMessage, res: ServerResponse) {
+    if (!hostAllowed(req.headers.host, port)) return send(res, 403, 'Forbidden: unexpected Host header', 'text/plain; charset=utf-8');
+    const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
+    if (url.pathname.startsWith('/api/')) return api(req, res, url);
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain; charset=utf-8');
+    const asset = Object.hasOwn(STATIC, url.pathname) ? STATIC[url.pathname] : undefined;
+    if (!asset) return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
+    const [file, type] = asset;
+    let body: Buffer | string;
+    try { body = await readFile(join(publicDir, file)); } catch { return send(res, 404, `Not found: ${file} (the dashboard UI is missing)`, 'text/plain; charset=utf-8'); }
+    if (file === 'index.html') body = body.toString('utf8').replaceAll('%%DASHBOARD_TOKEN%%', token);
+    return send(res, 200, body, type, file === 'index.html' ? { 'content-security-policy': CSP } : {});
+  }
+
+  const server: Server = createServer((req, res) => {
+    handle(req, res).catch((e: unknown) => {
+      const status = e instanceof HttpError ? e.status : 500;
+      if (status === 500) console.error(`dashboard: ${req.method} ${req.url}: ${(e as Error).stack ?? String(e)}`);
+      if (res.headersSent) { res.end(); return; }
+      json(res, status, { ok: false, error: e instanceof Error ? e.message : String(e), ...(e instanceof HttpError ? e.extra : {}) });
+    });
+  });
+  server.on('close', stopTimers);
+  return { server, data, token, close: () => { stopTimers(); for (const c of clients) c.res.end(); server.close(); } };
+}
+
+// ---- main --------------------------------------------------------------------------------------
+
+function main() {
+  const port = Number(process.env.RUNNER_DASHBOARD_PORT ?? 4777);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) { console.error(`RUNNER_DASHBOARD_PORT must be a port number, not ${process.env.RUNNER_DASHBOARD_PORT}`); process.exit(2); }
+  const root = resolve(process.env.RUNNER_ROOT ?? join(HERE, '../../..'));
+  const { server } = createDashboard({ root, port });
+  server.on('error', (e: NodeJS.ErrnoException) => {
+    console.error(e.code === 'EADDRINUSE'
+      ? `Port ${port} is already in use (another dashboard?). Open http://127.0.0.1:${port}/ or set RUNNER_DASHBOARD_PORT to another port.`
+      : `dashboard: ${e.message}`);
+    process.exit(1);
+  });
+  server.listen(port, '127.0.0.1', () => {
+    const url = `http://127.0.0.1:${port}/`;
+    console.log(`Runner dashboard: ${url}  (watching ${root}; Ctrl-C to stop)`);
+    if (process.argv.includes('--open')) spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], { stdio: 'ignore', detached: true }).on('error', () => undefined).unref();
+  });
+  for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => process.exit(0));
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

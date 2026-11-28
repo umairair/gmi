@@ -1,4 +1,4 @@
-/** Pure parsing used by the session runner (unit-tested in runner-lib.test.ts). */
+/** Pure parsing and bookkeeping used by the session runner (unit-tested in runner-lib.test.ts). */
 
 export interface FounderItem { kind: string; text: string }
 
@@ -97,12 +97,63 @@ export const reviewDue = (s: CriteriaState, every: number) => every > 0 && s.mis
 
 // ---- session transcripts (stream-json) ----------------------------------------------------------
 
-/** One stream-json line: the final result if it is one, and a short description of what it shows. */
-export function streamEvent(line: string): { result?: Record<string, unknown>; what?: string } {
-  let j: { type?: string; message?: { content?: { type?: string; name?: string }[] } };
-  try { j = JSON.parse(line); } catch { return {}; }
-  if (j.type === 'result') return { result: j as Record<string, unknown> };
-  const tool = j.type === 'assistant' ? j.message?.content?.find((c) => c.type === 'tool_use')?.name : undefined;
-  return { what: tool ? `tool ${tool}` : j.type };
+export interface StreamEvent {
+  result?: Record<string, unknown>; // the line is a result
+  what?: string;                    // short description: 'tool Bash', 'assistant', 'user', 'system' ...
+  msgId?: string;                   // assistant message id (one message spans several lines)
+  outputTokens?: number;            // that message's usage.output_tokens so far
+  userText?: string;                // a user line with string content: the replay echo of a message we sent
 }
+
+/** One stream-json line: the final result if it is one, and a short description of what it shows. */
+export function streamEvent(line: string): StreamEvent {
+  let j: { type?: string; message?: { id?: string; usage?: { output_tokens?: number }; content?: string | { type?: string; name?: string }[] } };
+  try { j = JSON.parse(line); } catch { return {}; }
+  if (!j || typeof j !== 'object') return {};
+  if (j.type === 'result') return { result: j as Record<string, unknown>, what: 'result' };
+  const content = j.message?.content;
+  if (j.type === 'user' && typeof content === 'string') return { what: 'user', userText: content };
+  if (j.type !== 'assistant') return { what: j.type };
+  const tool = Array.isArray(content) ? content.find((c) => c.type === 'tool_use')?.name : undefined;
+  return { what: tool ? `tool ${tool}` : 'assistant', msgId: j.message?.id, outputTokens: j.message?.usage?.output_tokens };
+}
+
+/** A transcript line with the runner's receive time: `"_at":"<iso>"` injected after the opening brace of a JSON object line. */
+export function stampLine(line: string, at: string): string {
+  if (!line.startsWith('{')) return line;
+  const rest = line.slice(1);
+  return `{"_at":${JSON.stringify(at)}${rest.trimStart().startsWith('}') ? '' : ','}${rest}`;
+}
+
+/** A stream-json input line carrying one user message. */
+export const userMessage = (text: string) => JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n';
+
+// ---- live input: steering messages written to a running session's stdin ----------------------
+
+/**
+ * The CLI keeps a stream-json session alive until stdin closes, so the runner decides when to close it.
+ * A message written to stdin is outstanding until its replay echo arrives. On a result line, stdin
+ * closes if nothing is outstanding; otherwise it stays open for the echo and the next result (an echo
+ * after a result means the message started a new turn). If un-echoed messages wait INPUT_GRACE_MS
+ * after a result, stdin closes anyway and they stay undelivered (the next session's prompt carries them).
+ */
+export const INPUT_GRACE_MS = 90_000;
+export interface LiveInput { outstanding: { key: string; text: string }[]; resultAt: number | null; closed: boolean }
+export const liveInput = (): LiveInput => ({ outstanding: [], resultAt: null, closed: false });
+
+export const inputSent = (s: LiveInput, key: string, text: string): LiveInput => ({ ...s, outstanding: [...s.outstanding, { key, text }] });
+
+/** A replayed user message: which outstanding message it acknowledges, if any. */
+export function inputEcho(s: LiveInput, text: string): { s: LiveInput; key: string | null } {
+  const i = s.outstanding.findIndex((o) => o.text.trim() === text.trim());
+  if (i < 0) return { s, key: null };
+  const key = s.outstanding[i]!.key;
+  return { s: { ...s, outstanding: s.outstanding.filter((_, j) => j !== i), resultAt: null }, key };
+}
+
+export const inputResult = (s: LiveInput, now: number): LiveInput => ({ ...s, resultAt: now });
+
+/** Whether to close stdin now (checked on every result line and on a timer). */
+export const inputShouldClose = (s: LiveInput, now: number) =>
+  !s.closed && s.resultAt !== null && (s.outstanding.length === 0 || now - s.resultAt >= INPUT_GRACE_MS);
 

@@ -1,0 +1,101 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { request, createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createDashboard, hostAllowed, originAllowed, tokenMatches } from './server.ts';
+
+test('request checks: loopback Host with our port, our own Origin, the exact token', () => {
+  assert.ok(hostAllowed('127.0.0.1:4777', 4777) && hostAllowed('localhost:4777', 4777));
+  for (const h of [undefined, '127.0.0.1', '127.0.0.1:4778', 'evil.example:4777', 'localhost.evil.example:4777', '[::1]:4777']) assert.equal(hostAllowed(h, 4777), false, h);
+  assert.ok(originAllowed(undefined, 4777) && originAllowed('http://127.0.0.1:4777', 4777) && originAllowed('http://localhost:4777', 4777));
+  for (const o of ['null', 'http://evil.example', 'https://127.0.0.1:4777', 'http://127.0.0.1:4778']) assert.equal(originAllowed(o, 4777), false, o);
+  assert.ok(tokenMatches('abc123', 'abc123'));
+  for (const t of [undefined, null, '', 'abc12', 'abc1234', 'ABC123']) assert.equal(tokenMatches(t, 'abc123'), false, String(t));
+  assert.equal(tokenMatches('', ''), false);
+});
+
+const freePort = () => new Promise<number>((resolve) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address() as AddressInfo; s.close(() => resolve(port)); }); });
+
+function call(port: number, method: string, path: string, opts: { headers?: Record<string, string>; body?: unknown } = {}) {
+  return new Promise<{ status: number; headers: Record<string, unknown>; body: string }>((resolve, reject) => {
+    const body = opts.body === undefined ? undefined : typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
+    const r = request({ host: '127.0.0.1', port, method, path, headers: { host: `127.0.0.1:${port}`, ...(body ? { 'content-type': 'application/json' } : {}), ...opts.headers } }, (res) => {
+      let b = '';
+      res.on('data', (c) => (b += c));
+      res.on('end', () => resolve({ status: res.statusCode!, headers: res.headers, body: b }));
+    });
+    r.on('error', reject);
+    r.end(body);
+  });
+}
+
+test('server: token injection, guards on every route, and flag/steer/config writes', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dash-srv-'));
+  const pub = join(root, 'public');
+  mkdirSync(pub);
+  mkdirSync(join(root, '.local/runner/sessions'), { recursive: true });
+  writeFileSync(join(pub, 'index.html'), '<meta name="dashboard-token" content="%%DASHBOARD_TOKEN%%">');
+  const port = await freePort();
+  const dash = createDashboard({ root, port, token: 't0ken', publicDir: pub });
+  await new Promise<void>((r) => dash.server.listen(port, '127.0.0.1', r));
+  const auth = { 'x-dashboard-token': 't0ken' };
+  const dir = join(root, '.local/runner');
+  try {
+    const index = await call(port, 'GET', '/');
+    assert.equal(index.body, '<meta name="dashboard-token" content="t0ken">');
+    assert.match(String(index.headers['content-security-policy']), /frame-ancestors 'none'/);
+    assert.equal(index.headers['cache-control'], 'no-store');
+    assert.equal((await call(port, 'GET', '/../index.html')).status, 404);
+    assert.equal((await call(port, 'GET', '/app.js')).status, 404); // allowlisted but absent here
+
+    assert.equal((await call(port, 'GET', '/', { headers: { host: `evil.example:${port}` } })).status, 403);
+    assert.equal((await call(port, 'GET', '/api/snapshot')).status, 401);
+    assert.equal((await call(port, 'GET', '/api/snapshot?token=t0ken')).status, 401); // query token only for the event stream
+    assert.equal((await call(port, 'GET', '/api/snapshot', { headers: { 'x-dashboard-token': 't0kem' } })).status, 401);
+    const snap = await call(port, 'GET', '/api/snapshot', { headers: auth });
+    assert.equal(snap.status, 200);
+    assert.equal(JSON.parse(snap.body).runner.alive, false);
+
+    const post = (path: string, body: unknown, headers: Record<string, string> = {}) => call(port, 'POST', path, { body, headers: { ...auth, ...headers } });
+    assert.equal((await post('/api/steer', { text: 'hi', target: 'next' }, { origin: 'http://evil.example' })).status, 403);
+    assert.equal((await post('/api/steer', { text: 'hi', target: 'next' }, { 'content-type': 'text/plain' })).status, 415);
+    assert.equal((await post('/api/steer', 'x'.repeat(70_000))).status, 413);
+    assert.equal((await post('/api/steer', '{not json')).status, 400);
+    assert.equal((await post('/api/steer', { text: ' ', target: 'next' })).status, 400);
+    assert.equal((await post('/api/steer', { text: 'hi', target: 'later' })).status, 400);
+
+    const steer = JSON.parse((await post('/api/steer', { text: 'Eat first.', target: 'next' }, { origin: `http://localhost:${port}` })).body);
+    assert.deepEqual([steer.ok, steer.message.text, steer.message.status], [true, 'Eat first.', 'pending']);
+    const answer = JSON.parse((await post('/api/founder/answer', { item: 'pick a model', answer: 'haiku mind', target: 'now' })).body);
+    assert.equal(answer.message.text, 'Answer to the "Founder input wanted" item "pick a model": haiku mind');
+    assert.equal((await post('/api/steer/cancel', { id: steer.message.id })).status, 200);
+    assert.equal((await post('/api/steer/cancel', { id: steer.message.id })).status, 409);
+    assert.equal(readFileSync(join(dir, 'steer.jsonl'), 'utf8').trim().split('\n').length, 3);
+
+    // Flags: one-shots that persist to the next start are allowed; controls of a live runner are refused while none runs.
+    assert.equal((await post('/api/control', { action: 'review-next' })).status, 200);
+    assert.ok(existsSync(join(dir, 'review-next')));
+    for (const action of ['pause', 'stop', 'abort', 'wrap-up', 'kill', 'wake']) assert.equal((await post('/api/control', { action })).status, 409, action);
+    assert.equal((await post('/api/control', { action: 'explode' })).status, 400);
+    assert.equal((await post('/api/control', { action: 'start', missions: -1 })).status, 400);
+    writeFileSync(join(dir, 'pause'), 'x');
+    assert.equal((await post('/api/control', { action: 'resume' })).status, 200);
+    assert.equal(existsSync(join(dir, 'pause')), false);
+
+    const cfg = JSON.parse((await post('/api/config', { overrides: { effort: 'max', reviewEvery: 0 } })).body);
+    assert.deepEqual([cfg.ok, cfg.config.effective.effort, cfg.config.overrides], [true, 'max', { effort: 'max', reviewEvery: 0 }]);
+    const bad = await post('/api/config', { overrides: { effort: 'turbo', stuckThreshold: 3 } });
+    assert.equal(bad.status, 400);
+    assert.deepEqual(JSON.parse(bad.body).rejected, ['effort turbo']);
+    assert.deepEqual(JSON.parse(readFileSync(join(dir, 'config.json'), 'utf8')), { effort: 'max', reviewEvery: 0 }); // nothing applied
+    assert.deepEqual(JSON.parse((await post('/api/config', { overrides: { effort: null } })).body).config.overrides, { reviewEvery: 0 });
+    await post('/api/config', { reset: true });
+    assert.equal(existsSync(join(dir, 'config.json')), false);
+  } finally {
+    dash.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

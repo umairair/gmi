@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { criteriaDelta, emptyCriteriaState, limitWait, parseCriteria, parseFounderItems, recordMission, reviewDue, streamEvent, stuckNote } from './runner-lib.ts';
+import {
+  criteriaDelta, emptyCriteriaState, INPUT_GRACE_MS, inputEcho, inputResult, inputSent, inputShouldClose, limitWait, liveInput,
+  parseCriteria, parseFounderItems, recordMission, reviewDue, stampLine, streamEvent, stuckNote,
+} from './runner-lib.ts';
 
 const roadmap = (a: string, b: string) => `### A8 — Initiative\n- **Acceptance criteria:**\n  - [${a}] Dragon Run on 5 seeds. (auto) [P1] ${b}\n  - [ ] Feels shared. (founder) [P1]\n### A11 — Control\n  - [ ] Untagged line (auto)\n`;
 
@@ -30,7 +33,44 @@ test('stream-json lines: the result, the last tool used, and junk', () => {
   assert.deepEqual(streamEvent('{"type":"result","num_turns":3}').result, { type: 'result', num_turns: 3 });
   assert.equal(streamEvent('{"type":"assistant","message":{"content":[{"type":"text"},{"type":"tool_use","name":"Bash"}]}}').what, 'tool Bash');
   assert.equal(streamEvent('{"type":"user","message":{"content":[]}}').what, 'user');
+  assert.equal(streamEvent('{"type":"user","message":{"content":[]}}').userText, undefined); // a tool result, not an echo
+  assert.equal(streamEvent('{"type":"user","message":{"role":"user","content":"steer me"}}').userText, 'steer me');
+  const a = streamEvent('{"type":"assistant","message":{"id":"msg_1","usage":{"output_tokens":42},"content":[{"type":"text"}]}}');
+  assert.deepEqual([a.what, a.msgId, a.outputTokens], ['assistant', 'msg_1', 42]);
   assert.deepEqual(streamEvent('not json'), {});
+  assert.deepEqual(streamEvent('null'), {});
+});
+
+test('transcript lines get the runner time stamped in, and stay valid JSON', () => {
+  const at = '2026-11-27T10:00:00.000Z';
+  assert.deepEqual(JSON.parse(stampLine('{"type":"system","subtype":"init"}', at)), { _at: at, type: 'system', subtype: 'init' });
+  assert.deepEqual(JSON.parse(stampLine('{}', at)), { _at: at });
+  assert.deepEqual(JSON.parse(stampLine('{ }', at)), { _at: at });
+  assert.equal(stampLine('plain text', at), 'plain text');
+});
+
+test('live input: stdin closes on a result unless a steering message is unconfirmed, then after its echo and the next result', () => {
+  // Nothing sent: the first result closes stdin.
+  assert.equal(inputShouldClose(inputResult(liveInput(), 0), 0), true);
+  // Sent and echoed during the turn: the result closes stdin.
+  let s = inputSent(liveInput(), 'a', 'msg A');
+  let e = inputEcho(s, 'msg A'); s = e.s;
+  assert.equal(e.key, 'a');
+  assert.equal(inputShouldClose(inputResult(s, 10), 10), true);
+  // Sent just before the result: stay open; the echo starts a new turn, so wait for the next result.
+  s = inputResult(inputSent(liveInput(), 'b', 'msg B'), 100);
+  assert.equal(inputShouldClose(s, 100), false);
+  assert.equal(inputEcho(s, 'unrelated (the prompt echo)').key, null);
+  e = inputEcho(s, 'msg B'); s = e.s;
+  assert.equal(e.key, 'b');
+  assert.equal(inputShouldClose(s, 100 + INPUT_GRACE_MS * 2), false); // the new turn is running
+  assert.equal(inputShouldClose(inputResult(s, 500), 500), true);
+  // Never echoed: close after the grace period; the message stays outstanding (undelivered).
+  s = inputResult(inputSent(liveInput(), 'c', 'msg C'), 1000);
+  assert.equal(inputShouldClose(s, 1000 + INPUT_GRACE_MS - 1), false);
+  assert.equal(inputShouldClose(s, 1000 + INPUT_GRACE_MS), true);
+  assert.deepEqual(s.outstanding.map((o) => o.key), ['c']);
+  assert.equal(inputShouldClose({ ...s, closed: true }, 1000 + INPUT_GRACE_MS), false);
 });
 
 test('founder items come only from the "Founder input wanted" section', () => {
