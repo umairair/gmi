@@ -1,0 +1,119 @@
+{
+  "run": "2026-11-28T00-31-11-605Z",
+  "commit": "d6a8708",
+  "dirty": false,
+  "stateDir": "artifacts/mind/session-2026-11-28T00-31-11-605Z",
+  "continued": false,
+  "dragon": {
+    "seed": "6781720662045",
+    "legs": 1,
+    "playedS": 599,
+    "deaths": [],
+    "nightSamples": 0,
+    "shelteredNightSamples": 0,
+    "shelter": {
+      "playS": 45,
+      "worldTime": 899,
+      "leg": 1,
+      "pos": [
+        -737,
+        68,
+        10
+      ]
+    },
+    "worldTimeEnd": 11999,
+    "stages": {
+      "night": false,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": null,
+      "atS": {}
+    }
+  },
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "crafting_table": 1,
+    "spruce_planks": 67,
+    "stick": 1,
+    "spruce_button": 2,
+    "stone_sword": 1,
+    "dirt": 8,
+    "spruce_sapling": 2,
+    "wooden_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "andesite": 7,
+    "cobblestone": 5,
+    "stone_axe": 1,
+    "spruce_log": 8
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.53814,
+  "usdPerPlayHour": 3.2288,
+  "mindUsdPerPlayHour": 3.2288,
+  "modelCalls": 36,
+  "callsPerMinute": 3.6,
+  "byPurpose": {
+    "mind": {
+      "calls": 36,
+      "usd": 0.53814,
+      "inputTokens": 273636,
+      "cachedInputTokens": 214128,
+      "outputTokens": 10723
+    }
+  },
+  "mindDecisions": 36,
+  "outcomes": {
+    "acted": 18,
+    "said": 0,
+    "nothing": 18,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 36,
+    "median": 2962,
+    "max": 4078
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "have 8 log",
+    "have 1 wooden_pickaxe",
+    "run dig down to stone",
+    "run mine stone around shaft",
+    "have 1 stone_pickaxe",
+    "have 16 cobblestone",
+    "have 1 stone_axe, then have 1 stone_sword",
+    "have 1 stone_axe",
+    "have 1 stone_sword",
+    "go to -735 64 12, then have 13 spruce_log",
+    "go to -735 64 12",
+    "run pillar up out of shaft",
+    "run dig up out of shaft",
+    "have 13 spruce_log",
+    "have 41 spruce_planks",
+    "have 10 spruce_log",
+    "have 64 spruce_planks",
+    "run craft logs into planks",
+    "run night shelter of planks"
+  ],
+  "goals": [
+    {
+      "atS": 7,
+      "type": "chosen",
+      "goal": "get stone tools and a shelter",
+      "reason": "just spawned with nothing, taiga full of spruce"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 2,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}

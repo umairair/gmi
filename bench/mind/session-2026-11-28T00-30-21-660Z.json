@@ -1,0 +1,127 @@
+{
+  "run": "2026-11-28T00-30-21-660Z",
+  "commit": "d6a8708",
+  "dirty": false,
+  "stateDir": "artifacts/mind/session-2026-11-28T00-30-21-660Z",
+  "continued": false,
+  "dragon": {
+    "seed": "838809223801452",
+    "legs": 1,
+    "playedS": 600,
+    "deaths": [],
+    "nightSamples": 0,
+    "shelteredNightSamples": 0,
+    "shelter": {
+      "playS": 320,
+      "worldTime": 6379,
+      "leg": 1,
+      "pos": [
+        -99,
+        92,
+        -35
+      ]
+    },
+    "worldTimeEnd": 11999,
+    "stages": {
+      "night": false,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": null,
+      "atS": {}
+    }
+  },
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "oak_log": 5,
+    "oak_planks": 1,
+    "stick": 2,
+    "stone_axe": 1,
+    "furnace": 1,
+    "wooden_pickaxe": 1,
+    "leaf_litter": 8,
+    "oak_sapling": 2,
+    "stone_pickaxe": 1,
+    "dirt": 13,
+    "cobblestone": 51,
+    "coal": 1,
+    "gravel": 5,
+    "stone_sword": 1
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.36634,
+  "usdPerPlayHour": 2.198,
+  "mindUsdPerPlayHour": 2.198,
+  "modelCalls": 28,
+  "callsPerMinute": 2.8,
+  "byPurpose": {
+    "mind": {
+      "calls": 28,
+      "usd": 0.36634,
+      "inputTokens": 206972,
+      "cachedInputTokens": 160596,
+      "outputTokens": 5830
+    }
+  },
+  "mindDecisions": 28,
+  "outcomes": {
+    "acted": 11,
+    "said": 0,
+    "nothing": 17,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 28,
+    "median": 2236,
+    "max": 3435
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "go to -40 119 2",
+    "go to -100 88 2",
+    "have 8 oak_log",
+    "have 1 wooden_pickaxe",
+    "have 12 cobblestone",
+    "have 1 stone_pickaxe",
+    "have 1 stone_sword",
+    "have 1 stone_axe, then have 37 cobblestone",
+    "have 1 stone_axe",
+    "have 37 cobblestone",
+    "run wall in for night",
+    "have 1 furnace, then have 3 raw_iron",
+    "have 1 furnace",
+    "have 3 raw_iron"
+  ],
+  "goals": [
+    {
+      "atS": 7,
+      "type": "chosen",
+      "goal": "get stone tools and a shelter",
+      "reason": "just joined with empty inventory"
+    },
+    {
+      "atS": 487,
+      "type": "done",
+      "goal": "get stone tools and a shelter",
+      "reason": "stone tools done, walled in for night"
+    },
+    {
+      "atS": 487,
+      "type": "chosen",
+      "goal": "get iron tools",
+      "reason": "stone tools done, walled in for night"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 2,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}

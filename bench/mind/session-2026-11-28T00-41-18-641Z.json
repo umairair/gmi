@@ -1,0 +1,150 @@
+{
+  "run": "2026-11-28T00-41-18-641Z",
+  "commit": "b448757",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-28T00-31-11-605Z",
+  "continued": true,
+  "dragon": {
+    "seed": "6781720662045",
+    "legs": 2,
+    "playedS": 1199,
+    "deaths": [],
+    "nightSamples": 249,
+    "shelteredNightSamples": 249,
+    "shelter": {
+      "playS": 45,
+      "worldTime": 899,
+      "leg": 1,
+      "pos": [
+        -737,
+        68,
+        10
+      ]
+    },
+    "worldTimeEnd": 24019,
+    "nightShelter": {
+      "playS": 650,
+      "worldTime": 13039,
+      "leg": 2,
+      "pos": [
+        -705,
+        68,
+        -9
+      ]
+    },
+    "firstDawn": {
+      "playS": 1199,
+      "worldTime": 24019,
+      "leg": 2,
+      "deathsBefore": 0
+    },
+    "stages": {
+      "night": true,
+      "shelter": true,
+      "ironAndShelter": false,
+      "nightShelteredShare": 1,
+      "atS": {
+        "night": 1199
+      }
+    }
+  },
+  "inventoryStart": {
+    "crafting_table": 1,
+    "spruce_planks": 67,
+    "stick": 1,
+    "spruce_button": 2,
+    "stone_sword": 1,
+    "dirt": 8,
+    "spruce_sapling": 2,
+    "wooden_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "andesite": 7,
+    "cobblestone": 5,
+    "stone_axe": 1,
+    "spruce_log": 8
+  },
+  "inventoryEnd": {
+    "crafting_table": 1,
+    "spruce_planks": 63,
+    "stick": 1,
+    "spruce_button": 2,
+    "dirt": 11,
+    "stone_sword": 1,
+    "spruce_sapling": 2,
+    "wooden_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "andesite": 7,
+    "cobblestone": 5,
+    "stone_axe": 1,
+    "spruce_log": 8
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.19444,
+  "usdPerPlayHour": 1.1666,
+  "mindUsdPerPlayHour": 1.1666,
+  "modelCalls": 12,
+  "callsPerMinute": 1.2,
+  "byPurpose": {
+    "mind": {
+      "calls": 12,
+      "usd": 0.19444,
+      "inputTokens": 90274,
+      "cachedInputTokens": 71376,
+      "outputTokens": 4515
+    }
+  },
+  "mindDecisions": 12,
+  "outcomes": {
+    "acted": 6,
+    "said": 0,
+    "nothing": 6,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 12,
+    "median": 2944,
+    "max": 3489
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "run wall in for the night",
+    "run roof over shelter",
+    "run seal shelter gaps",
+    "have 3 raw_iron",
+    "run dig down to stone",
+    "run staircase down east"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get stone tools and a shelter",
+      "reason": "just spawned with nothing, taiga full of spruce"
+    },
+    {
+      "atS": 27,
+      "type": "done",
+      "goal": "get stone tools and a shelter",
+      "reason": "have stone tools and a sealed shelter now"
+    },
+    {
+      "atS": 27,
+      "type": "chosen",
+      "goal": "get iron tools",
+      "reason": "have stone tools and a sealed shelter now"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}

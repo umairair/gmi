@@ -27,3 +27,18 @@ No arena, no setup commands, no teleport, no time or weather changes: it starts 
 | 231304605593887 (seed 5) | c25ebe4 | 3 | **yes** (dawn at 20 min; 11 hp) | no (no tools) | 0 | $1.53 | desert spawn by a warm ocean: no tree in sight, it walked about 800 blocks in 100-block hops before a mangrove swamp at 7.5 min; 8 logs, wooden and stone pickaxes by the end of leg 3. Out in the open at night (9% sheltered), took damage, food 5 and never ate. `...23-30-35-254Z.json`, `...23-40-44-744Z.json`, `...23-50-45-614Z.json` |
 
 At c25ebe4 (seeds 2-5): stage 1 on **4/4**, stage 2 on **1/4**. Iron was the blocker on two seeds. The built-in `get raw_iron` only tunnelled from rock it could see at its own height, ran out of its 96-block dig budget around y 57, and branched from the top of its staircase. Changed at f77e73e (it now stairs down through soil, keeps descending while well above the ore, branches from the bottom, and digs up to 192 blocks; in seed 4's world, 2 raw iron in 4 minutes from its spawn, where it had found none). Seeds 6 onwards run at f77e73e.
+| 838809223801452 (seed 6) | f77e73e | 3 | **yes** (dawn at 20 min) | **yes** (iron pickaxe at 20.7 min; sheltered 67% of the night) | 0 | $0.94 | oak forest: stone tools and a furnace on day 1, mined through part of the night (219 cobblestone, 4 raw iron), smelted and crafted the pickaxe just after dawn. Ended leg 3 at 4 hp (cause not logged). `bench/mind/session-2026-11-28T00-30-21-660Z.json`, `...00-40-27-830Z.json`, `...00-50-28-627Z.json` |
+| 337082396787714 (seed 7) | f77e73e | 3 | **yes** (dawn at 20 min; 2 hp) | no (no iron) | 0 | $0.53 | lost 18 hp in about 25 s at 5 min while gathering stone near a drop (cause not logged), then spent the rest of the 30 minutes walled in "to heal" at 2 hp with no food: health doesn't come back without food, and it never went for any. `...00-30-46-600Z.json`, `...00-40-53-608Z.json`, `...00-50-54-345Z.json` |
+| 6781720662045 (seed 8) | f77e73e | 3 | **yes** (dawn at 20 min) | no (no iron) | 1 (leg 3, after dawn) | $1.44 | spruce: stone tools, walled in all night with nothing to do (100% sheltered, $0.19 for the leg). Leg 3: `get raw_iron` tunnelled, then it went from 20 hp to dead in 12 s in its tunnel (no cause logged, no breath or lava events; its next program was "clear gravel and shelter", so possibly suffocation under gravel: **Hypothesis**). 183 cobblestone, no iron. `...00-31-11-605Z.json`, `...00-41-18-641Z.json`, `...00-51-19-578Z.json` |
+
+## Result (2026-11-28)
+
+**Measured:** after the drowning fixes, stage 1 (first night survived) on **7/7** seeds (2-8), and stages 1-2 together on **2/7**: seed 2 at c25ebe4 and seed 6 at f77e73e (1/3 at f77e73e). **A8's criterion (>= 3/5) is not met.** Spend $0.53-1.56 a seed (Opus 5.5).
+
+What keeps it from stage 2, by seed:
+- **Iron** (3, 4, 8; partly 7): the built-in iron search gave up or ran dry (fixed in part at f77e73e: seed 6 found iron with it, seed 8 didn't), and its own staircase programs stop at the first cave (`nothing_there: air at ...`).
+- **Food and healing** (5, 7): it never ate or hunted in 30 minutes. At 2 hp it waited walled in to heal, but health doesn't regenerate without food.
+- **Idle nights** (3, 7, 8): walled in at dusk, it sat out the whole night (10 of its 30 minutes) instead of mining down from inside the shelter, as a player would.
+- **Wood far away** (5): a desert spawn, trees about 800 blocks off.
+- **Unexplained damage** (6, 7, 8): sudden large hp losses with no cause in the log (the hurt wake and `died` don't carry a damage source).
+

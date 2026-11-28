@@ -1,0 +1,128 @@
+{
+  "run": "2026-11-28T00-50-54-345Z",
+  "commit": "b448757",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-28T00-30-46-600Z",
+  "continued": true,
+  "dragon": {
+    "seed": "337082396787714",
+    "legs": 3,
+    "playedS": 1799,
+    "deaths": [],
+    "nightSamples": 249,
+    "shelteredNightSamples": 249,
+    "shelter": {
+      "playS": 347,
+      "worldTime": 6959,
+      "leg": 1,
+      "pos": [
+        -1,
+        71,
+        10
+      ]
+    },
+    "worldTimeEnd": 36039,
+    "nightShelter": {
+      "playS": 650,
+      "worldTime": 13039,
+      "leg": 2,
+      "pos": [
+        -1,
+        71,
+        10
+      ]
+    },
+    "firstDawn": {
+      "playS": 1199,
+      "worldTime": 24019,
+      "leg": 2,
+      "deathsBefore": 0
+    },
+    "stages": {
+      "night": true,
+      "shelter": true,
+      "ironAndShelter": false,
+      "nightShelteredShare": 1,
+      "atS": {
+        "night": 1199
+      }
+    }
+  },
+  "inventoryStart": {
+    "oak_planks": 1,
+    "stick": 3,
+    "stone_sword": 1,
+    "dirt": 1,
+    "oak_sapling": 3,
+    "wooden_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "lily_of_the_valley": 1,
+    "leaf_litter": 6,
+    "oak_log": 4
+  },
+  "inventoryEnd": {
+    "stick": 3,
+    "stone_sword": 1,
+    "oak_log": 2,
+    "dirt": 1,
+    "oak_sapling": 3,
+    "wooden_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "lily_of_the_valley": 1,
+    "leaf_litter": 6,
+    "oak_planks": 5
+  },
+  "healthEnd": 1.5,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.12558,
+  "usdPerPlayHour": 0.7535,
+  "mindUsdPerPlayHour": 0.7535,
+  "modelCalls": 9,
+  "callsPerMinute": 0.9,
+  "byPurpose": {
+    "mind": {
+      "calls": 9,
+      "usd": 0.12558,
+      "inputTokens": 63275,
+      "cachedInputTokens": 53532,
+      "outputTokens": 3260
+    }
+  },
+  "mindDecisions": 9,
+  "outcomes": {
+    "acted": 2,
+    "said": 0,
+    "nothing": 7,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 9,
+    "median": 1958,
+    "max": 3311
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "run wall in to heal",
+    "run seal shelter roof"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get iron tools",
+      "reason": "stone tools done, iron is next"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}
