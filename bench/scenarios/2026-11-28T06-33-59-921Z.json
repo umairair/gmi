@@ -1,0 +1,146 @@
+{
+  "run": "2026-11-28T06-33-59-921Z",
+  "commit": "3edcaa4",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "lava_escape",
+      "rep": 0,
+      "pass": true,
+      "reason": "ok,ok",
+      "cases": [
+        {
+          "pool": "3x3",
+          "outTicks": 38,
+          "hpOut": 7,
+          "outAt": [
+            3008,
+            141,
+            3092
+          ],
+          "lavaAfter": false,
+          "feet": "air",
+          "health": 4.8,
+          "food": 17,
+          "diedInLava": false,
+          "diedBurning": false,
+          "ok": true
+        },
+        {
+          "pool": "5x5",
+          "outTicks": 15,
+          "hpOut": 12,
+          "outAt": [
+            3013,
+            141,
+            3102
+          ],
+          "lavaAfter": false,
+          "feet": "air",
+          "health": 20,
+          "food": 20,
+          "diedInLava": false,
+          "diedBurning": true,
+          "ok": true
+        }
+      ],
+      "hpLoss": 19,
+      "timeS": 42,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "lava_escape",
+      "rep": 1,
+      "pass": true,
+      "reason": "ok,ok",
+      "cases": [
+        {
+          "pool": "3x3",
+          "outTicks": 39,
+          "hpOut": 7,
+          "outAt": [
+            3008,
+            141,
+            3092
+          ],
+          "lavaAfter": false,
+          "feet": "air",
+          "health": 5.2,
+          "food": 17,
+          "diedInLava": false,
+          "diedBurning": false,
+          "ok": true
+        },
+        {
+          "pool": "5x5",
+          "outTicks": 15,
+          "hpOut": 12,
+          "outAt": [
+            3013,
+            141,
+            3102
+          ],
+          "lavaAfter": false,
+          "feet": "air",
+          "health": 20,
+          "food": 20,
+          "diedInLava": false,
+          "diedBurning": true,
+          "ok": true
+        }
+      ],
+      "hpLoss": 19,
+      "timeS": 42.1,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "lava_escape",
+      "rep": 2,
+      "pass": true,
+      "reason": "ok,ok",
+      "cases": [
+        {
+          "pool": "3x3",
+          "outTicks": 39,
+          "hpOut": 7,
+          "outAt": [
+            3008,
+            141,
+            3092
+          ],
+          "lavaAfter": false,
+          "feet": "air",
+          "health": 5.2,
+          "food": 17,
+          "diedInLava": false,
+          "diedBurning": false,
+          "ok": true
+        },
+        {
+          "pool": "5x5",
+          "outTicks": 16,
+          "hpOut": 12,
+          "outAt": [
+            3013,
+            141,
+            3102
+          ],
+          "lavaAfter": false,
+          "feet": "air",
+          "health": 20,
+          "food": 20,
+          "diedInLava": false,
+          "diedBurning": true,
+          "ok": true
+        }
+      ],
+      "hpLoss": 19,
+      "timeS": 42.1,
+      "tickIntervalP95Ms": 51.2
+    }
+  ]
+}

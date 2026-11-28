@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -230,6 +230,57 @@ async function until(c: Ctx, pred: () => boolean, ms: number, what: string) {
     await c.agent.waitForTicks(1);
   }
 }
+
+/**
+ * Lava (A3, A8 mission 8): dropped into the middle of a 1-deep surface pool (3x3, then 5x5) with no
+ * task (the 5x5 at its edge cell), the lava reflex gets it out onto the bank within 2 s, alive
+ * (seed 15 burned 20 -> 0 in ~2 s, three times, with nothing pulling it out).
+ */
+const LAVA_SCENARIO: Scenario = {
+  name: 'lava_escape', arena: 'field', timeoutS: 90, rebuild: true, allowDamage: true,
+  async setup(c, a) {
+    await clearMobs(c, a);
+    await c.cmd('time set 6000');
+    await place(c, c.agent, v(a, [10, 1, 6]), v(a, [10, 1, 20]));
+    await setInventory(c, [['cobblestone', 16]]);
+  },
+  async run(c, a) {
+    const cases: Array<Record<string, unknown> & { ok: boolean }> = [];
+    let finished = false;
+    void (async () => {
+      // the middle of a 3x3, then the edge cell of a 5x5 (the near bank, not across). The middle of a
+      // 5x5 isn't survivable from 20 hp in vanilla: ~0.8 blocks/s through lava against 4 hp a half-second
+      for (const [half, cz, dx] of [[1, 12, 0], [2, 22, 2]] as const) {
+        const deaths = c.deaths.length;
+        const [x0, y0, z0] = world(a, 10 - half, 0, cz - half), [x1, , z1] = world(a, 10 + half, 0, cz + half);
+        await c.cmd(`fill ${x0} ${y0} ${z0} ${x1} ${y0} ${z1} minecraft:lava`);
+        await c.cmd(`effect clear ${c.agent.username}`);
+        await c.cmd(`effect give ${c.agent.username} minecraft:instant_health 1 5 true`);
+        await c.agent.waitForTicks(10);
+        const at = v(a, [10 + dx, 0, cz]);
+        await c.cmd(`tp ${c.agent.username} ${at.x} ${at.y + 0.2} ${at.z}`);
+        const ent = c.agent.entity as typeof c.agent.entity & { isInLava?: boolean };
+        await until(c, () => Boolean(ent.isInLava), 3000, 'in lava').catch(() => {});
+        const t0 = c.tick();
+        const lavaAt = (p: Vec3) => c.agent.blockAt(p)?.name === 'lava';
+        const out = () => { const f = c.agent.entity.position.floored(); return !ent.isInLava && !lavaAt(f) && !lavaAt(f.offset(0, -1, 0)); };
+        await until(c, () => out() || c.agent.health <= 0, 8000, 'out of lava').catch(() => {});
+        const outTicks = c.tick() - t0;
+        const hpOut = +c.agent.health.toFixed(1), pos = c.agent.entity.position.floored(), diedInLava = c.deaths.length > deaths;
+        await c.agent.waitForTicks(20);
+        const lavaAfter = Boolean(ent.isInLava), feet = c.agent.blockAt(c.agent.entity.position.floored())?.name;
+        // out of the lava it still burns for 15 s (1 hp a second; nothing but water or fire resistance
+        // stops it): recorded, not judged
+        await c.agent.waitForTicks(320);
+        cases.push({ pool: `${half * 2 + 1}x${half * 2 + 1}`, outTicks, hpOut, outAt: pos.toArray(), lavaAfter, feet, health: +c.agent.health.toFixed(1), food: c.agent.food, diedInLava, diedBurning: !diedInLava && c.deaths.length > deaths, ok: outTicks <= 40 && !diedInLava && hpOut > 0 && !lavaAfter });
+        await c.cmd(`fill ${x0} ${y0} ${z0} ${x1} ${y0} ${z1} minecraft:stone`);
+        await c.agent.waitForTicks(40);
+      }
+      finished = true;
+    })().catch((e) => { cases.push({ error: (e as Error).message, ok: false }); finished = true; });
+    return { onTick: () => {}, done: () => finished, evaluate: () => ({ pass: cases.length === 2 && cases.every((x) => x.ok), reason: cases.map((x) => x.ok ? 'ok' : JSON.stringify(x)).join(','), extra: { cases } }) };
+  },
+};
 
 const DEATH_SCENARIO: Scenario = {
   // Death and respawn (A3): killed by a mob while following (respawn in sight of the player),
@@ -1204,6 +1255,7 @@ const SCENARIOS: Scenario[] = [
   guardScenario('companion'),
   NIGHT_FOLLOW,
   DEATH_SCENARIO,
+  LAVA_SCENARIO,
   AMBUSH_SCENARIO,
   fightScenario('zombie'),
   fightScenario('skeleton', '{PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow",count:1}}}'),

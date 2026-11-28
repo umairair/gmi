@@ -160,6 +160,10 @@ export class Locomotion extends EventEmitter {
    */
   private forcedMoves: number[] = [];
   private lastPos: Vec3 | null = null;
+  /** the lava reflex: in lava now, and the last spot we stood on dry ground (its fallback exit) */
+  private inLava = false;
+  private lavaSince = 0;
+  private lastDry: Vec3 | null = null;
   private onForcedMove(): void {
     const e = this.bot.entity;
     if (this.forcedMoves.length >= 2) this.emit('forced', { from: this.lastPos?.toArray().map((v) => +v.toFixed(3)), to: e.position.toArray().map((v) => +v.toFixed(3)), onGround: e.onGround });
@@ -573,6 +577,7 @@ export class Locomotion extends EventEmitter {
     this.airPeakY = e.onGround || this.ent.isInWater || this.onClimbable() ? e.position.y : Math.max(this.airPeakY, e.position.y);
     // breath is a reflex: it outranks whatever we were asked to do, and works with no task at all
     if (this.breathTick()) return;
+    if (this.lavaTick()) return;
     const it = this.intent;
     if (!it && this.manual) { this.manualTick(this.manual); return; }
     if (!it) { this.idleLook(); return; }
@@ -1440,6 +1445,47 @@ export class Locomotion extends EventEmitter {
     const body = this.liveBody();
     applySwim(body, this.cam, this.pitch, this.offsetSwim(drive, me, sw.yawOff, sw.pitchOff), w, this.bot.food);
     this.applyBody(body); this.bot.entity.pitch = this.pitch.angle;
+  }
+
+  /**
+   * Lava reflex: in lava, get out onto the nearest dry ground (the bank it fell or was flowed in
+   * from), jumping up it, whatever the task. Locomotion never walks into lava, but lava a dig let
+   * out, or a fall, can put us in it; with nothing pulling us out, 20 hp went in ~2 s (A8 mission 8,
+   * seed 15 died so three times on day 1). Returns true when it has taken the controls this tick.
+   */
+  private lavaTick(): boolean {
+    const e = this.bot.entity as Entity & { isInLava?: boolean };
+    const me = e.position, f = me.floored();
+    const lavaAt = (p: Vec3) => this.bot.blockAt(p)?.name === 'lava';
+    // bobbing up out of the surface isn't out: until it stands on dry ground (or 5 s), keep going
+    const dry = !e.isInLava && !lavaAt(f) && !lavaAt(f.offset(0, -1, 0));
+    if (!e.isInLava && (!this.inLava || dry || this.tick - this.lavaSince > 100)) {
+      if (dry) this.lastDry = me.clone();
+      if (this.inLava) { this.inLava = false; this.plan = null; this.decision = null; this.direct = null; this.emit('lava', { mode: 'out', ticks: this.tick - this.lavaSince }); }
+      return false;
+    }
+    const open = (p: Vec3) => { const b = this.bot.blockAt(p); return Boolean(b) && b!.boundingBox === 'empty' && !/^(lava|fire|soul_fire)$/.test(b!.name); };
+    const ground = (p: Vec3) => { const b = this.bot.blockAt(p); return Boolean(b) && b!.boundingBox === 'block' && !/^(magma_block|campfire|soul_campfire)$/.test(b!.name); };
+    let exit: Vec3 | null = null, best = Infinity;
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) for (let dy = -1; dy <= 1; dy++) {
+      if (!dx && !dz) continue;
+      const c = f.offset(dx, dy, dz);
+      if (!ground(c.offset(0, -1, 0)) || !open(c) || !open(c.offset(0, 1, 0))) continue;
+      const cost = Math.hypot(dx, dz) + Math.max(0, dy) * 0.5;
+      if (cost < best) { best = cost; exit = c.offset(0.5, 0, 0.5); }
+    }
+    const to = exit ?? this.lastDry;
+    if (!this.inLava) { this.inLava = true; this.lavaSince = this.tick; this.emit('lava', { mode: 'escape', to: to?.toArray().map((n) => +n.toFixed(1)) ?? null }); }
+    const body = this.liveBody();
+    if (to) {
+      const heading = yawTo(me.x, me.z, to.x, to.z);
+      applyCoast(body, this.cam, heading);
+      Object.assign(body.control, keysFor(heading, this.cam.angle));
+    } else applyCoast(body, this.cam, null);
+    body.control.jump = true; // swim up out of it and up the bank
+    springStepLinear(this.pitch, 0, 0.3, 10 * DEG, 3 * DEG);
+    this.applyBody(body); this.bot.entity.pitch = this.pitch.angle;
+    return true;
   }
 
   /** Breath reflex. Returns true when it has taken the controls this tick. */
