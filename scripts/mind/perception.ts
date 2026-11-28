@@ -29,6 +29,8 @@ const VERSION = '1.21.11', PORT = Number(process.env.MC_PORT ?? 25565);
 const AGENT = 'GMI_Probe', TESTER = 'Tester';
 type Ev = { t: number; event: string; [k: string]: unknown };
 const spawned = (b: Bot) => new Promise<void>((res, rej) => { b.once('spawn', () => res()); b.once('kicked', (r) => rej(new Error(`kicked: ${String(r)}`))); b.once('error', rej); });
+/** a scripted tester's dig or place that never settles (a client timeout) fails after `ms` instead of hanging the probe */
+const bounded = <T>(p: Promise<T>, ms = 10_000) => Promise.race([p, sleep(ms).then(() => { throw new Error(`timed out after ${ms} ms`); })]);
 async function waitFor(pred: () => boolean, ms: number): Promise<boolean> {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) { if (pred()) return true; await sleep(100); }
@@ -170,14 +172,14 @@ async function main() {
   if (planks) await tester.equip(planks, 'hand');
   for (const dx of [1, 2]) {
     const floor = tester.blockAt(new Vec3(cx + 4 + dx, cy - 1, cz + 1));
-    if (floor) await tester.placeBlock(floor, new Vec3(0, 1, 0)).catch((err) => log.push({ t: Date.now(), event: 'tester_place_failed', message: String(err) }));
+    if (floor) await bounded(tester.placeBlock(floor, new Vec3(0, 1, 0))).catch((err) => log.push({ t: Date.now(), event: 'tester_place_failed', message: String(err) }));
     await sleep(300);
   }
   await sleep(2000);
   await cmd(`gamemode survival ${TESTER}`); // breaking by hand takes a while in survival: others see it in progress
   await sleep(300);
   const placed = tester.blockAt(new Vec3(cx + 6, cy, cz + 1));
-  if (placed?.name === 'oak_planks') await tester.dig(placed).catch((err) => log.push({ t: Date.now(), event: 'tester_dig_failed', message: String(err) }));
+  if (placed?.name === 'oak_planks') await bounded(tester.dig(placed)).catch((err) => log.push({ t: Date.now(), event: 'tester_dig_failed', message: String(err) }));
   await sleep(1000);
   await cmd(`summon minecraft:item ${(tester.entity.position.x + 0.5).toFixed(1)} ${cy} ${tester.entity.position.z.toFixed(1)} {Item:{id:"minecraft:apple",count:1}}`);
   await sleep(1500);
