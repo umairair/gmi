@@ -41,3 +41,6 @@ ops.json
 whitelist.json
 banned-players.json
 banned-ips.json
+
+# Claude Code session worktrees (each is its own checkout)
+.claude/worktrees/
