@@ -103,7 +103,7 @@ async function main() {
     const logsAtStop = countOf(inventory(agent), 'log');
     agent.quit('restart test');
     await sleep(3000);
-    const saved = (() => { try { return JSON.parse(readFileSync(`${stateDir}/worlds/127.0.0.1_${PORT}/tasks.json`, 'utf8')) as unknown[]; } catch { return null; } })();
+    const saved = (() => { try { return (JSON.parse(readFileSync(`${stateDir}/worlds/127.0.0.1_${PORT}/tasks.json`, 'utf8')) as { tasks: unknown[] }).tasks; } catch { return null; } })();
 
     stage('restarted on the same state dir: it picks the request up and finishes it');
     const nRestart = log.length;

@@ -151,6 +151,9 @@ export function pendingRequests(tasks: readonly TaskRecord[]): TaskRecord[] {
   return tasks.filter((t) => !t.parentId && t.source === 'player' && (t.state === 'running' || t.state === 'suspended' || t.state === 'pending') && t.goal.kind !== 'defeat' && t.goal.kind !== 'away_from');
 }
 
+/** `<world>/tasks.json`: the agent that kept them, when (ms), and the requests */
+export interface SavedRequests { by: string; at: number; tasks: TaskRecord[] }
+
 /** What a task is doing now; for a sequence, the current step and what is left after it. */
 export function describeTask(t: Pick<TaskRecord, 'goal' | 'step'>): string {
   if (t.goal.kind !== 'sequence') return describeGoal(t.goal);
@@ -179,7 +182,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
   let keepTasks = false;
   const saveTasks = () => {
     if (!tasksFile || !keepTasks || !bot.tasks) return;
-    try { mkdirSync(worldDir!, { recursive: true }); writeFileSync(`${tasksFile}.tmp`, JSON.stringify(pendingRequests(bot.tasks.arbiter.snapshot()))); renameSync(`${tasksFile}.tmp`, tasksFile); }
+    try { mkdirSync(worldDir!, { recursive: true }); writeFileSync(`${tasksFile}.tmp`, JSON.stringify({ by: bot.username, at: Date.now(), tasks: pendingRequests(bot.tasks.arbiter.snapshot()) } satisfies SavedRequests)); renameSync(`${tasksFile}.tmp`, tasksFile); }
     catch (err) { log('tasks_save_failed', { message: (err as Error).message.slice(0, 120) }); }
   };
   /** after a restart: what a player asked for and never saw finished is taken up again, if it still makes sense from here */
@@ -187,7 +190,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     keepTasks = true;
     if (!tasksFile || !existsSync(tasksFile)) return;
     let saved: TaskRecord[] = [];
-    try { saved = pendingRequests(JSON.parse(readFileSync(tasksFile, 'utf8')) as TaskRecord[]); } catch (err) { log('tasks_unreadable', { message: (err as Error).message.slice(0, 120) }); }
+    try { saved = pendingRequests((JSON.parse(readFileSync(tasksFile, 'utf8')) as SavedRequests).tasks ?? []); } catch (err) { log('tasks_unreadable', { message: (err as Error).message.slice(0, 120) }); }
     // a player's newer request since this spawn wins
     if (!saved.length || runningRequest()) { saveTasks(); return; }
     const { resume, abandon } = planAfterRespawn(saved, worldView(bot, bot.username), new Map());
