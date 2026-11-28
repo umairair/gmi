@@ -25,6 +25,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import mineflayer, { type Bot } from 'mineflayer';
 import { Rcon } from 'rcon-client';
+import { Vec3 } from 'vec3';
 import { createAgent } from '../../adapter/src/agent.ts';
 import { chatProviderFromEnv } from '../../adapter/src/chat/anthropic.ts';
 import { ARENAS, buildArena, world } from '../movement/arenas.ts';
@@ -117,11 +118,11 @@ async function main() {
       if (!dragon.ironPickaxe && agent.inventory.items().some((i) => i.name === 'iron_pickaxe')) dragon.ironPickaxe = now();
       // the first night (dusk 13000 to dawn 23000 of day 0): how much of it it spent sheltered
       const night = agent.time.time >= 13000 && agent.time.time < 23000;
-      if (sheltered(agent)) {
+      if (enclosed(agent)) {
         dragon.shelter ??= { ...now(), pos: agent.entity.position.floored().toArray() };
         if (night) { dragon.shelteredNightSamples++; dragon.nightShelter ??= { ...now(), pos: agent.entity.position.floored().toArray() }; }
       }
-      if (night) dragon.nightSamples++;
+      if (night) { dragon.nightSamples++; if (walledIn(agent)) dragon.walledNightSamples = (dragon.walledNightSamples ?? 0) + 1; }
       writeFileSync(dragonFile, JSON.stringify(dragon, null, 2));
     };
     watch = setInterval(sample, 2000);
@@ -197,29 +198,57 @@ type Dragon = {
   seed: string; legs: number; playedS: number; worldTimeEnd?: number; deaths: Stamp[];
   firstDawn?: Stamp & { deathsBefore: number }; ironPickaxe?: Stamp; shelter?: Stamp & { pos: number[] }; nightShelter?: Stamp & { pos: number[] };
   nightSamples: number; shelteredNightSamples: number;
+  /** which test `shelteredNightSamples` used: 'enclosed' from 2026-11-28 (A8 mission 8); absent: the walls test, as `walledNightSamples` now */
+  shelterRule?: 'enclosed'; walledNightSamples?: number;
 };
-const freshDragon = (seed: string): Dragon => ({ seed, legs: 0, playedS: 0, deaths: [], nightSamples: 0, shelteredNightSamples: 0 });
+const freshDragon = (seed: string): Dragon => ({ seed, legs: 0, playedS: 0, deaths: [], nightSamples: 0, shelteredNightSamples: 0, shelterRule: 'enclosed', walledNightSamples: 0 });
 /**
  * EVALUATION "The Dragon Run" stages 1 (first night survived: alive at the first dawn, no death
- * before it) and 2 (an iron pickaxe, and a shelter: sheltered for at least half of the first night;
- * walls and a roof in daytime, a mining tunnel say, don't count on their own)
+ * before it) and 2 (an iron pickaxe, and a shelter: enclosed for at least half of the first night,
+ * where nothing can walk in; walls and a roof in daytime, a mining tunnel say, don't count on their own)
  */
-function dragonStages(d: Dragon): { night: boolean; shelter: boolean; ironAndShelter: boolean; nightShelteredShare: number | null; atS: { night?: number; ironAndShelter?: number } } {
+function dragonStages(d: Dragon): { night: boolean; shelter: boolean; ironAndShelter: boolean; nightShelteredShare: number | null; shelterRule: string; walledShare: number | null; atS: { night?: number; ironAndShelter?: number } } {
   const night = Boolean(d.firstDawn && d.firstDawn.deathsBefore === 0);
   const nightShelteredShare = d.nightSamples ? +(d.shelteredNightSamples / d.nightSamples).toFixed(2) : null;
   const shelter = Boolean(d.firstDawn && d.nightShelter && (nightShelteredShare ?? 0) >= 0.5);
   const ironAndShelter = Boolean(d.ironPickaxe && shelter);
-  return { night, shelter, ironAndShelter, nightShelteredShare, atS: { night: night ? d.firstDawn!.playS : undefined, ironAndShelter: ironAndShelter ? Math.max(d.ironPickaxe!.playS, d.nightShelter!.playS) : undefined } };
+  const walledShare = d.walledNightSamples !== undefined && d.nightSamples ? +(d.walledNightSamples / d.nightSamples).toFixed(2) : null;
+  return { night, shelter, ironAndShelter, nightShelteredShare, shelterRule: d.shelterRule ?? 'walls', walledShare, atS: { night: night ? d.firstDawn!.playS : undefined, ironAndShelter: ironAndShelter ? Math.max(d.ironPickaxe!.playS, d.nightShelter!.playS) : undefined } };
+}
+
+const isWall = (bot: Bot, p: Vec3) => { const b = bot.blockAt(p); return Boolean(b && (b.boundingBox === 'block' || /door|glass|leaves/.test(b.name))); };
+
+/**
+ * The shelter test (from A8 mission 8): enclosed, so nothing can walk in. The open cells it stands
+ * in, and every open cell joined to them face to face, number at most ENCLOSED_CELLS: a walled-in
+ * cell, a hut with its door shut, a tunnel or staircase with its way in blocked, a small closed cave
+ * room. A tunnel open to the surface or broken into a cave isn't. Doors, glass and leaves are walls;
+ * water is open (an aquifer joined to the tunnel isn't a shelter). Replaced the walls test below,
+ * which called a sealed straight tunnel open (no wall within 4 behind) and an open staircase shut.
+ */
+const ENCLOSED_CELLS = 400;
+function enclosed(bot: Bot): boolean {
+  const c = bot.entity.position.floored(), seen = new Set<string>(), queue = [c, c.offset(0, 1, 0)].filter((p) => !isWall(bot, p));
+  for (const p of queue) seen.add(p.toString());
+  while (queue.length) {
+    const p = queue.pop()!;
+    for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const) {
+      const q = p.offset(dx, dy, dz), k = q.toString();
+      if (seen.has(k) || isWall(bot, q)) continue;
+      if (!bot.blockAt(q) || seen.size >= ENCLOSED_CELLS) return false; // unloaded, or too big to be closed
+      seen.add(k); queue.push(q);
+    }
+  }
+  return true;
 }
 
 /**
- * Walls and a roof around it: a solid block over its head within 4, and beside its feet and its
- * head in each of the four directions within 4 (a walled-in cell, a hut, a cave room). Doors,
- * glass and leaves count as walls; an open doorway doesn't.
+ * The walls test (the shelter rule up to A8 mission 7; still logged as `walledShare`): a solid block
+ * over its head within 4, and beside its feet and its head in each of the four directions within 4.
  */
-function sheltered(bot: Bot): boolean {
+function walledIn(bot: Bot): boolean {
   const c = bot.entity.position.floored();
-  const wall = (dx: number, dy: number, dz: number) => { const b = bot.blockAt(c.offset(dx, dy, dz)); return Boolean(b && (b.boundingBox === 'block' || /door|glass|leaves/.test(b.name))); };
+  const wall = (dx: number, dy: number, dz: number) => isWall(bot, c.offset(dx, dy, dz));
   const within = (f: (k: number) => boolean) => [1, 2, 3, 4].some(f);
   if (!within((k) => wall(0, 1 + k, 0))) return false;
   return ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).every(([dx, dz]) => [0, 1].every((dy) => within((k) => wall(dx * k, dy, dz * k))));

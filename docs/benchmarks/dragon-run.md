@@ -14,7 +14,7 @@ A seed gets at most 3 legs (30 minutes of play, about a day and a half of world 
 
 No arena, no setup commands, no teleport, no time or weather changes: it starts where the world spawns it, empty-handed, at the world's own dawn; difficulty easy (the server's setting). The stages, sampled every 2 s, go to `<state dir>/dragon.json` and into each leg's summary (`dragon.stages`):
 - **Stage 1, first night:** alive at the first dawn (world time 24000) with no death before it.
-- **Stage 2, iron tools and a shelter:** an iron pickaxe in its inventory, and sheltered (a solid block over its head within 4, and beside its feet and head within 4 in each of the four directions: a walled-in cell, a hut, a cave room) for at least half of the first night's samples (world time 13000-23000). Walls and a roof in daytime (a mining tunnel) don't count on their own.
+- **Stage 2, iron tools and a shelter:** an iron pickaxe in its inventory, and sheltered for at least half of the first night's samples (world time 13000-23000). **From mission 8 (2026-11-28) sheltered means enclosed:** the open cells around it, joined face to face, number at most 400, so nothing can walk in. That covers a walled-in cell, a hut with its door shut, a tunnel or staircase with its way in blocked, or a small closed cave room. A tunnel open to the surface or broken into a cave doesn't count. **Up to mission 7 it was the walls test:** a solid block over its head within 4, and beside its feet and head within 4 in each of the four directions. That test called a sealed straight tunnel open and an open staircase shut. It is still logged as `walledShare`. Walls and a roof in daytime (a mining tunnel) don't count on their own.
 
 ## Runs
 
