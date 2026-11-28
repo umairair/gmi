@@ -39,7 +39,10 @@ Asked "Approve Haiku 5.5 + Sonnet 5.5 with a $20/month dev cap?" (the S2 `[decis
 "make it use stronger models now from the claude api": the bot's chat and mind loop default to Claude Opus 5.5 (`claude-opus-5-5`, low effort), replacing the Haiku 5.5 default approved 2026-11-26. Haiku 5.5, Sonnet 5.5 and Fable 5.2 stay selectable with `AI_PLAYER_CHAT_MODEL`. Asked "Raise the per-session cap to $5 so Opus can play a full session?", the founder answered: "Yes, raise to $5". The per-bot-session cap (`AI_PLAYER_CHAT_BUDGET_USD`) defaults to $5, so is `mind:session`'s; the monthly cap stays whatever the founder sets in the Anthropic Console.
 
 ## Founder instruction: runner model (2026-11-26)
-"change it to use opus 5.5 high every time": runner sessions are pinned to `--model claude-opus-5-5 --effort high` (`scripts/agent/runner.ts`), not the CLI default. Change only on founder say-so.
+"change it to use opus 5.5 high every time": runner sessions are pinned to `--model claude-opus-5-5 --effort high` (`scripts/agent/runner-control.ts` DEFAULT_CONFIG), not the CLI default. Change only on founder say-so (the dashboard's Settings are the founder's own override).
+
+## Founder request: a runner dashboard (2026-11-27)
+"make a local webapp dashboard with stats and analytics and all the information for the runner in a beautiful way ... clean and clear. ALSO let me MANAGE the runner there like literally pause and resume and stop and like STEER it and all types of controls". Applied as `npm run dashboard` (`docs/DEVELOPMENT.md` "Runner dashboard"). Also: "just get it done sooner without cutting too many corners": bounded verification over exhaustive passes.
 
 ## Founder feedback: no hour-long tests (2026-11-26)
 While runner session 3 sat in a 5-rep full movement suite after the S1 go-ahead: "man can we just stop that shit and make sure we dont do these hour long tests anymore :(".

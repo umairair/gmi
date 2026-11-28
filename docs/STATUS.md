@@ -2,6 +2,8 @@
 
 The session handoff for any coding agent (start with `AGENTS.md` and `npm run resume`). Active milestone: **A8 Independent initiative** (from 2026-11-27), slice **S4 "Its own player"** continued. Criteria and evidence: `docs/ROADMAP.md` (`npm run roadmap`). Past mission logs: `docs/archive/` (read on demand) and git history.
 
+Runner (2026-11-27, merged bdd8324): `npm run dashboard` watches and controls it (pause, resume, stop, abort, live steering, settings); prompts may carry "Runner note" (stuck criterion) or "Founder steering" blocks (AGENTS.md "Autonomous runner"). Verified against a fake CLI only; first real sessions are the live test.
+
 ## A8 charter (5 missions from 2026-11-27, ROADMAP A8)
 - **Outcome:** with nobody asking, it pursues long-term goals it chose itself, for reasons it can say, keeps them across bot restarts, drops them for a player's request and goes back to them after; it doesn't narrate.
 - **Sufficient:** A8's P0s (its own goals; interrupt and return) verified in-world on the live model; P1s as budget allows (the unattended 3 x 10-minute run with gear growth and every goal choice logged with a reason; unprompted chat <= 1 per 5 minutes; Dragon Run stages 1-2 on unknown seeds); founder playtest E at the end.
