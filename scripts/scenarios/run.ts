@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,program_stair_drop,approach_distance,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,protect_trip,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,program_stair_drop,approach_distance,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -582,6 +582,113 @@ function guardScenario(role: 'bodyguard' | 'companion'): Scenario {
     },
   };
 }
+
+/**
+ * "Protect me" on a trip (A7): the agent is a bodyguard (guards the tester, follows at 2, as the
+ * `set_role` tool sets it up) while the tester (survival, resistance + regeneration) walks an L of
+ * about 55 blocks across the field at night. Three zombies turn up 8 blocks from the tester, one
+ * at a time once the agent is escorting again: from the side, from behind, and from the other side
+ * on the second leg. Measured: the distance kept while escorting (no fight, and back within 5
+ * blocks after the last one), the ticks from each zombie appearing to the agent's fight against it, and the
+ * escort resuming (the follow task resumed, and back within 5 blocks) after each fight.
+ * Pass: all three dead, agent alive, no hit on the tester from the agent, >= 95% of escort ticks
+ * 1.5-5 blocks from the tester (2 is the follow distance; 0.5 for bodies converging on a walker),
+ * every engage within 20 ticks (1 s), every fight followed by the resumed follow and back within
+ * 5 blocks inside 10 s.
+ */
+const PROTECT_TRIP: Scenario = {
+  name: 'protect_trip', arena: 'field', timeoutS: 120, allowDamage: true,
+  async setup(c, a) {
+    await clearMobs(c, a);
+    await c.cmd('time set 18000');
+    await c.cmd(`effect give ${c.tester.username} minecraft:resistance 150 3 true`);
+    await c.cmd(`effect give ${c.tester.username} minecraft:regeneration 150 2 true`);
+    await place(c, c.tester, v(a, [8, 1, 14]), v(a, [48, 1, 14]));
+    await place(c, c.agent, v(a, [6, 1, 12]), v(a, [8, 1, 14]));
+    await setInventory(c, [['iron_sword', 1]], 'iron_sword');
+    await armour(c, 'iron');
+    c.rt.guard(c.tester.username);
+  },
+  async run(c, a) {
+    const P = (x: number, z: number) => v(a, [x, 1, z]);
+    const route = driveRoute(c.tester, [
+      { to: P(8, 14), mode: 'pause', ticks: 40 },
+      { to: P(48, 14), mode: 'walk' }, { to: P(48, 14), mode: 'pause', ticks: 20 },
+      { to: P(48, 40), mode: 'walk' }, { to: P(48, 40), mode: 'pause', ticks: 60 },
+    ]);
+    const follow = c.rt.arbiter.submit({ kind: 'follow', player: c.tester.username, distance: 2 }, { slot: 'directive' })!;
+    // where each zombie appears, relative to the tester: [along its heading, to its left] in blocks, and the leg it waits for
+    const plan: Array<{ along: number; left: number; minLeg: 'east' | 'south' }> = [
+      { along: 0, left: 8, minLeg: 'east' }, { along: -8, left: 0, minLeg: 'east' }, { along: 2, left: -8, minLeg: 'south' },
+    ];
+    const mobs: Array<{ id: number; spawnTick: number; engageTick: number | null; endTick: number | null; backTick: number | null }> = [];
+    const dead = new Set<number>();
+    const escort: number[] = [], all: number[] = [];
+    let spawning = false, escortSince: number | null = null, testerHits = 0;
+    const timeline: number[] = [];
+    const onDead = (e: { id: number }) => { if (mobs.some((m) => m.id === e.id)) dead.add(e.id); };
+    const onHurt = (e: { id: number }, src?: { id: number }) => { if (e === c.tester.entity && src?.id !== c.agent.entity?.id) testerHits++; };
+    c.agent.on('entityDead', onDead);
+    c.tester.on('entityHurt', onHurt);
+    const fighting = () => Boolean(c.rt.arbiter.find((t) => t.slot === COMBAT_SLOT));
+    const onTick = () => {
+      route.tick();
+      const t = c.tick(), d = c.agent.entity.position.distanceTo(c.tester.entity.position);
+      all.push(d);
+      for (const m of mobs) {
+        if (m.engageTick === null) {
+          const ev = c.events.find((x) => x.ev.type === 'started' && x.ev.task.slot === COMBAT_SLOT && (x.ev.task.goal as { entityId?: number }).entityId === m.id);
+          if (ev) m.engageTick = ev.tick;
+        }
+        if (m.endTick === null && dead.has(m.id) && !fighting()) m.endTick = t;
+        if (m.endTick !== null && m.backTick === null && d <= 5) m.backTick = t;
+      }
+      if (t % 20 === 0) timeline.push(+d.toFixed(1));
+      // escorting: no fight, and back with the tester after the last one
+      if (fighting() || mobs.some((m) => !dead.has(m.id) || m.backTick === null)) { escortSince = null; return; }
+      if (t > 60) { escortSince ??= t; escort.push(d); }
+      if (spawning || mobs.length >= plan.length || escortSince === null || t - escortSince < 60) return;
+      const tp = c.tester.entity.position, rel = (x: number) => x - a.origin.x;
+      const leg = rel(tp.x) > 46.5 ? 'south' : 'east';
+      const next = plan[mobs.length]!;
+      if (next.minLeg === 'south' ? leg !== 'south' || tp.z - a.origin.z < 20 : rel(tp.x) < 16 + mobs.length * 10) return;
+      // heading east is +x (left is -z); heading south is +z (left is +x)
+      const [hx, hz] = leg === 'east' ? [1, 0] : [0, 1], [lx, lz] = leg === 'east' ? [0, -1] : [1, 0];
+      const x = tp.x - a.origin.x + hx * next.along + lx * next.left, z = tp.z - a.origin.z + hz * next.along + lz * next.left;
+      spawning = true;
+      void summon(c, 'zombie', v(a, [Math.floor(Math.min(61, Math.max(2, x))), 1, Math.floor(Math.min(61, Math.max(2, z)))]))
+        .then((id) => { mobs.push({ id, spawnTick: c.tick(), engageTick: null, endTick: null, backTick: null }); })
+        .catch((e) => console.log(`summon: ${(e as Error).message}`)).finally(() => { spawning = false; });
+    };
+    return {
+      onTick,
+      done: () => (route.done && mobs.length === plan.length && dead.size === plan.length && !fighting() && mobs.every((m) => m.backTick !== null)) || c.deaths.length > 0,
+      evaluate: () => {
+        const eps = episodes(c, follow.id);
+        const resumedOk = eps.filter((e) => e.resumedAt !== null && e.resumedAt - (e.reflexEndedAt ?? Infinity) <= 2).length;
+        const inBand = escort.filter((d) => d >= 1.5 && d <= 5).length / Math.max(1, escort.length);
+        const sorted = [...escort].sort((x, y) => x - y), q = (p: number) => +(sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] ?? 99).toFixed(2);
+        const engage = mobs.map((m) => (m.engageTick === null ? null : m.engageTick - m.spawnTick));
+        const backS = mobs.map((m) => (m.backTick === null || m.endTick === null ? null : +((m.backTick - m.endTick) / 20).toFixed(2)));
+        const fightS = mobs.map((m) => (m.endTick === null ? null : +((m.endTick - m.spawnTick) / 20).toFixed(2)));
+        const followAlive = Boolean(c.rt.arbiter.find((t) => t.id === follow.id));
+        const killed = mobs.length === plan.length && dead.size === plan.length;
+        const quick = engage.every((e) => e !== null && e <= 20), back = backS.every((b) => b !== null && b <= 10);
+        const pass = killed && c.deaths.length === 0 && c.friendlyHits.length === 0 && inBand >= 0.95 && quick && back && followAlive && resumedOk === eps.length;
+        return {
+          pass,
+          reason: c.deaths.length ? 'agent_died' : c.friendlyHits.length ? 'hit_teammate' : !killed ? 'not_killed' : !quick ? 'slow_engage' : !followAlive ? 'follow_ended' : resumedOk < eps.length ? 'not_resumed' : !back ? 'not_back' : inBand < 0.95 ? 'out_of_band' : 'escorted',
+          extra: {
+            engageTicks: engage, fightS, backS, inBand: +inBand.toFixed(3), escortTicks: escort.length,
+            distMin: q(0), distP50: q(0.5), distP95: q(0.95), distMax: q(1), episodes: eps.length, resumedOk,
+            zombieHitsOnTester: testerHits, friendlyHits: c.friendlyHits.length, attacks: c.attacks.length, hp: c.agent.health, timeline,
+          },
+        };
+      },
+      cleanup: () => { c.agent.removeListener('entityDead', onDead); c.tester.removeListener('entityHurt', onHurt); c.tester.clearControlStates(); c.rt.guard(null); },
+    };
+  },
+};
 
 /**
  * Gathering from an empty inventory in the grove (S3, A6): submit a `have` goal and let the
@@ -1299,6 +1406,7 @@ const SCENARIOS: Scenario[] = [
   gatherScenario('iron_pickaxe', 'iron_pickaxe', 1, 420),
   guardScenario('bodyguard'),
   guardScenario('companion'),
+  PROTECT_TRIP,
   NIGHT_FOLLOW,
   DEATH_SCENARIO,
   LAVA_SCENARIO,

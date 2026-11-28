@@ -187,20 +187,20 @@ terminal setup is acceptable.
 - **Known limitations:** only blocks in sight now count (no memory); it walks next to a block and mines what it can reach from there (no pillaring for high logs); inventory crafting needs a resync after each craft (mineflayer's model lags the server; handled in `syncInventory`, `act/body.ts`); tables it placed are remembered only within one request; chat `store`/`take` use the nearest container in sight (no chest names or signs); a give interrupted by a reflex restarts the program, so it can throw twice. `iron_pickaxe` failed once in 6 runs on 2026-11-27 (`bench/scenarios/2026-11-27T08-30-57-209Z-regress-iron.json` #0, `no_source`: branches off a 4-cell main tunnel re-walked open cells); fixed in 2f126ee (extend the main tunnel when branch points run out), 4/4 since (`iron_pickaxe`, `mine_iron_hidden` x2, unsaved run 08-36-24 `branchfix`), but the new path has not yet been exercised in-world.
 
 ### A7 — Cooperative play
-- **Status:** Not started
+- **Status:** In progress
 - **Objective:** The representative moments in `docs/VISION.md` work end to end: "let's mine", "protect me until we get back", shared gathering, a fair race.
 - **Acceptance criteria:**
   - [ ] "Let's mine": brings tools, picks complementary work, never blocks the player's tunnel, returns after a threat. (auto, scenario) [P1]
-  - [ ] "Protect me": keeps 2-5 blocks, engages threats to the player within 1 s, resumes the trip. (auto, scenario) [P1]
+  - [x] "Protect me": keeps 2-5 blocks, engages threats to the player within 1 s, resumes the trip. (auto, scenario) [P1] Met 2026-11-28 (A7 mission 1): `npm run scenarios -- --scenario protect_trip --reps 3 --save-summary` **3/3** (`bench/scenarios/2026-11-28T11-04-31-018Z.json`, Human style): bodyguard role (guards the tester, follows at 2, as `set_role` sets it up) while a survival tester walks an L of ~55 blocks across the field at night; three zombies turn up 8 blocks from the tester one at a time once it is escorting again (from the side, from behind, from the other side on the second leg). Escorting (no fight, back after the last one; ~190 ticks a rep): **100% of ticks 1.5-5 blocks** from the tester (p50 2.06-2.12, p95 4.33-4.46, max 4.82-4.99, min 1.54-1.68); **engaged every zombie 5 ticks (0.25 s) after it appeared** (Human reaction delay; bar 20); fights 3.6-4.0 s; the follow task resumed within 2 ticks of each fight and it was back within 5 blocks in 0.75-4.1 s; 0 zombie hits on the tester, 0 friendly hits, agent 20 hp. Limits below.
   - [ ] Race rules: identical constraints, no privileged knowledge; logs prove it. (auto) [P2]
   - [ ] First team task: two AI players given one request ("get 64 logs and 32 cobblestone into this chest") split it without duplicated work or interference and finish >= 1.5x faster than one agent on the same seed and start, median of 5; killing one mid-task, the other finishes its share. (auto) [P1]
   - [ ] Founder plays each of the three scenarios and rates it better than playing alone. (founder) [P1]
 - **Verification:** scripted cooperative scenarios plus founder sessions.
 - **Quality bar (subjective):** feels like a teammate who anticipates, not a servant awaiting orders.
 - **Dependencies:** A2, A3, A5, A6 (team task: A4 multi-agent ready, A6 gathering).
-- **Evidence:** none.
-- **Mission budget:** 4 missions (S4 continued, Active from 2026-11-28 after A9 was Verified). Planned order: 1 "protect me" (the bodyguard role exists: measure it on a scripted trip, fix what it shows); 2 "let's mine"; 3-4 the first two-agent team task. Race rules (P2) only if cheap on the way.
-- **Known limitations:** —
+- **Evidence:** `protect_trip` (`scripts/scenarios/run.ts` `PROTECT_TRIP`), run summaries in `bench/scenarios/`.
+- **Mission budget:** 4 missions (S4 continued, Active from 2026-11-28 after A9 was Verified); mission 1 done 2026-11-28 ("protect me" ticked). Planned order: 1 "protect me" (the bodyguard role exists: measure it on a scripted trip, fix what it shows); 2 "let's mine"; 3-4 the first two-agent team task. Race rules (P2) only if cheap on the way.
+- **Known limitations:** "protect me": scripted tester walking at walking pace, zombies only (skeletons and creepers on a trip deferred by the charter), flat field; the role is set by the harness the way `set_role` does, not through a chat line; the tester keeps walking during a fight, so the gap opens to 13-19 blocks while it fights and closes in 1-4 s (it doesn't ask the player to wait, or fight on the move); the 1.5 lower bound is 0.5 under the follow distance (it closes to ~1.6 when the tester stops).
 
 ### A8 — Independent initiative
 - **Status:** Verified
