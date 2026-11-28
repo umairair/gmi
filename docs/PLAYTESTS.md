@@ -8,6 +8,12 @@ Minecraft launcher: release 1.21.11 -> Multiplayer -> Direct Connect `localhost`
 
 **E. Its own player (S4, about 10 minutes):** `npm run arena -- --player <YourName> --arena grove`, then stay out of sight for a minute and ask it nothing: it should pick its own work (wood, a table, tools). Walk up to it (one short greeting at most), ask it for something mid-task (yours goes first, then it goes back to its own work), stand around at dusk (with no bed or house it should wall itself in with blocks it carries, and dig out in the morning). Build something small in front of it (leave a block out, or spell a letter in wool) and ask "does that look right?": it should look (a rendered picture of what it sees) and answer about what is actually there. Questions: does it feel like it is doing what it wants, or like a script? Too chatty or too quiet? Any dumb choices?
 
+**F. Mining together (A7, about 5 minutes):** `npm run arena -- --player <YourName> --arena quarry` (open ground, then a block of solid stone with some coal and iron in it). Bring a stone pickaxe (`/give <YourName> stone_pickaxe`; the bot gets nothing: it has to make its own, so first `/give GMI_Alpha oak_log 5`).
+1. Stand at the stone face and say `let's mine` (or in your own words). It should say it will make a pickaxe, craft one, then start its own tunnel 3 blocks to one side of you.
+2. Tunnel straight in at your own pace for 15-20 blocks, stopping now and then. It should keep roughly level with you in its own tunnel, take the coal its walls show, and never dig into your tunnel or stand in front of you.
+3. Optional: `/summon zombie` behind it in its tunnel: it should fight, then go back to digging. Say `stop` to end it.
+Questions: does it feel like mining with a friend, or like a machine next to you? Is 3 blocks the right spacing, and is its pace right (it ends a few blocks behind)? Would you want it to say something when it finds ore, or light its tunnel?
+
 **A. Night survival (S1, about 10 minutes):** `npm run arena -- --player <YourName> --arena field --night` (dusk, mobs spawning, iron sword, armour and bread for you and the bot; real nights last ~7 minutes).
 1. Say `follow me` and walk around the field as it gets dark. It should fight whatever comes for it, eat when hungry at a pause, and keep following you.
 2. When a creeper comes, watch it hit and back off rather than stand next to a hissing creeper.
