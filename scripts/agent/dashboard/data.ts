@@ -16,6 +16,7 @@ import {
 import { emptyCriteriaState, parseCriteria, parseFounderItems, type CriteriaState } from '../runner-lib.ts';
 import { TranscriptFile, cut, readResultFile, type ResultInfo } from './transcript.ts';
 import type { PlaytestState } from '../../playtest.ts';
+import { parseFeedback } from './feedback.ts';
 
 const MIN = 60_000;
 const MATCH_MS = 2 * MIN; // log times have minute precision
@@ -37,6 +38,26 @@ export function run(cmd: string, args: string[], cwd: string, timeout = 5000, en
   return new Promise((resolve) => {
     execFile(cmd, args, { cwd, timeout, env, encoding: 'utf8', maxBuffer: 8 << 20 }, (err, stdout) => resolve({ ok: !err, out: String(stdout ?? '') }));
   });
+}
+
+export interface ChangeCommit { hash: string; at: string; subject: string; files: { path: string; add: number | null; del: number | null }[] }
+/** Commits in from..to (first parent only, newest first, at most 60) with their changed files: what a session did. */
+export async function sessionChanges(root: string, from: string, to: string): Promise<{ commits: ChangeCommit[]; files: number; add: number; del: number; truncated: boolean } | null> {
+  if (!/^[0-9a-f]{4,40}$/.test(from) || !/^[0-9a-f]{4,40}$/.test(to)) return null;
+  const r = await run('git', ['log', '--first-parent', '-n', '61', '--numstat', '--format=%x1e%h%x1f%cI%x1f%s', `${from}..${to}`], root, 8000);
+  if (!r.ok) return null;
+  const commits: ChangeCommit[] = [];
+  for (const block of r.out.split('\x1e').slice(1)) {
+    const [head, ...lines] = block.split('\n');
+    const [hash, at, subject] = head!.split('\x1f');
+    const files = lines.filter(Boolean).map((l) => { const [a, d, ...p] = l.split('\t'); return { path: p.join('\t'), add: a === '-' ? null : Number(a), del: d === '-' ? null : Number(d) }; });
+    commits.push({ hash: hash!, at: at!, subject: subject ?? '', files });
+  }
+  const truncated = commits.length > 60;
+  if (truncated) commits.length = 60;
+  const paths = new Set(commits.flatMap((c) => c.files.map((f) => f.path)));
+  const sum = (k: 'add' | 'del') => commits.reduce((s, c) => s + c.files.reduce((t, f) => t + (f[k] ?? 0), 0), 0);
+  return { commits, files: paths.size, add: sum('add'), del: sum('del'), truncated };
 }
 
 /** The last `n` lines of a file, reading at most its last `maxBytes`. */
@@ -478,7 +499,10 @@ export class DataSource {
       alerts: log.alerts.slice(-100),
       log: tailLines(p.log, 300, 256 << 10),
       founder: parseFounderItems(statusText).map((i) => ({ kind: i.kind as FounderItemView['kind'], text: i.text })),
-      steer: steerLog.views.map((v) => (v.status === 'pending' && sending.has(v.id) ? { ...v, sentLive: true } : v)),
+      steer: steerLog.views.map((v) => {
+        const fb = parseFeedback(v.text);
+        return { ...v, ...(v.status === 'pending' && sending.has(v.id) ? { sentLive: true as const } : {}), ...(fb ? { feedback: fb } : {}) };
+      }),
       criteria: {
         ...crit, threshold: cfg.stuckThreshold, reviewEvery: cfg.reviewEvery,
         stuck: Object.entries(crit.attempts).filter(([, n]) => n >= cfg.stuckThreshold).sort((a, b) => b[1] - a[1]).map(([key, attempts]) => ({ key, attempts })),

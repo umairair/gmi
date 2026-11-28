@@ -34,12 +34,12 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
-  criteriaDelta, emptyCriteriaState, inputEcho, inputResult, inputSent, inputShouldClose, isLimitResult, limitWait, liveInput, parseFounderItems,
+  criteriaDelta, dayUse, emptyCriteriaState, scheduleGate, inputEcho, inputResult, inputSent, inputShouldClose, isLimitResult, limitWait, liveInput, parseFounderItems,
   recordMission, reviewDue, stampLine, streamEvent, stuckNote, userMessage, type CriteriaState, type FounderItem,
 } from './runner-lib.ts';
 import {
   appendSessionRecord, appendSteer, DEFAULT_CONFIG, effectiveConfig, FLAGS, hasFlag, liveSteerText, markSteerDelivered, pendingOf,
-  pidAlive, readConfigFile, readState, readSteerLog, requeueSteers, runnerPaths, setFlag, steerPromptBlock, takeFlag, WRAP_UP_TEXT, writeState,
+  pidAlive, readConfigFile, readSessionRecords, readState, readSteerLog, requeueSteers, runnerPaths, setFlag, steerPromptBlock, takeFlag, WRAP_UP_TEXT, writeState,
   type LiveSession, type RunnerConfig, type RunnerPhase, type RunnerState, type SessionRecord, type SteerMessage, type SteerTarget,
 } from './runner-control.ts';
 
@@ -543,6 +543,7 @@ async function main() {
   let pauseReason: string | null = null; // set when the runner paused itself
   let resumed = false;                   // the founder resumed: run the next session despite a [blocked] item
   let backoff: number | null = null;     // a usage limit: wait this long (ms) before the next session
+  let gateOverride = false, gateLogged: string | null = null; // schedule/budget gate: 'Retry now' once; last reason logged
   const done = (reason: string) => { exitReason = reason; log(reason); };
   for (;;) {
     if (takeFlag(P, 'stop')) return done('stop requested: runner exits at the mission boundary');
@@ -561,6 +562,18 @@ async function main() {
       if (w === 'wake') log('backoff cut short (wake): retrying now');
       continue;
     }
+    // Quiet hours, daily budget, daily session cap (dashboard Settings): wait, re-checking every few minutes so a
+    // settings change applies; 'Retry now' (wake) runs one session anyway.
+    const gate = verify || gateOverride ? null : scheduleGate(verifiedConfig(), dayUse(readSessionRecords(P), new Date()), new Date());
+    gateOverride = false;
+    if (gate) {
+      if (gateLogged !== gate.reason) { log(`waiting: ${gate.reason}; next session at ${clock(gate.until)} (Retry now in the dashboard runs one anyway)`); gateLogged = gate.reason; }
+      setPhase('backoff', `${gate.reason}: next session at ${clock(gate.until)}`, { backoffUntil: gate.until.toISOString() });
+      const w = await interruptibleWait(Math.min(gate.until.getTime() - Date.now(), 5 * 60_000));
+      if (w === 'wake') { log(`running a session despite ${gate.reason} (wake)`); gateOverride = true; }
+      continue;
+    }
+    gateLogged = null;
     setPhase('between', n ? `between sessions: preparing session ${n + 1}` : 'preparing the first session');
     dropIdleFlags();
     if (takeFlag(P, 'forget-stuck')) { saveCriteria({ ...loadCriteria(), attempts: {} }); log('stuck-criteria counters cleared (dashboard)'); }

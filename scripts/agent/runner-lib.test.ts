@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  criteriaDelta, emptyCriteriaState, INPUT_GRACE_MS, inputEcho, inputResult, inputSent, inputShouldClose, isLimitResult, limitWait, liveInput,
+  criteriaDelta, dayUse, emptyCriteriaState, INPUT_GRACE_MS, scheduleGate, inputEcho, inputResult, inputSent, inputShouldClose, isLimitResult, limitWait, liveInput,
   parseCriteria, parseFounderItems, recordMission, reviewDue, stampLine, streamEvent, stuckNote,
 } from './runner-lib.ts';
 
@@ -92,4 +92,20 @@ test('usage-limit results: only error results whose text names a limit', () => {
   assert.equal(isLimitResult({ type: 'result', is_error: true, subtype: 'success', result: 'Claude AI usage limit reached|1764000000' }), true);
   assert.equal(isLimitResult({ type: 'result', is_error: false, result: 'Fixed the rate limit handling in the bot' }), false);
   assert.equal(isLimitResult({ type: 'result', is_error: true, subtype: 'error_max_turns' }), false);
+});
+
+test('schedule gate: quiet hours (incl. across midnight), daily budget and session cap', () => {
+  const off = { quietFrom: 0, quietTo: 0, dailyBudgetUsd: 0, maxSessionsPerDay: 0 };
+  const t = (h: number) => new Date(2026, 10, 28, h, 30);
+  assert.equal(scheduleGate(off, { costUsd: 999, sessions: 99 }, t(3)), null);
+  const night = { ...off, quietFrom: 23, quietTo: 7 };
+  assert.equal(scheduleGate(night, { costUsd: 0, sessions: 0 }, t(12)), null);
+  assert.equal(scheduleGate(night, { costUsd: 0, sessions: 0 }, t(3))?.until.getHours(), 7);
+  const late = scheduleGate(night, { costUsd: 0, sessions: 0 }, t(23));
+  assert.deepEqual([late?.until.getDate(), late?.until.getHours()], [29, 7]);
+  assert.match(scheduleGate({ ...off, dailyBudgetUsd: 50 }, { costUsd: 51, sessions: 3 }, t(12))?.reason ?? '', /budget/);
+  assert.equal(scheduleGate({ ...off, dailyBudgetUsd: 50 }, { costUsd: 49, sessions: 3 }, t(12)), null);
+  assert.match(scheduleGate({ ...off, maxSessionsPerDay: 3 }, { costUsd: 0, sessions: 3 }, t(12))?.reason ?? '', /session cap/);
+  const use = dayUse([{ startedAt: t(1).toISOString(), costUsd: 2 }, { startedAt: t(9).toISOString() }, { startedAt: new Date(2026, 10, 27, 23).toISOString(), costUsd: 5 }], t(12));
+  assert.deepEqual(use, { sessions: 2, costUsd: 2 });
 });

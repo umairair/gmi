@@ -12,6 +12,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, writeFileSync, writeSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ControlAction, Snapshot, TranscriptChunk } from './api.ts';
@@ -19,8 +20,9 @@ import {
   DEFAULT_CONFIG, STEER_MAX, appendSteer, dashboardToken, runnerPaths, cancelSteer, pidAlive, readConfigOverrides, readSteerViews, setFlag, validateConfig, writeConfigOverrides,
   type Flag, type RunnerConfig, type SteerTarget, type SteerView,
 } from '../runner-control.ts';
-import { DataSource, configView, dashboardStartFile, readLockPid, readPlaytest, readRunner, run } from './data.ts';
+import { DataSource, configView, dashboardStartFile, readLockPid, readPlaytest, readRunner, run, sessionChanges } from './data.ts';
 import { validName } from '../../playtest.ts';
+import { FEEDBACK_KINDS, feedbackText, parseFeedback, type FeedbackKind } from './feedback.ts';
 import { TranscriptFile } from './transcript.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -243,6 +245,42 @@ export function createDashboard(opts: DashboardOptions) {
     return steer(founderAnswerText(item, answer), body.target);
   }
 
+  /**
+   * Ask the project: a one-off, read-only Claude Code session in the repo (Read, Grep and Glob only; project hooks
+   * skipped) on the founder's CLI login, answering a question from the docs, code and the runner's log. One at a time.
+   */
+  let asking = false;
+  async function ask(question: unknown): Promise<{ answer: string; costUsd: number | null; seconds: number }> {
+    if (typeof question !== 'string' || !question.trim()) throw new HttpError(400, 'question must be a non-empty string');
+    if (question.length > 2000) throw new HttpError(400, 'question is over 2000 characters');
+    if (asking) throw new HttpError(409, 'another question is being answered; try again in a moment');
+    const bin = [process.env.CLAUDE_BIN, join(homedir(), '.local/bin/claude')].find((b) => b && existsSync(b)) ?? 'claude';
+    const prompt = `The founder is asking about the AI Player project (this repository) from its runner dashboard. Answer from what the repo shows: docs/STATUS.md, the Active milestone in docs/ROADMAP.md, docs/TASTE.md, docs/DECISIONS.md, the code, and the runner's log and session records (.local/runner/status.log, .local/runner/sessions.jsonl). You can only read, which is all this needs. Answer in plain, concise words (a few short paragraphs or bullets at most), say what is verified versus claimed, and name files as paths. Don't make changes or suggest running commands unless asked.\n\nQuestion: ${question.trim()}`;
+    asking = true;
+    const t0 = Date.now();
+    try {
+      const env = { ...process.env }; delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN; delete env.AI_PLAYER_RUNNER_SESSION;
+      const r = await run(bin, ['-p', prompt, '--model', 'claude-sonnet-5-5', '--effort', 'low', '--tools', 'Read,Grep,Glob', '--allowedTools', 'Read,Grep,Glob', '--setting-sources', 'user', '--output-format', 'json'], root, 240_000, env);
+      let j: { result?: string; is_error?: boolean; total_cost_usd?: number };
+      try { j = JSON.parse(r.out); } catch { throw new HttpError(502, `Claude did not answer${r.out ? `: ${r.out.slice(0, 200)}` : ' (timed out or the CLI failed)'}`); }
+      if (j.is_error || !j.result) throw new HttpError(502, `Claude could not answer: ${String(j.result ?? 'no result').slice(0, 300)}`);
+      return { answer: j.result, costUsd: j.total_cost_usd ?? null, seconds: Math.round((Date.now() - t0) / 1000) };
+    } finally { asking = false; }
+  }
+
+  /** Feedback goes out as steering framed for the playtest-feedback skill; a playtest one names the playtest it is about. */
+  function feedback(body: Record<string, unknown>): SteerView {
+    const { kind, text } = body;
+    if (!FEEDBACK_KINDS.includes(kind as FeedbackKind)) throw new HttpError(400, `kind must be one of ${FEEDBACK_KINDS.join(', ')}`);
+    if (typeof text !== 'string' || !text.trim()) throw new HttpError(400, 'text must be a non-empty string');
+    const pt = kind === 'playtest' ? readPlaytest(root) : null;
+    const context = pt?.commit ? `after the playtest of ${pt.commit} started ${pt.startedAt.slice(0, 16).replace('T', ' ')} UTC` : null;
+    const msg = feedbackText(kind as FeedbackKind, text, context);
+    if (msg.length > STEER_MAX) throw new HttpError(400, `feedback is too long (about ${STEER_MAX - (msg.length - text.length)} characters at most)`);
+    const v = steer(msg, body.target);
+    return { ...v, feedback: parseFeedback(v.text) ?? undefined } as SteerView;
+  }
+
   function cancel(id: unknown) {
     if (typeof id !== 'string' || !/^[0-9a-f]{12}$/.test(id)) throw new HttpError(400, 'id must be a steering message id');
     const v = readSteerViews(p).find((m) => m.id === id);
@@ -353,6 +391,11 @@ export function createDashboard(opts: DashboardOptions) {
       if (path === '/api/snapshot') return json(res, 200, await data.snapshot());
       if (path === '/api/events') return events(req, res);
       if (path === '/api/transcript') return json(res, 200, await transcript(url));
+      if (path === '/api/changes') {
+        const out = await sessionChanges(root, url.searchParams.get('from') ?? '', url.searchParams.get('to') ?? '');
+        if (!out) throw new HttpError(400, 'from and to must be commit hashes this repository knows');
+        return json(res, 200, out);
+      }
       throw new HttpError(404, 'no such endpoint');
     }
     if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
@@ -367,6 +410,8 @@ export function createDashboard(opts: DashboardOptions) {
       case '/api/config': out = config(body); break;
       case '/api/founder/answer': out = { message: founderAnswer(body) }; break;
       case '/api/playtest': out = { message: await startPlaytest(body.player) }; break;
+      case '/api/feedback': out = { message: feedback(body) }; break;
+      case '/api/ask': out = await ask(body.question); break;
       default: throw new HttpError(404, 'no such endpoint');
     }
     json(res, 200, { ok: true, ...out });

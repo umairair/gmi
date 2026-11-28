@@ -18,13 +18,13 @@ const TOKEN_OK = Boolean(TOKEN) && !TOKEN.includes('%%');
 const IS_MAC = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
 
-const TABS = ['live', 'analytics', 'roadmap', 'system', 'settings'];
-const TAB_LABEL = { live: 'Live', analytics: 'Analytics', roadmap: 'Roadmap', system: 'Repo & machine', settings: 'Settings' };
-const TAB_ICON = { live: 'pulse', analytics: 'chart', roadmap: 'map', system: 'server', settings: 'sliders' };
+const TABS = ['live', 'feedback', 'analytics', 'roadmap', 'system', 'settings'];
+const TAB_LABEL = { live: 'Live', feedback: 'Feedback & Ask', analytics: 'Analytics', roadmap: 'Roadmap', system: 'Repo & machine', settings: 'Settings' };
+const TAB_ICON = { live: 'pulse', feedback: 'inbox', analytics: 'chart', roadmap: 'map', system: 'server', settings: 'sliders' };
 const STEER_MAX = 4000; // runner-control.ts STEER_MAX
 const MISSIONS_MAX = 100; // server.ts startRunner accepts 0-100
 // runner-control.ts RANGES (the server validates again; these only bound the steppers)
-const RANGES = { sessionTimeoutMin: [10, 720], idleTimeoutMin: [5, 240], reviewEvery: [0, 50], stuckThreshold: [2, 20], maxFailures: [1, 10] };
+const RANGES = { sessionTimeoutMin: [10, 720], idleTimeoutMin: [5, 240], reviewEvery: [0, 50], stuckThreshold: [2, 20], maxFailures: [1, 10], quietFrom: [0, 23], quietTo: [0, 23], dailyBudgetUsd: [0, 10000], maxSessionsPerDay: [0, 500] };
 const LIVE_TAIL = 400;
 const DRAWER_TAIL = 1500;
 const TAIL_MAX = 2000; // server.ts clamps ?tail= to 2000, and its transcript readers keep the last 2000 items
@@ -547,7 +547,7 @@ function runnerStatus(snap = S.snap, conn = S.conn) {
           : { key: 'running', tone: 'accent', pulse: true, label: `Running · session ${c.s?.n ?? ''}`.trim(), since: c.s?.startedAt };
       break;
     case 'paused': out = c.blocked ? { key: 'blocked', tone: 'bad', label: 'Blocked', sub: st.detail } : { key: 'paused', tone: 'warn', label: 'Paused', sub: st.detail }; break;
-    case 'backoff': out = { key: 'backoff', tone: 'warn', label: `Backing off until ${hm(st.backoffUntil)}`, until: st.backoffUntil, sub: st.detail }; break;
+    case 'backoff': out = { key: 'backoff', tone: 'warn', label: `${/^usage limit/.test(st.detail ?? '') ? 'Backing off' : 'Waiting'} until ${hm(st.backoffUntil)}`, until: st.backoffUntil, sub: st.detail }; break;
     case 'starting': out = { key: 'starting', tone: 'accent', label: 'Starting', sub: st.detail }; break;
     case 'between': out = c.f.stop ? { key: 'stopping', tone: 'warn', label: 'Stopping', sub: st.detail } : c.f.pause ? { key: 'pausing', tone: 'warn', label: 'Pausing', sub: st.detail } : { key: 'between', tone: 'accent', label: 'Between sessions', sub: st.detail }; break;
     case 'exited': out = { key: 'stopping', tone: 'muted', label: 'Exiting', sub: st.exitReason ?? st.detail }; break;
@@ -709,7 +709,7 @@ function detectEvents(prev, next) {
     if (b === 'paused') ev.push(['Runner paused', next.runner.state?.detail ?? 'Holding at the session boundary', 'info']);
     if (b === 'blocked') ev.push(['Runner blocked', oneLine(next.runner.state?.detail ?? ctx(next).blockedItem?.text ?? '', 200), 'err']);
     if (b === 'stopped' && prev.runner.alive) ev.push(['Runner stopped', next.runner.state?.exitReason ?? 'The runner exited', 'info']);
-    if (b === 'backoff') ev.push(['Usage limit', `Backing off until ${hm(nb.until)}`, 'info']);
+    if (b === 'backoff') ev.push([/^usage limit/.test(nb.sub ?? '') ? 'Usage limit' : 'Waiting', `Next session at ${hm(nb.until)}`, 'info']);
   }
   // Newly ignored control files (a forged steering line or config edit since the last snapshot).
   const lineKey = (x) => `${x.file}\n${x.line}`;
@@ -728,7 +728,7 @@ const CONTROLS = [
   { id: 'pause', label: 'Pause after this session', long: 'Pause after this session', icon: 'pause', group: 'flow', title: 'Hold at the next session boundary until you resume', avail: (c) => c.alive && c.modern && !c.f.pause && c.phase !== 'paused' },
   { id: 'stop', label: 'Stop after this session', long: 'Stop after this session', icon: 'stop', group: 'flow', title: 'The runner exits at the next session boundary', avail: (c) => c.alive && !c.f.stop },
   { id: 'cancel-stop', label: 'Cancel stop', long: 'Cancel the stop request', icon: 'x', group: 'flow', avail: (c) => c.f.stop },
-  { id: 'wake', label: 'Retry now', long: 'Retry now (end the backoff)', icon: 'refresh', group: 'flow', title: 'End the usage-limit backoff and try a session now', avail: (c) => c.alive && c.modern && c.phase === 'backoff' && !c.f.wake },
+  { id: 'wake', label: 'Retry now', long: 'Retry now (end the backoff)', icon: 'refresh', group: 'flow', title: 'Start a session now: ends a usage-limit backoff, or overrides quiet hours or a daily cap once', avail: (c) => c.alive && c.modern && c.phase === 'backoff' && !c.f.wake },
   { id: 'wrap-up', label: 'Wrap up now', long: 'Wrap up the session now', icon: 'bolt', group: 'session', title: 'Tell the session to finish its unit at a clean boundary, push and end', avail: (c) => c.phase === 'session' && c.steerable && !c.s?.wrapUpSent && !c.f['wrap-up'] },
   { id: 'abort', label: 'Abort session', long: 'Abort the current session', icon: 'ban', tone: 'danger', group: 'session', title: 'Kill the current session now; the runner carries on', avail: (c) => c.phase === 'session' && !c.f.abort },
   { id: 'review-next', label: 'Force a review next', long: 'Force a review next', icon: 'eye', group: 'next', title: 'Make the next session an independent review', avail: (c) => (c.modern || !c.alive) && !c.f['review-next'] },
@@ -1459,8 +1459,94 @@ function correctSteer() {
   if (ctx().steerable && S.steerTarget !== 'now') { S.steerTarget = 'now'; store.set('steerTarget', 'now'); renderSteerComposer(); }
   focusComposer();
 }
+// ==== feedback =====================================================================================
+
+const FB_KINDS = [['playtest', 'Playtest'], ['bug', 'Bug'], ['idea', 'Idea'], ['feel', 'Feel & taste'], ['other', 'Other']];
+const FB_LABEL = Object.fromEntries(FB_KINDS);
+const FB_TONE = { playtest: 'accent', bug: 'bad', idea: 'info', feel: 'partial', other: 'muted' };
+const FB_MAX = 3200; // leaves room for the framing within STEER_MAX (server.ts feedback())
+const fbText = $('#fb-text'), fbSend = $('#fb-send');
+S.fbKind = store.get('fbKind', 'playtest');
+S.fbTarget = store.get('fbTarget', 'next');
+
+// Ask about the project: answers kept in this browser (the last 10).
+const askText = $('#ask-text'), askSend = $('#ask-send');
+S.answers = store.get('answers', []);
+function renderAsk() {
+  askSend.disabled = !askText.value.trim() || S.busy.has('ask');
+  askSend.textContent = '';
+  add(askSend, S.busy.has('ask') ? [h('span', { class: 'spin', 'aria-hidden': 'true' }), ' Thinking…'] : ['Ask ', h('kbd', { class: 'kbd-inline' }, `${MOD}↵`)]);
+  section('answers', [S.answers.length, S.answers[0]?.at], () => put($('#ask-answers'), S.answers.map((a, i) => h('details', { class: 'ask-a', open: i === 0 },
+    h('summary', null, h('span', { class: 'ask-q' }, oneLine(a.q, 140)), h('span', { class: 'muted-t' }, ` · ${whenShort(a.at)}${a.costUsd ? ` · ${money(a.costUsd)}` : ''}`)),
+    md(a.answer, '', 'ask-body')))));
+}
+async function sendAsk() {
+  const q = askText.value.trim();
+  if (!q || S.busy.has('ask')) return;
+  S.busy.add('ask'); renderAsk();
+  try {
+    const r = await api('/api/ask', { question: q });
+    S.answers = [{ q, answer: r.answer, costUsd: r.costUsd, at: new Date().toISOString() }, ...S.answers].slice(0, 10);
+    store.set('answers', S.answers);
+    askText.value = '';
+  } catch (e) { toast(`No answer: ${e.message}`, 'err'); }
+  finally { S.busy.delete('ask'); renderAsk(); }
+}
+askText.addEventListener('input', renderAsk);
+askText.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); sendAsk(); } });
+askSend.addEventListener('click', sendAsk);
+
+function renderFeedbackComposer() {
+  const c = ctx(), n = fbText.value.trim().length;
+  put($('#fb-kind'), FB_KINDS.map(([k, l]) => h('button', { type: 'button', role: 'radio', class: 'seg-btn', 'aria-checked': String(S.fbKind === k), on: { click: () => { S.fbKind = k; store.set('fbKind', k); renderFeedbackComposer(); } } }, l)));
+  for (const b of $$('#fb-target .seg-btn')) b.setAttribute('aria-checked', String(b.dataset.target === S.fbTarget));
+  const pt = S.snap?.playtest;
+  const about = S.fbKind === 'playtest' && pt?.commit ? ` Tagged with your last playtest (${pt.commit}, ${whenShort(pt.startedAt)}).` : '';
+  $('#fb-hint').textContent = (S.fbTarget === 'now' && c.steerable ? `Goes into session ${c.s.n} right away.` : 'Reaches the next session\'s prompt.') + about;
+  fbSend.disabled = !n || n > FB_MAX || S.busy.has('feedback');
+}
+async function sendFeedback() {
+  const text = fbText.value.trim();
+  if (!text || S.busy.has('feedback')) return;
+  if (text.length > FB_MAX) return toast(`Feedback is capped at ${FB_MAX} characters`, 'err');
+  S.busy.add('feedback'); renderFeedbackComposer();
+  try {
+    const res = await api('/api/feedback', { kind: S.fbKind, text, target: S.fbTarget });
+    addSteer(res?.message);
+    fbText.value = ''; store.set('fbDraft', '');
+    toast('Feedback sent: a runner session will record it and act on it', 'ok');
+    invalidate('feedbackList'); renderFeedback();
+  } catch (e) { toast(`Feedback not sent: ${e.message}`, 'err'); }
+  finally { S.busy.delete('feedback'); renderFeedbackComposer(); }
+}
+function renderFeedback() {
+  renderAsk();
+  renderFeedbackComposer();
+  const items = (S.snap?.steer ?? []).filter((m) => m.feedback).reverse();
+  section('feedbackList', [items, ctx().steerable, S.snap?.sessions.length, [...S.busy].filter((b) => b.startsWith('cancel:'))], () => {
+    const pending = items.filter((m) => m.status === 'pending').length;
+    put($('#fb-list-card'),
+      cardHead('Your feedback', pending ? badge(`${pending} waiting`, 'warn') : null),
+      items.length
+        ? h('ul', { class: 'fb-list' }, items.slice(0, 100).map((m) => {
+          const [tone, text] = deliveryText(m);
+          const cancellable = m.status === 'pending' && !m.sentLive;
+          return h('li', { class: `fb-row st-${m.status}` },
+            h('div', { class: 'steer-row-h' },
+              badge(FB_LABEL[m.feedback.kind] ?? m.feedback.kind, FB_TONE[m.feedback.kind] ?? 'muted'),
+              h('span', { class: 'grow' }),
+              timeAgo(m.at),
+              cancellable ? iconBtn('x', 'Withdraw this feedback', () => cancelSteer(m.id), { cls: 'sm' }) : null),
+            md(m.feedback.text, '', 'fb-text'),
+            m.feedback.context ? h('p', { class: 'fb-ctx' }, m.feedback.context) : null,
+            h('p', { class: `steer-row-d tone-text-${tone}` }, m.status === 'delivered' ? `${text}: it records and acts on it` : text));
+        }))
+        : empty('No feedback yet', 'After a playtest, write what you noticed. The next session records it, ranks it, and fixes or schedules it.', 'inbox'));
+  });
+}
+
 function renderSteerLists() {
-  const steer = S.snap?.steer ?? [];
+  const steer = (S.snap?.steer ?? []).filter((m) => !m.feedback);
   const c = ctx();
   section('steerLists', [steer, c.steerable, c.s?.n, S.snap?.sessions.length, S.steerAll, [...S.busy].filter((b) => b.startsWith('cancel:'))], () => {
     const pending = steer.filter((m) => m.status === 'pending');
@@ -1685,8 +1771,57 @@ function showIntegrity() {
   requestAnimationFrame(() => { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('summary', el)?.focus({ preventScroll: true }); });
 }
 
+// ==== while you were away ==========================================================================
+
+// The page notes when you last looked (every minute while visible, and when you leave); coming back after
+// AWAY_MS shows a digest of what the runner did since, until you dismiss it.
+const AWAY_MS = 20 * 60_000;
+S.awayFrom = (() => { const t = store.get('lastSeen', 0); return t && Date.now() - t > AWAY_MS ? t : null; })();
+const markSeen = () => { if (!document.hidden) store.set('lastSeen', Date.now()); };
+markSeen();
+setInterval(markSeen, 60_000);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { store.set('lastSeen', Date.now()); return; }
+  const t = store.get('lastSeen', 0);
+  if (t && Date.now() - t > AWAY_MS && !S.awayFrom) { S.awayFrom = t; invalidate('digest'); renderAll(); }
+  markSeen();
+});
+
+function renderDigest() {
+  const el = $('#digest'), snap = S.snap, from = S.awayFrom;
+  if (!from || !snap) { el.hidden = true; return; }
+  section('digest', [from, sessionsKey(snap.sessions), snap.founder.length, snap.playtest?.updatedAt], () => {
+    const since = snap.sessions.filter((x) => x.outcome !== 'running' && toMs(x.endedAt ?? x.startedAt) >= from);
+    const ok = since.filter((x) => x.outcome === 'ok').length;
+    const bad = since.filter((x) => !['ok', 'unknown', 'usage-limit'].includes(x.outcome)).length;
+    const commits = since.reduce((s, x) => s + (x.commits ?? 0), 0);
+    const cost = since.reduce((s, x) => s + (x.costUsd ?? 0), 0);
+    const ticked = since.flatMap((x) => x.ticked ?? []);
+    const delivered = (snap.steer ?? []).filter((m) => m.delivery && toMs(m.delivery.at) >= from).length;
+    const pt = snap.playtest && toMs(snap.playtest.startedAt) >= from ? snap.playtest : null;
+    const dismiss = () => { S.awayFrom = null; store.set('lastSeen', Date.now()); invalidate('digest'); renderDigest(); };
+    const stat = (n, label, tone = '') => h('div', { class: `dg-stat ${tone}` }, h('span', { class: 'dg-n num' }, n), h('span', { class: 'dg-l' }, label));
+    put(el,
+      h('header', { class: 'card-h' }, h('h2', { class: 'label' }, `While you were away · ${dur((Date.now() - from) / 60_000)}`), iconBtn('x', 'Dismiss', dismiss, { cls: 'sm' })),
+      since.length || delivered || pt
+        ? [h('div', { class: 'dg-stats' },
+            stat(int(since.length), plural(since.length, 'session').replace(/^\S+ /, '') + (bad ? ` · ${bad} with problems` : ok === since.length && ok ? ' · all ok' : ''), bad ? 'tone-text-warn' : ''),
+            stat(int(commits), commits === 1 ? 'commit' : 'commits'),
+            stat(int(ticked.length), ticked.length === 1 ? 'criterion ticked' : 'criteria ticked', ticked.length ? 'tone-text-accent' : ''),
+            stat(money(cost), 'API-equivalent'),
+            snap.founder.length ? stat(int(snap.founder.length), 'waiting for you', 'tone-text-warn') : null),
+          ticked.length ? h('ul', { class: 'mini-list dg-ticked' }, ticked.slice(0, 6).map((k) => h('li', { class: 'ok-t' }, `✓ ${oneLine(k, 140)}`))) : null,
+          since.length ? h('ol', { class: 'dg-sessions' }, since.slice(-5).reverse().map((x) => h('li', null,
+            outcomeBadge(x), ' ', h('span', { class: 'muted-t' }, `${whenShort(x.startedAt)} · `), oneLine(String(x.summary ?? '').replace(/[*_`#]/g, ''), 220)))) : null,
+          delivered ? h('p', { class: 'muted-t dg-foot' }, `${plural(delivered, 'steering or feedback message')} delivered.`) : null,
+          pt ? h('p', { class: 'muted-t dg-foot' }, `Playtest ${pt.step === 'done' ? 'ran' : pt.step} for ${pt.player}${pt.commit ? ` on ${pt.commit}` : ''}.`) : null]
+        : h('p', { class: 'muted-t' }, 'Nothing finished meanwhile.'));
+    el.hidden = false;
+  });
+}
+
 function renderLive() {
-  renderIntegrity(); renderHero(); renderLiveMeta(); renderSteerComposer(); renderSteerLists(); renderInbox();
+  renderIntegrity(); renderDigest(); renderHero(); renderLiveMeta(); renderSteerComposer(); renderSteerLists(); renderInbox();
 }
 
 // ==== charts (hand-written SVG) ====================================================================
@@ -2056,12 +2191,46 @@ function renderHistory() {
       rows.length ? null : empty('No sessions match', 'Try another filter or search.', 'search'));
   });
 }
+/** What a session changed: its commits and files (GET /api/changes), loaded once when its row is first opened. */
+const changesCache = new Map(); // "from..to" -> result | 'loading' | Error
+function sessionRange(x) {
+  const list = S.snap?.sessions ?? [];
+  const i = list.findIndex((s) => s.id === x.id);
+  const to = x.headAfter ?? (i >= 0 ? list.slice(i + 1).find((s) => s.headBefore)?.headBefore : undefined);
+  return x.headBefore && to && x.headBefore !== to ? [x.headBefore, to] : null;
+}
+function sessionChangesView(x) {
+  const range = sessionRange(x);
+  if (!range) return x.commits ? null : h('p', { class: 'changes-none muted-t' }, 'No commits.');
+  const key = range.join('..');
+  const got = changesCache.get(key);
+  if (got === undefined) {
+    changesCache.set(key, 'loading');
+    api(`/api/changes?from=${range[0]}&to=${range[1]}`).then((r) => changesCache.set(key, r), (e) => changesCache.set(key, e)).finally(() => { invalidate('history'); renderHistory(); });
+  }
+  if (got === undefined || got === 'loading') return h('p', { class: 'changes-load muted-t' }, h('span', { class: 'spin', 'aria-hidden': 'true' }), ' Loading what it changed…');
+  if (got instanceof Error) return h('p', { class: 'muted-t' }, `Changes unavailable: ${got.message}`);
+  if (!got.commits.length) return h('p', { class: 'changes-none muted-t' }, 'No commits on main from this session.');
+  return h('details', { class: 'changes' },
+    h('summary', null, h('span', { class: 'label' }, 'What it changed'), ' ',
+      h('span', { class: 'muted-t' }, `${plural(got.commits.length, 'commit')} · ${plural(got.files, 'file')} · `),
+      h('span', { class: 'ok-t num' }, `+${int(got.add)}`), ' ', h('span', { class: 'bad-t num' }, `−${int(got.del)}`)),
+    h('ol', { class: 'change-list' }, got.commits.map((c) => h('li', null,
+      h('div', { class: 'change-h' }, h('span', { class: 'mono muted-t' }, c.hash), ' ', h('span', null, oneLine(c.subject, 160))),
+      c.files.length ? h('ul', { class: 'change-files' }, c.files.slice(0, 40).map((f) => h('li', null,
+        h('span', { class: 'mono' }, f.path), ' ',
+        f.add === null ? h('span', { class: 'muted-t' }, 'binary') : [h('span', { class: 'ok-t num' }, `+${f.add}`), ' ', h('span', { class: 'bad-t num' }, `−${f.del}`)])),
+        c.files.length > 40 ? h('li', { class: 'muted-t' }, `and ${c.files.length - 40} more`) : null) : null))),
+    got.truncated ? h('p', { class: 'muted-t' }, 'Showing the latest 60 commits.') : null);
+}
+
 function sessionDetail(x) {
   // A running session's tokens and tool counts change on every snapshot: the Live tab shows them as they happen.
   const running = x.outcome === 'running';
   const toolTop = running ? [] : Object.entries(x.tools ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
   return h('div', { class: 'detail' },
-    h('div', { class: 'detail-main' }, x.summary ? md(x.summary, S.historyQuery) : h('p', { class: 'muted-t' }, running ? 'Still running: the summary is recorded when it ends. Live figures are on the Live tab.' : 'No summary recorded.')),
+    h('div', { class: 'detail-main' }, x.summary ? md(x.summary, S.historyQuery) : h('p', { class: 'muted-t' }, running ? 'Still running: the summary is recorded when it ends. Live figures are on the Live tab.' : 'No summary recorded.'),
+      running ? null : sessionChangesView(x)),
     h('dl', { class: 'detail-side kvs' },
       x.endedAt ? kv('Ended', h('span', { title: absTime(x.endedAt) }, whenShort(x.endedAt))) : null,
       x.headBefore || x.headAfter ? kv('HEAD', h('span', { class: 'mono' }, shortHash(x.headBefore) || '?', ' → ', shortHash(x.headAfter) || '?')) : null,
@@ -2291,6 +2460,10 @@ const FIELDS = [
   { key: 'reviewEvery', label: 'Review every', unit: 'sessions', help: 'Mission sessions between independent reviews of what was ticked. 0 turns reviews off.' },
   { key: 'stuckThreshold', label: 'Stuck threshold', unit: 'sessions', help: 'Sessions on one unmet criterion before the next prompt asks to change the approach or reassess.' },
   { key: 'maxFailures', label: 'Pause after', unit: 'failures', help: 'Failed sessions in a row before the runner pauses itself and alerts you.' },
+  { key: 'quietFrom', label: 'Quiet hours from', unit: ':00', help: 'No new session starts from this hour (local time) until "Quiet hours until". Equal hours = no quiet hours. A running session is never cut.' },
+  { key: 'quietTo', label: 'Quiet hours until', unit: ':00', help: 'Sessions start again at this hour; 23 → 7 spans midnight.' },
+  { key: 'dailyBudgetUsd', label: 'Daily budget', unit: 'USD', help: 'No new session once today\'s API-equivalent spend reaches this (it counts against your plan\'s usage limits). 0 = no cap.' },
+  { key: 'maxSessionsPerDay', label: 'Sessions per day', unit: 'max', help: 'No new session once this many started today. 0 = no cap. "Retry now" runs one anyway.' },
 ];
 const EFFORT_LABEL = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'X-high', max: 'Max' };
 
@@ -2360,7 +2533,7 @@ function renderSettings() {
     put($('#keys-card'), cardHead('Keyboard'),
       h('dl', { class: 'kvs keys-list' },
         kv('Command palette', k(MOD, 'K')), kv('Send a steering message', k(MOD, '↵')), kv('Focus the composer', k('/')),
-        kv('Switch section', k('1', '–', '5')), kv('Close a dialog or drawer', k('esc')), kv('Read chart values', k('←', '→'))));
+        kv('Switch section', k('1', '–', '6')), kv('Close a dialog or drawer', k('esc')), kv('Read chart values', k('←', '→'))));
   });
 }
 async function saveConfig() {
@@ -2550,6 +2723,11 @@ for (const b of $$('#steer-target .seg-btn')) {
   b.addEventListener('keydown', (e) => segKeys(e, (v) => { S.steerTarget = v; store.set('steerTarget', v); renderSteerComposer(); }, [['now'], ['next']], b.dataset.target));
 }
 steerText.value = store.get('steerDraft', '');
+fbText.value = store.get('fbDraft', '');
+fbText.addEventListener('input', () => { store.set('fbDraft', fbText.value); renderFeedbackComposer(); });
+fbText.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); sendFeedback(); } });
+fbSend.addEventListener('click', sendFeedback);
+for (const b of $$('#fb-target .seg-btn')) b.addEventListener('click', () => { S.fbTarget = b.dataset.target; store.set('fbTarget', S.fbTarget); renderFeedbackComposer(); });
 steerText.addEventListener('input', () => { store.set('steerDraft', steerText.value); renderSteerComposer(); });
 steerText.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); submitComposer(); } });
 steerSend.addEventListener('click', submitComposer);
@@ -2569,7 +2747,7 @@ document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (palette.open) palette.close(); else openPalette(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey || typing(document.activeElement) || drawer.open || palette.open || dlg.open) return;
   if (e.key === '/') { e.preventDefault(); focusComposer(); }
-  else if (/^[1-5]$/.test(e.key)) setTab(TABS[Number(e.key) - 1]);
+  else if (/^[1-6]$/.test(e.key)) setTab(TABS[Number(e.key) - 1]);
 });
 
 window.addEventListener('resize', debounce(() => { hideTip(); if (S.tab === 'analytics') renderAnalytics(); }, 150));
@@ -2596,6 +2774,7 @@ function renderAll() {
   renderTabBadges();
   renderDock();
   if (S.tab === 'live') renderLive();
+  else if (S.tab === 'feedback') renderFeedback();
   else if (S.tab === 'analytics') renderAnalytics();
   else if (S.tab === 'roadmap') renderRoadmap();
   else if (S.tab === 'system') renderSystem();
