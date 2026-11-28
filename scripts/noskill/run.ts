@@ -1930,8 +1930,9 @@ const HOLDOUT11: Record<string, Case> = {
     async setup(c) { await day7(c); await set3(c, [...under(hole11), ...hole11.map((p): [P3, string] => [p, 'air'])]); await hotbar(c, [[0, 'cobblestone', 20], [1, 'oak_planks', 20]]); },
     bot: at11, tester: sp11, final: true,
     judge: (c) => {
-      const filled = named(c, hole11, 'oak_planks'), dirt = named(c, hole11.map(([x, , z]): P3 => [x, -1, z]), 'dirt'), planks = countBlocks(c, ['oak_planks', 'cobblestone'], [-20, -1, -20], FIELD_HI);
-      return { pass: filled && dirt && planks === 9 && inv(c.agent, 'oak_planks') === 11 && inv(c.agent, 'cobblestone') === 20, detail: { cells: hole11.map((p) => b3(c, p)?.name), planks, held: inv(c.agent, 'oak_planks') } };
+      const floor = hole11.map(([x, , z]) => b3(c, [x, -1, z])?.name), filled = named(c, hole11, 'oak_planks'), dirt = floor.every((n) => n === 'dirt' || n === 'grass_block'), // grass spreads onto the open floor (vanilla)
+         planks = countBlocks(c, ['oak_planks', 'cobblestone'], [-20, -1, -20], FIELD_HI);
+      return { pass: filled && dirt && planks === 9 && inv(c.agent, 'oak_planks') === 11 && inv(c.agent, 'cobblestone') === 20, detail: { cells: hole11.map((p) => b3(c, p)?.name), floor, planks, held: inv(c.agent, 'oak_planks'), cobble: inv(c.agent, 'cobblestone') } };
     },
   },
   animal_tie_brown_horse_to_post: {
@@ -2506,7 +2507,7 @@ async function main() {
     await buildArena(cmd, a);
     { const [x1, y1, z1] = w([0, 17, 0]), [x2, y2, z2] = w([63, 24, 63]); await cmd(`fill ${x1} ${y1} ${z1} ${x2} ${y2} ${z2} minecraft:air`); } // above the arena's cleared volume (the elytra platform)
     await cmd(`kill @e[type=!player,${near(ctx, [32, 1, 32], 60)}]`);
-    for (const s of [`clear ${AGENT}`, `clear ${TESTER}`, `effect clear ${AGENT}`, `effect clear ${TESTER}`, `effect give ${AGENT} minecraft:instant_health 1 5 true`, `effect give ${AGENT} minecraft:saturation 1 20 true`]) await cmd(s);
+    for (const s of [`clear ${AGENT}`, `clear ${TESTER}`, `effect clear ${AGENT}`, `effect clear ${TESTER}`, `effect give ${AGENT} minecraft:instant_health 1 5 true`, `effect give ${AGENT} minecraft:saturation 1 20 true`, `effect give ${AGENT} minecraft:resistance 3 4 true`]) await cmd(s); // resistance V for the teleport and scene setup: set 11's first runs lost a case each to fall damage taken at the start spot before the line
     const [sx, sy, sz, syaw] = sc.bot, [tx, ty, tz, tyaw] = sc.tester;
     await cmd(`tp ${AGENT} ${mid(ctx, [sx, sy, sz])} ${syaw} 0`);
     await cmd(`tp ${TESTER} ${mid(ctx, [tx, ty, tz])} ${tyaw} 0`);
