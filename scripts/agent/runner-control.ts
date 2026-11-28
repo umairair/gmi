@@ -381,6 +381,12 @@ function loadKey(file: string, create: boolean): Buffer | null {
   return k;
 }
 const mac = (key: Buffer, parts: unknown[]) => createHmac('sha256', key).update(JSON.stringify(parts)).digest('hex');
+
+/**
+ * The dashboard's access token, derived from the control key so it stays the same across dashboard
+ * restarts (the browser's cookie keeps working) and changes when the key is rotated (deleted).
+ */
+export const dashboardToken = (p: RunnerPaths, port: number) => mac(loadKey(p.key, true)!, ['dashboard-token', p.root, port]).slice(0, 48);
 function macOk(given: unknown, want: string): boolean {
   if (typeof given !== 'string' || given.length !== want.length) return false;
   return timingSafeEqual(Buffer.from(given), Buffer.from(want));

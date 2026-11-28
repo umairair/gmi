@@ -1,9 +1,9 @@
 /**
- * The runner dashboard's local server: `npm run dashboard [-- --open]` (RUNNER_DASHBOARD_PORT, default 4777;
+ * The runner dashboard's local server: `npm run dashboard [-- --no-open]` (RUNNER_DASHBOARD_PORT, default 4777;
  * RUNNER_ROOT to watch another checkout). node:http only. It serves public/ and the API in api.ts, and
  * controls the runner only through runner-control's files (plus starting and SIGTERM-ing the process).
  * Local only: binds 127.0.0.1, rejects any other Host header (DNS rebinding), and every /api call needs
- * the per-start token; POSTs must be JSON from our own origin. The token is never handed out unasked: the
+ * the token (derived from the runner control key, so it survives restarts); POSTs must be JSON from our own origin. The token is never handed out unasked: the
  * address printed at start (`/?t=<token>`) sets an HttpOnly SameSite=Strict cookie and redirects to `/`, and
  * only a request carrying that cookie gets index.html with the token in it (any other gets it without).
  */
@@ -16,7 +16,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ControlAction, Snapshot, TranscriptChunk } from './api.ts';
 import {
-  DEFAULT_CONFIG, STEER_MAX, appendSteer, cancelSteer, pidAlive, readConfigOverrides, readState, readSteerViews, setFlag, validateConfig, writeConfigOverrides,
+  DEFAULT_CONFIG, STEER_MAX, appendSteer, dashboardToken, runnerPaths, cancelSteer, pidAlive, readConfigOverrides, readState, readSteerViews, setFlag, validateConfig, writeConfigOverrides,
   type Flag, type RunnerConfig, type SteerTarget, type SteerView,
 } from '../runner-control.ts';
 import { DataSource, configView, dashboardStartFile, readLockPid, run } from './data.ts';
@@ -364,7 +364,7 @@ export function createDashboard(opts: DashboardOptions) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain; charset=utf-8');
     if (url.pathname === '/' && url.searchParams.has('t')) { // the printed address: trade the token for the cookie, then drop it from the URL
       if (!tokenMatches(url.searchParams.get('t'), token)) return send(res, 401, 'Wrong or outdated dashboard address: open the one the dashboard server printed when it started.', 'text/plain; charset=utf-8');
-      return send(res, 303, '', 'text/plain; charset=utf-8', { location: '/', 'set-cookie': `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/` });
+      return send(res, 303, '', 'text/plain; charset=utf-8', { location: '/', 'set-cookie': `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000` });
     }
     const asset = Object.hasOwn(STATIC, url.pathname) ? STATIC[url.pathname] : undefined;
     if (!asset) return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
@@ -395,7 +395,8 @@ function main() {
   const port = Number(process.env.RUNNER_DASHBOARD_PORT ?? 4777);
   if (!Number.isInteger(port) || port < 1 || port > 65535) { console.error(`RUNNER_DASHBOARD_PORT must be a port number, not ${process.env.RUNNER_DASHBOARD_PORT}`); process.exit(2); }
   const root = resolve(process.env.RUNNER_ROOT ?? join(HERE, '../../..'));
-  const { server, token } = createDashboard({ root, port });
+  // Stable across restarts (derived from the control key), so the browser's cookie keeps working.
+  const { server, token } = createDashboard({ root, port, token: dashboardToken(runnerPaths(root), port) });
   server.on('error', (e: NodeJS.ErrnoException) => {
     console.error(e.code === 'EADDRINUSE'
       ? `Port ${port} is already in use (another dashboard?). Open the address that dashboard printed, or set RUNNER_DASHBOARD_PORT to another port.`
@@ -403,10 +404,10 @@ function main() {
     process.exit(1);
   });
   server.listen(port, '127.0.0.1', () => {
-    // The address carries this start's access token (it sets a cookie and redirects to /): open it, don't share it.
+    // The address carries the access token (it sets a cookie and redirects to /): open it, don't share it.
     const url = `http://127.0.0.1:${port}/?t=${token}`;
     console.log(`Runner dashboard: ${url}  (watching ${root}; Ctrl-C to stop)`);
-    if (process.argv.includes('--open')) spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], { stdio: 'ignore', detached: true }).on('error', () => undefined).unref();
+    if (!process.argv.includes('--no-open')) spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], { stdio: 'ignore', detached: true }).on('error', () => undefined).unref();
   });
   for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => process.exit(0));
 }

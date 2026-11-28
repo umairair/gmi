@@ -83,6 +83,9 @@ export interface Snapshot {
     flags: Record<Flag, boolean>;
     startedByDashboard: boolean;
     outTail?: string[];       // last 40 lines of runner.out (stdout/stderr of a runner the dashboard started)
+    // Control files that failed their signature or shape check: someone other than the dashboard or the
+    // runner:* CLI wrote them (possibly a session). The runner ignores them; the dashboard shows a warning.
+    integrity?: { rejectedSteer: { file: string; why: string; line: string }[]; configProblem: string | null };
   };
   config: ConfigView;
   sessions: SessionView[];  // oldest first: the most recent 300 (data.ts SESSIONS_SENT); stats cover every session
@@ -122,6 +125,7 @@ export interface Snapshot {
 /** One display item parsed from a stream-json transcript line. */
 export interface TranscriptItem {
   i: number;                // line index in the file
+  j?: number;               // index among the items parsed from that line (several tool results share a line); (i, j) is unique
   at?: string;              // ISO, from the runner's `_at` stamp when present
   kind: 'text' | 'thinking' | 'tool' | 'tool-result' | 'user' | 'steer' | 'system' | 'result' | 'runner' | 'subagent';
   text: string;             // display text, truncated (text 4000, tool-result 1200, others 600)

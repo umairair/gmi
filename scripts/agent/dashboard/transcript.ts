@@ -95,7 +95,7 @@ export class TranscriptParser {
     const at = str(j._at);
     const items: TranscriptItem[] = [];
     const add = (kind: Kind, text: string, extra: Partial<TranscriptItem> = {}) =>
-      items.push({ i, ...(at ? { at } : {}), kind, text: cut(text, LIMIT[kind] ?? 600), ...extra });
+      items.push({ i, j: items.length, ...(at ? { at } : {}), kind, text: cut(text, LIMIT[kind] ?? 600), ...extra });
     const type = str(j.type) ?? '';
     const sub = j.parent_tool_use_id !== undefined && j.parent_tool_use_id !== null;
     const msg = isObj(j.message) ? j.message : {};

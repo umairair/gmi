@@ -1104,15 +1104,17 @@ class Timeline {
   syncChips() { for (const b of this.chips) b.setAttribute('aria-pressed', String(S.tlFilters[b.dataset.g] !== false)); }
   set(items) { this.items = []; this.seen.clear(); this.follow = true; this.setUnseen(0); this.merge(items ?? [], true); }
   merge(items, full = false) {
-    const fresh = (items ?? []).filter((it) => it && Number.isFinite(it.i) && !this.seen.has(it.i));
-    for (const it of fresh) this.seen.add(it.i);
+    // (i, j) identifies an item: one transcript line can hold several (e.g. parallel tool results).
+    const pos = (it) => it.i + (it.j ?? 0) / 1000;
+    const fresh = (items ?? []).filter((it) => it && Number.isFinite(it.i) && !this.seen.has(pos(it)));
+    for (const it of fresh) this.seen.add(pos(it));
     if (!fresh.length && !full) return;
-    const tail = this.items.at(-1)?.i ?? -1;
-    const ordered = fresh.every((it, k) => it.i > (k ? fresh[k - 1].i : tail));
+    const tail = this.items.length ? pos(this.items.at(-1)) : -1;
+    const ordered = fresh.every((it, k) => pos(it) > (k ? pos(fresh[k - 1]) : tail));
     this.items.push(...fresh);
-    if (!ordered) this.items.sort((a, b) => a.i - b.i);
+    if (!ordered) this.items.sort((a, b) => pos(a) - pos(b));
     let capped = false;
-    if (this.items.length > TL_MAX) { for (const it of this.items.splice(0, this.items.length - TL_MAX)) this.seen.delete(it.i); capped = true; }
+    if (this.items.length > TL_MAX) { for (const it of this.items.splice(0, this.items.length - TL_MAX)) this.seen.delete(pos(it)); capped = true; }
     if (full || !ordered || capped) this.render(); else this.appendNodes(fresh);
   }
   visible(it) {
