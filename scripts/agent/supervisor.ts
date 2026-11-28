@@ -191,7 +191,6 @@ async function superviseOnce(args: string[]): Promise<Exit & { hung: string | nu
     if (why) { hung = why; log(`the runner looks hung: ${why}; killing its process group`); killGroup('SIGTERM'); killedAt = Date.now(); }
     if (hung && killedAt && Date.now() - killedAt > 30_000) killGroup('SIGKILL');
     markGood(spawnedAt);
-    await mindDashboard();
   }
   return { ...(finished as Exit), hung };
 }
@@ -210,19 +209,24 @@ function markGood(spawnedAt: number) {
 
 // ---- the dashboard ------------------------------------------------------------------------------------
 
-let dashChild: ChildProcess | null = null, dashChecked = 0;
+let dashChild: ChildProcess | null = null;
 async function dashboardUp(): Promise<boolean> {
   try { const r = await fetch(`http://127.0.0.1:${DASHBOARD_PORT}/`, { signal: AbortSignal.timeout(3_000) }); return r.status > 0; } catch { return false; }
 }
+/** On its own timer (also while the runner is down or a repair runs, so the founder can watch). */
 async function mindDashboard() {
-  if (!KEEP_DASHBOARD || Date.now() - dashChecked < 60_000) return;
-  dashChecked = Date.now();
+  if (!KEEP_DASHBOARD || dashBusy) return;
+  dashBusy = true;
+  try { await mindDashboardOnce(); } finally { dashBusy = false; }
+}
+let dashBusy = false;
+async function mindDashboardOnce() {
   if (await dashboardUp()) return;
   const now = Date.now();
   mem.dashboardRestarts = [...mem.dashboardRestarts.filter((t) => now - Date.parse(t) < 30 * 60_000), new Date(now).toISOString()];
   saveMem();
   if (mem.dashboardRestarts.length > 3) {
-    if (!pendingFault) { pendingFault = { kind: 'dashboard', text: `the dashboard died ${mem.dashboardRestarts.length - 1} times in 30 min; its output: ${short(tail(F.dashOut, 15), 600)}` }; setFlag('stop'); log('the dashboard keeps dying: the runner stops at its next boundary for a repair'); }
+    if (!pendingFault && child) { pendingFault = { kind: 'dashboard', text: `the dashboard died ${mem.dashboardRestarts.length - 1} times in 30 min; its output: ${short(tail(F.dashOut, 15), 600)}` }; setFlag('stop'); log('the dashboard keeps dying: the runner stops at its next boundary for a repair'); }
     return;
   }
   log(`the dashboard is not answering on port ${DASHBOARD_PORT}: starting it (no browser; output in .local/runner/dashboard.out)`);
@@ -388,6 +392,8 @@ async function main() {
     if (child) killGroup(sig); else { ownState('exited', `supervisor stopped by ${sig}`, { exitReason: `stopped by ${sig}` }); releaseLock(); process.exit(130); }
   });
   process.on('exit', () => releaseLock());
+  void mindDashboard();
+  setInterval(() => void mindDashboard(), Math.max(CHECK_MS, 60_000)).unref();
   log(`started (pid ${process.pid}${args.length ? `, runner args: ${args.join(' ')}` : ''}${mem.lastGood ? `, known-good runner code ${mem.lastGood.commit.slice(0, 7)}` : ''})`);
 
   for (;;) {
