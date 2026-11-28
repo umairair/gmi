@@ -150,6 +150,15 @@ export class WorldMemory {
     return this.places.filter((p) => p.dim === dim).map((p) => ({ name: p.name, pos: p.pos, whose: p.named_by ?? 'you', dist: Math.round(from.distanceTo(new Vec3(...p.pos))), named: agoMs(this.now() - p.at) }));
   }
 
+  /** the players it has met here for the model, latest first (at most 6): when it last saw each and the last 3 things that passed between them */
+  peopleFor(dim: string): Array<{ name: string; seen: string; recent?: string[] }> {
+    const when = (p: Person) => Math.max(p.last?.at ?? -Infinity, p.dealings.at(-1)?.at ?? -Infinity);
+    return Object.entries(this.people).sort(([, a], [, b]) => when(b) - when(a)).slice(0, 6).map(([name, p]) => ({
+      name, seen: p.last ? `${agoMs(this.now() - p.last.at)}${p.last.dim !== dim ? ` (in the ${p.last.dim})` : ''}` : 'not seen',
+      ...(p.dealings.length ? { recent: p.dealings.slice(-3).map((d) => `${d.what} (${agoMs(this.now() - d.at)})`) } : {}),
+    }));
+  }
+
   /** remembered blocks whose name contains `kind` ("iron", "chest"), nearest first */
   recall(kind: string, from: Vec3, dim: string, max = 8): Array<Seen & { dist: number }> {
     const k = kind.toLowerCase().trim().replace(/\s+/g, '_');

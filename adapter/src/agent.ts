@@ -509,7 +509,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
       inventory: inventory(bot), task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot), time: timeOfDay(bot),
       body: selfState(bot, bot.senses ?? undefined), around: (({ time: _t, ...rest }) => rest)(surroundings(bot)), ...(bot.senses ? { noticed: bot.senses.recent() } : {}),
       inConversation, done: finished.map((f) => ({ ago_s: Math.round((Date.now() - f.at) / 1000), what: f.what, result: f.result })), goal: goals.describe(),
-      places: memory.placesFor(bot.entity.position, dimOf(bot)),
+      places: memory.placesFor(bot.entity.position, dimOf(bot)), people: memory.peopleFor(dimOf(bot)),
     };
   }
 

@@ -68,6 +68,8 @@ export interface ChatContext extends ToolContext {
   goal?: { goal: string; why: string; chosen: string } | null;
   /** places players named for it to remember, with whose each is (act/memory.ts) */
   places?: Array<{ name: string; pos: [number, number, number]; whose: string; dist: number; named: string }>;
+  /** the players it has met in this world: when it last saw each and what passed between them lately (act/memory.ts) */
+  people?: Array<{ name: string; seen: string; recent?: string[] }>;
 }
 
 export type PlanSource = 'fast' | 'model' | 'fallback' | 'disclosure' | 'ignored';
@@ -158,9 +160,12 @@ const SYSTEM = (self: string, sight = false, inspect = false) => [
   'you.own_goal is a long-term goal you chose for yourself, and why: asked what you are up to, working on or why, the report covers it; asked why you chose it or what you want, say it briefly in your own words. A player\'s request still comes first.',
   'done_recently is what you actually finished lately, read from the game: a give that is done was handed over. Trust it over what you remember saying; never say you did not do something it lists, or did something it does not.',
   PLACES_LINE,
+  PEOPLE_LINE,
   ...(sight ? [SIGHT_LINE] : []),
   ...(inspect ? [INSPECT_LINE] : []),
 ].join('\n');
+
+const PEOPLE_LINE = 'people are the players you have met in this world, latest first: when you last saw each, and the latest things that passed between you (what they asked and how it went, who hit you). Asked who you have seen, who hit you or what someone asked, answer from it (inspect a name for more); never make up a player or something that passed between you that is not there.';
 
 /** named places (act/memory.ts), for chat and the mind */
 export const PLACES_LINE = 'places are spots players named for you to remember (whose: the player who named it, so their "my base" is the base whose is them; "you": your own): asked where one is, answer from it; asked to go there, goto its pos. Naming a spot or asking you to forget one is a mark step. Never make up a place that is not listed.';
@@ -403,6 +408,7 @@ export class ChatGateway {
       ...(ctx.lessons?.length ? { lessons: ctx.lessons } : {}),
       ...(ctx.done?.length ? { done_recently: ctx.done } : {}),
       ...(ctx.places?.length ? { places: ctx.places } : {}),
+      ...(ctx.people?.length ? { people: ctx.people } : {}),
     };
     const retry = failure ? `\n[your program for this line failed] ${JSON.stringify(failure)}\n${REPLAN_NOTE}`
       : change ? `\n[while your steps for this line run, ${change.what}] running: ${JSON.stringify(change.running).slice(0, 3000)}${change.step !== undefined ? ` (on step ${change.step + 1})` : ''}\n${ADAPT_NOTE}` : '';

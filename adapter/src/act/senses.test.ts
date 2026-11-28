@@ -177,6 +177,8 @@ test('people: where it last saw a player and what passed between them, recalled 
   const p = inspect(bot, { kind: 'Umairforce' }, { memory: mem });
   assert.deepEqual(p.last_seen, { pos: [3, 64, 0], seen: '2 min ago' });
   assert.deepEqual(p.between_you, [{ what: 'asked you to get 3 oak_log: done', when: '2 min ago' }]);
+  // and what chat sees of them every line
+  assert.deepEqual(mem.peopleFor('overworld'), [{ name: 'umairforce', seen: '2 min ago', recent: ['asked you to get 3 oak_log: done (2 min ago)'] }]);
 });
 
 test('a player\'s heading comes from their moves (the server sends players\' positions, not velocity); a kill is one line', () => {
