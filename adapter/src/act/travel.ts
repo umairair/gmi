@@ -6,8 +6,8 @@
  * `pillar`): out of a pit, through a thin wall, up a short ledge, across a gap.
  *
  * Never through someone's build (`builtReason`): if that is the only way it fails and says so.
- * A block the server puts back (spawn protection, a claim, adventure mode) ends the attempt with
- * `refused` rather than digging at it again. Locomotion stays the only writer of keys and camera.
+ * A block the server keeps (spawn protection, a claim, adventure mode: `mine` checks the server's
+ * own update) or a placed block that doesn't stay ends the attempt with `refused`. Locomotion stays the only writer of keys and camera.
  */
 import type { Bot } from 'mineflayer';
 import { Vec3 } from 'vec3';
@@ -107,13 +107,8 @@ async function breakAll(d: TravelDeps, cells: Array<[number, number, number]>, s
   while (left.length && !stopped()) {
     const k = left.findIndex((c) => lineOfSight(bot, eyeOf(bot), new Vec3(...c)));
     const c = left.splice(k < 0 ? 0 : k, 1)[0]!;
-    const before = bot.blockAt(new Vec3(...c))?.name ?? '?';
+    // a block the server keeps (spawn protection, a claim) fails `refused` in `mine` itself
     await d.prim({ op: 'mine', pos: c }, stopped);
-    if (stopped()) return;
-    // the server put it back: someone's protected land (spawn protection, a claim). Don't dig at it again
-    await bot.waitForTicks(4);
-    const now = bot.blockAt(new Vec3(...c));
-    if (now && now.name === before && now.boundingBox === 'block') fail(`refused: the server put the ${before} at ${c.join(' ')} back (protected here?)`);
   }
 }
 
@@ -123,6 +118,18 @@ async function placeOne(d: TravelDeps, pl: WorkNode['toPlace'][number], stopped:
   const cell = new Vec3(...pl.ref).offset(...pl.face);
   if (SOLID(bot.blockAt(cell))) return; // already there (an earlier try)
   const item = scaffoldItem(bot) ?? fail('no_blocks: nothing to pillar or bridge with');
+  try { await placeStep(d, pl, cell, item, stopped); } catch (e) {
+    // mineflayer's "No block has been placed": the server never showed it (a protected spot)
+    if (!(e instanceof ProgramFailure) && /placed|still air/i.test((e as Error).message)) fail(`refused: the block placed at ${cell.x} ${cell.y} ${cell.z} didn't stay (protected here?)`);
+    throw e;
+  }
+  if (stopped()) return;
+  await bot.waitForTicks(2);
+  if (!SOLID(bot.blockAt(cell))) fail(`refused: the block placed at ${cell.x} ${cell.y} ${cell.z} didn't stay (protected here?)`);
+}
+
+async function placeStep(d: TravelDeps, pl: WorkNode['toPlace'][number], cell: Vec3, item: string, stopped: () => boolean): Promise<void> {
+  const { loco } = d;
   if (pl.jump) {
     await d.prim({ op: 'pillar', item, height: 1 }, stopped);
   } else if (pl.face[1] === 0) {
@@ -133,9 +140,6 @@ async function placeOne(d: TravelDeps, pl: WorkNode['toPlace'][number], stopped:
   } else {
     await d.prim({ op: 'place', item, pos: [cell.x, cell.y, cell.z] }, stopped);
   }
-  if (stopped()) return;
-  await bot.waitForTicks(2);
-  if (!SOLID(bot.blockAt(cell))) fail(`refused: the block placed at ${cell.x} ${cell.y} ${cell.z} didn't stay (protected here?)`);
 }
 
 /** hold back + sneak, facing away from `dir`, until our middle is just past the edge of `ref`'s `dir` side */

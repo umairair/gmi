@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,protect_trip,co_mine,gather_logs,protect_logs,protect_stone,travel_pit,travel_pit_program,travel_wall,travel_ledge,travel_gap,travel_planks,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,program_stair_drop,approach_distance,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,protect_trip,co_mine,gather_logs,protect_logs,protect_stone,travel_pit,travel_pit_program,travel_wall,travel_ledge,travel_gap,travel_planks,travel_refused,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,program_stair_drop,approach_distance,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -926,7 +926,7 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
  * or, with `program`, a program's `goto`. Pass: it gets there (within 2 blocks), breaking only the
  * lane's natural blocks; `planks`: it fails saying someone's build is the only way, every plank intact.
  */
-function travelScenario(name: string, lane: keyof typeof EARTHWORKS, give: Array<[string, number]>, o: { program?: boolean; timeoutS?: number } = {}): Scenario {
+function travelScenario(name: string, lane: keyof typeof EARTHWORKS, give: Array<[string, number]>, o: { program?: boolean; timeoutS?: number; /** the server refuses every block it breaks (adventure mode, as spawn protection or a claim does): it must stop at the first */ refused?: boolean } = {}): Scenario {
   const L = EARTHWORKS[lane];
   const allowed = lane === 'pit' ? /^(dirt|grass_block)$/ : /^stone$/;
   return {
@@ -934,6 +934,7 @@ function travelScenario(name: string, lane: keyof typeof EARTHWORKS, give: Array
     async setup(c, a) {
       await place(c, c.agent, v(a, [...L.start]), v(a, [...L.goal]));
       await setInventory(c, give);
+      if (o.refused) await c.cmd(`gamemode adventure ${c.agent.username}`);
     },
     async run(c, a) {
       const goal = v(a, [...L.goal]);
@@ -943,6 +944,7 @@ function travelScenario(name: string, lane: keyof typeof EARTHWORKS, give: Array
       const ended = () => c.events.find((e) => e.ev.task.id === task.id && ['done', 'failed', 'cancelled'].includes(e.ev.type));
       return {
         done: () => Boolean(ended()),
+        cleanup: () => { if (o.refused) void c.cmd(`gamemode survival ${c.agent.username}`); },
         evaluate: () => {
           const end = ended();
           const me = c.agent.entity.position, dist = +me.distanceTo(goal).toFixed(2);
@@ -951,6 +953,12 @@ function travelScenario(name: string, lane: keyof typeof EARTHWORKS, give: Array
           const plans = c.work.filter((w) => w.kind === 'travel_plan');
           const stray = mined.filter((w) => !allowed.test(w.block)).map((w) => `${w.block}@${w.pos.join(' ')}`);
           const reason = end ? `${end.ev.type}:${end.ev.task.reason ?? ''}` : 'not_ended';
+          if (o.refused) {
+            let missing = 0;
+            const [x0, , z0] = world(a, 10, 1, 8);
+            for (let dx = 0; dx < 2; dx++) for (let y = 1; y <= 14; y++) for (let dz = 0; dz < 7; dz++) if (c.agent.blockAt(new Vec3(x0 + dx, world(a, 0, y, 0)[1], z0 + dz))?.name !== 'stone') missing++;
+            return { pass: end?.ev.type === 'failed' && /^refused/.test(end.ev.task.reason ?? '') && missing === 0 && mined.length <= 1, reason, extra: { missing, tries: mined.length, plans, dist } };
+          }
           if (lane === 'planks') {
             let missing = 0;
             const [x0, , z0] = world(a, 10, 1, 32);
@@ -1603,6 +1611,7 @@ const SCENARIOS: Scenario[] = [
   travelScenario('travel_ledge', 'ledge', [['dirt', 8]]),
   travelScenario('travel_gap', 'gap', [['cobblestone', 16]]),
   travelScenario('travel_planks', 'planks', [['stone_pickaxe', 1]]),
+  travelScenario('travel_refused', 'wall', [['stone_pickaxe', 1]], { refused: true }),
   gatherScenario('protect_stone', 'cobblestone', 6, 120, { builds: true, give: [['wooden_pickaxe', 1]], start: [27, 1, 13] }),
   gatherScenario('craft_pickaxe', 'wooden_pickaxe', 1, 120),
   gatherScenario('gather_hungry', 'log', 6, 120, { hunger: true }),

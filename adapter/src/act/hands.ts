@@ -20,7 +20,7 @@ import { equipFor, fluidBeside, GatherSkill, inventory, lineOfSight, sealCells }
 import type { SkillCtl } from '../tasks/arbiter.ts';
 import { CombatSkill, type CombatMover } from '../tasks/combat.ts';
 import { DEG, pitchTo, yawTo } from '../locomotion/motion.ts';
-import { aimAt, blocksWithin, EYE, eyeOf, floorDrop, stepOffSpot, syncInventory, walkTo, type WorkMover } from './body.ts';
+import { aimAt, blocksWithin, EYE, eyeOf, floorDrop, stepOffSpot, syncInventory, walkTo, watchServerBlock, type WorkMover } from './body.ts';
 import { rememberContents } from './perceive.ts';
 import { ProgramFailure, type ProgramEnv } from './interpreter.ts';
 import type { EventSpec, Frame, Pred, Prim, Target } from './program.ts';
@@ -123,6 +123,7 @@ const CLICK: Record<string, [number, number]> = { left: [0, 0], right: [1, 0], s
 const vehicleOf = (bot: Bot): Entity | null => (bot as unknown as { vehicle?: Entity | null }).vehicle ?? null;
 
 const fail = (reason: string): never => { throw new ProgramFailure(reason); };
+const AIR = /^(air|cave_air|void_air)$/;
 /** how close a deliberate look or turn step gets before the next step (radians: about 0.6 and 1.1 degrees; the pitch spring is slow, an 85-degree look down takes ~25 ticks to get there) */
 const FINE = { yaw: 0.01, pitch: 0.02 };
 /** close enough to click or let go at, within a frame (about 3 degrees): a critical's swing can't wait long */
@@ -524,8 +525,19 @@ export class BotHands implements ProgramEnv {
         await equipFor(bot, b); // a player mines with the right tool they carry (stone by hand drops nothing)
         // a program names the block it mines: breaking someone's build that way is its own choice, logged as one
         const built = builtReason(bot, cell);
-        const t0 = Date.now();
-        await bot.dig(b, 'ignore');
+        const t0 = Date.now(), was = b.stateId;
+        const server = watchServerBlock(bot, cell);
+        try {
+          await bot.dig(b, 'ignore');
+          // mineflayer marks it air when its timer ends; only the server's own update says it broke
+          for (let i = 0; i < 20 && !server.states.some((id) => AIR.test(bot.registry.blocksByStateId[id]?.name ?? '')) && !stopped(); i++) await this.ticksPass(1);
+        } finally { server.stop(); }
+        if (!server.states.some((id) => AIR.test(bot.registry.blocksByStateId[id]?.name ?? '')) && !stopped()) {
+          // refused (spawn protection, a claim, adventure mode): put back what the server says is there, and don't dig at it again
+          const real = server.states.at(-1) ?? was;
+          (bot.world as unknown as { setBlockStateId(p: Vec3, id: number): void }).setBlockStateId(cell, real);
+          fail(`refused: the server kept the ${bot.registry.blocksByStateId[real]?.name ?? b.name} at ${p.pos.join(' ')} (protected here?)`);
+        }
         this.o.onWork?.({ kind: 'mined', block: b.name, pos: p.pos, tool: bot.heldItem?.name ?? null, ms: Date.now() - t0, ...(built ? { built } : {}) });
         // it opened onto water or lava (an aquifer behind the wall): put a block back before it pours in, and say so
         const feet = bot.entity.position.floored();

@@ -153,3 +153,27 @@ export function stepOffSpot(at: BlockLookup, feet: Vec3, cell: Vec3, reach: numb
   const d = (s: Vec3) => s.offset(0.5, 0, 0.5).distanceTo(feet) + Math.abs(s.y - f.y);
   return spots.sort((a, b) => d(a) - d(b))[0] ?? null;
 }
+
+/**
+ * Block states the server itself sends for `pos` from now until `stop()` (mineflayer's own world
+ * also changes on our predictions: a dig sets the block to air locally when its timer ends, even
+ * when the server refused it). A refused dig shows as no air from the server.
+ */
+export function watchServerBlock(bot: Bot, pos: Vec3): { states: number[]; stop: () => void } {
+  const states: number[] = [];
+  const client = bot._client as unknown as { on(ev: string, f: (p: never) => void): void; removeListener(ev: string, f: (p: never) => void): void };
+  const one = (p: { location: { x: number; y: number; z: number }; type: number }) => { if (p.location.x === pos.x && p.location.y === pos.y && p.location.z === pos.z) states.push(p.type); };
+  const multi = (p: { chunkCoordinates?: { x: number; y: number; z: number }; chunkX?: number; chunkZ?: number; records: Array<number | { horizontalPos: number; y: number; blockId: number }> }) => {
+    const single = bot.supportFeature('usesMultiblockSingleLong');
+    const base = bot.supportFeature('usesMultiblock3DChunkCoords') ? new Vec3(p.chunkCoordinates!.x, p.chunkCoordinates!.y, p.chunkCoordinates!.z) : new Vec3(p.chunkX!, 0, p.chunkZ!);
+    for (const r of p.records) {
+      const [x, y, z, id] = single ? [((r as number) >> 8) & 0xf, (r as number) & 0xf, ((r as number) >> 4) & 0xf, (r as number) >> 12]
+        : [((r as { horizontalPos: number }).horizontalPos >> 4) & 0xf, (r as { y: number }).y, (r as { horizontalPos: number }).horizontalPos & 0xf, (r as { blockId: number }).blockId];
+      const q = base.scaled(16).offset(x, y, z);
+      if (q.equals(pos)) states.push(id);
+    }
+  };
+  client.on('block_change', one as never);
+  client.on('multi_block_change', multi as never);
+  return { states, stop: () => { client.removeListener('block_change', one as never); client.removeListener('multi_block_change', multi as never); } };
+}
