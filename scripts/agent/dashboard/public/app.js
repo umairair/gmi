@@ -19,7 +19,7 @@ const IS_MAC = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
 
 const TABS = ['live', 'feedback', 'analytics', 'roadmap', 'system', 'settings'];
-const TAB_LABEL = { live: 'Live', feedback: 'Feedback & Ask', analytics: 'Analytics', roadmap: 'Roadmap', system: 'Repo & machine', settings: 'Settings' };
+const TAB_LABEL = { live: 'Live', feedback: 'Feedback', analytics: 'Analytics', roadmap: 'Roadmap', system: 'System', settings: 'Settings' };
 const TAB_ICON = { live: 'pulse', feedback: 'inbox', analytics: 'chart', roadmap: 'map', system: 'server', settings: 'sliders' };
 const STEER_MAX = 4000; // runner-control.ts STEER_MAX
 const MISSIONS_MAX = 100; // server.ts startRunner accepts 0-100
@@ -968,17 +968,25 @@ function renderDock() {
     else if (!c.modern) detail = 'This runner predates the dashboard: only Stop and Kill reach it. Restart it to get live telemetry, pause and steering.';
     else detail = st?.detail ? st.detail[0].toUpperCase() + st.detail.slice(1) : '';
 
-    const groups = { playtest: [], flow: [], session: [], next: [], danger: [] };
+    // The controls you use often are buttons; the rest (a review, clearing counters, killing the runner) sit in More.
+    const shown = [], more = [];
     for (const ctl of CONTROLS) {
       if (!ctl.avail(c)) continue;
-      groups[ctl.group].push(btn(labelOf(ctl, c), { icon: ctl.icon, tone: ctl.tone ?? '', title: ctl.title, busy: S.busy.has(ctl.id), onClick: () => runControl(ctl) }));
+      const primary = ctl.id === 'start' || (ctl.id === 'resume' && c.phase === 'paused');
+      if (ctl.group === 'next' || ctl.group === 'danger') more.push(ctl);
+      else shown.push(btn(labelOf(ctl, c), { tone: primary ? 'primary' : ctl.id === 'abort' ? 'danger' : '', title: ctl.title, busy: S.busy.has(ctl.id), onClick: () => runControl(ctl) }));
     }
+    const menu = more.length ? h('details', { class: 'menu', 'data-fk': 'dock-more' },
+      h('summary', { class: 'btn', 'aria-label': 'More controls' }, 'More'),
+      h('div', { class: 'menu-list', role: 'menu' }, more.map((ctl) => h('button', {
+        type: 'button', role: 'menuitem', class: `menu-item${ctl.tone === 'danger' ? ' danger' : ''}`, title: ctl.title,
+        on: { click: (e) => { e.currentTarget.closest('details').open = false; runControl(ctl); } },
+      }, labelOf(ctl, c))))) : null;
     put(dock, h('div', { class: 'dock-in' },
       h('div', { class: 'dock-info' },
         h('p', { class: 'dock-detail', title: detail }, detail),
         chips.length ? h('div', { class: 'chips' }, chips) : null),
-      h('div', { class: 'dock-actions' },
-        Object.entries(groups).filter(([, b]) => b.length).map(([g, b]) => h('div', { class: `btn-group group-${g}`, role: 'group', 'aria-label': g }, b)))));
+      h('div', { class: 'dock-actions' }, shown, menu)));
   });
 }
 
@@ -1006,7 +1014,7 @@ function renderHero() {
     else if (c.phase === 'paused') heroState(el, { tone: 'warn', ico: 'pause', title: 'Paused', text: c.st?.detail, note: 'The runner holds at the session boundary until you resume.', actions: [ctlBtn('resume', c), ctlBtn('stop', c)], last });
     else if (c.phase === 'backoff') heroBackoff(el, c, last);
     else if (c.phase === 'starting' || c.phase === 'between') heroState(el, { tone: 'accent', ico: 'clock', title: c.f.stop ? 'Stopping' : c.f.pause ? 'Pausing' : 'Preparing the next session', text: c.st?.detail, note: 'Pulling, checking the handoff and building the prompt.', spinner: true, last });
-    else heroState(el, { tone: 'muted', ico: 'power', title: 'The runner is stopped', text: snap.runner.state?.exitReason ? `Last exit: ${snap.runner.state.exitReason}` : 'Start it to run unattended missions, back to back.', actions: [ctlBtn('start', c)], last });
+    else heroState(el, { tone: 'muted', ico: 'power', title: 'Stopped', text: snap.runner.state?.exitReason ? `Last exit: ${snap.runner.state.exitReason}` : 'Runs one mission per session until stopped.', actions: [ctlBtn('start', c)], last });
   });
   if (c.phase === 'session' && s) heroLive(s, liveTl.items.length ? lastActivity(liveTl.items) : null);
 }
@@ -1379,7 +1387,7 @@ function renderSteerComposer() {
   for (const b of $$('#steer-target .seg-btn')) b.setAttribute('aria-checked', String(b.dataset.target === S.steerTarget));
   const target = S.steerTarget;
   $('#steer-hint').textContent = target === 'next' ? 'Added to the prompt of the next session.'
-    : c.steerable ? `Goes straight into session ${c.s.n}, right after its current step.`
+    : c.steerable ? `Delivered to session ${c.s.n} after its current step.`
       : c.phase === 'legacy' ? 'This runner predates the dashboard and never reads steering: it waits for a runner started from here.'
       : c.phase === 'session' ? 'This session can\'t take live messages: it reaches the next session\'s start.'
         : 'No session is running: it reaches the next session\'s start.';
@@ -1514,7 +1522,7 @@ async function sendFeedback() {
     const res = await api('/api/feedback', { kind: S.fbKind, text, target: S.fbTarget });
     addSteer(res?.message);
     fbText.value = ''; store.set('fbDraft', '');
-    toast('Feedback sent: a runner session will record it and act on it', 'ok');
+    toast('Feedback queued', 'ok');
     invalidate('feedbackList'); renderFeedback();
   } catch (e) { toast(`Feedback not sent: ${e.message}`, 'err'); }
   finally { S.busy.delete('feedback'); renderFeedbackComposer(); }
@@ -1526,7 +1534,7 @@ function renderFeedback() {
   section('feedbackList', [items, ctx().steerable, S.snap?.sessions.length, [...S.busy].filter((b) => b.startsWith('cancel:'))], () => {
     const pending = items.filter((m) => m.status === 'pending').length;
     put($('#fb-list-card'),
-      cardHead('Your feedback', pending ? badge(`${pending} waiting`, 'warn') : null),
+      cardHead('Sent', pending ? badge(`${pending} waiting`, 'warn') : null),
       items.length
         ? h('ul', { class: 'fb-list' }, items.slice(0, 100).map((m) => {
           const [tone, text] = deliveryText(m);
@@ -1541,7 +1549,7 @@ function renderFeedback() {
             m.feedback.context ? h('p', { class: 'fb-ctx' }, m.feedback.context) : null,
             h('p', { class: `steer-row-d tone-text-${tone}` }, m.status === 'delivered' ? `${text}: it records and acts on it` : text));
         }))
-        : empty('No feedback yet', 'After a playtest, write what you noticed. The next session records it, ranks it, and fixes or schedules it.', 'inbox'));
+        : empty('No feedback yet', 'Sent notes appear here with their delivery status.', 'inbox'));
   });
 }
 
@@ -1623,7 +1631,7 @@ function renderInbox() {
     const openKey = S.answering ? itemKey(S.answering) : null, orphan = Boolean(S.answering) && S.answerNote === 'gone';
     for (const k of inboxLis.keys()) if (!keys.has(k)) inboxLis.delete(k);
     if (!items.length && !orphan) {
-      put(host, empty('Inbox zero', 'Nothing needs you. Playtests, decisions and blockers from STATUS "Founder input wanted" show up here.', 'inbox'));
+      put(host, empty('Nothing waiting', 'Playtests, decisions and blockers from STATUS appear here.', 'inbox'));
       return;
     }
     let ul = host.querySelector(':scope > ul.inbox');
@@ -1802,7 +1810,7 @@ function renderDigest() {
     const dismiss = () => { S.awayFrom = null; store.set('lastSeen', Date.now()); invalidate('digest'); renderDigest(); };
     const stat = (n, label, tone = '') => h('div', { class: `dg-stat ${tone}` }, h('span', { class: 'dg-n num' }, n), h('span', { class: 'dg-l' }, label));
     put(el,
-      h('header', { class: 'card-h' }, h('h2', { class: 'label' }, `While you were away · ${dur((Date.now() - from) / 60_000)}`), iconBtn('x', 'Dismiss', dismiss, { cls: 'sm' })),
+      h('header', { class: 'card-h' }, h('h2', { class: 'label' }, `Since your last visit · ${dur((Date.now() - from) / 60_000)}`), iconBtn('x', 'Dismiss', dismiss, { cls: 'sm' })),
       since.length || delivered || pt
         ? [h('div', { class: 'dg-stats' },
             stat(int(since.length), plural(since.length, 'session').replace(/^\S+ /, '') + (bad ? ` · ${bad} with problems` : ok === since.length && ok ? ' · all ok' : ''), bad ? 'tone-text-warn' : ''),
@@ -2162,7 +2170,7 @@ function renderHistory() {
       return !q || `${x.summary} ${(x.kind ?? []).join(' ')} ${(x.ticked ?? []).join(' ')} ${x.headAfter ?? ''}`.toLowerCase().includes(q);
     });
     const host = $('#history');
-    if (!all.length) { put(host, empty('No sessions yet', 'Every finished session lands here with its outcome, length, commits and summary.', 'clock')); return; }
+    if (!all.length) { put(host, empty('No sessions yet', 'Finished sessions appear here.', 'clock')); return; }
     const shown = rows.slice(0, S.historyLimit);
     const body = h('tbody');
     for (const x of shown) {
@@ -2406,7 +2414,7 @@ function renderSystem() {
       shown.length ? h('ul', { class: 'alerts' }, shown.map((a) => h('li', null,
         h('div', { class: 'alert-h' }, badge(a.kind, tone(a.kind)), h('span', { class: 'grow' }), h('span', { class: 'muted-t', title: a.at }, valid(a.at) ? whenShort(a.at) : a.at)),
         md(a.text, '', 'alert-text'))))
-        : empty('No alerts', 'Alerts the runner raised (playtests, decisions, blockers) are listed here.', 'bell'));
+        : empty('No alerts', '', 'bell'));
   });
 
   renderLog();
@@ -2522,8 +2530,6 @@ function renderSettings() {
     const perm = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
     put($('#prefs-card'), cardHead('Dashboard'),
       h('div', { class: 'form' },
-        h('div', { class: 'field-row' }, h('div', { class: 'field-lbl' }, h('span', { class: 'field-l' }, 'Theme'), h('span', { class: 'field-hint' }, 'System follows your OS setting.')),
-          seg([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], S.theme, setTheme, 'Theme')),
         h('div', { class: 'field-row' }, h('label', { class: 'field-lbl', for: 'pref-notify' }, h('span', { class: 'field-l' }, 'Browser notifications'),
           h('span', { class: 'field-hint' }, perm === 'denied' ? 'Blocked in the browser settings for this page.' : perm === 'unsupported' ? 'Not supported in this browser.' : 'A new founder item, a finished session, the runner pausing, blocking or stopping. Only while this tab is in the background.')),
         h('input', { type: 'checkbox', role: 'switch', class: 'switch', id: 'pref-notify', checked: S.notify, disabled: perm === 'unsupported', on: { change: (e) => setNotify(e.target.checked) } }))));
@@ -2643,7 +2649,6 @@ function paletteItems(q) {
   if (S.live.file) items.push({ label: S.live.isLive ? 'Open the live transcript in the drawer' : 'Open the last transcript in the drawer', group: 'Transcript', icon: 'external', run: () => openTranscript(S.live.session ?? { transcriptFile: S.live.file }) });
   for (const it of S.snap?.founder ?? []) items.push({ label: `${INBOX_META[it.kind]?.[3] ?? 'Reply'}: ${oneLine(it.text, 90)}`, group: 'Inbox', icon: INBOX_META[it.kind]?.[2] ?? 'inbox', run: () => { setTab('live'); openAnswer(it); } });
   for (const x of [...(S.snap?.sessions ?? [])].reverse().filter((y) => y.transcriptFile).slice(0, 10)) items.push({ label: `Transcript: ${x.n ? `session ${x.n}` : 'session'} · ${whenShort(x.startedAt)} · ${outcomeOf(x).label}`, group: 'Transcript', icon: 'file', run: () => openTranscript(x) });
-  items.push({ label: `Theme: ${S.theme === 'system' ? 'switch to light' : S.theme === 'light' ? 'switch to dark' : 'follow the system'}`, group: 'Preferences', icon: 'sun', run: cycleTheme });
   items.push({ label: S.notify ? 'Turn browser notifications off' : 'Turn browser notifications on', group: 'Preferences', icon: 'bell', run: () => setNotify(!S.notify) });
   items.push({ label: 'Refresh the runner state', group: 'Preferences', icon: 'refresh', run: () => { refreshSnapshot(); if (S.conn !== 'live') connect(); } });
   const query = q.trim();
@@ -2693,18 +2698,11 @@ $('#palette-btn').addEventListener('click', () => openPalette());
 
 // ==== theme, keyboard, wiring ======================================================================
 
-function applyTheme() {
-  if (S.theme === 'system') document.documentElement.removeAttribute('data-theme');
-  else document.documentElement.setAttribute('data-theme', S.theme);
-  const b = $('#theme-btn');
-  put(b, icon(S.theme === 'light' ? 'sun' : S.theme === 'dark' ? 'moon' : 'monitor'));
-  const next = { system: 'light', light: 'dark', dark: 'system' }[S.theme];
-  b.title = b.ariaLabel = `Theme: ${S.theme} (switch to ${next})`;
-  b.setAttribute('aria-label', b.title);
-}
-function setTheme(t) { S.theme = t; store.set('theme', t); applyTheme(); invalidate('prefs', 'charts', 'days'); renderAll(); }
-const cycleTheme = () => setTheme({ system: 'light', light: 'dark', dark: 'system' }[S.theme] ?? 'system');
-$('#theme-btn').addEventListener('click', cycleTheme);
+document.addEventListener('click', (e) => { for (const m of $$('details.menu[open]')) if (!m.contains(e.target)) m.open = false; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') for (const m of $$('details.menu[open]')) m.open = false; });
+// One theme (OLED black): nothing to apply.
+function applyTheme() {}
+function setTheme() {}
 
 function focusComposer() { setTab('live'); requestAnimationFrame(() => { steerText.scrollIntoView({ block: 'nearest' }); steerText.focus(); }); }
 

@@ -27,15 +27,14 @@
       <button id="palette-btn" class="kbd-btn" type="button" aria-label="Open command palette">
         <span class="kbd-btn-label">Search &amp; commands</span><kbd id="palette-kbd">⌘K</kbd>
       </button>
-      <button id="theme-btn" class="btn icon ghost" type="button" aria-label="Theme"></button>
     </div>
   </div>
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button class="tab" role="tab" type="button" id="tab-live" data-tab="live" aria-controls="panel-live" aria-selected="true">Live<span class="tab-badge" hidden></span></button>
-    <button class="tab" role="tab" type="button" id="tab-feedback" data-tab="feedback" aria-controls="panel-feedback" aria-selected="false" tabindex="-1">Feedback &amp; Ask<span class="tab-badge" hidden></span></button>
+    <button class="tab" role="tab" type="button" id="tab-feedback" data-tab="feedback" aria-controls="panel-feedback" aria-selected="false" tabindex="-1">Feedback<span class="tab-badge" hidden></span></button>
     <button class="tab" role="tab" type="button" id="tab-analytics" data-tab="analytics" aria-controls="panel-analytics" aria-selected="false" tabindex="-1">Analytics<span class="tab-badge" hidden></span></button>
     <button class="tab" role="tab" type="button" id="tab-roadmap" data-tab="roadmap" aria-controls="panel-roadmap" aria-selected="false" tabindex="-1">Roadmap<span class="tab-badge" hidden></span></button>
-    <button class="tab" role="tab" type="button" id="tab-system" data-tab="system" aria-controls="panel-system" aria-selected="false" tabindex="-1">Repo &amp; machine<span class="tab-badge" hidden></span></button>
+    <button class="tab" role="tab" type="button" id="tab-system" data-tab="system" aria-controls="panel-system" aria-selected="false" tabindex="-1">System<span class="tab-badge" hidden></span></button>
     <button class="tab" role="tab" type="button" id="tab-settings" data-tab="settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Settings<span class="tab-badge" hidden></span></button>
   </nav>
 </header>
@@ -66,7 +65,7 @@
       <aside class="live-side">
         <article class="card steer-card" aria-labelledby="steer-title">
           <header class="card-h">
-            <h2 class="label" id="steer-title">Steer the runner</h2>
+            <h2 class="label" id="steer-title">Steering</h2>
             <div class="seg" role="radiogroup" aria-label="Deliver" id="steer-target">
               <button type="button" role="radio" class="seg-btn" data-target="now" aria-checked="true">Now</button>
               <button type="button" role="radio" class="seg-btn" data-target="next" aria-checked="false">Next session</button>
@@ -74,7 +73,7 @@
           </header>
           <div class="composer">
             <label class="sr-only" for="steer-text">Steering message</label>
-            <textarea id="steer-text" rows="3" maxlength="4000" placeholder="Tell the runner…" spellcheck="true"></textarea>
+            <textarea id="steer-text" rows="3" maxlength="4000" placeholder="Message to the runner" spellcheck="true"></textarea>
             <div class="composer-foot">
               <span id="steer-hint" class="hint"></span>
               <span class="composer-actions">
@@ -89,7 +88,7 @@
 
         <article class="card" aria-labelledby="inbox-title">
           <header class="card-h">
-            <h2 class="label" id="inbox-title">Founder inbox</h2>
+            <h2 class="label" id="inbox-title">Inbox</h2>
             <span class="card-h-right" id="inbox-count"></span>
           </header>
           <div id="inbox"></div>
@@ -104,12 +103,12 @@
     <div class="feedback-grid">
       <div class="fb-side">
       <article class="card ask-card" aria-labelledby="ask-title">
-        <header class="card-h"><h2 class="label" id="ask-title">Ask about the project</h2></header>
+        <header class="card-h"><h2 class="label" id="ask-title">Ask</h2></header>
         <div class="composer">
           <label class="sr-only" for="ask-text">Question</label>
-          <textarea id="ask-text" rows="2" maxlength="2000" placeholder="What is it working on and why? Why did the last session fail? How close is Gate A?" spellcheck="true"></textarea>
+          <textarea id="ask-text" rows="2" maxlength="2000" placeholder="e.g. Why did the last session fail?" spellcheck="true"></textarea>
           <div class="composer-foot">
-            <span id="ask-hint" class="hint">A read-only Claude (Sonnet 5.5) reads the repo and the runner's log to answer. It can't change anything.</span>
+            <span id="ask-hint" class="hint">Answered by a read-only Claude session from the repository and runner logs.</span>
             <span class="composer-actions"><button id="ask-send" type="button" class="btn primary" disabled>Ask <kbd class="kbd-inline">⌘↵</kbd></button></span>
           </div>
         </div>
@@ -117,7 +116,7 @@
       </article>
       <article class="card fb-card" aria-labelledby="fb-title">
         <header class="card-h">
-          <h2 class="label" id="fb-title">Give feedback</h2>
+          <h2 class="label" id="fb-title">New feedback</h2>
           <div class="seg" role="radiogroup" aria-label="Deliver" id="fb-target">
             <button type="button" role="radio" class="seg-btn" data-target="next" aria-checked="true">Next session</button>
             <button type="button" role="radio" class="seg-btn" data-target="now" aria-checked="false">Now</button>
@@ -126,15 +125,15 @@
         <div class="fb-kinds seg" role="radiogroup" aria-label="Kind of feedback" id="fb-kind"></div>
         <div class="composer">
           <label class="sr-only" for="fb-text">Feedback</label>
-          <textarea id="fb-text" rows="7" maxlength="3200" placeholder="What did you notice? What felt off, what was great, what should it do differently?" spellcheck="true"></textarea>
+          <textarea id="fb-text" rows="7" maxlength="3200" placeholder="Describe what you observed" spellcheck="true"></textarea>
           <div class="composer-foot">
             <span id="fb-hint" class="hint"></span>
             <span class="composer-actions">
-              <button id="fb-send" type="button" class="btn primary" disabled>Send feedback <kbd class="kbd-inline">⌘↵</kbd></button>
+              <button id="fb-send" type="button" class="btn primary" disabled>Send <kbd class="kbd-inline">⌘↵</kbd></button>
             </span>
           </div>
         </div>
-        <p class="fb-how">Each piece reaches a runner session with instructions to record your words in <code>docs/TASTE.md</code>, find what they imply in the code and logs, rank it (P0/P1/P2), and either fix it then or schedule it, noting in STATUS what it did.</p>
+        <p class="fb-how">A runner session records it in <code>docs/TASTE.md</code>, ranks it P0–P2, and fixes or schedules it.</p>
       </article>
       </div>
       <article class="card" id="fb-list-card"></article>
