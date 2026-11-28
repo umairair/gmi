@@ -39,7 +39,11 @@
     "handoff": "bash scripts/agent/handoff-check.sh",
     "runner": "tsx scripts/agent/runner.ts",
     "runner:status": "tsx scripts/agent/runner.ts status",
-    "runner:stop": "tsx scripts/agent/runner.ts stop"
+    "runner:stop": "tsx scripts/agent/runner.ts stop",
+    "runner:pause": "tsx scripts/agent/runner.ts pause",
+    "runner:resume": "tsx scripts/agent/runner.ts resume",
+    "runner:steer": "tsx scripts/agent/runner.ts steer",
+    "dashboard": "tsx scripts/agent/dashboard/server.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",

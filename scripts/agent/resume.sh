@@ -50,7 +50,13 @@ others="$(git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/o
 wip="$(git log --oneline -10 | grep -i ' wip:' || true)"
 [[ -n "$wip" ]] && { echo; echo "Recent wip commits (unfinished work units):"; echo "$wip" | sed 's/^/  /'; }
 if [[ -f .local/runner/lock ]] && kill -0 "$(cat .local/runner/lock)" 2>/dev/null; then
-  actions+=("The session runner (pid $(cat .local/runner/lock)) is the sole writer for this checkout: don't edit, commit or push here. Read only, or 'npm run runner:stop' (stops after its current session), or work in a separate worktree.")
+  runner_state="$(node -e 'try { const s = require(process.argv[1]); console.log(`${s.phase}: ${s.detail ?? ""}`) } catch { }' "$PWD/.local/runner/state.json" 2>/dev/null)"
+  echo; echo "Session runner (pid $(cat .local/runner/lock)): ${runner_state:-running}. Dashboard: npm run dashboard."
+  if [[ "$runner_state" == paused* ]]; then
+    actions+=("The session runner is PAUSED (${runner_state#paused: }) but still holds the lock as the sole writer for this checkout. Don't edit here: resume it ('npm run runner:resume' or the dashboard), stop it ('npm run runner:stop' exits it while paused), or work in a separate worktree.")
+  else
+    actions+=("The session runner (pid $(cat .local/runner/lock)) is the sole writer for this checkout: don't edit, commit or push here. Read only, or 'npm run runner:stop' (stops after its current session), or work in a separate worktree.")
+  fi
 fi
 if [[ -f .local/movement-harness.lock ]]; then
   pid="$(cat .local/movement-harness.lock)"
