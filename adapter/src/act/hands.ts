@@ -401,6 +401,16 @@ export class BotHands implements ProgramEnv {
         if (ent.position.distanceTo(bot.entity.position) <= p.distance) return;
         const ok = await walkTo(bot, loco, ent.position, { range: p.distance, maxTicks: 2400, cancelled: stopped, start: () => loco.approach(ent, { distance: p.distance }) });
         if (!ok && !stopped()) fail('cant_get_there');
+        // it coasts ~0.3-0.5 past the line it stopped at: one who wanted to stand this far off (a
+        // throw's range: a splash potion from 5.6 grazes the thrower) steps back to it, facing them
+        const flat = () => Math.hypot(ent.position.x - bot.entity.position.x, ent.position.z - bot.entity.position.z);
+        if (p.distance < 2.5 || !loco.drive) return; // within reach: close enough is close enough
+        for (let i = 0; i < 12 && Math.hypot(bot.entity.velocity.x, bot.entity.velocity.z) > 0.01 && !stopped(); i++) await bot.waitForTicks(1); // let the coast end
+        if (flat() < p.distance - 0.3 && !stopped()) {
+          loco.drive({ back: true });
+          for (let i = 0; i < 20 && flat() < p.distance - 0.25 && !stopped(); i++) await bot.waitForTicks(1); // let go early: it coasts on
+          loco.drive(null);
+        }
         return;
       }
       case 'hotbar': bot.setQuickBarSlot(p.slot); return;

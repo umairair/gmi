@@ -1,0 +1,83 @@
+{
+  "run": "2026-11-28T09-38-11-998Z",
+  "commit": "0e3d730",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "program_basics",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "placed": true,
+      "mined": true,
+      "doorOpen": true,
+      "moved": true,
+      "z": 3095.41,
+      "hpLoss": 0,
+      "timeS": 7,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "program_basics",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:skill_done",
+      "placed": true,
+      "mined": true,
+      "doorOpen": true,
+      "moved": true,
+      "z": 3095.41,
+      "hpLoss": 0,
+      "timeS": 7,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "approach_distance",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "flatDistance": 5.86,
+      "hpLoss": 0,
+      "timeS": 3.25,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "approach_distance",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:skill_done",
+      "flatDistance": 6.05,
+      "hpLoss": 0,
+      "timeS": 3.3,
+      "tickIntervalP95Ms": 51
+    },
+    {
+      "scenario": "tag_swing_get",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:skill_done",
+      "named": true,
+      "pigHp": 5.4131207,
+      "sticks": 4,
+      "hpLoss": 0,
+      "timeS": 3,
+      "tickIntervalP95Ms": 51
+    },
+    {
+      "scenario": "tag_swing_get",
+      "rep": 1,
+      "pass": false,
+      "reason": "failed:no_source",
+      "named": true,
+      "pigHp": 6.02752,
+      "sticks": 0,
+      "hpLoss": 0,
+      "timeS": 2.7,
+      "tickIntervalP95Ms": 51
+    }
+  ]
+}

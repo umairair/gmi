@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,program_stair_drop,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,program_stair_drop,approach_distance,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -1143,6 +1143,20 @@ const PROGRAM_SCENARIOS: Scenario[] = [
       const hp = Number(/([\d.]+)f/.exec(await c.cmd(`data get entity @e[type=minecraft:cow,limit=1,sort=nearest,x=${x},y=${y},z=${z}] Health`))?.[1] ?? NaN);
       // 4 left is a critical (6 damage); 6 left a plain hit; 10 a miss
       return { pass: end?.type === 'done' && hp <= 4.5, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { cowHealth: hp, critical: hp <= 4.5, hit: hp < 10 } };
+    },
+  }),
+  // "approach the cow to distance 6" (a throw's range) ends about 6 off, not where the coast took it
+  // (it stopped ~0.4 inside before: a splash potion from there grazed the thrower, uncommon set)
+  programScenario('approach_distance', 45, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 4]), v(a, [12, 1, 20]));
+      await c.cmd('kill @e[type=minecraft:cow]'); await c.agent.waitForTicks(5);
+      cowId = await summon(c, 'cow', v(a, [14, 1, 18]), '{NoAI:1b,PersistenceRequired:1b}');
+    },
+    program: () => asModel({ maxTicks: 600, check: null, body: [{ op: 'approach', target: { entity: cowId }, distance: 6 }] }),
+    judge: (c, a, end) => {
+      const [x, , z] = world(a, 14.5, 1, 18.5), me = c.agent.entity.position, d = Math.hypot(me.x - x, me.z - z);
+      return { pass: end?.type === 'done' && d >= 5.75 && d <= 6.4, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { flatDistance: +d.toFixed(2) } };
     },
   }),
   // strafe sideways while drawing a bow at a cow 8 blocks off, loose it: the server sees the bow drawn while we move, and the cow hurt

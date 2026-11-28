@@ -1,0 +1,31 @@
+{
+  "run": "2026-11-28T09-37-14-954Z",
+  "commit": "0e3d730",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "approach_distance",
+      "rep": 0,
+      "pass": false,
+      "reason": "done:skill_done",
+      "flatDistance": 5.65,
+      "hpLoss": 0,
+      "timeS": 2.9,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "approach_distance",
+      "rep": 1,
+      "pass": false,
+      "reason": "done:skill_done",
+      "flatDistance": 5.63,
+      "hpLoss": 0,
+      "timeS": 2.9,
+      "tickIntervalP95Ms": 51.1
+    }
+  ]
+}
