@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
 import { Arbiter, PRIORITY } from './arbiter.ts';
-import { chooseTarget, reachTo, sweepRisk, SLOT, ThreatReflex, type Threat } from './combat.ts';
+import { chooseTarget, CombatSkill, NO_PROGRESS_IGNORE_TICKS, NO_PROGRESS_TICKS, reachTo, sweepRisk, SLOT, ThreatReflex, type Threat } from './combat.ts';
 import type { WorldView } from './goals.ts';
 import { PLAY_STYLES, STYLES, playStyle } from '../playstyle.ts';
 
@@ -135,4 +135,29 @@ test('reach is measured eye to hitbox; sweep risk when a player stands by the ta
   assert.equal(sweepRisk({ x: 0, z: 0, width: 0.6 }, [{ x: 1.8, z: 0 }]), true);
   assert.equal(sweepRisk({ x: 0, z: 0, width: 0.6 }, [{ x: 1.6, z: 1.6 }]), true, 'the sweep zone is a box, corners included');
   assert.equal(sweepRisk({ x: 0, z: 0, width: 0.6 }, [{ x: 2.5, z: 0 }]), false);
+});
+
+test('a fight that gets no closer and lands no hit gives the body back, and that mob is left alone for a minute', () => {
+  // a witch out of reach (on its hut, across water): locomotion neither arrives nor fails
+  const witch = { id: 7, name: 'witch', type: 'hostile', position: new Vec3(6, 3, 0), width: 0.6, height: 1.95, metadata: [] };
+  const bot = { entity: { position: new Vec3(0, 0, 0), yaw: 0 }, entities: { 7: witch }, heldItem: null, players: {}, inventory: { items: () => [] } } as never;
+  const loco = { follow() {}, goTo() {}, stop() {}, on() {}, removeListener() {}, state: 'moving' };
+  let failed = '';
+  const skill = new CombatSkill(bot, loco as never, 7, 'fight', () => false);
+  skill.start({ token: {} as never, done() {}, fail(r: string) { failed = r; } });
+  for (let i = 0; i < NO_PROGRESS_TICKS; i++) skill.tick();
+  assert.equal(failed, '', 'not yet');
+  skill.tick(); skill.tick();
+  assert.equal(failed, 'no_progress');
+
+  const { arb, reflex } = rig();
+  const quiet = { health: 20, hurtBy: null, hurtRecently: false };
+  reflex.tick({ ...quiet, threats: [z(7, 6, { name: 'witch' })] });
+  const t = arb.find((x) => x.slot === SLOT)!;
+  arb.emit('task', { type: 'failed', task: { ...t, state: 'failed', reason: 'no_progress' } });
+  arb.cancel(t.id);
+  for (let i = 0; i < 300; i++) reflex.tick({ ...quiet, hurtBy: 7, hurtRecently: true, threats: [z(7, 6, { name: 'witch' })] });
+  assert.equal(arb.find((x) => x.slot === SLOT), undefined, 'still left alone after 15 s, though it hurts us');
+  for (let i = 0; i < NO_PROGRESS_IGNORE_TICKS; i++) reflex.tick({ ...quiet, threats: [z(7, 6, { name: 'witch' })] });
+  assert.equal(arb.find((x) => x.slot === SLOT)?.goal.kind, 'defeat', 'engaged again after the minute');
 });

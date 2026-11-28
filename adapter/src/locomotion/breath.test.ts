@@ -97,3 +97,16 @@ test('search cost stays bounded in open deep water', () => {
   assert.ok(ms < 15, `search took ${ms.toFixed(1)} ms`);
   console.log(`  ocean search: ${ms.toFixed(2)} ms, ${src.length} sources`);
 });
+
+test('refilling at the top with somewhere dry to go: it lets go only once half the bar is back', () => {
+  const b = new Breath();
+  const world = pool();
+  let st = b.decide({ pos: new Vec3(2.5, -3, 2.5), oxygen: 2, effects: [], respiration: 0, world, stayingUnder: false }, 0);
+  assert.equal(st.mode, 'going_for_air');
+  st = b.decide({ pos: new Vec3(2.5, -0.4, 2.5), oxygen: 3, effects: [], respiration: 0, world, stayingUnder: false }, 20);
+  assert.equal(st.mode, 'refilling', 'eyes out of the water at 3 of 20: not yet');
+  st = b.decide({ pos: new Vec3(2.5, -0.4, 2.5), oxygen: 7, effects: [], respiration: 0, world, stayingUnder: false }, 30);
+  assert.equal(st.mode, 'refilling');
+  st = b.decide({ pos: new Vec3(2.5, -0.4, 2.5), oxygen: 10, effects: [], respiration: 0, world, stayingUnder: false }, 40);
+  assert.equal(st.mode, 'free');
+});

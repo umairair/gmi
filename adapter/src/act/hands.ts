@@ -16,7 +16,7 @@ import type { Entity } from 'prismarine-entity';
 import { createRequire } from 'node:module';
 import { Vec3 } from 'vec3';
 import { countOf, FAMILIES } from '../tasks/acquire.ts';
-import { equipFor, GatherSkill, inventory, lineOfSight } from '../tasks/gather.ts';
+import { equipFor, fluidBeside, GatherSkill, inventory, lineOfSight, sealCells } from '../tasks/gather.ts';
 import type { SkillCtl } from '../tasks/arbiter.ts';
 import { CombatSkill, type CombatMover } from '../tasks/combat.ts';
 import { DEG, pitchTo, yawTo } from '../locomotion/motion.ts';
@@ -494,6 +494,13 @@ export class BotHands implements ProgramEnv {
         const t0 = Date.now();
         await bot.dig(b, 'ignore');
         this.o.onWork?.({ kind: 'mined', block: b.name, pos: p.pos, tool: bot.heldItem?.name ?? null, ms: Date.now() - t0 });
+        // it opened onto water or lava (an aquifer behind the wall): put a block back before it pours in, and say so
+        const cell = new Vec3(...p.pos), feet = bot.entity.position.floored();
+        const fluid = fluidBeside(bot, cell, [feet, feet.offset(0, 1, 0)]); // the water we swim in isn't behind the wall
+        if (fluid) {
+          await sealCells(bot, [cell], (q) => this.aim(q, stopped), this.o.onWork);
+          fail(`${fluid}_behind: ${p.pos.join(' ')} (sealed)`);
+        }
         // a player picks up what the block dropped
         await wait(8);
         const at = new Vec3(p.pos[0] + 0.5, p.pos[1], p.pos[2] + 0.5);

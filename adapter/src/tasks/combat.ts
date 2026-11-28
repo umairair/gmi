@@ -35,6 +35,10 @@ export const DISENGAGE = 20; // a target this far away is left alone
 export const SLOT = 'reflex:combat';
 /** a creeper this close preempts any other target (it starts to swell at 3 blocks) */
 export const CREEPER_FIRST = 6;
+/** a fight with no hit and no step closer for this long is given up (a witch on a hut, a mob across water) */
+export const NO_PROGRESS_TICKS = 200;
+/** after giving up for no progress, that mob is left alone this long (a short retry would just get stuck again) */
+export const NO_PROGRESS_IGNORE_TICKS = 1200;
 
 /**
  * wardDist: distance from the mob to the player we guard (bodyguard role), when we can see them.
@@ -95,7 +99,7 @@ export class ThreatReflex {
     arbiter.on('task', (e: TaskEvent) => {
       if (e.task.slot !== SLOT || e.type !== 'failed') return;
       const g = e.task.goal;
-      if (g.kind === 'defeat' || g.kind === 'away_from') this.ignore.set(g.entityId, this.tickNo + 200);
+      if (g.kind === 'defeat' || g.kind === 'away_from') this.ignore.set(g.entityId, this.tickNo + (e.task.reason === 'no_progress' ? NO_PROGRESS_IGNORE_TICKS : 200));
     });
   }
 
@@ -272,6 +276,10 @@ export class CombatSkill implements Skill {
   private phaseAt = 0;
   private moveFails = 0;
   private reissue = false;
+  /** closest reach to the target so far, and the tick of the last hit or step closer (fight mode) */
+  private bestReach = Infinity;
+  private progressAt = 0;
+  private lastHit = -100;
 
   constructor(
     private bot: Bot,
@@ -321,6 +329,13 @@ export class CombatSkill implements Skill {
     const swelling = creeper && Number((e.metadata as unknown[])[16] ?? -1) > 0;
     const inPhase = this.t - this.phaseAt;
     if (this.reissue) { this.reissue = false; this.enter(this.phase, e); return; }
+    if (this.mode === 'fight') {
+      const r = reachTo(me, e);
+      // only closing in counts: backing off from a creeper is not stalling
+      if (this.phase !== 'close' || r < this.bestReach - 1 || this.lastHit > this.progressAt) { this.bestReach = Math.min(this.bestReach, r); this.progressAt = this.t; }
+      // can't get at it: give the body back (the reflex leaves this mob alone for a while)
+      if (this.t - this.progressAt > NO_PROGRESS_TICKS) { this.ctl?.fail('no_progress'); return; }
+    }
     switch (this.phase) {
       case 'close':
         // a creeper that starts to hiss while our weapon isn't ready: get out of the blast first
@@ -340,6 +355,7 @@ export class CombatSkill implements Skill {
   private enter(phase: CombatSkill['phase'], e: Entity): void {
     this.phase = phase;
     this.phaseAt = this.t;
+    if (phase === 'close') this.bestReach = Infinity; // closing in again counts afresh
     if (phase === 'close') {
       // keep a mob at arm's length: hold at 2.4, step back inside 1.9 (zombies hit from ~1.4)
       if (e.name === 'creeper') this.loco.follow(e, { distance: 2.2, backoff: 0 });
@@ -369,7 +385,7 @@ export class CombatSkill implements Skill {
       if (since < NO_SWEEP_TICKS) return false;
     } else if (since < ready) return false;
     this.bot.attack(e);
-    this.lastSwing = this.t;
+    this.lastSwing = this.lastHit = this.t;
     this.onAttack?.({ tick: this.t, targetId: e.id, target: e.name ?? '?', charge: +Math.min(1, (since + 0.5) / (full - 0.5)).toFixed(2), sweepGuard: guard });
     return true;
   }
