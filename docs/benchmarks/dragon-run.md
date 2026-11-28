@@ -42,3 +42,14 @@ What keeps it from stage 2, by seed:
 - **Wood far away** (5): a desert spawn, trees about 800 blocks off.
 - **Unexplained damage** (6, 7, 8): sudden large hp losses with no cause in the log (the hurt wake and `died` don't carry a damage source).
 
+
+## Mission 6 re-runs (2026-11-28): seeds 7 and 8 again, after the blocker fixes
+
+Known seeds (re-runs of failures, so not among the five unknown seeds the criterion needs), 3 legs each at 3f32cef (food, healing and night lines in the mind prompt, a hunger wake, damage causes, `mine` of an open cell passes; leg 1 of seed 7 at 3f32cef, the rest at 3fb2d4c, a docs-only commit after it). Same command as above.
+
+| Seed | Stage 1 (night) | Stage 2 (iron + shelter) | Deaths | Spend | What changed |
+|---|---|---|---|---|---|
+| 337082396787714 (seed 7) | **yes** | no (stone tools; no iron) | 0 | $1.78 | The damage log explains the old mystery: at 5.5 min, gathering stone for a sword, it walked into a surface lava pool (`lava`, then `on_fire` for 14 s: 20 -> 4 hp). It then chose the goal "find food and shelter" itself, looked for apples and animals, walled in at dusk (sheltered 100% of the night) but mined only briefly, then waited for day at 4 hp. At dawn it walked out, killed chickens and a pig, built a furnace, cooked and ate: **20 hp by the end** (before: 2 hp for 25 minutes, never ate). `bench/mind/session-2026-11-28T01-13-00-045Z.json`, `...01-23-06-197Z.json`, `...01-33-06-887Z.json` |
+| 6781720662045 (seed 8) | **yes** | no: **iron pickaxe during the night** (leg 2), but sheltered only 20% of it | 0 | $1.49 | Stone tools and coal on day 1, then `get raw_iron` at dusk and mined all night (before: 100% walled in, idle). Its tunnels opened into caves at y 9-15, where a skeleton, a zombie and cave spiders hit it (every loss now logged with its cause); it smelted, made an iron pickaxe, sword and axe, then at food 7 chose "find food" itself. Ended at 9 hp. `...01-13-19-873Z.json`, `...01-23-25-984Z.json`, `...01-33-26-634Z.json` |
+
+**Measured:** eating and healing, using the night and damage causes work as intended on the seeds that showed the problem. What's still in the way of stage 2: mining at night in open caves isn't sheltered (seed 8), and a hurt agent waits for day instead of mining (seed 7). Fixed after these runs (9129a6e, not yet run on seeds): gathering leaves blocks touching lava it can see, and at night the mind walls off caves its tunnels open into.

@@ -1,0 +1,139 @@
+{
+  "run": "2026-11-28T01-23-06-197Z",
+  "commit": "3fb2d4c",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-28T01-13-00-045Z",
+  "continued": true,
+  "dragon": {
+    "seed": "337082396787714",
+    "legs": 2,
+    "playedS": 1199,
+    "deaths": [],
+    "nightSamples": 249,
+    "shelteredNightSamples": 249,
+    "shelter": {
+      "playS": 369,
+      "worldTime": 7379,
+      "leg": 1,
+      "pos": [
+        3,
+        71,
+        5
+      ]
+    },
+    "worldTimeEnd": 24019,
+    "nightShelter": {
+      "playS": 650,
+      "worldTime": 13039,
+      "leg": 2,
+      "pos": [
+        6,
+        63,
+        5
+      ]
+    },
+    "firstDawn": {
+      "playS": 1199,
+      "worldTime": 24019,
+      "leg": 2,
+      "deathsBefore": 0
+    },
+    "stages": {
+      "night": true,
+      "shelter": true,
+      "ironAndShelter": false,
+      "nightShelteredShare": 1,
+      "atS": {
+        "night": 1199
+      }
+    }
+  },
+  "inventoryStart": {
+    "birch_log": 4,
+    "wooden_pickaxe": 1,
+    "birch_sapling": 1,
+    "stone_pickaxe": 1,
+    "birch_planks": 4,
+    "leaf_litter": 11,
+    "dirt": 4,
+    "cobblestone": 7,
+    "coal": 1,
+    "raw_copper": 4
+  },
+  "inventoryEnd": {
+    "birch_log": 4,
+    "furnace": 1,
+    "wooden_pickaxe": 1,
+    "birch_sapling": 1,
+    "stone_pickaxe": 1,
+    "cobblestone": 15,
+    "leaf_litter": 12,
+    "dirt": 6,
+    "coal": 1,
+    "raw_copper": 8
+  },
+  "healthEnd": 3,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.39741,
+  "usdPerPlayHour": 2.3844,
+  "mindUsdPerPlayHour": 2.3844,
+  "modelCalls": 27,
+  "callsPerMinute": 2.7,
+  "byPurpose": {
+    "mind": {
+      "calls": 27,
+      "usd": 0.39741,
+      "inputTokens": 200217,
+      "cachedInputTokens": 166671,
+      "outputTokens": 9828
+    }
+  },
+  "mindDecisions": 27,
+  "outcomes": {
+    "acted": 13,
+    "said": 0,
+    "nothing": 14,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 27,
+    "median": 2406,
+    "max": 2964
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "run wall in and mine copper",
+    "run enclose and mine copper",
+    "run wall in for night",
+    "run enclose for night",
+    "run dig down for stone at night",
+    "have 1 furnace",
+    "run make room and craft furnace",
+    "have 20 cobblestone",
+    "run enclose for night",
+    "run staircase down for ore",
+    "run wait for dawn in shelter",
+    "run leave shelter to look for animals",
+    "run dig up to surface"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "find food and shelter",
+      "reason": "have stone pickaxe, hurt, no food"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}

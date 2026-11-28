@@ -1,0 +1,143 @@
+{
+  "run": "2026-11-28T01-13-00-045Z",
+  "commit": "3f32cef",
+  "dirty": false,
+  "stateDir": "artifacts/mind/session-2026-11-28T01-13-00-045Z",
+  "continued": false,
+  "dragon": {
+    "seed": "337082396787714",
+    "legs": 1,
+    "playedS": 599,
+    "deaths": [],
+    "nightSamples": 0,
+    "shelteredNightSamples": 0,
+    "shelter": {
+      "playS": 369,
+      "worldTime": 7379,
+      "leg": 1,
+      "pos": [
+        3,
+        71,
+        5
+      ]
+    },
+    "worldTimeEnd": 11999,
+    "stages": {
+      "night": false,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": null,
+      "atS": {}
+    }
+  },
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "birch_log": 4,
+    "wooden_pickaxe": 1,
+    "birch_sapling": 1,
+    "stone_pickaxe": 1,
+    "birch_planks": 4,
+    "leaf_litter": 11,
+    "dirt": 4,
+    "cobblestone": 7,
+    "coal": 1,
+    "raw_copper": 4
+  },
+  "healthEnd": 3,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.71642,
+  "usdPerPlayHour": 4.2985,
+  "mindUsdPerPlayHour": 4.1952,
+  "modelCalls": 42,
+  "callsPerMinute": 4.2,
+  "byPurpose": {
+    "mind": {
+      "calls": 41,
+      "usd": 0.69921,
+      "inputTokens": 325205,
+      "cachedInputTokens": 246920,
+      "outputTokens": 14365
+    },
+    "inspect": {
+      "calls": 1,
+      "usd": 0.01721,
+      "inputTokens": 7734,
+      "cachedInputTokens": 6173,
+      "outputTokens": 425
+    }
+  },
+  "mindDecisions": 41,
+  "outcomes": {
+    "acted": 22,
+    "said": 0,
+    "nothing": 19,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [
+    {
+      "at": null,
+      "entity": null,
+      "kind": "chicken"
+    }
+  ],
+  "observationChars": {
+    "n": 41,
+    "median": 2924,
+    "max": 4139
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "have 8 log",
+    "have 1 wooden_pickaxe",
+    "have 1 stone_pickaxe",
+    "have 1 stone_sword, then have 1 stone_axe",
+    "have 1 stone_sword",
+    "go to -8 77 7",
+    "go to -6 77 2",
+    "run look around for animals",
+    "run plank shelter",
+    "run finish shelter roof",
+    "run roof over head",
+    "run scout east for animals",
+    "go to 30 71 5",
+    "go to -30 71 5",
+    "run break oak leaves for apples",
+    "run short staircase down for stone",
+    "run wall in for safety",
+    "run dig down for stone",
+    "run mine coal and seal in",
+    "run tunnel east for stone",
+    "run seal in and mine copper"
+  ],
+  "goals": [
+    {
+      "atS": 6,
+      "type": "chosen",
+      "goal": "get stone tools",
+      "reason": "empty inventory, trees nearby"
+    },
+    {
+      "atS": 340,
+      "type": "done",
+      "goal": "get stone tools",
+      "reason": "have stone pickaxe, hurt, no food"
+    },
+    {
+      "atS": 340,
+      "type": "chosen",
+      "goal": "find food and shelter",
+      "reason": "have stone pickaxe, hurt, no food"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 2,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}

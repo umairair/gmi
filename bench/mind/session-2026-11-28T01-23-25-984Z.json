@@ -1,0 +1,150 @@
+{
+  "run": "2026-11-28T01-23-25-984Z",
+  "commit": "3fb2d4c",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-28T01-13-19-873Z",
+  "continued": true,
+  "dragon": {
+    "seed": "6781720662045",
+    "legs": 2,
+    "playedS": 1200,
+    "deaths": [],
+    "nightSamples": 250,
+    "shelteredNightSamples": 50,
+    "shelter": {
+      "playS": 218,
+      "worldTime": 4339,
+      "leg": 1,
+      "pos": [
+        -734,
+        56,
+        0
+      ]
+    },
+    "worldTimeEnd": 24019,
+    "nightShelter": {
+      "playS": 651,
+      "worldTime": 13039,
+      "leg": 2,
+      "pos": [
+        -724,
+        33,
+        23
+      ]
+    },
+    "ironPickaxe": {
+      "playS": 938,
+      "worldTime": 18759,
+      "leg": 2
+    },
+    "stages": {
+      "night": false,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": 0.2,
+      "atS": {}
+    }
+  },
+  "inventoryStart": {
+    "spruce_log": 3,
+    "stick": 3,
+    "spruce_planks": 3,
+    "stone_sword": 1,
+    "stone_axe": 1,
+    "coal": 2,
+    "coal_block": 2,
+    "dirt": 11,
+    "spruce_sapling": 1,
+    "wooden_pickaxe": 1,
+    "cobblestone": 120,
+    "andesite": 13,
+    "stone_pickaxe": 1,
+    "diorite": 28
+  },
+  "inventoryEnd": {
+    "spruce_log": 2,
+    "spruce_sapling": 1,
+    "arrow": 2,
+    "spruce_planks": 1,
+    "dirt": 14,
+    "stone_axe": 1,
+    "coal": 1,
+    "coal_block": 2,
+    "bone": 2,
+    "string": 5,
+    "furnace": 1,
+    "iron_ingot": 1,
+    "stick": 3,
+    "wooden_pickaxe": 1,
+    "raw_iron": 8,
+    "cobblestone": 245,
+    "stone_sword": 1,
+    "iron_pickaxe": 1,
+    "stone_pickaxe": 1,
+    "andesite": 30,
+    "spider_eye": 1,
+    "diorite": 45
+  },
+  "healthEnd": 9.166666030883789,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.49622,
+  "usdPerPlayHour": 2.9773,
+  "mindUsdPerPlayHour": 2.9773,
+  "modelCalls": 26,
+  "callsPerMinute": 2.6,
+  "byPurpose": {
+    "mind": {
+      "calls": 26,
+      "usd": 0.49622,
+      "inputTokens": 228672,
+      "cachedInputTokens": 160498,
+      "outputTokens": 7966
+    }
+  },
+  "mindDecisions": 26,
+  "outcomes": {
+    "acted": 8,
+    "said": 0,
+    "nothing": 18,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 26,
+    "median": 5550,
+    "max": 6015
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "have 3 raw_iron",
+    "have 1 stone_pickaxe, then have 4 raw_iron",
+    "have 1 stone_pickaxe",
+    "have 4 raw_iron",
+    "run smelt raw iron",
+    "run mine ore, collect iron ingots",
+    "take iron ingot from the furnace, then run craft iron pickaxe",
+    "take iron ingot from the furnace",
+    "run climb to furnace, craft iron pickaxe",
+    "have 4 raw_iron",
+    "have 11 raw_iron"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get iron tools",
+      "reason": "stone tools done, safe underground at dusk"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}

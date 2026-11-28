@@ -1,0 +1,150 @@
+{
+  "run": "2026-11-28T01-33-06-887Z",
+  "commit": "3fb2d4c",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-28T01-13-00-045Z",
+  "continued": true,
+  "dragon": {
+    "seed": "337082396787714",
+    "legs": 3,
+    "playedS": 1799,
+    "deaths": [],
+    "nightSamples": 249,
+    "shelteredNightSamples": 249,
+    "shelter": {
+      "playS": 369,
+      "worldTime": 7379,
+      "leg": 1,
+      "pos": [
+        3,
+        71,
+        5
+      ]
+    },
+    "worldTimeEnd": 36039,
+    "nightShelter": {
+      "playS": 650,
+      "worldTime": 13039,
+      "leg": 2,
+      "pos": [
+        6,
+        63,
+        5
+      ]
+    },
+    "firstDawn": {
+      "playS": 1199,
+      "worldTime": 24019,
+      "leg": 2,
+      "deathsBefore": 0
+    },
+    "stages": {
+      "night": true,
+      "shelter": true,
+      "ironAndShelter": false,
+      "nightShelteredShare": 1,
+      "atS": {
+        "night": 1199
+      }
+    }
+  },
+  "inventoryStart": {
+    "birch_log": 4,
+    "furnace": 1,
+    "wooden_pickaxe": 1,
+    "birch_sapling": 1,
+    "stone_pickaxe": 1,
+    "cobblestone": 15,
+    "leaf_litter": 12,
+    "dirt": 6,
+    "coal": 1,
+    "raw_copper": 8
+  },
+  "inventoryEnd": {
+    "birch_log": 2,
+    "cooked_porkchop": 2,
+    "wooden_pickaxe": 1,
+    "cobblestone": 7,
+    "oak_log": 8,
+    "cooked_chicken": 1,
+    "birch_sapling": 1,
+    "stone_pickaxe": 1,
+    "egg": 1,
+    "leaf_litter": 12,
+    "dirt": 6,
+    "feather": 3,
+    "raw_copper": 8
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.66451,
+  "usdPerPlayHour": 3.987,
+  "mindUsdPerPlayHour": 3.987,
+  "modelCalls": 36,
+  "callsPerMinute": 3.6,
+  "byPurpose": {
+    "mind": {
+      "calls": 36,
+      "usd": 0.66451,
+      "inputTokens": 309723,
+      "cachedInputTokens": 222228,
+      "outputTokens": 11282
+    }
+  },
+  "mindDecisions": 36,
+  "outcomes": {
+    "acted": 17,
+    "said": 0,
+    "nothing": 19,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 36,
+    "median": 4358,
+    "max": 5022
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "go to 35 70 10",
+    "run hunt chicken",
+    "go to 36 72 11",
+    "run hunt chicken for food",
+    "run cook chicken in furnace",
+    "run cook chicken in furnace",
+    "run cook chicken in placed furnace",
+    "run finish cooking chicken",
+    "go to 47 77 18",
+    "go to 47 77 18",
+    "go to 47 77 18",
+    "have 11 log",
+    "run hunt chicken for food",
+    "run hunt pig for food",
+    "run make furnace and cook meat",
+    "eat (food >= 20), then run hunt pig for food",
+    "eat (food >= 20)",
+    "run hunt pig for food",
+    "have 8 oak_log",
+    "run cook porkchops at furnace",
+    "run grab log then shelter for night"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "find food and shelter",
+      "reason": "have stone pickaxe, hurt, no food"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}
