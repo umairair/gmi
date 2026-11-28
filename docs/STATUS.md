@@ -20,7 +20,7 @@ S4 on A11 (2026-11-27): every input as a primitive, programs at 20 Hz, the mind 
 
 ## Next action
 1. Review the pre-dig protection fix per the runner handoff, then **A6 mission 3: natural-seed iron** (charter above). Mission 4 remains the shelter blueprint executor or reassessment.
-2. Playtests E, F and A–D are queued. The A7 team playtest (P1) needs a player request entry point and progress read from the chest.
+2. Playtests E, F and A–D are queued. **Founder steering 2026-11-28 22:17 (TASTE "one agent first"):** no team/coordination work until the founder asks; every mission goes to a single agent's competence. (The A7 team entry point and chest-read progress from the Codex review stay noted in its review, not scheduled.)
 3. If the founder declines deferring the two Uncommon cases: splash first (judge the burst on the target's inflated box; the hypothesis is in the archive), then the elytra landing.
 4. From the review: future model comparisons should report failures per task and progression as well as counts, with more than one run per model. Re-measure Cost after anything that grows the mind's prompt or wake rate (the margin is thin on busy play; `structures_seen` and `people` add tokens only when there is something to say).
 5. From the A9 review (`docs/reviews/2026-11-28-a9-runner-review.md`, all A9 criteria and A7 "protect me" reproduced; three small fixes): when cheap and on the way (P2), drop a mob sighting it saw die (`entityDead`), and check why "what was the last thing I asked?" gets the order wrong (2 of 5 scored reps).
