@@ -7,7 +7,7 @@
  * gone. Recalled through `inspect`, always labelled remembered with its age, never shown as current.
  * Places players name ("this is my base", "call this the mine") are kept the same way, with who
  * named them (A9 "recalls named locations, the player's base"). Threats it saw (hostile mobs, lava, a
- * deep drop at its feet' level) are kept one record per kind per 8-block cell; structures as wholes
+ * deep drop at its feet' level) are kept one record per group (the same kind within a few blocks); structures as wholes
  * (a village, a camp, a dungeon, a portal, a ravine) are read from those records when asked, so they
  * are forgotten with what they were read from. Stored in
  * `<stateDir>/worlds/<world>/seen.json` (a live bot) or only in memory; `npm run memory` lists and
@@ -28,7 +28,7 @@ export interface Seen { block: string; pos: [number, number, number]; dim: strin
 export interface Death { pos: [number, number, number]; dim: string; at: number; cause: string | null; by: string }
 /** a player it has met: where it last saw them, and what passed between them (asked, done, hit), newest last */
 export interface Person { last?: { pos: [number, number, number]; dim: string; at: number; by?: string }; dealings: Array<{ at: number; what: string; by?: string }> }
-/** a kind of thing seen in one 8-block cell: hostile mobs of a kind, villagers (a village's people), lava, a drop of `depth` blocks from `pos` (the edge's floor level; `trench`: high ground on both sides, a ravine) */
+/** a kind of thing seen in one spot (the same kind within MERGE blocks is one record): hostile mobs of a kind, villagers (a village's people), lava, a drop of `depth` blocks from `pos` (the edge's floor level; `trench`: high ground on both sides, a ravine) */
 export interface Sighting { kind: string; pos: [number, number, number]; dim: string; first: number; last: number; most: number; by: string; depth?: number; trench?: boolean }
 /** a structure as a whole, read from what it remembers (`from`: what it was read from) */
 export interface Structure { kind: string; pos: [number, number, number]; dist: number; seen: string; from: string[]; depth?: number }
@@ -42,7 +42,9 @@ export const placeName = (raw: string) => raw.toLowerCase().replace(/[^\w' -]/g,
 /** the mobs that live in a village: seen, not threats */
 const RESIDENT = /^(villager|iron_golem|wandering_trader)$/;
 /** a drop this deep below the floor it is on is a threat (a fall of 8 hurts, 23 kills from full health) */
-const DROP = 8, DROP_LOOK = 24, CELL = 8, MAX_SIGHTINGS = 300;
+const DROP = 8, DROP_LOOK = 24, MAX_SIGHTINGS = 300;
+/** sightings of a kind this close together are one record (a group of zombies, one lava pool, one stretch of a ravine) */
+const MERGE = (kind: string) => kind === 'drop' ? 12 : 8;
 const CAMP = /^(chest|barrel|crafting_table|furnace|blast_furnace|smoker|\w+_bed)$/;
 const dist3 = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
 
@@ -61,7 +63,7 @@ export class WorldMemory {
   deaths: Death[] = [];
   people: Record<string, Person> = {};
   places: Place[] = [];
-  private sightings = new Map<string, Sighting>();
+  private sightings: Sighting[] = [];
   private lastScan = { at: -Infinity, pos: null as Vec3 | null };
   private dirty = false;
   private lastSave = 0;
@@ -75,7 +77,7 @@ export class WorldMemory {
         this.deaths = j.deaths ?? [];
         this.people = j.people ?? {};
         this.places = j.places ?? [];
-        for (const t of j.sightings ?? []) this.sightings.set(this.cellKey(t.kind, t.dim, t.pos), t);
+        this.sightings = j.sightings ?? [];
       } catch (err) { log('memory_unreadable', { message: (err as Error).message.slice(0, 120) }); }
     }
   }
@@ -98,16 +100,16 @@ export class WorldMemory {
       (this.people[e.username] ??= { dealings: [] }).last = { pos: [Math.floor(e.position.x), Math.floor(e.position.y), Math.floor(e.position.z)], dim, at: now, by: this.agent };
       this.dirty = true;
     }
-    // hostile mobs and villagers in sight, every call too (they move): one record per kind per cell, with the most seen at once
-    const counts = new Map<string, { kind: string; pos: [number, number, number]; n: number }>();
+    // hostile mobs and villagers in sight, every call too (they move): one record per group, with the most seen at once
+    const groups: Array<{ kind: string; pos: [number, number, number]; n: number }> = [];
     for (const e of Object.values(bot.entities)) {
       const kind = e.name ?? '';
       if (e === bot.entity || !(e.type === 'hostile' || RESIDENT.test(kind)) || e.position.distanceTo(eye) > 24 || !lineOfSight(bot, eye, e.position.offset(0, 0.5, 0).floored())) continue;
-      const pos: [number, number, number] = [Math.floor(e.position.x), Math.floor(e.position.y), Math.floor(e.position.z)], k = this.cellKey(kind, dim, pos);
-      const c = counts.get(k);
-      if (c) c.n++; else counts.set(k, { kind, pos, n: 1 });
+      const pos: [number, number, number] = [Math.floor(e.position.x), Math.floor(e.position.y), Math.floor(e.position.z)];
+      const g = groups.find((x) => x.kind === kind && dist3(x.pos, pos) <= MERGE(kind));
+      if (g) g.n++; else groups.push({ kind, pos, n: 1 });
     }
-    for (const { kind, pos, n } of counts.values()) this.sighted(kind, dim, pos, now, n);
+    for (const { kind, pos, n } of groups) this.sighted(kind, dim, pos, now, n);
     if (!force && now - this.lastScan.at < RESCAN_MS && this.lastScan.pos && this.lastScan.pos.distanceTo(here) < MOVED) { if (this.dirty && now - this.lastSave > SAVE_MS) this.save(); return; }
     this.lastScan = { at: now, pos: here.clone() };
     for (const b of visibleBlocks(bot, REMEMBERED, 16, 32)) {
@@ -121,13 +123,13 @@ export class WorldMemory {
     for (const b of visibleBlocks(bot, /^lava$/, 16, 24)) this.sighted('lava', dim, [b.position.x, b.position.y, b.position.z], now, 1);
     for (const d of dropsInSight(bot)) this.sighted('drop', dim, d.pos, now, 1, d);
     // a lava or drop it remembers here and can see now is not there any more (filled in, flowed away)
-    for (const [k, t] of this.sightings) {
+    for (const t of [...this.sightings]) {
       if (t.dim !== dim || t.last === now || (t.kind !== 'lava' && t.kind !== 'drop')) continue;
       const v = new Vec3(...t.pos);
       if (v.distanceTo(eye) > 16 || !lineOfSight(bot, eye, v)) continue;
       const f = t.kind === 'drop' ? floorBelow(bot, t.pos[0], t.pos[1], t.pos[2]) : undefined;
       const gone = t.kind === 'lava' ? bot.blockAt(v)?.name !== 'lava' : typeof f === 'number' && t.pos[1] - f < DROP;
-      if (gone) { this.sightings.delete(k); this.dirty = true; }
+      if (gone) { this.sightings = this.sightings.filter((x) => x !== t); this.dirty = true; }
     }
     // what it remembers here and can see now is not there any more (mined, broken, moved)
     for (const [k, s] of this.seen) {
@@ -142,25 +144,24 @@ export class WorldMemory {
     if (this.dirty && now - this.lastSave > SAVE_MS) this.save();
   }
 
-  private cellKey(kind: string, dim: string, p: readonly number[]): string { return `${kind}|${dim}|${p.map((v) => Math.floor(v / CELL)).join(',')}`; }
-
   private sighted(kind: string, dim: string, pos: [number, number, number], now: number, n: number, drop?: { depth: number; trench: boolean }): void {
-    const k = this.cellKey(kind, dim, pos), t = this.sightings.get(k);
+    let t: Sighting | undefined, best = Infinity;
+    for (const x of this.sightings) { const d = x.kind === kind && x.dim === dim ? dist3(x.pos, pos) : Infinity; if (d <= MERGE(kind) && d < best) { t = x; best = d; } }
     if (t) {
       // a drop keeps its deepest column; anything else where it was seen last
       if (!drop || drop.depth >= (t.depth ?? 0)) t.pos = pos;
       if (drop) { t.depth = Math.max(t.depth ?? 0, drop.depth); t.trench ||= drop.trench; }
       t.last = now; t.most = Math.max(t.most, n);
-      this.sightings.delete(k); this.sightings.set(k, t);
-    } else this.sightings.set(k, { kind, pos, dim, first: now, last: now, most: n, by: this.agent, ...(drop ? { depth: drop.depth, trench: drop.trench } : {}) });
-    while (this.sightings.size > MAX_SIGHTINGS) this.sightings.delete(this.sightings.keys().next().value!);
+    } else this.sightings.push({ kind, pos, dim, first: now, last: now, most: n, by: this.agent, ...(drop ? { depth: drop.depth, trench: drop.trench } : {}) });
+    // over the cap: forget the one seen longest ago
+    if (this.sightings.length > MAX_SIGHTINGS) { const old = this.sightings.reduce((a, b) => (b.last < a.last ? b : a)); this.sightings = this.sightings.filter((x) => x !== old); }
     this.dirty = true;
   }
 
   /** the threats it remembers in this dimension for the model (hostile mobs, lava, drops), latest first; `kind` narrows them ("zombie", "lava") */
   threatsFor(from: Vec3, dim: string, kind = '', max = 10): Array<{ threat: string; pos: [number, number, number]; dist: number; seen: string; most?: number; depth?: number }> {
     const k = kind.toLowerCase().trim().replace(/\s+/g, '_');
-    return [...this.sightings.values()].filter((t) => t.dim === dim && !RESIDENT.test(t.kind) && t.kind.includes(k)).sort((a, b) => b.last - a.last).slice(0, max)
+    return this.sightings.filter((t) => t.dim === dim && !RESIDENT.test(t.kind) && t.kind.includes(k)).sort((a, b) => b.last - a.last).slice(0, max)
       .map((t) => ({ threat: t.kind, pos: t.pos, dist: Math.round(from.distanceTo(new Vec3(...t.pos))), seen: agoMs(this.now() - t.last), ...(t.most > 1 ? { most: t.most } : {}), ...(t.depth ? { depth: t.depth } : {}) }));
   }
 
@@ -180,7 +181,7 @@ export class WorldMemory {
       if (!o.from.includes(what)) o.from.push(what);
       if (depth && depth > (o.depth ?? 0)) o.depth = depth;
     };
-    const blocks = [...this.seen.values()].filter((s) => s.dim === dim), sights = [...this.sightings.values()].filter((t) => t.dim === dim);
+    const blocks = [...this.seen.values()].filter((s) => s.dim === dim), sights = this.sightings.filter((t) => t.dim === dim);
     for (const s of blocks) if (s.block === 'bell') add('village', s.pos, s.last, 'bell', 48);
     const villagers = sights.filter((t) => t.kind === 'villager');
     for (const v of villagers) if (blocks.filter((s) => s.block.endsWith('_bed') && dist3(s.pos, v.pos) <= 32).length >= 2) add('village', v.pos, v.last, 'villagers by beds', 48);
@@ -210,7 +211,7 @@ export class WorldMemory {
   }
 
   /** forget everything it saw (an independent benchmark scene) */
-  clear(): void { this.seen.clear(); this.sightings.clear(); this.deaths = []; this.people = {}; this.places = []; this.dirty = true; this.lastScan = { at: -Infinity, pos: null }; }
+  clear(): void { this.seen.clear(); this.sightings = []; this.deaths = []; this.people = {}; this.places = []; this.dirty = true; this.lastScan = { at: -Infinity, pos: null }; }
 
   died(pos: [number, number, number], dim: string, cause: string | null): void {
     this.deaths.push({ pos, dim, at: this.now(), cause, by: this.agent });
@@ -283,7 +284,7 @@ export class WorldMemory {
     this.dirty = false;
     try {
       mkdirSync(dirname(this.file), { recursive: true });
-      writeFileSync(`${this.file}.tmp`, JSON.stringify({ seen: [...this.seen.values()], deaths: this.deaths, people: this.people, places: this.places, sightings: [...this.sightings.values()] }));
+      writeFileSync(`${this.file}.tmp`, JSON.stringify({ seen: [...this.seen.values()], deaths: this.deaths, people: this.people, places: this.places, sightings: this.sightings }));
       renameSync(`${this.file}.tmp`, this.file);
     } catch (err) { this.log('memory_save_failed', { message: (err as Error).message.slice(0, 120) }); }
   }

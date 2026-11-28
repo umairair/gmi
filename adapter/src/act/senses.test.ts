@@ -228,7 +228,7 @@ test('memory: threats (zombies, lava, a deep drop) and structures as wholes (a r
   for (let x = 4; x <= 6; x++) for (let z = -12; z <= 12; z++) trench[`${x},63,${z}`] = 'air'; // a ravine: floor both sides of it
   const { bot, set } = world({ ...trench, '-3,64,-3': 'lava', '-10,64,6': 'bell', '-12,64,8': 'red_bed', '-12,64,10': 'red_bed', '-3,64,10': 'chest', '-2,64,11': 'crafting_table', '-4,64,11': 'furnace' });
   (bot.entities as any)[2] = mob(2, 'zombie', new Vec3(1.5, 64, -8.5));
-  (bot.entities as any)[3] = mob(3, 'zombie', new Vec3(2.5, 64, -9.5));
+  (bot.entities as any)[3] = mob(3, 'zombie', new Vec3(2.5, 64, -7.5)); // across an 8-block boundary from the first: still one group
   (bot.entities as any)[4] = mob(4, 'villager', new Vec3(-10.5, 64, 9.5), { type: 'passive' });
   const file = join(mkdtempSync(join(tmpdir(), 'mem-')), 'seen.json');
   let now = 1_000_000;

@@ -6,7 +6,8 @@
  * wall; an ore behind a wall it must not see), then asks the live model about them in chat and
  * records every request it sent. A row passes when its marker reached the model in a request (the
  * agent's own words are recorded too, not scored). The ore it walked away from must come back
- * through `inspect`, labelled remembered. Use the second server while anyone is on the main one.
+ * through `inspect`, labelled remembered, and so must the zombies, lava, drop, village and ravine it
+ * saw before being shut in a stone room (A9). Use the second server while anyone is on the main one.
  *
  *   npm run mind:perception [-- --save]   (needs GMI_ANTHROPIC_API_KEY; a few cents on Haiku 5.5)
  */
@@ -66,6 +67,12 @@ const ROWS: Array<[string, RegExp]> = [
   ['dimension', /"dimension":"the_nether"/],
   ['inspect: where it died', /"deaths":\[\{"pos"/],
   ['inspect: a remembered ore with its age', /\[you inspected [^\]]*\] .*"remembered":\[\{"block":"iron_ore"[^}]*"seen":"\d+ (s|min) ago"/],
+  // A9 "Remembers what it saw": threats and structures, asked about from a closed room (none in sight)
+  ['inspect: where it saw zombies, with their age', /\[you inspected [^\]]*\] .*"threat":"zombie","pos":\[[^\]]*\],"dist":\d+,"seen":"\d+ (s|min) ago","most":2/],
+  ['inspect: where it saw lava', /\[you inspected [^\]]*\] .*"threat":"lava"[^}]*"seen":"\d+ (s|min) ago"/],
+  ['inspect: a deep drop and how deep', /\[you inspected [^\]]*\] .*"threat":"drop"[^}]*"seen":"\d+ (s|min) ago","depth":\d+/],
+  ['a village it saw (from the bell, beds and a villager)', /"kind":"village","pos":\[[^\]]*\],[^}]*"seen":"\d+ (s|min) ago"/],
+  ['a ravine it saw', /"kind":"ravine","pos":\[[^\]]*\],[^}]*"seen":"\d+ (s|min) ago"/],
 ];
 
 async function main() {
@@ -238,6 +245,32 @@ async function main() {
   await waitFor(() => String(agent.game.dimension).includes('overworld'), 15_000);
   await sleep(2000);
 
+  stage('threats and structures: two zombies, a lava pit, a trench, a bell with beds and a villager; then shut in a stone room and asked');
+  await cmd(`fill ${at(-6, -2, 4)} ${at(-4, -2, 6)} minecraft:stone`);
+  await cmd(`setblock ${at(-5, -1, 5)} minecraft:lava`);
+  await cmd(`fill ${at(8, -1, -10)} ${at(10, -1, 10)} minecraft:air`);
+  await cmd(`setblock ${at(-12, 0, 12)} minecraft:bell`);
+  for (const dx of [-15, -13]) { await cmd(`setblock ${at(dx, 0, 9)} minecraft:red_bed[facing=north,part=head]`); await cmd(`setblock ${at(dx, 0, 10)} minecraft:red_bed[facing=north,part=foot]`); }
+  await cmd(`summon minecraft:villager ${at(-11, 0, 10)} {NoAI:1b,PersistenceRequired:1b}`);
+  for (const [dx, dz] of [[-8, -3], [-9, -4]] as const) await cmd(`summon minecraft:zombie ${at(dx, 0, dz)} {NoAI:1b,PersistenceRequired:1b}`);
+  await cmd(`tp ${AGENT} ${cx + 0.5} ${cy} ${cz + 0.5} 0 0`);
+  await sleep(4000);
+  await cmd(`kill @e[type=minecraft:zombie,x=${cx},y=${cy},z=${cz},distance=..30]`);
+  await cmd(`fill ${at(-28, 0, 26)} ${at(-24, 4, 30)} minecraft:stone hollow`);
+  await cmd(`tp ${AGENT} ${cx + 0.5 - 26} ${cy + 1} ${cz + 0.5 + 28}`);
+  await sleep(3000);
+  const fromRoom = perceive(agent);
+  const roomShut = !fromRoom.entities.some((e) => /zombie|villager/.test(e.type)) && !fromRoom.blocks.some((b) => /bell|lava|bed/.test(b.block));
+  const pos0 = agent.entity.position, dim0 = 'overworld';
+  const kept = { threats: agent.memory.threatsFor(pos0, dim0).map((t) => `${t.threat} ${t.seen}${t.most ? ` most ${t.most}` : ''}${t.depth ? ` depth ${t.depth}` : ''}`), structures: agent.memory.structuresFor(pos0, dim0).map((x) => `${x.kind} ${x.seen} (${x.from.join(', ')})`) };
+  agent.memory.save();
+  answers.threats = await ask('Alpha, where did you see zombies, and is there any lava or a big drop near here I should watch out for?', 30_000);
+  answers.structures = await ask('Alpha, have you seen a village or a ravine around here? where?', 30_000);
+  await cmd(`fill ${at(-28, 0, 26)} ${at(-24, 4, 30)} minecraft:air`);
+  await cmd(`kill @e[type=minecraft:villager,x=${cx},y=${cy},z=${cz},distance=..40]`);
+  await cmd(`tp ${AGENT} ${cx + 0.5} ${cy} ${cz + 0.5}`);
+  await sleep(1000);
+
   stage('it dies, then is asked where');
   await cmd(`kill ${AGENT}`);
   await waitFor(() => log.some((e) => e.event === 'respawned'), 20_000);
@@ -262,6 +295,8 @@ async function main() {
     boundary: { diamondOreBehindWallOutOfSight: boundaryOk, ironOutOfSightAfterWalkingAway: !ironInSight },
     // A9 "Remembers what it saw": a resource seen once is found again after walking out of sight of it
     foundAgain: { gotRawIron: gotIron, revisits: revisits.map(({ t: _t, event: _e, ...r }) => r) },
+    // A9: threats and structures it kept (read from its memory, asked about from a closed room)
+    threatsAndStructures: { roomShut, kept },
     inspectCalls: log.filter((e) => e.event === 'inspect').map((e) => e.q), answers, snapshot,
     modelCalls: calls.length, byPurpose: Object.fromEntries([...new Set(calls.map((c) => c.purpose))].map((p) => [p, calls.filter((c) => c.purpose === p).length])), spentUsd: calls.at(-1)?.spentUsd ?? 0,
   };
