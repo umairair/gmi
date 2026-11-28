@@ -1,0 +1,228 @@
+{
+  "run": "2026-11-28T09-32-47-244Z",
+  "commit": "0e3d730",
+  "dirty": false,
+  "stateDir": "artifacts/mind/session-2026-11-28T09-32-47-244Z",
+  "continued": false,
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "birch_planks": 3,
+    "wooden_pickaxe": 1,
+    "dirt": 70,
+    "coal": 2,
+    "cobblestone": 54
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.80448,
+  "usdPerPlayHour": 4.8269,
+  "mindUsdPerPlayHour": 4.4675,
+  "modelCalls": 47,
+  "callsPerMinute": 4.7,
+  "byPurpose": {
+    "mind": {
+      "calls": 43,
+      "usd": 0.74459,
+      "inputTokens": 337145,
+      "cachedInputTokens": 267120,
+      "outputTokens": 17882
+    },
+    "chat": {
+      "calls": 4,
+      "usd": 0.05989,
+      "inputTokens": 27954,
+      "cachedInputTokens": 17652,
+      "outputTokens": 581
+    }
+  },
+  "mindDecisions": 42,
+  "outcomes": {
+    "acted": 19,
+    "said": 1,
+    "nothing": 22,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 42,
+    "median": 2620,
+    "max": 3698
+  },
+  "deaths": 0,
+  "goalsDone": 1,
+  "tasksDone": 6,
+  "failedTasks": [
+    {
+      "atS": 320,
+      "id": "GMI_Play:5",
+      "source": "self",
+      "goal": "have 4 coal",
+      "reason": "no_source"
+    },
+    {
+      "atS": 320,
+      "id": "GMI_Play:4",
+      "source": "self",
+      "goal": "have 4 coal, then have 3 raw_iron",
+      "reason": "no_source"
+    },
+    {
+      "atS": 332,
+      "id": "GMI_Play:7",
+      "source": "self",
+      "goal": "run night shelter, stair down west",
+      "reason": "not_enclosed: south feet 3042 138 4072 (nothing_to_place_against); south head 3042 139 4072 (nothing_to_place_against)"
+    },
+    {
+      "atS": 340,
+      "id": "GMI_Play:8",
+      "source": "self",
+      "goal": "run night shelter away from hole",
+      "reason": "cant_get_there"
+    },
+    {
+      "atS": 349,
+      "id": "GMI_Play:9",
+      "source": "self",
+      "goal": "run fill south gap, enclose",
+      "reason": "nothing_to_place_against"
+    },
+    {
+      "atS": 376,
+      "id": "GMI_Play:11",
+      "source": "self",
+      "goal": "run staircase down north",
+      "reason": "cant_get_there: nothing to stand on at 3042 137 4068 (air under it; a spot on top of a block is the cell above it)"
+    },
+    {
+      "atS": 386,
+      "id": "GMI_Play:12",
+      "source": "self",
+      "goal": "run enclose for night",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 392,
+      "id": "GMI_Play:13",
+      "source": "self",
+      "goal": "run roof over trench",
+      "reason": "occupied: grass_block is at 3042 140 4069 already"
+    },
+    {
+      "atS": 418,
+      "id": "GMI_Play:14",
+      "source": "self",
+      "goal": "run enclose, step down north",
+      "reason": "cant_get_there: nothing to stand on at 3042 137 4068 (air under it; a spot on top of a block is the cell above it)"
+    },
+    {
+      "atS": 427,
+      "id": "GMI_Play:15",
+      "source": "self",
+      "goal": "run plug hole, enclose",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 443,
+      "id": "GMI_Play:16",
+      "source": "self",
+      "goal": "run dig down in shelter",
+      "reason": "would_fall: 3042 137 4069 is the block you stand on, over a drop of more than 3 blocks; stand beside it to mine it"
+    },
+    {
+      "atS": 475,
+      "id": "GMI_Play:18",
+      "source": "self",
+      "goal": "have 1 stone_pickaxe",
+      "reason": "no_source"
+    },
+    {
+      "atS": 506,
+      "id": "GMI_Play:19",
+      "source": "self",
+      "goal": "run stair down west",
+      "reason": "cant_get_there: nothing to stand on at 3038 137 4069 (air under it; a spot on top of a block is the cell above it)"
+    },
+    {
+      "atS": 523,
+      "id": "GMI_Play:20",
+      "source": "self",
+      "goal": "run plug hole, stair down south",
+      "reason": "cant_get_there: nothing to stand on at 3039 137 4070 (air under it; a spot on top of a block is the cell above it)"
+    },
+    {
+      "atS": 597,
+      "id": "GMI_Play:21",
+      "source": "self",
+      "goal": "go to Tester",
+      "reason": "unreachable"
+    }
+  ],
+  "ownTasks": [
+    "have 8 log",
+    "have 1 wooden_pickaxe",
+    "have 1 stone_pickaxe",
+    "have 4 coal, then have 3 raw_iron",
+    "have 4 coal",
+    "run night shelter, stair down west",
+    "run night shelter away from hole",
+    "run fill south gap, enclose",
+    "run tunnel north, enclose",
+    "run staircase down north",
+    "run enclose for night",
+    "run roof over trench",
+    "run enclose, step down north",
+    "run plug hole, enclose",
+    "run dig down in shelter",
+    "run tunnel west, enclose",
+    "run stair down west",
+    "run plug hole, stair down south",
+    "go to Tester"
+  ],
+  "goals": [
+    {
+      "atS": 7,
+      "type": "chosen",
+      "goal": "get stone tools",
+      "reason": "just joined, empty inventory, trees nearby"
+    },
+    {
+      "atS": 75,
+      "type": "done",
+      "goal": "get stone tools",
+      "reason": "have stone pickaxe, iron and coal ore right here"
+    },
+    {
+      "atS": 75,
+      "type": "chosen",
+      "goal": "get iron tools",
+      "reason": "have stone pickaxe, iron and coal ore right here"
+    }
+  ],
+  "said": [
+    "hi, I'm GMI_Play, an AI player",
+    "right now: getting 4 coal, then getting 3 raw iron, for my goal: get iron tools",
+    "sure",
+    "here you go",
+    "np",
+    "yeah, i'm walled up in a tunnel till dawn, and sorry, i never actually got you those logs",
+    "tester you ok? i keep hearing you take damage over east",
+    "coming to you tester, hang on"
+  ],
+  "unprompted": [
+    {
+      "atS": 1,
+      "message": "hi, I'm GMI_Play, an AI player"
+    },
+    {
+      "atS": 549,
+      "message": "tester you ok? i keep hearing you take damage over east"
+    },
+    {
+      "atS": 597,
+      "message": "coming to you tester, hang on"
+    }
+  ]
+}

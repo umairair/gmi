@@ -103,3 +103,13 @@ Opus met the play-session half of A11 "Better model" again; with set 11 (17/20 v
 | [Haiku 5.5](../../bench/mind/session-2026-11-28T09-10-06-747Z.json) | 0 (dropped wood and tools at 159 s) | 7 | 21 | failed: throw refused, too far | 0 | $0.01504 |
 
 Opus at least as well on both counts, narrowly. By failures per task ended the pairs are about even (9cdf6d8: Opus 29%, Haiku 26%); the count is what the criterion names.
+
+### Staircase fix check (0e3d730, 2026-11-28)
+
+**Measured.** One Opus 5.5 session after `mine` stopped breaking the floor under its own feet (STATUS, A11 last mission): `MC_SEED=ai-player-a11-pair MC_SERVER_DIR=.local/server-a11-opus-0e3d730 MC_PORT=25583 MC_RCON_PORT=25593 GMI_CHAT_MODEL=claude-opus-5-5 npm run mind:session -- --minutes 10 --save`, `dirty: false`.
+
+| Model and saved run | Own goals marked done | Arbiter tasks failed | Arbiter tasks done | Deaths | Model spend |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Opus 5.5](../../bench/mind/session-2026-11-28T09-32-47-244Z.json) | 1 (stone tools) | 15 | 6 | 0 | $0.80448 |
+
+Three staircase programs reached the grove slab's bottom layer (y=137). Each stopped there, refused with "nothing to stand on", and the bot didn't fall; in both earlier Opus sessions it died at this step. The extra failures are the model retrying stairs through a floor with a void under it, plus shelters it couldn't close. The bot ended with no iron tools. This is a check of one session, not a comparison.
