@@ -66,16 +66,17 @@ export function checkAuth(p: Provider, bin: string | null): string | null {
   if (!bin) return p === 'claude' ? 'the Claude Code CLI is not installed (or set CLAUDE_BIN)' : 'the Codex CLI is not installed: `brew install --cask codex` (or set CODEX_BIN)';
   if (p === 'claude') {
     const r = spawnSync(bin, ['auth', 'status'], { encoding: 'utf8', env: providerEnv(), timeout: 60_000 });
+    if (r.status !== 0) return 'could not verify the Claude Code subscription login';
     try {
-      const s = JSON.parse(r.stdout) as { loggedIn?: boolean; authMethod?: string };
-      if (!s.loggedIn) return 'the Claude Code CLI is not logged in: run `claude auth login` once (your Claude Max account)';
-      if (/api/i.test(s.authMethod ?? '')) return `the Claude CLI is using ${s.authMethod}, not your subscription login; log in with \`claude auth login\``;
+      const s = JSON.parse(r.stdout) as { loggedIn?: boolean; authMethod?: string; apiProvider?: string };
+      if (s.loggedIn !== true) return 'the Claude Code CLI is not logged in: run `claude auth login` once (your Claude Max account)';
+      if (s.authMethod !== 'claude.ai' || s.apiProvider !== 'firstParty') return 'the Claude CLI needs a first-party Claude subscription login: run `claude auth login`';
       return null;
-    } catch { return `could not read \`claude auth status\`: ${short(r.stdout + r.stderr)}`; }
+    } catch { return 'could not read the Claude Code subscription login status'; }
   }
   const r = spawnSync(bin, ['login', 'status'], { encoding: 'utf8', env: providerEnv(), timeout: 30_000 });
-  const out = `${r.stdout}${r.stderr}`;
-  if (/logged in using chatgpt/i.test(out)) return null;
+  const out = `${r.stdout}\n${r.stderr}`;
+  if (r.status === 0 && /^Logged in using ChatGPT\s*$/im.test(out)) return null;
   if (/api key/i.test(out)) return 'the Codex CLI is logged in with an API key (paid API billing); run `codex logout`, then `codex login` with your ChatGPT account';
   return 'the Codex CLI is not logged in: run `codex login` once and sign in with your ChatGPT account';
 }
@@ -98,7 +99,7 @@ export function launchArgs(p: Provider, o: LaunchOpts): string[] {
   // Sandboxed like an interactive Codex session (workspace writes only), plus what a runner session must do:
   // commit (.git is protected by default) and reach the network (git push, npm, the local test server).
   const toml = (s: string) => JSON.stringify(s);
-  return ['exec', '--json', '-m', o.model, '-c', `model_reasoning_effort=${toml(o.effort)}`, '-c', 'forced_login_method="chatgpt"',
+  return ['exec', '--json', '-m', o.model, '-c', `model_reasoning_effort=${toml(o.effort)}`, '-c', 'model_provider="openai"', '-c', 'forced_login_method="chatgpt"',
     '-c', 'approval_policy="never"', '--sandbox', 'workspace-write',
     '-c', `sandbox_workspace_write.writable_roots=[${gitDirs(o.root).map(toml).join(',')}]`, '-c', 'sandbox_workspace_write.network_access=true',
     '-C', o.root, '-'];

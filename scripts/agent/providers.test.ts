@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { claudeUsageFromLine, codexLine, launchArgs, parseCodexLimits, providerEnv } from './providers.ts';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { checkAuth, claudeUsageFromLine, codexLine, launchArgs, parseCodexLimits, providerEnv } from './providers.ts';
 import { chooseProvider, codexBudget, providerShare, type ChoiceIn } from './runner-lib.ts';
 import { validateConfig } from './runner-control.ts';
 
@@ -72,9 +75,28 @@ test('subscription only: no API keys reach either CLI; Codex pinned to ChatGPT l
   const env = providerEnv({ PATH: '/bin', OPENAI_API_KEY: 'x', CODEX_API_KEY: 'x', ANTHROPIC_API_KEY: 'x', RUNNER_KEY_FILE: '/k' });
   assert.deepEqual([env.OPENAI_API_KEY, env.CODEX_API_KEY, env.ANTHROPIC_API_KEY, env.RUNNER_KEY_FILE], [undefined, undefined, undefined, undefined]);
   const a = launchArgs('codex', { root: '/r', model: 'gpt-x', effort: 'high' }).join(' ');
+  assert.match(a, /model_provider="openai"/);
   assert.match(a, /forced_login_method="chatgpt"/);
   assert.match(a, /--sandbox workspace-write/);
   assert.doesNotMatch(a, /dangerously/);
+});
+
+test('only a successful status confirming the subscription can authorize launch', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'ai-player-auth-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const bin = join(dir, 'provider');
+  const status = (provider: 'claude' | 'codex', output: string, exit = 0) => {
+    writeFileSync(bin, `#!/bin/sh\ncat <<'STATUS'\n${output}\nSTATUS\nexit ${exit}\n`, { mode: 0o700 });
+    return checkAuth(provider, bin);
+  };
+  const subscription = '{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty"}';
+  assert.equal(status('claude', subscription), null);
+  assert.ok(status('claude', '{"loggedIn":true,"authMethod":"thirdParty","apiProvider":"bedrock"}'));
+  assert.ok(status('claude', '{"loggedIn":true}'));
+  assert.ok(status('claude', subscription, 1));
+  assert.equal(status('codex', 'Logged in using ChatGPT'), null);
+  assert.ok(status('codex', 'Logged in using ChatGPT', 1));
+  assert.ok(status('codex', 'Not logged in using ChatGPT'));
 });
 
 test('config: provider settings validated', () => {

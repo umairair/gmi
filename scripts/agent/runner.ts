@@ -574,9 +574,14 @@ function command(): boolean {
   }
 }
 
-/** Re-check both providers' install and login (startup, and after a provider failed to launch). */
+/** A login can change while the runner is alive. Read it before choosing each session. */
 function refreshAuth() {
-  for (const p of PROVIDERS) { bins[p] = providerBin(p); auth[p] = providerAuth(p, bins[p]); }
+  for (const p of PROVIDERS) {
+    bins[p] = providerBin(p);
+    const problem = providerAuth(p, bins[p]);
+    if (problem && problem !== auth[p]) alert('provider unavailable', `${PROVIDER_LABEL[p]}: ${problem}`);
+    auth[p] = problem;
+  }
 }
 
 /** Provider-reported Codex usage, read between sessions (no model call); a reached limit sets its `until`. */
@@ -618,15 +623,8 @@ async function main() {
   }
   dropIdleFlags();
   mem = loadMem();
-  refreshAuth();
-  if (auth.claude && auth.codex) {
-    const why = `Claude: ${auth.claude}; Codex: ${auth.codex}`;
-    alert('blocked', `Runner can't start: ${why}`); exitReason = `can't start: ${why}`; process.exit(2);
-  }
-  for (const p of PROVIDERS) if (auth[p]) alert('provider unavailable', `${PROVIDER_LABEL[p]}: ${auth[p]}. The runner carries on with the other provider.`);
-
   const startCfg = verifiedConfig();
-  log(`runner ${carried ? 're' : ''}started (pid ${process.pid}, ${verify ? 'handoff verification: 2 sessions' : maxMissions ? `${maxMissions} missions` : 'until stopped'}, Claude ${startCfg.claudeEnabled ? `${startCfg.model} effort ${startCfg.effort}` : 'off'}, Codex ${startCfg.codexEnabled ? (auth.codex ? 'unavailable' : `${startCfg.codexModel} effort ${startCfg.codexEffort}`) : 'off'}, HEAD ${head()})`);
+  log(`runner ${carried ? 're' : ''}started (pid ${process.pid}, ${verify ? 'handoff verification: 2 sessions' : maxMissions ? `${maxMissions} missions` : 'until stopped'}, Claude ${startCfg.claudeEnabled ? `${startCfg.model} effort ${startCfg.effort}` : 'off'}, Codex ${startCfg.codexEnabled ? `${startCfg.codexModel} effort ${startCfg.codexEffort}` : 'off'}, HEAD ${head()})`);
 
   let failures = carried?.failures ?? 0, backoffStep = 0, n = 0, recovery: string | null = carried?.recovery ?? null;
   let pauseReason: string | null = null; // set when the runner paused itself
@@ -684,6 +682,11 @@ async function main() {
 
     // ---- what the next session is for, and who runs it ----
     const cfg = verifiedConfig();
+    refreshAuth();
+    if (auth.claude && auth.codex && n === 0) {
+      const why = `Claude: ${auth.claude}; Codex: ${auth.codex}`;
+      alert('blocked', `Runner can't start: ${why}`); exitReason = `can't start: ${why}`; process.exit(2);
+    }
     await refreshCodexUsage(cfg);
     let crit = loadCriteria();
     const reviewAsked = !verify && hasFlag(P, 'review-next');
@@ -720,6 +723,7 @@ async function main() {
     }
     waitLogged = null;
     const provider = choice.provider;
+    if (auth[provider]) throw new Error(`${PROVIDER_LABEL[provider]} cannot start: ${auth[provider]}`);
     const codex = provider === 'codex';
     if (codexAsked && choice.role === 'founder') takeFlag(P, 'codex-next');
     const forcedReview = reviewAsked && choice.role === 'review' && takeFlag(P, 'review-next');
@@ -848,7 +852,6 @@ async function main() {
       recovery = problem
         ?? (r.idle ? `the runner stopping it as hung: ${r.idle} (its transcript: ${rel(r.transcript)}); don't repeat a wait on output that may never come, bound every wait with a timeout`
         : !r.ok ? `a ${PROVIDER_LABEL[provider]} session error (${short(r.text, 120)})` : 'no commits (no progress)');
-      if (!r.ok && !r.finished && live.turns === 0) refreshAuth(); // it never got going: a lost login shows up as unavailable
       if (failures >= cfg.maxFailures) {
         alert('blocked', `Runner paused after ${failures} failed sessions in a row. Last: ${recovery}. Log: .local/runner/status.log`);
         pauseReason = `${failures} failed sessions in a row (last: ${short(recovery, 120)})`;
