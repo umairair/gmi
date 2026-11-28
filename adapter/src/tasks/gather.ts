@@ -199,7 +199,7 @@ export class GatherSkill implements Skill {
     // take every one in range: buried ones (the dirt under our feet) would crowd out the ones in
     // view, so drop those with no open face before any ray
     const found = blocksWithin(this.bot, (n) => want.has(n), range)
-      .filter((p) => !this.skip.has(p.toString()) && this.exposed(p))
+      .filter((p) => !this.skip.has(p.toString()) && this.exposed(p) && !this.byLava(p, eye))
       .sort((a, b) => score(a) - score(b));
     const out: Block[] = [];
     for (const p of found) {
@@ -207,6 +207,11 @@ export class GatherSkill implements Skill {
       if (out.length >= max) break;
     }
     return out;
+  }
+
+  /** it touches lava we can see: a player leaves it (mining it lets the lava out; its drop lands by the lava) */
+  private byLava(p: Vec3, eye: Vec3): boolean {
+    return FACES.some(([dx, dy, dz]) => { const q = p.offset(dx, dy, dz); return this.bot.blockAt(q)?.name === 'lava' && lineOfSight(this.bot, eye, q); });
   }
 
   /** some face of the block borders air or a see-through block (else nobody can see it) */
