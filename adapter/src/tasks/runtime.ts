@@ -13,6 +13,7 @@ import { currentStep, type WorldView } from './goals.ts';
 import { BotHands, type ProgramMover } from '../act/hands.ts';
 import type { WorkLog } from './gather.ts';
 import { playStyle, type PlayStyle, type StyleName } from '../playstyle.ts';
+import { syncedName } from '../act/perceive.ts';
 
 const COMBAT_TICKS = 60; // hurt in the last 3 s = in a fight
 const STOP_HOLD_TICKS = 100; // after stop, no new meal or fight for 5 s (self-defence after 1 s; breath, in locomotion, is never held)
@@ -20,6 +21,8 @@ const RESPAWN_SETTLE_TICKS = 20; // after respawning, 1 s for our position and n
 const MAX_DEATHS_PER_TASK = 2; // dying twice on one errand: give it up rather than walk back into whatever killed us
 
 export interface DeathEvent { cause: string | null; pos: [number, number, number] }
+/** One hit we took: the game's damage type (`fall`, `in_wall`, `starve`, `mob_attack`...) and who dealt it, as a player sees and hears it. */
+export interface DamageEvent { type: string | null; by: string | null; /** before this hit lands (the health packet follows) */ health: number; pos: [number, number, number] }
 export interface RespawnEvent extends DeathEvent {
   resumed: TaskRecord[];
   abandoned: Array<{ task: TaskRecord; reason: string }>;
@@ -54,7 +57,7 @@ export function planAfterRespawn(tasks: readonly TaskRecord[], w: WorldView, dea
   return { resume, abandon };
 }
 
-/** Emits 'work' (WorkLog: mined, crafted, placed), 'attack' (AttackLog) for every melee hit we send, 'died' (DeathEvent) and 'respawned' (RespawnEvent). */
+/** Emits 'work' (WorkLog: mined, crafted, placed), 'attack' (AttackLog) for every melee hit we send, 'damage' (DamageEvent) for every hit we take, 'died' (DeathEvent) and 'respawned' (RespawnEvent). */
 export class TaskRuntime extends EventEmitter {
   readonly arbiter: Arbiter;
   readonly eat: EatReflex;
@@ -66,6 +69,19 @@ export class TaskRuntime extends EventEmitter {
   private lastHurt = -1_000;
   private hurtBy: { id: number; tick: number } | null = null;
   private wardHurtBy: { id: number; tick: number } | null = null;
+  /** the last hit we took (1.20+ `damage_event`): why a death with no attacker happened */
+  private lastDamage: { type: string | null; tick: number } | null = null;
+  private onDamage = (p: { entityId: number; sourceTypeId: number; sourceCauseId: number; sourceDirectId: number }) => {
+    const me = this.bot.entity;
+    if (!me || p.entityId !== me.id) return;
+    const type = syncedName(this.bot, 'damage_type', p.sourceTypeId) ?? null;
+    const by = this.bot.entities[p.sourceCauseId - 1]?.name ?? this.bot.entities[p.sourceDirectId - 1]?.name ?? null;
+    this.lastDamage = { type, tick: this.tickNo };
+    const q = me.position;
+    this.emit('damage', { type, by, health: Math.round(this.bot.health ?? 0), pos: [Math.floor(q.x), Math.floor(q.y), Math.floor(q.z)] } satisfies DamageEvent);
+  };
+  /** what hurt us last, when it was in the last 3 s (a player knows what hit them: a fall, a wall, fire, hunger) */
+  get recentDamage(): string | null { return this.lastDamage && this.tickNo - this.lastDamage.tick < COMBAT_TICKS ? this.lastDamage.type : null; }
   /** the player we guard (bodyguard role): mobs near them are ours to fight too */
   private ward: string | null = null;
   /** how this agent plays (Human / Expert / Unrestrained): one profile read by every consumer */
@@ -109,6 +125,7 @@ export class TaskRuntime extends EventEmitter {
     bot.on('health', this.onHealth);
     bot.on('end', this.onEnd);
     bot.on('entityHurt', this.onHurt);
+    (bot as unknown as { _client: EventEmitter })._client.on('damage_event', this.onDamage);
     bot.on('entityDead', this.onDead);
     bot.on('entityGone', this.onGone);
     bot.on('respawn', this.onRespawn);
@@ -157,6 +174,7 @@ export class TaskRuntime extends EventEmitter {
     this.bot.removeListener('health', this.onHealth);
     this.bot.removeListener('end', this.onEnd);
     this.bot.removeListener('entityHurt', this.onHurt);
+    (this.bot as unknown as { _client: EventEmitter })._client.removeListener('damage_event', this.onDamage);
     this.bot.removeListener('entityDead', this.onDead);
     this.bot.removeListener('entityGone', this.onGone);
     this.bot.removeListener('respawn', this.onRespawn);
@@ -167,7 +185,7 @@ export class TaskRuntime extends EventEmitter {
   private handleDeath(): void {
     const me = this.bot.entity as (Entity & { isInLava?: boolean; isInWater?: boolean }) | undefined;
     const by = this.hurtBy && this.tickNo - this.hurtBy.tick < COMBAT_TICKS ? this.bot.entities[this.hurtBy.id]?.name ?? null : null;
-    const cause = by ?? (me?.isInLava ? 'lava' : me?.isInWater && (this.bot.oxygenLevel ?? 20) <= 0 ? 'drowning' : null);
+    const cause = by ?? (me?.isInLava ? 'lava' : me?.isInWater && (this.bot.oxygenLevel ?? 20) <= 0 ? 'drowning' : this.recentDamage);
     const p = me?.position;
     this.death = { cause, pos: p ? [Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)] : [0, 0, 0], settleAt: null };
     // nothing to fight or eat for any more; what we were asked to do waits until we are back

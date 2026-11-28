@@ -485,6 +485,8 @@ export class BotHands implements ProgramEnv {
         return;
       }
       case 'mine': {
+        // a cell that is already open (a cave a tunnel broke into, a block mined before a restart) is what mining wanted: carry on, as a player would
+        if (/^(air|cave_air|void_air)$/.test(bot.blockAt(new Vec3(...p.pos))?.name ?? '')) return;
         const b = await this.reachBlock(p.pos, stopped);
         if (b.boundingBox === 'empty' && /^(air|cave_air|void_air|water|lava)$/.test(b.name)) fail(`nothing_there: ${b.name} at ${p.pos.join(' ')}`);
         if ((b as unknown as { diggable?: boolean }).diggable === false) fail('unbreakable');

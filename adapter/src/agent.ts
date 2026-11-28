@@ -91,7 +91,13 @@ export const OWN_SLOT = 'own';
 /** what a finished program errand says, by the first word of its label */
 const DONE_LINES: Record<string, string> = { give: 'here you go', store: 'put them away', take: 'got them' };
 
-const CAUSES: Record<string, string> = { lava: 'burned in lava', drowning: 'drowned' };
+/** a killer's name or the game's damage type (runtime `recentDamage`) in words; others read "died to a <name>" */
+const CAUSES: Record<string, string> = {
+  lava: 'burned in lava', drowning: 'drowned', drown: 'drowned', in_wall: 'suffocated in a wall', fall: 'fell to my death', starve: 'starved',
+  in_fire: 'burned', on_fire: 'burned', hot_floor: 'burned on magma', cactus: 'got pricked to death', sweet_berry_bush: 'got pricked to death', freeze: 'froze',
+  explosion: 'got blown up', player_explosion: 'got blown up', falling_block: 'got squashed', falling_stalactite: 'got skewered', stalagmite: 'got skewered',
+  lightning_bolt: 'got struck by lightning', out_of_world: 'fell out of the world', magic: 'died to magic', wither: 'withered away', generic: 'I died', generic_kill: 'I died',
+};
 
 /** lines that carry a fact or a refusal (said even beside a model reply), not an acknowledgement */
 const FACT_LINE = /^(I'm at|\d+\/20|I've got|my inventory|I can't|I don't)/;
@@ -179,6 +185,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
       if (e.type === 'done' && e.task.source === 'player' && !e.task.parentId && last?.kind === 'program') say(DONE_LINES[last.label.split(' ')[0]!] ?? 'done');
     });
     bot.tasks.on('died', (e) => log('died', e));
+    bot.tasks.on('damage', (e) => log('damage', e as unknown as Record<string, unknown>));
     bot.tasks.on('respawned', (e: RespawnEvent) => {
       memory.died(e.pos, String(bot.game?.dimension ?? 'overworld').replace('minecraft:', ''), e.cause ?? null);
       log('respawned', { cause: e.cause, pos: e.pos, resumed: e.resumed.map((t) => t.id), abandoned: e.abandoned.map((a) => `${a.task.id}:${a.reason}`) });

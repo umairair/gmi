@@ -17,9 +17,10 @@ import type { SkillSummary } from '../learn/library.ts';
 import type { Experience } from '../learn/experience.ts';
 import type { ChatGateway } from '../chat/gateway.ts';
 import type { TaskEvent, TaskRecord } from '../tasks/arbiter.ts';
-import type { TaskRuntime, RespawnEvent } from '../tasks/runtime.ts';
+import type { TaskRuntime, RespawnEvent, DamageEvent } from '../tasks/runtime.ts';
 import { describeGoal } from '../tasks/goals.ts';
 import { acquirerFor, inventory } from '../tasks/gather.ts';
+import { bestFood } from '../tasks/skills.ts';
 import { facingOf, perceive } from '../act/perceive.ts';
 import { selfState, surroundings, type Senses } from '../act/senses.ts';
 import { isNight, watchChanges } from '../tasks/disrupt.ts';
@@ -69,6 +70,9 @@ export interface Mind {
 }
 
 const SEEN_KINDS: ReadonlySet<string> = new Set(['player', 'hostile', 'animal', 'passive', 'mob', 'ambient', 'living']);
+/** damage types in a player's words; the rest read as the type ("on fire", "lava") */
+const HURT_WORDS: Record<string, string> = { in_wall: 'suffocating inside a block', fall: 'a fall', starve: 'starving: no food', drown: 'drowning', hot_floor: 'magma', sweet_berry_bush: 'a berry bush', falling_block: 'a falling block', mob_attack: 'a mob', player_attack: 'a player' };
+const HUNGRY_AT = 14; // the eat reflex's threshold (tasks/reflexes.ts EAT_AT)
 const QUIET_MS = 45_000, RETRY_MS = 60_000, IDLE_MS = 20_000, HURT_GAP_MS = 10_000, SEEN_AGAIN_MS = 60_000, INVENTORY_SETTLE_MS = 2_000;
 
 
@@ -84,7 +88,7 @@ export function startMind(d: MindDeps): Mind {
   // ---- what wakes it ---------------------------------------------------------------------------
   const lastSeen = new Map<number, number>(), lastKindWake = new Map<string, number>();
   let primed = false, night = isNight(bot), idleSince: number | null = null, idleWoken = false;
-  let invBefore = inventory(bot), invTimer: NodeJS.Timeout | null = null, lastHurt = 0;
+  let invBefore = inventory(bot), invTimer: NodeJS.Timeout | null = null, lastHurt = 0, hungryWarned = Infinity;
 
   const scan = () => {
     if (!bot.entity) return;
@@ -104,6 +108,12 @@ export function startMind(d: MindDeps): Mind {
     primed = true;
     for (const [id, t] of lastSeen) if (now - t > 5 * 60_000) lastSeen.delete(id);
     for (const [k, f] of failed) if (now - f.at > RETRY_MS) failed.delete(k);
+    // hungry with nothing to eat: the eat reflex can't help, so it is the mind's to fix (once per step down: 14, 10, 6, 2)
+    const food = bot.food ?? 20;
+    if (food > HUNGRY_AT) hungryWarned = Infinity;
+    else if (food <= hungryWarned - 4) {
+      if (!bestFood(bot)) { hungryWarned = food; wake({ kind: 'hungry', text: `hungry (food ${food}/20) and no food in your inventory`, urgent: food <= 6 }); }
+    }
     const n = isNight(bot);
     if (n !== night) { night = n; wake({ kind: 'time', text: n ? 'the sun is setting: night is coming, mobs will spawn' : 'the sun is up: it is morning', urgent: true }); }
     const busy = bot.tasks.arbiter.tasks().some((t) => !t.parentId && t.source !== 'reflex') || bot.locomotion.state === 'moving';
@@ -113,12 +123,18 @@ export function startMind(d: MindDeps): Mind {
   };
   const scanTimer = setInterval(scan, 1000);
 
-  const onHurt = (e: unknown) => {
-    if (e !== bot.entity || Date.now() - lastHurt < HURT_GAP_MS) return;
+  // what hurt it, as a player knows (a fall, a wall, hunger, a zombie), and its health once the hit lands (the health packet follows the damage one)
+  let hurtTimer: NodeJS.Timeout | null = null;
+  const onHurt = (e: DamageEvent) => {
+    if (Date.now() - lastHurt < HURT_GAP_MS) return;
     lastHurt = Date.now();
-    wake({ kind: 'hurt', text: `you got hurt (health ${Math.round(bot.health)}/20)`, urgent: true });
+    hurtTimer = setTimeout(() => {
+      hurtTimer = null;
+      const what = e.by ? `by a ${e.by.replace(/_/g, ' ')}` : e.type ? `(${HURT_WORDS[e.type] ?? e.type.replace(/_/g, ' ')})` : '';
+      wake({ kind: 'hurt', text: `you got hurt${what ? ` ${what}` : ''}, health ${Math.round(bot.health)}/20, food ${bot.food}/20`, urgent: true });
+    }, 150);
   };
-  bot.on('entityHurt', onHurt);
+  bot.tasks.on('damage', onHurt);
 
   const onTask = (e: TaskEvent) => {
     const t = e.task;
@@ -241,7 +257,8 @@ export function startMind(d: MindDeps): Mind {
       loop.stop();
       clearInterval(scanTimer);
       if (invTimer) clearTimeout(invTimer);
-      bot.removeListener('entityHurt', onHurt);
+      bot.tasks.removeListener('damage', onHurt);
+      if (hurtTimer) clearTimeout(hurtTimer);
       bot.tasks.arbiter.removeListener('task', onTask);
       bot.tasks.removeListener('respawned', onRespawned);
       bot.inventory.removeListener('updateSlot', onSlot);
