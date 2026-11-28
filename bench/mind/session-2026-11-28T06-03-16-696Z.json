@@ -1,0 +1,124 @@
+{
+  "run": "2026-11-28T06-03-16-696Z",
+  "commit": "7ccd411",
+  "dirty": false,
+  "stateDir": "artifacts/mind/session-2026-11-28T06-03-16-696Z",
+  "continued": false,
+  "dragon": {
+    "seed": "1600296208968215",
+    "legs": 1,
+    "playedS": 600,
+    "deaths": [],
+    "nightSamples": 0,
+    "shelteredNightSamples": 0,
+    "shelterRule": "enclosed",
+    "walledNightSamples": 0,
+    "worldTimeEnd": 11999,
+    "stages": {
+      "night": false,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": null,
+      "shelterRule": "enclosed",
+      "walledShare": null,
+      "atS": {}
+    }
+  },
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "oak_log": 1,
+    "stick": 3,
+    "cobblestone": 140,
+    "arrow": 2,
+    "furnace": 1,
+    "raw_iron": 1,
+    "coal": 26,
+    "dirt": 10,
+    "diorite": 1,
+    "stone_pickaxe": 2,
+    "leaf_litter": 4,
+    "wooden_pickaxe": 1,
+    "oak_planks": 3,
+    "granite": 1,
+    "stone_sword": 1
+  },
+  "healthEnd": 12.166666030883789,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.34715,
+  "usdPerPlayHour": 2.0829,
+  "mindUsdPerPlayHour": 2.0829,
+  "modelCalls": 26,
+  "callsPerMinute": 2.6,
+  "byPurpose": {
+    "mind": {
+      "calls": 26,
+      "usd": 0.34715,
+      "inputTokens": 203466,
+      "cachedInputTokens": 165360,
+      "outputTokens": 6429
+    }
+  },
+  "mindDecisions": 26,
+  "outcomes": {
+    "acted": 10,
+    "said": 0,
+    "nothing": 16,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 26,
+    "median": 2300,
+    "max": 4933
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "have 8 log",
+    "have 1 wooden_pickaxe",
+    "run staircase down to stone",
+    "have 1 stone_pickaxe, then have 1 stone_sword",
+    "have 1 stone_pickaxe",
+    "have 1 stone_sword",
+    "have 8 coal",
+    "have 1 furnace, then have 22 coal",
+    "have 1 furnace",
+    "have 22 coal",
+    "run pick up coal, then have 3 raw_iron",
+    "run pick up coal",
+    "have 3 raw_iron",
+    "have 2 stone_pickaxe, then have 3 raw_iron",
+    "have 2 stone_pickaxe",
+    "have 3 raw_iron"
+  ],
+  "goals": [
+    {
+      "atS": 7,
+      "type": "chosen",
+      "goal": "get stone tools and shelter",
+      "reason": "just spawned with nothing"
+    },
+    {
+      "atS": 308,
+      "type": "done",
+      "goal": "get stone tools and shelter",
+      "reason": "stone tools done, underground with coal"
+    },
+    {
+      "atS": 308,
+      "type": "chosen",
+      "goal": "get iron pickaxe",
+      "reason": "stone tools done, underground with coal"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 2,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}
