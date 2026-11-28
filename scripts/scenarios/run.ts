@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -589,7 +589,7 @@ function guardScenario(role: 'bodyguard' | 'companion'): Scenario {
  * the plan needed (no stray digging), and no x-ray: every buried ore it mined had a neighbour it
  * had already dug out (a tunnel opened it to view), since those have no open face otherwise.
  */
-function gatherScenario(name: string, item: string, n: number, timeoutS: number, opts: { hunger?: boolean; give?: Array<[string, number]>; expectFail?: string; water?: boolean } = {}): Scenario {
+function gatherScenario(name: string, item: string, n: number, timeoutS: number, opts: { hunger?: boolean; give?: Array<[string, number]>; expectFail?: string; water?: boolean; night?: boolean } = {}): Scenario {
   // tunnelling for iron goes through the mound's stone (and any coal in the way), and with no rock left in sight, down through the soil
   const allowed = item === 'raw_iron' || item === 'iron_pickaxe' ? /_log$|^stone$|^iron_ore$|^coal_ore$|^dirt$|^grass_block$/ : item === 'cobblestone' || item === 'stone_pickaxe' ? /_log$|^stone$/ : /_log$/;
   return {
@@ -598,6 +598,7 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
       await place(c, c.agent, v(a, a.start), v(a, [12, 1, 16]));
       await setInventory(c, [...(opts.hunger ? [['bread', 4] as [string, number]] : []), ...(opts.give ?? [])]);
       // an aquifer inside the mound, between its west face and the buried iron: the tunnel opens onto it
+      if (opts.night) await c.cmd('time set 14000');
       if (opts.water) { const [x0, y0, z0] = world(a, 38, 1, 10), [x1, y1, z1] = world(a, 38, 3, 22); await c.cmd(`fill ${x0} ${y0} ${z0} ${x1} ${y1} ${z1} minecraft:water`); }
     },
     async run(c, a) {
@@ -638,7 +639,7 @@ function gatherScenario(name: string, item: string, n: number, timeoutS: number,
             // with the aquifer: the tunnel is sealed where it opens onto the water and it never runs short of air (how it ends doesn't matter)
             pass: opts.water ? plugged > 0 && minAir >= 15 && stray.length === 0
               : (opts.expectFail ? end?.ev.type === 'failed' && end.ev.task.reason === opts.expectFail : end?.ev.type === 'done' && have >= n)
-              && stray.length === 0 && unexposed === 0 && (!opts.hunger || (meals >= 1 && resumed)),
+              && stray.length === 0 && unexposed === 0 && (!opts.hunger || (meals >= 1 && resumed)) && (!opts.night || plugged > 0),
             reason: end ? `${end.ev.type}:${end.ev.task.reason ?? ''}` : 'not_ended',
             extra: {
               have, doneTick: end?.tick ?? null, mined: mined.length, stray, buried: buried.length, unexposed,
@@ -1248,6 +1249,8 @@ const SCENARIOS: Scenario[] = [
   gatherScenario('mine_iron_hidden', 'raw_iron', 5, 180, { give: [['stone_pickaxe', 1]] }),
   // the same with an aquifer in the way (A8 Dragon Run seed 1 drowned in one): it seals the opening and keeps its air
   gatherScenario('tunnel_aquifer', 'raw_iron', 5, 180, { give: [['stone_pickaxe', 1], ['cobblestone', 16]], water: true }),
+  // the same at night: it closes the tunnel behind it once it is in (A8 mission 8: open staircases all night)
+  gatherScenario('tunnel_night', 'raw_iron', 5, 180, { give: [['stone_pickaxe', 1], ['cobblestone', 16]], night: true }),
   // the whole tool chain from nothing: wood, table, wooden and stone pickaxes, a furnace, iron
   // (two in sight, the third found by tunnelling), smelting with planks, the iron pickaxe
   gatherScenario('iron_pickaxe', 'iron_pickaxe', 1, 420),

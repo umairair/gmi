@@ -1,0 +1,182 @@
+{
+  "run": "2026-11-28T06-45-57-634Z",
+  "commit": "b3fcd89",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "mine_iron_hidden",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 5,
+      "doneTick": 983,
+      "mined": 15,
+      "stray": [],
+      "buried": 3,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [
+        {
+          "kind": "explore",
+          "from": [
+            3035,
+            141,
+            4056
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 10,
+          "found": true,
+          "stop": "found",
+          "at": 637
+        }
+      ],
+      "placed": 0,
+      "plugged": 0,
+      "minAir": 20,
+      "wetTicks": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "raw_iron": 5,
+        "cobblestone": 10
+      },
+      "hpLoss": 0,
+      "timeS": 49.45,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "tunnel_aquifer",
+      "rep": 0,
+      "pass": true,
+      "reason": "not_ended",
+      "have": 2,
+      "doneTick": null,
+      "mined": 19,
+      "stray": [],
+      "buried": 0,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [
+        {
+          "kind": "explore",
+          "from": [
+            3035,
+            141,
+            4056
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 6,
+          "found": false,
+          "stop": "fluid",
+          "at": 564
+        },
+        {
+          "kind": "explore",
+          "from": [
+            3037,
+            141,
+            4056
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 0,
+          "found": false,
+          "stop": "not_natural:cobblestone",
+          "at": 624
+        }
+      ],
+      "placed": 2,
+      "plugged": 2,
+      "minAir": 19,
+      "wetTicks": 109,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "cobblestone": 30,
+        "raw_iron": 2
+      },
+      "hpLoss": 0,
+      "timeS": 48.4,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "tunnel_night",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 8,
+      "doneTick": 1989,
+      "mined": 24,
+      "stray": [],
+      "buried": 10,
+      "unexposed": 0,
+      "crafted": [],
+      "smelted": [],
+      "explores": [
+        {
+          "kind": "explore",
+          "from": [
+            3035,
+            141,
+            4056
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 10,
+          "found": true,
+          "stop": "found",
+          "at": 699
+        },
+        {
+          "kind": "explore",
+          "from": [
+            3040,
+            141,
+            4056
+          ],
+          "dir": [
+            1,
+            0
+          ],
+          "dug": 2,
+          "found": true,
+          "stop": "found",
+          "at": 1988
+        }
+      ],
+      "placed": 3,
+      "plugged": 3,
+      "minAir": 20,
+      "wetTicks": 0,
+      "meals": 0,
+      "resumed": false,
+      "inv": {
+        "stone_pickaxe": 1,
+        "cobblestone": 24,
+        "raw_iron": 8,
+        "dirt": 1
+      },
+      "hpLoss": 0,
+      "timeS": 99.75,
+      "tickIntervalP95Ms": 51.2
+    }
+  ]
+}

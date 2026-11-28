@@ -84,6 +84,8 @@ export class GatherSkill implements Skill {
   private branches = 0;
   /** the main staircase can't go further down (it met something it won't dig): branch from it instead */
   private bottomed = false;
+  /** the tunnel behind us is blocked for the night (sealBehind), once a run */
+  private sealedBehind = false;
   /** places the server refused a block at */
   private badSpots = new Set<string>();
   /** remembered ores we already walked back to this run */
@@ -507,7 +509,9 @@ export class GatherSkill implements Skill {
       if (open >= 2 && dug > 0) { stop = 'open_air'; break; } // came out the other side
       if (open >= 4) { stop = 'open'; break; } // walking an open way (or our own tunnel), not digging
       if (!(await this.walk(ctl, next.offset(0.5, 0, 0.5), 0.45, false, 100))) { stop = 'cant_step'; break; }
+      const prev = cur;
       cur = next;
+      if (opened && !this.sealedBehind && this.night()) await this.sealBehind(ctl, prev, cur);
       if (opened) walked.push(cur.clone());
       if (this.visible(ores, 1)[0]) { stop = 'found'; break; }
     }
@@ -517,6 +521,27 @@ export class GatherSkill implements Skill {
 
   private logExplore(from: Vec3, dir: [number, number], dug: number, stop: string): void {
     this.onWork?.({ kind: 'explore', from: [from.x, from.y, from.z], dir, dug, found: stop === 'found', stop });
+  }
+
+  /** mobs spawn from dusk (12500) to dawn (23500): a player mining then closes the way in behind */
+  private night(): boolean { const t = this.bot.time?.timeOfDay ?? 0; return t >= 12500 && t < 23500; }
+
+  /**
+   * At night, block the tunnel behind us once, as a player does before mining on: every open cell
+   * of the column we just left that touches the one we stand in (two on a level step, the stair's two
+   * on a step down), so nothing can walk in after us. Mission 8's seeds 14 and 16 mined all night up
+   * an open staircase (enclosed 0% of the night). The way out at dawn is a block or two to mine.
+   */
+  private async sealBehind(ctl: SkillCtl, prev: Vec3, cur: Vec3): Promise<void> {
+    // our own open column (feet, head, a stair's third cell), not the sky above a shallow mound
+    const cells: Vec3[] = [];
+    for (let y = cur.y; y <= cur.y + 2 && this.passable(new Vec3(cur.x, y, cur.z)); y++) {
+      const back = new Vec3(prev.x, y, prev.z);
+      if (this.passable(back)) cells.push(back);
+    }
+    if (!cells.length) return;
+    await sealCells(this.bot, cells, (p) => this.aim(ctl, p), this.onWork, () => this.check(ctl));
+    if (cells.every((c) => !this.passable(c))) this.sealedBehind = true; // else try again a step on
   }
 
   private async plug(ctl: SkillCtl, cells: Vec3[]): Promise<void> {
