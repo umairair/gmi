@@ -1,0 +1,133 @@
+{
+  "run": "2026-11-28T06-13-23-408Z",
+  "commit": "c8671b3",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-28T06-03-16-696Z",
+  "continued": true,
+  "dragon": {
+    "seed": "1600296208968215",
+    "legs": 2,
+    "playedS": 1200,
+    "deaths": [],
+    "nightSamples": 250,
+    "shelteredNightSamples": 0,
+    "shelterRule": "enclosed",
+    "walledNightSamples": 183,
+    "worldTimeEnd": 23999,
+    "ironPickaxe": {
+      "playS": 774,
+      "worldTime": 15479,
+      "leg": 2
+    },
+    "stages": {
+      "night": false,
+      "shelter": false,
+      "ironAndShelter": false,
+      "nightShelteredShare": 0,
+      "shelterRule": "enclosed",
+      "walledShare": 0.73,
+      "atS": {}
+    }
+  },
+  "inventoryStart": {
+    "oak_log": 1,
+    "stick": 3,
+    "cobblestone": 140,
+    "arrow": 2,
+    "furnace": 1,
+    "raw_iron": 1,
+    "coal": 26,
+    "dirt": 10,
+    "diorite": 1,
+    "stone_pickaxe": 2,
+    "leaf_litter": 4,
+    "wooden_pickaxe": 1,
+    "oak_planks": 3,
+    "granite": 1,
+    "stone_sword": 1
+  },
+  "inventoryEnd": {
+    "oak_planks": 3,
+    "stick": 1,
+    "cobblestone": 232,
+    "arrow": 2,
+    "raw_iron": 2,
+    "coal": 25,
+    "dirt": 10,
+    "diorite": 1,
+    "stone_pickaxe": 2,
+    "leaf_litter": 4,
+    "wooden_pickaxe": 1,
+    "iron_pickaxe": 1,
+    "granite": 7,
+    "stone_sword": 1
+  },
+  "healthEnd": 12.166666030883789,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.21383,
+  "usdPerPlayHour": 1.283,
+  "mindUsdPerPlayHour": 1.283,
+  "modelCalls": 15,
+  "callsPerMinute": 1.5,
+  "byPurpose": {
+    "mind": {
+      "calls": 15,
+      "usd": 0.21383,
+      "inputTokens": 119512,
+      "cachedInputTokens": 95400,
+      "outputTokens": 3961
+    }
+  },
+  "mindDecisions": 15,
+  "outcomes": {
+    "acted": 5,
+    "said": 0,
+    "nothing": 10,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 15,
+    "median": 2920,
+    "max": 3282
+  },
+  "deaths": 0,
+  "ownTasks": [
+    "have 4 raw_iron",
+    "have 1 iron_pickaxe",
+    "have 5 raw_iron",
+    "go to -238 31 410",
+    "have 9 raw_iron"
+  ],
+  "goals": [
+    {
+      "atS": 0,
+      "type": "resumed",
+      "goal": "get iron pickaxe",
+      "reason": "stone tools done, underground with coal"
+    },
+    {
+      "atS": 176,
+      "type": "done",
+      "goal": "get iron pickaxe",
+      "reason": "pickaxe done, iron ore nearby"
+    },
+    {
+      "atS": 176,
+      "type": "chosen",
+      "goal": "get iron sword and armour",
+      "reason": "pickaxe done, iron ore nearby"
+    }
+  ],
+  "said": [
+    "hi, I'm Sol_Play, an AI player"
+  ],
+  "unprompted": [
+    {
+      "atS": 0,
+      "message": "hi, I'm Sol_Play, an AI player"
+    }
+  ]
+}
