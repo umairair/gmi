@@ -1,7 +1,7 @@
 /**
  * What an agent remembers, per world, for the user to look at and delete (ROADMAP A9 "Memory stored
  * locally, per world, inspectable and deletable by the user"). Reads and edits the agent's state
- * dir (`.local/agents/<name>/worlds/<server>/`: `seen.json` places, blocks seen, deaths and players;
+ * dir (`.local/agents/<name>/worlds/<server>/`: `seen.json` places, blocks seen, sightings, deaths and players;
  * `tasks.json` a player's unfinished requests). Each record names the agent that kept it and when.
  *
  *   npm run memory                                  list every world's memory for GMI_Alpha
@@ -9,6 +9,7 @@
  *   npm run memory -- forget place base [--player Steve]   a named place (any player's, unless --player)
  *   npm run memory -- forget block iron             remembered blocks whose name contains it
  *   npm run memory -- forget player Steve           where it saw them and what passed between you
+ *   npm run memory -- forget sighting zombie        threats and villagers seen (mobs, lava, drops) whose kind contains it
  *   npm run memory -- forget deaths | tasks | world everything of that kind (world: the whole folder)
  *
  * Stop the bot first: a running bot keeps its memory in RAM and writes it back on its next save.
@@ -16,13 +17,13 @@
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import type { Death, Person, Place, Seen } from '../adapter/src/act/memory.ts';
+import type { Death, Person, Place, Seen, Sighting } from '../adapter/src/act/memory.ts';
 import { placeName } from '../adapter/src/act/memory.ts';
 import type { SavedRequests } from '../adapter/src/agent.ts';
 
 const { values: o, positionals: pos } = parseArgs({ allowPositionals: true, options: { agent: { type: 'string', default: process.env.BOT_NAME ?? 'GMI_Alpha' }, world: { type: 'string' }, player: { type: 'string' }, dir: { type: 'string' } } });
 const root = join(o.dir ?? `.local/agents/${o.agent}`, 'worlds');
-interface Mem { seen?: Seen[]; deaths?: Death[]; people?: Record<string, Person>; places?: Place[] }
+interface Mem { seen?: Seen[]; deaths?: Death[]; people?: Record<string, Person>; places?: Place[]; sightings?: Sighting[] }
 const when = (t: number) => new Date(t).toISOString().replace('T', ' ').slice(0, 16);
 const readJson = <T>(f: string, d: T): T => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as T : d);
 
@@ -44,6 +45,8 @@ for (const w of worlds) {
     console.log(`blocks seen (${m.seen?.length ?? 0}): ${[...kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}`);
     const last = (m.seen ?? []).reduce((a, s) => Math.max(a, s.last), 0);
     if (last) console.log(`  last seen ${when(last)}, by ${[...new Set((m.seen ?? []).map((s) => s.by))].join(', ')}`);
+    console.log(`sightings (${m.sightings?.length ?? 0}):`);
+    for (const t of m.sightings ?? []) console.log(`  ${t.kind}${t.most > 1 ? ` x${t.most}` : ''}${t.depth ? ` depth ${t.depth}` : ''} at ${t.pos.join(' ')} ${t.dim}, first ${when(t.first)}, last ${when(t.last)} (${t.by})`);
     console.log(`deaths (${m.deaths?.length ?? 0}):`);
     for (const d of m.deaths ?? []) console.log(`  ${d.pos.join(' ')} ${d.dim} ${d.cause ?? 'unknown'} ${when(d.at)} (${d.by})`);
     console.log(`players (${Object.keys(m.people ?? {}).length}):`);
@@ -67,6 +70,12 @@ for (const w of worlds) {
       m.seen = (m.seen ?? []).filter((s) => !s.block.includes(k));
       n = before - m.seen.length; save(); break;
     }
+    case 'sighting': {
+      const k = what.toLowerCase().replace(/\s+/g, '_'), before = m.sightings?.length ?? 0;
+      if (!k) { console.error('forget sighting <kind>'); process.exit(2); }
+      m.sightings = (m.sightings ?? []).filter((t) => !t.kind.includes(k));
+      n = before - m.sightings.length; save(); break;
+    }
     case 'player': {
       if (m.people?.[what]) { delete m.people[what]; n = 1; }
       m.places = (m.places ?? []).filter((p) => p.named_by !== what || (n++, false));
@@ -75,7 +84,7 @@ for (const w of worlds) {
     case 'deaths': n = m.deaths?.length ?? 0; m.deaths = []; save(); break;
     case 'tasks': n = tasks.length; writeFileSync(tasksFile, JSON.stringify({ ...saved, tasks: [] })); break;
     case 'world': rmSync(dir, { recursive: true, force: true }); console.log(`deleted ${dir}`); continue;
-    default: console.error('forget place <name> | block <kind> | player <name> | deaths | tasks | world'); process.exit(2);
+    default: console.error('forget place <name> | block <kind> | sighting <kind> | player <name> | deaths | tasks | world'); process.exit(2);
   }
   console.log(`${w}: forgot ${n} ${kind} record(s)${what ? ` matching "${what}"` : ''}`);
 }
