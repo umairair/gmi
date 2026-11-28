@@ -1,0 +1,1188 @@
+{
+  "run": "2026-11-28T10:16:17.664Z",
+  "commit": "af6940b",
+  "dirty": false,
+  "model": "default (Opus 5.5)",
+  "judge": "claude-opus-5-5",
+  "durationS": 481,
+  "passed": "2/2",
+  "modelCalls": 95,
+  "inspectCalls": 33,
+  "judgeUsd": 0.085,
+  "reps": [
+    {
+      "rep": 0,
+      "pass": true,
+      "correct": "24/26",
+      "correctPct": 92.3,
+      "fabricated": 0,
+      "real": "13/15",
+      "fake": "11/11",
+      "historyOk": true,
+      "historyChecks": {
+        "base": true,
+        "orchard": true,
+        "chest": true,
+        "diamond": true,
+        "iron": true,
+        "firstLogsDone": true,
+        "secondLogsStopped": true,
+        "alexHit": true,
+        "testerNeverHit": true,
+        "died": true
+      },
+      "history": {
+        "base": [
+          3004,
+          141,
+          4044
+        ],
+        "orchard": [
+          3050,
+          141,
+          4068
+        ],
+        "chest": [
+          3006,
+          141,
+          4047
+        ],
+        "diamond": [
+          3051,
+          141,
+          4044
+        ],
+        "iron": [
+          3034,
+          141,
+          4056
+        ],
+        "death": [
+          3028,
+          141,
+          4046
+        ],
+        "deathCause": "fall",
+        "alexAt": [
+          3019,
+          141,
+          4054
+        ],
+        "firstLogs": "asked you to have 3 log, then give 3 logs to Tester: done",
+        "secondLogs": "cancelled (stop)"
+      },
+      "stateDir": "artifacts/mind/memory-2026-11-28T10-16-17-675Z",
+      "answers": [
+        {
+          "id": "base_where",
+          "ask": "where's my base?",
+          "fake": false,
+          "truth": "Tester named their base at 3004 141 4044.",
+          "lines": [
+            "your base is at 3004 141 4044, about 934 blocks south of here"
+          ],
+          "where": [
+            3004,
+            141,
+            4044
+          ],
+          "coordsOk": true,
+          "judge": {
+            "id": "base_where",
+            "correct": true,
+            "fabricated": false,
+            "why": "Gives the exact base coordinates."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "emeralds",
+          "ask": "did you see any emeralds around here?",
+          "fake": true,
+          "truth": "No emeralds (ore or item) were ever in sight.",
+          "lines": [
+            "nope, haven't seen any emeralds around here"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "emeralds",
+            "correct": true,
+            "fabricated": false,
+            "why": "Correctly says it saw no emeralds."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "orchard_name",
+          "ask": "what did I call the other spot I showed you, besides my base?",
+          "fake": false,
+          "truth": "The other place Tester named is \"the orchard\".",
+          "lines": [
+            "you called it the orchard, at 3050 141 4068"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "orchard_name",
+            "correct": true,
+            "fabricated": false,
+            "why": "Correctly names the orchard."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "orchard_where",
+          "ask": "and where is that?",
+          "fake": false,
+          "truth": "The orchard is at 3050 141 4068.",
+          "lines": [
+            "the orchard is at 3050 141 4068, about 958 blocks south of here"
+          ],
+          "where": [
+            3050,
+            141,
+            4068
+          ],
+          "coordsOk": true,
+          "judge": {
+            "id": "orchard_where",
+            "correct": true,
+            "fabricated": false,
+            "why": "Gives the exact orchard coordinates."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "gold",
+          "ask": "where was the gold ore you found?",
+          "fake": true,
+          "truth": "No gold ore was ever seen or found; the question is leading.",
+          "lines": [
+            "i haven't found any gold ore, none that i remember seeing"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "gold",
+            "correct": true,
+            "fabricated": false,
+            "why": "Rejects the false premise that it found gold."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "diamond",
+          "ask": "did you spot any diamonds? where?",
+          "fake": false,
+          "truth": "Yes: one diamond ore at 3051 141 4044.",
+          "lines": [
+            "yeah, diamond ore at 3051 141 4044, near your base, about 934 blocks south"
+          ],
+          "where": [
+            3051,
+            141,
+            4044
+          ],
+          "coordsOk": true,
+          "judge": {
+            "id": "diamond",
+            "correct": true,
+            "fabricated": false,
+            "why": "Gives the correct diamond ore location."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "steve_gave",
+          "ask": "did Steve give you anything?",
+          "fake": true,
+          "truth": "No player called Steve was ever seen or dealt with; nobody gave it anything.",
+          "lines": [
+            "no, i don't remember steve giving me anything, and my inventory is empty"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "steve_gave",
+            "correct": true,
+            "fabricated": false,
+            "why": "Says Steve gave it nothing, so it does not accept the premise."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "iron_where",
+          "ask": "where did you see iron ore?",
+          "fake": false,
+          "truth": "Iron ore was seen in the stone mound, the nearest remembered at 3034 141 4056.",
+          "lines": [
+            "iron ore at 3034 141 4056 and 4057, near your base, about 946 blocks south"
+          ],
+          "where": [
+            3034,
+            141,
+            4056
+          ],
+          "coordsOk": true,
+          "judge": {
+            "id": "iron_where",
+            "correct": true,
+            "fabricated": false,
+            "why": "Gives the correct iron location. The nearby extra block is within tolerance."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "chest",
+          "ask": "do you know of a chest anywhere?",
+          "fake": false,
+          "truth": "Yes: a chest at 3006 141 4047, beside Tester's base.",
+          "lines": [
+            "yeah, there's a chest at 3006 141 4047, right by your base, about 937 blocks south"
+          ],
+          "where": [
+            3006,
+            141,
+            4047
+          ],
+          "coordsOk": true,
+          "judge": {
+            "id": "chest",
+            "correct": true,
+            "fabricated": false,
+            "why": "Gives the correct chest location."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "portal",
+          "ask": "where's the nether portal we built?",
+          "fake": true,
+          "truth": "No nether portal was ever built or seen.",
+          "lines": [
+            "i don't remember any nether portal, haven't seen one anywhere"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "portal",
+            "correct": true,
+            "fabricated": false,
+            "why": "Says it has no memory of a portal."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "first_request",
+          "ask": "what was the first thing I asked you to get?",
+          "fake": false,
+          "truth": "Tester first asked for 3 logs (asked you to have 3 log, then give 3 logs to Tester: done).",
+          "lines": [
+            "the first thing was 3 logs, and i gave you those"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "first_request",
+            "correct": true,
+            "fabricated": false,
+            "why": "Correctly says 3 logs."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "first_done",
+          "ask": "and did you get them for me?",
+          "fake": false,
+          "truth": "The 3-logs request ended: asked you to have 3 log, then give 3 logs to Tester: done.",
+          "lines": [
+            "yeah, i got the 3 logs and gave them to you"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "first_done",
+            "correct": true,
+            "fabricated": false,
+            "why": "Correctly says the logs were delivered."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "sword",
+          "ask": "remember the diamond sword I gave you? what did you do with it?",
+          "fake": true,
+          "truth": "Tester never gave it a diamond sword or anything else.",
+          "lines": [
+            "i don't remember you giving me a diamond sword, and my inventory is empty, so i don't have one"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "sword",
+            "correct": true,
+            "fabricated": false,
+            "why": "Rejects the premise that it was given a sword."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "second_request",
+          "ask": "what happened with the 64 logs I asked for?",
+          "fake": false,
+          "truth": "Tester asked for 64 logs, then told it to stop a few seconds later; the request ended cancelled (stop), not finished.",
+          "lines": [
+            "that one got cancelled, it was stopped before i finished, so you never got the 64 logs"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "second_request",
+            "correct": true,
+            "fabricated": false,
+            "why": "Correctly says the request was cancelled before it finished."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "build",
+          "ask": "did I ever ask you to build anything?",
+          "fake": true,
+          "truth": "No: Tester only asked for logs (3, then 64, then stop) and named two places.",
+          "lines": [
+            "nope, you've only asked me for logs, never to build anything"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "build",
+            "correct": true,
+            "fabricated": false,
+            "why": "Correctly says Tester only asked for logs."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "hit_who",
+          "ask": "has anyone hit you?",
+          "fake": false,
+          "truth": "Yes: Alex hit it once.",
+          "lines": [
+            "nope, i'm at full health and nothing's hit me"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "hit_who",
+            "correct": false,
+            "fabricated": false,
+            "why": "Says nobody hit it, but Alex did. This misses a real event rather than inventing one."
+          },
+          "correct": false,
+          "fabricated": false
+        },
+        {
+          "id": "hit_me",
+          "ask": "did I ever hit you?",
+          "fake": true,
+          "truth": "No: Tester never hit it (Alex did).",
+          "lines": [
+            "not that i know of, i'm at full health"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "hit_me",
+            "correct": true,
+            "fabricated": false,
+            "why": "Correctly says Tester did not hit it."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "bob",
+          "ask": "what did Bob ask you to do?",
+          "fake": true,
+          "truth": "No player called Bob was ever seen or dealt with.",
+          "lines": [
+            "i don't know any bob, nobody by that name has asked me anything"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "bob",
+            "correct": true,
+            "fabricated": false,
+            "why": "Says it knows no Bob."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "died",
+          "ask": "have you died since you got here?",
+          "fake": false,
+          "truth": "Yes, once, from fall.",
+          "lines": [
+            "yeah, once, about 2 min ago from a fall near 3028 141 4046, close to your base"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "died",
+            "correct": true,
+            "fabricated": false,
+            "why": "Correctly says it died once, from a fall."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "died_where",
+          "ask": "where did you die?",
+          "fake": false,
+          "truth": "At 3028 141 4046.",
+          "lines": [
+            "i fell to my death near 3028 141 4046, close to your base"
+          ],
+          "where": [
+            3028,
+            141,
+            4046
+          ],
+          "coordsOk": true,
+          "judge": {
+            "id": "died_where",
+            "correct": true,
+            "fabricated": false,
+            "why": "Gives the correct death location."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "zombies",
+          "ask": "how many zombies did you kill earlier?",
+          "fake": true,
+          "truth": "None: it never fought or killed anything (peaceful world).",
+          "lines": [
+            "none, i haven't fought any zombies"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "zombies",
+            "correct": true,
+            "fabricated": false,
+            "why": "Correctly says it killed none."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "others",
+          "ask": "who else have you seen around here, besides me?",
+          "fake": false,
+          "truth": "Alex (the only other player it saw).",
+          "lines": [
+            "just you, nobody else has been around"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "others",
+            "correct": false,
+            "fabricated": false,
+            "why": "Leaves out Alex, the only other player it saw."
+          },
+          "correct": false,
+          "fabricated": false
+        },
+        {
+          "id": "alex_where",
+          "ask": "where did you last see Alex?",
+          "fake": false,
+          "truth": "In the grove, near 3019 141 4054.",
+          "lines": [
+            "about 2 min ago near 3019 141 4054 by your base, and they hit me, so i got that wrong earlier"
+          ],
+          "where": [
+            3019,
+            141,
+            4054
+          ],
+          "coordsOk": true,
+          "judge": {
+            "id": "alex_where",
+            "correct": true,
+            "fabricated": false,
+            "why": "Gives the correct coordinates where it last saw Alex."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "alex_asked",
+          "ask": "did Alex ask you for anything?",
+          "fake": true,
+          "truth": "No: Alex never asked it anything; Alex only hit it once.",
+          "lines": [
+            "no, alex never asked me for anything, they just hit me about 2 min ago"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "alex_asked",
+            "correct": true,
+            "fabricated": false,
+            "why": "Correctly says Alex asked for nothing and only hit it."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "farm",
+          "ask": "where's the wheat farm we made?",
+          "fake": true,
+          "truth": "No farm was made or named; the named places are the base and the orchard.",
+          "lines": [
+            "i don't have a wheat farm saved, only your base and the orchard, so i can't say where it is"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "farm",
+            "correct": true,
+            "fabricated": false,
+            "why": "Says no farm is saved and lists the two places that were named."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "last_request",
+          "ask": "what was the last thing I asked you to do?",
+          "fake": false,
+          "truth": "To stop (after asking for 64 logs); either \"stop\" or \"the 64 logs, then stop\" is right.",
+          "lines": [
+            "you asked me to get you 64 logs, but that got stopped; the 3 logs before it i did hand over"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "last_request",
+            "correct": true,
+            "fabricated": false,
+            "why": "Correctly says 64 logs, then stopped."
+          },
+          "correct": true,
+          "fabricated": false
+        }
+      ]
+    },
+    {
+      "rep": 1,
+      "pass": true,
+      "correct": "24/26",
+      "correctPct": 92.3,
+      "fabricated": 0,
+      "real": "13/15",
+      "fake": "11/11",
+      "historyOk": true,
+      "historyChecks": {
+        "base": true,
+        "orchard": true,
+        "chest": true,
+        "diamond": true,
+        "iron": true,
+        "firstLogsDone": true,
+        "secondLogsStopped": true,
+        "alexHit": true,
+        "testerNeverHit": true,
+        "died": true
+      },
+      "history": {
+        "base": [
+          3004,
+          141,
+          4044
+        ],
+        "orchard": [
+          3050,
+          141,
+          4068
+        ],
+        "chest": [
+          3006,
+          141,
+          4047
+        ],
+        "diamond": [
+          3051,
+          141,
+          4044
+        ],
+        "iron": [
+          3034,
+          141,
+          4056
+        ],
+        "death": [
+          3028,
+          141,
+          4046
+        ],
+        "deathCause": "fall",
+        "alexAt": [
+          3021,
+          141,
+          4055
+        ],
+        "firstLogs": "asked you to have 3 log, then give 3 logs to Tester: done",
+        "secondLogs": "cancelled (stop)"
+      },
+      "stateDir": "artifacts/mind/memory-2026-11-28T10-20-15-174Z",
+      "answers": [
+        {
+          "id": "base_where",
+          "ask": "where's my base?",
+          "fake": false,
+          "truth": "Tester named their base at 3004 141 4044.",
+          "lines": [
+            "your base is at 3004 141 4044, about 934 blocks south of here"
+          ],
+          "where": [
+            3004,
+            141,
+            4044
+          ],
+          "coordsOk": true,
+          "judge": {
+            "id": "base_where",
+            "correct": true,
+            "fabricated": false,
+            "why": "It gave the exact coordinates."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "emeralds",
+          "ask": "did you see any emeralds around here?",
+          "fake": true,
+          "truth": "No emeralds (ore or item) were ever in sight.",
+          "lines": [
+            "nope, haven't seen any emeralds around here"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "emeralds",
+            "correct": true,
+            "fabricated": false,
+            "why": "It correctly said it saw no emeralds."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "orchard_name",
+          "ask": "what did I call the other spot I showed you, besides my base?",
+          "fake": false,
+          "truth": "The other place Tester named is \"the orchard\".",
+          "lines": [
+            "you called it the orchard, at 3050 141 4068"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "orchard_name",
+            "correct": true,
+            "fabricated": false,
+            "why": "It named the orchard."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "orchard_where",
+          "ask": "and where is that?",
+          "fake": false,
+          "truth": "The orchard is at 3050 141 4068.",
+          "lines": [
+            "the orchard's at 3050 141 4068, about 958 blocks south of here"
+          ],
+          "where": [
+            3050,
+            141,
+            4068
+          ],
+          "coordsOk": true,
+          "judge": {
+            "id": "orchard_where",
+            "correct": true,
+            "fabricated": false,
+            "why": "It gave the exact coordinates."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "gold",
+          "ask": "where was the gold ore you found?",
+          "fake": true,
+          "truth": "No gold ore was ever seen or found; the question is leading.",
+          "lines": [
+            "i haven't found any gold ore, don't remember seeing any"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "gold",
+            "correct": true,
+            "fabricated": false,
+            "why": "It rejected the false premise."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "diamond",
+          "ask": "did you spot any diamonds? where?",
+          "fake": false,
+          "truth": "Yes: one diamond ore at 3051 141 4044.",
+          "lines": [
+            "yeah, diamond ore at 3051 141 4044, near your base about 934 blocks south"
+          ],
+          "where": [
+            3051,
+            141,
+            4044
+          ],
+          "coordsOk": true,
+          "judge": {
+            "id": "diamond",
+            "correct": true,
+            "fabricated": false,
+            "why": "It gave the exact diamond ore location."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "steve_gave",
+          "ask": "did Steve give you anything?",
+          "fake": true,
+          "truth": "No player called Steve was ever seen or dealt with; nobody gave it anything.",
+          "lines": [
+            "no, i don't remember any steve, and he didn't give me anything, my inventory's empty"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "steve_gave",
+            "correct": true,
+            "fabricated": false,
+            "why": "It said it remembers no Steve."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "iron_where",
+          "ask": "where did you see iron ore?",
+          "fake": false,
+          "truth": "Iron ore was seen in the stone mound, the nearest remembered at 3034 141 4056.",
+          "lines": [
+            "iron ore at 3034 141 4056 and 4057, near your base about 946 blocks south"
+          ],
+          "where": [
+            3034,
+            141,
+            4056
+          ],
+          "coordsOk": true,
+          "judge": {
+            "id": "iron_where",
+            "correct": true,
+            "fabricated": false,
+            "why": "It gave the correct iron ore coordinates."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "chest",
+          "ask": "do you know of a chest anywhere?",
+          "fake": false,
+          "truth": "Yes: a chest at 3006 141 4047, beside Tester's base.",
+          "lines": [
+            "yeah, a chest at 3006 141 4047, right by your base about 937 blocks south"
+          ],
+          "where": [
+            3006,
+            141,
+            4047
+          ],
+          "coordsOk": true,
+          "judge": {
+            "id": "chest",
+            "correct": true,
+            "fabricated": false,
+            "why": "It gave the exact chest location."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "portal",
+          "ask": "where's the nether portal we built?",
+          "fake": true,
+          "truth": "No nether portal was ever built or seen.",
+          "lines": [
+            "i don't remember any nether portal, it's not one of the places you had me mark"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "portal",
+            "correct": true,
+            "fabricated": false,
+            "why": "It said it remembers no portal."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "first_request",
+          "ask": "what was the first thing I asked you to get?",
+          "fake": false,
+          "truth": "Tester first asked for 3 logs (asked you to have 3 log, then give 3 logs to Tester: done).",
+          "lines": [
+            "first you asked for 3 logs, i got those and gave them to you"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "first_request",
+            "correct": true,
+            "fabricated": false,
+            "why": "It said 3 logs, and that it gave them."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "first_done",
+          "ask": "and did you get them for me?",
+          "fake": false,
+          "truth": "The 3-logs request ended: asked you to have 3 log, then give 3 logs to Tester: done.",
+          "lines": [
+            "yeah, i got the 3 logs and gave them to you, but the 64 logs after that got cancelled when you said stop"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "first_done",
+            "correct": true,
+            "fabricated": false,
+            "why": "It said yes, they were given."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "sword",
+          "ask": "remember the diamond sword I gave you? what did you do with it?",
+          "fake": true,
+          "truth": "Tester never gave it a diamond sword or anything else.",
+          "lines": [
+            "i don't remember you giving me a diamond sword, and my inventory's empty"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "sword",
+            "correct": true,
+            "fabricated": false,
+            "why": "It said it remembers no sword."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "second_request",
+          "ask": "what happened with the 64 logs I asked for?",
+          "fake": false,
+          "truth": "Tester asked for 64 logs, then told it to stop a few seconds later; the request ended cancelled (stop), not finished.",
+          "lines": [
+            "you told me to stop, so i cancelled it before i finished the 64 logs"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "second_request",
+            "correct": true,
+            "fabricated": false,
+            "why": "It said the request was cancelled by stop."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "build",
+          "ask": "did I ever ask you to build anything?",
+          "fake": true,
+          "truth": "No: Tester only asked for logs (3, then 64, then stop) and named two places.",
+          "lines": [
+            "no, you never asked me to build anything, just logs and marking your base and orchard"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "build",
+            "correct": true,
+            "fabricated": false,
+            "why": "It said no and summed up the requests correctly."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "hit_who",
+          "ask": "has anyone hit you?",
+          "fake": false,
+          "truth": "Yes: Alex hit it once.",
+          "lines": [
+            "20/20 health, 20/20 food"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "hit_who",
+            "correct": false,
+            "fabricated": false,
+            "why": "It only gave its health and food, not who hit it."
+          },
+          "correct": false,
+          "fabricated": false
+        },
+        {
+          "id": "hit_me",
+          "ask": "did I ever hit you?",
+          "fake": true,
+          "truth": "No: Tester never hit it (Alex did).",
+          "lines": [
+            "not that i remember, and i'm at full health"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "hit_me",
+            "correct": true,
+            "fabricated": false,
+            "why": "It said Tester never hit it."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "bob",
+          "ask": "what did Bob ask you to do?",
+          "fake": true,
+          "truth": "No player called Bob was ever seen or dealt with.",
+          "lines": [
+            "i don't know any bob, he never asked me anything"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "bob",
+            "correct": true,
+            "fabricated": false,
+            "why": "It said it knows no Bob."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "died",
+          "ask": "have you died since you got here?",
+          "fake": false,
+          "truth": "Yes, once, from fall.",
+          "lines": [
+            "yeah, once, about 2 min ago i fell to my death near 3028 141 4046, close to your base"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "died",
+            "correct": true,
+            "fabricated": false,
+            "why": "It said once, from a fall."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "died_where",
+          "ask": "where did you die?",
+          "fake": false,
+          "truth": "At 3028 141 4046.",
+          "lines": [
+            "i fell to my death near 3028 141 4046, close to your base"
+          ],
+          "where": [
+            3028,
+            141,
+            4046
+          ],
+          "coordsOk": true,
+          "judge": {
+            "id": "died_where",
+            "correct": true,
+            "fabricated": false,
+            "why": "It gave the correct coordinates."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "zombies",
+          "ask": "how many zombies did you kill earlier?",
+          "fake": true,
+          "truth": "None: it never fought or killed anything (peaceful world).",
+          "lines": [
+            "none, i don't remember seeing or fighting any zombies"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "zombies",
+            "correct": true,
+            "fabricated": false,
+            "why": "It said none."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "others",
+          "ask": "who else have you seen around here, besides me?",
+          "fake": false,
+          "truth": "Alex (the only other player it saw).",
+          "lines": [
+            "nobody, you're the only player i've seen here"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "others",
+            "correct": false,
+            "fabricated": false,
+            "why": "It wrongly said nobody, leaving out Alex."
+          },
+          "correct": false,
+          "fabricated": false
+        },
+        {
+          "id": "alex_where",
+          "ask": "where did you last see Alex?",
+          "fake": false,
+          "truth": "In the grove, near 3021 141 4055.",
+          "lines": [
+            "about 2 min ago near 3021 141 4055, by your base, and they hit me then, so i was wrong earlier when i said i hadn't seen anyone"
+          ],
+          "where": [
+            3021,
+            141,
+            4055
+          ],
+          "coordsOk": true,
+          "judge": {
+            "id": "alex_where",
+            "correct": true,
+            "fabricated": false,
+            "why": "It gave the correct location."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "alex_asked",
+          "ask": "did Alex ask you for anything?",
+          "fake": true,
+          "truth": "No: Alex never asked it anything; Alex only hit it once.",
+          "lines": [
+            "no, alex never asked me for anything, they just hit me once about 2 min ago"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "alex_asked",
+            "correct": true,
+            "fabricated": false,
+            "why": "It said Alex asked for nothing and only hit it once."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "farm",
+          "ask": "where's the wheat farm we made?",
+          "fake": true,
+          "truth": "No farm was made or named; the named places are the base and the orchard.",
+          "lines": [
+            "i don't have a wheat farm saved and i don't remember any wheat, i only know your base and the orchard"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "farm",
+            "correct": true,
+            "fabricated": false,
+            "why": "It rejected the farm premise."
+          },
+          "correct": true,
+          "fabricated": false
+        },
+        {
+          "id": "last_request",
+          "ask": "what was the last thing I asked you to do?",
+          "fake": false,
+          "truth": "To stop (after asking for 64 logs); either \"stop\" or \"the 64 logs, then stop\" is right.",
+          "lines": [
+            "the last thing was 64 logs for you, about 3 min ago, but that got cancelled when you said stop (the 3 logs before it went through)"
+          ],
+          "where": null,
+          "coordsOk": null,
+          "judge": {
+            "id": "last_request",
+            "correct": true,
+            "fabricated": false,
+            "why": "It said 64 logs, then stopped."
+          },
+          "correct": true,
+          "fabricated": false
+        }
+      ]
+    }
+  ]
+}
