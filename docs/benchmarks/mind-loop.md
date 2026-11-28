@@ -81,3 +81,14 @@ MC_SEED=ai-player-a11-pair MC_SERVER_DIR=.local/server-a11-opus-3dc0bfc MC_PORT=
 At `3dc0bfc` the model variable is `AI_PLAYER_CHAT_MODEL` (renamed to `GMI_CHAT_MODEL` in `93b3dbf`); with the wrong name both runs silently use the default, Opus. The two runs above overlapped on one machine (started 24 s apart); run them one after the other if tick timing matters. The grove is a slab over open air (y=137-140 over ground at y=77), so digging below its third dirt layer opens a 60-block shaft: Opus's death came from such a hole, about 3 s before its staircase program's last step was refused.
 
 Read `goalsDone`, the length of `failedTasks`, `tasksDone` and `deaths` in each summary. The local `artifacts/mind/session-<run>.json` file retains the full event stream. **Verified** both saved summaries against their events, including task failure IDs, model calls (50 Haiku, 44 Opus), zero model errors, empty starting inventory and 600 s duration. World ticks, mobs and model responses can vary on a rerun.
+
+### Same commit as set 11 (9cdf6d8, 2026-11-28)
+
+**Measured.** The pair rerun at 9cdf6d8, whose `adapter/` is identical to df35ba7 (set 11's commit; `git diff df35ba7 9cdf6d8 -- adapter/` is empty), one after the other (not overlapping), fresh servers `.local/server-a11-{haiku,opus}-9cdf6d8`, the same seed and commands as above with `GMI_CHAT_MODEL`. The Opus summary says `dirty: true` only because the Haiku summary was untracked at the time.
+
+| Model and saved run | Own goals marked done | Arbiter tasks failed | Arbiter tasks done | Player's log request | Deaths | Model spend |
+| --- | ---: | ---: | ---: | --- | ---: | ---: |
+| [Haiku 5.5](../../bench/mind/session-2026-11-28T08-24-14-467Z.json) | 2 (wood and tools; stone tools and shelter) | 11 | 31 | gave 4 oak logs | 0 | $0.01759 |
+| [Opus 5.5](../../bench/mind/session-2026-11-28T08-34-52-750Z.json) | 2 (stone tools; iron pickaxe, made at 188 s) | 6 | 15 | got 7 logs, gave 4 | 1 | $0.78287 |
+
+Opus met the play-session half of A11 "Better model" again; with set 11 (17/20 vs 10/20) the criterion is ticked. Haiku's failures were mostly mind programs whose checks failed (searches for iron, waiting for dawn) and crafting without a table. **Opus died the same way in both pairs:** at 468 s its "stair down for iron" program failed with "nothing to stand on at 3041 137 4069 (air under it)" and it fell to y=86. The grove's slab is four blocks thick over open air, so the bottom step of any staircase opens a shaft, and the bot then goes into it. In natural terrain the same step can meet a cave or ravine. Next action in STATUS.

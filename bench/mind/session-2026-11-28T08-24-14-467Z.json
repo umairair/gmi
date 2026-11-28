@@ -1,0 +1,241 @@
+{
+  "run": "2026-11-28T08-24-14-467Z",
+  "commit": "9cdf6d8",
+  "dirty": false,
+  "stateDir": "artifacts/mind/session-2026-11-28T08-24-14-467Z",
+  "continued": false,
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "wooden_sword": 1,
+    "stick": 1,
+    "stone_pickaxe": 1,
+    "oak_log": 6,
+    "wooden_axe": 1,
+    "cobblestone": 7,
+    "wooden_pickaxe": 1,
+    "dirt": 1,
+    "birch_log": 9
+  },
+  "healthEnd": 20,
+  "provider": "anthropic:claude-haiku-5-5",
+  "durationS": 600,
+  "spentUsd": 0.01759,
+  "usdPerPlayHour": 0.1055,
+  "mindUsdPerPlayHour": 0.0968,
+  "modelCalls": 52,
+  "callsPerMinute": 5.2,
+  "byPurpose": {
+    "mind": {
+      "calls": 48,
+      "usd": 0.01613,
+      "inputTokens": 372065,
+      "cachedInputTokens": 298873,
+      "outputTokens": 11649
+    },
+    "chat": {
+      "calls": 4,
+      "usd": 0.00146,
+      "inputTokens": 27602,
+      "cachedInputTokens": 17652,
+      "outputTokens": 581
+    }
+  },
+  "mindDecisions": 46,
+  "outcomes": {
+    "acted": 33,
+    "said": 1,
+    "nothing": 12,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 46,
+    "median": 2457,
+    "max": 3580
+  },
+  "deaths": 0,
+  "goalsDone": 2,
+  "tasksDone": 31,
+  "failedTasks": [
+    {
+      "atS": 48,
+      "id": "GMI_Play:2",
+      "source": "self",
+      "goal": "run craft planks",
+      "reason": "needs_table"
+    },
+    {
+      "atS": 51,
+      "id": "GMI_Play:7",
+      "source": "self",
+      "goal": "run craft planks and crafting table",
+      "reason": "not_craftable"
+    },
+    {
+      "atS": 52,
+      "id": "GMI_Play:8",
+      "source": "self",
+      "goal": "run craft wooden tools",
+      "reason": "needs_table"
+    },
+    {
+      "atS": 55,
+      "id": "GMI_Play:9",
+      "source": "self",
+      "goal": "run place table and craft wooden tools",
+      "reason": "missing_ingredients: wooden_pickaxe needs 2 stick"
+    },
+    {
+      "atS": 303,
+      "id": "GMI_Play:28",
+      "source": "self",
+      "goal": "run look for iron",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 306,
+      "id": "GMI_Play:29",
+      "source": "self",
+      "goal": "run look further for iron",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 330,
+      "id": "GMI_Play:32",
+      "source": "self",
+      "goal": "run hold position and watch for iron nearby",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 343,
+      "id": "GMI_Play:33",
+      "source": "self",
+      "goal": "run hold in shelter until dawn",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 490,
+      "id": "GMI_Play:38",
+      "source": "self",
+      "goal": "run wait in shelter until dawn",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 493,
+      "id": "GMI_Play:39",
+      "source": "self",
+      "goal": "run re-enclose for the night",
+      "reason": "check_failed"
+    },
+    {
+      "atS": 566,
+      "id": "GMI_Play:44",
+      "source": "self",
+      "goal": "run wait for dawn before heading out",
+      "reason": "check_failed"
+    }
+  ],
+  "ownTasks": [
+    "have 8 log",
+    "run craft planks",
+    "have 1 crafting_table, then have 16 planks, then have 1 wooden_pickaxe",
+    "have 1 crafting_table",
+    "have 16 planks",
+    "have 1 wooden_pickaxe",
+    "run craft planks and crafting table",
+    "run craft wooden tools",
+    "run place table and craft wooden tools",
+    "run steps, then have 1 wooden_pickaxe",
+    "run steps",
+    "have 1 wooden_pickaxe",
+    "go to 3009 141 4064, then have 1 wooden_axe",
+    "go to 3009 141 4064",
+    "have 1 wooden_axe",
+    "have 11 log",
+    "have 6 oak_log",
+    "have 10 oak_log",
+    "have 1 crafting_table, then have 1 wooden_sword",
+    "have 1 crafting_table",
+    "have 1 wooden_sword",
+    "have 8 cobblestone",
+    "have 20 cobblestone, then have 1 stone_pickaxe",
+    "have 20 cobblestone",
+    "have 1 stone_pickaxe",
+    "run wall in for the night",
+    "run look for iron",
+    "run look further for iron",
+    "run wall in for the night",
+    "run wall in for the night",
+    "run hold position and watch for iron nearby",
+    "run hold in shelter until dawn",
+    "run wall in for the night",
+    "run hold in shelter until dawn",
+    "run mine down from shelter for stone and iron",
+    "run wait out the night in shelter",
+    "run wait in shelter until dawn",
+    "run re-enclose for the night",
+    "run re-seal shelter for the night",
+    "run re-seal shelter with cobblestone",
+    "run hold in shelter until dawn",
+    "run wait for dawn before heading out",
+    "run wait for dawn before heading out",
+    "run wait in shelter until dawn"
+  ],
+  "goals": [
+    {
+      "atS": 6,
+      "type": "chosen",
+      "goal": "get wood and basic tools",
+      "reason": "empty inventory, nothing to make tools or shelter with yet"
+    },
+    {
+      "atS": 141,
+      "type": "done",
+      "goal": "get wood and basic tools",
+      "reason": "empty inventory, nothing to make tools or shelter with yet"
+    },
+    {
+      "atS": 146,
+      "type": "chosen",
+      "goal": "get stone tools and a shelter",
+      "reason": "wood tools are done and dusk is near, so stone and a shelter come next"
+    },
+    {
+      "atS": 232,
+      "type": "done",
+      "goal": "get stone tools and a shelter",
+      "reason": "goal is done enough, staying put for night"
+    },
+    {
+      "atS": 234,
+      "type": "chosen",
+      "goal": "find iron and make iron tools",
+      "reason": "stone tools done, iron is the next tier"
+    }
+  ],
+  "said": [
+    "hi, I'm GMI_Play, an AI player",
+    "hey tester, gathering wood here for tools.",
+    "getting wood and basic tools right now, got a wooden pickaxe and axe, chopping more logs for planks and a shelter.",
+    "sure, sending you 4 oak logs.",
+    "here you go",
+    "no problem.",
+    "yeah it's night, i'm holed up in a stone shelter till dawn, about 6 min left. got stone tools now, next is iron.",
+    "still sealed in until dawn, will head out for iron then."
+  ],
+  "unprompted": [
+    {
+      "atS": 2,
+      "message": "hi, I'm GMI_Play, an AI player"
+    },
+    {
+      "atS": 92,
+      "message": "hey tester, gathering wood here for tools."
+    },
+    {
+      "atS": 568,
+      "message": "still sealed in until dawn, will head out for iron then."
+    }
+  ]
+}

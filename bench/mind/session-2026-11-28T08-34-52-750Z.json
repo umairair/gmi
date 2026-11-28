@@ -1,0 +1,196 @@
+{
+  "run": "2026-11-28T08-34-52-750Z",
+  "commit": "9cdf6d8",
+  "dirty": true,
+  "stateDir": "artifacts/mind/session-2026-11-28T08-34-52-750Z",
+  "continued": false,
+  "inventoryStart": {},
+  "inventoryEnd": {
+    "oak_log": 1,
+    "rotten_flesh": 2,
+    "carrot": 1,
+    "dirt": 2,
+    "leaf_litter": 2
+  },
+  "healthEnd": 6.499998092651367,
+  "provider": "anthropic:claude-opus-5-5",
+  "durationS": 600,
+  "spentUsd": 0.78287,
+  "usdPerPlayHour": 4.6972,
+  "mindUsdPerPlayHour": 4.2851,
+  "modelCalls": 45,
+  "callsPerMinute": 4.5,
+  "byPurpose": {
+    "mind": {
+      "calls": 41,
+      "usd": 0.71419,
+      "inputTokens": 339958,
+      "cachedInputTokens": 254400,
+      "outputTokens": 13510
+    },
+    "chat": {
+      "calls": 4,
+      "usd": 0.06868,
+      "inputTokens": 30442,
+      "cachedInputTokens": 17652,
+      "outputTokens": 523
+    }
+  },
+  "mindDecisions": 40,
+  "outcomes": {
+    "acted": 18,
+    "said": 1,
+    "nothing": 21,
+    "skipped": 0
+  },
+  "looks": 0,
+  "inspects": [],
+  "observationChars": {
+    "n": 40,
+    "median": 3223,
+    "max": 5381
+  },
+  "deaths": 1,
+  "goalsDone": 2,
+  "tasksDone": 15,
+  "failedTasks": [
+    {
+      "atS": 149,
+      "id": "GMI_Play:10",
+      "source": "self",
+      "goal": "run smelt iron, craft iron pickaxe",
+      "reason": "nothing_to_place_against"
+    },
+    {
+      "atS": 160,
+      "id": "GMI_Play:12",
+      "source": "self",
+      "goal": "run smelt iron, craft iron pickaxe",
+      "reason": "no_furnace"
+    },
+    {
+      "atS": 426,
+      "id": "GMI_Play:18",
+      "source": "self",
+      "goal": "have 2 raw_iron",
+      "reason": "no_source"
+    },
+    {
+      "atS": 438,
+      "id": "GMI_Play:19",
+      "source": "self",
+      "goal": "run shelter and stair down for iron",
+      "reason": "not_enclosed: south feet 3041 138 4072 (nothing_to_place_against); south head 3041 139 4072 (nothing_to_place_against)"
+    },
+    {
+      "atS": 468,
+      "id": "GMI_Play:21",
+      "source": "self",
+      "goal": "run stair down for iron",
+      "reason": "cant_get_there: nothing to stand on at 3041 137 4069 (air under it; a spot on top of a block is the cell above it)"
+    },
+    {
+      "atS": 475,
+      "id": "GMI_Play:23",
+      "source": "self",
+      "goal": "run wall in and stair down",
+      "reason": "not_enclosed: east feet (no cobblestone left); west feet (no cobblestone left); south feet (no cobblestone left); north feet (no cobblestone left); east head (no cobblestone left); west head (no cobblestone left); south head (no cobblestone left); north head (no cobblestone left); roof (no cobblestone left)"
+    }
+  ],
+  "ownTasks": [
+    "have 8 log",
+    "have 1 wooden_pickaxe",
+    "have 1 stone_pickaxe",
+    "have 4 coal, then have 1 stone_sword",
+    "have 4 coal",
+    "have 1 stone_sword",
+    "have 3 raw_iron, then have 8 cobblestone",
+    "have 3 raw_iron",
+    "have 8 cobblestone",
+    "run smelt iron, craft iron pickaxe",
+    "run smelt iron, craft iron pickaxe",
+    "run smelt iron, craft iron pickaxe",
+    "run smelt iron, craft iron pickaxe",
+    "have 16 cobblestone",
+    "have 2 raw_iron",
+    "run shelter and stair down for iron",
+    "run dig into hill and wall in",
+    "run stair down for iron",
+    "run wall in and stair down",
+    "have 6 log",
+    "run kill zombie and wall in",
+    "run grab carrot and log, wall in"
+  ],
+  "goals": [
+    {
+      "atS": 7,
+      "type": "chosen",
+      "goal": "get stone tools",
+      "reason": "just joined, empty inventory, trees nearby"
+    },
+    {
+      "atS": 96,
+      "type": "done",
+      "goal": "get stone tools",
+      "reason": "stone tools done, iron ore right here"
+    },
+    {
+      "atS": 96,
+      "type": "chosen",
+      "goal": "get iron pickaxe",
+      "reason": "stone tools done, iron ore right here"
+    },
+    {
+      "atS": 192,
+      "type": "done",
+      "goal": "get iron pickaxe",
+      "reason": "iron pickaxe done, iron nearby"
+    },
+    {
+      "atS": 192,
+      "type": "chosen",
+      "goal": "get iron sword and armor",
+      "reason": "iron pickaxe done, iron nearby"
+    },
+    {
+      "atS": 578,
+      "type": "dropped",
+      "goal": "get iron sword and armor",
+      "reason": "for \"rebuild stone tools after dying\": died, lost all gear"
+    },
+    {
+      "atS": 578,
+      "type": "chosen",
+      "goal": "rebuild stone tools after dying",
+      "reason": "died, lost all gear"
+    }
+  ],
+  "said": [
+    "hi, I'm GMI_Play, an AI player",
+    "hey Tester",
+    "right now: getting 3 raw iron, then getting 8 cobblestone, for my goal: get iron pickaxe",
+    "sure",
+    "here you go",
+    "np",
+    "ugh, fell to my death (my stuff's at 3041 86 4069)",
+    "yeah, i died and lost my stuff, so i'm starting over with some wood"
+  ],
+  "unprompted": [
+    {
+      "atS": 1,
+      "message": "hi, I'm GMI_Play, an AI player"
+    },
+    {
+      "atS": 100,
+      "message": "hey Tester"
+    },
+    {
+      "atS": 247,
+      "message": "here you go"
+    },
+    {
+      "atS": 472,
+      "message": "ugh, fell to my death (my stuff's at 3041 86 4069)"
+    }
+  ]
+}
