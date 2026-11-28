@@ -182,7 +182,7 @@ export function makeSkillFactory(bot: Bot, loco: Mover, deps: SkillDeps = { isDe
       case 'mine_with':
         return new CoMineSkill(bot, loco as unknown as WorkMover, g.player, deps.onWork);
       case 'have':
-        return new GatherSkill(bot, loco as unknown as WorkMover, g.item, g.count, deps.onWork, deps.claims?.());
+        return new GatherSkill(bot, loco as unknown as WorkMover, g.item, g.count, deps.onWork, deps.claims?.(), deps.hands ? (t, r, s) => deps.hands!.travel(t, r, s) : undefined);
       case 'program':
         return deps.hands ? new ProgramSkill(g.program, deps.hands) : null;
       case 'sequence':

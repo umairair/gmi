@@ -20,7 +20,7 @@ import { Acquirer, countOf, FAMILIES, type AcquireWorld, type Registry, type Ste
 import type { Channel, Skill, SkillCtl } from './arbiter.ts';
 import { aimAt, blocksWithin, syncInventory, walkTo, type WorkMover } from '../act/body.ts';
 import type { BlockClaims } from '../team/coordinator.ts';
-import { builtReason } from '../act/built.ts';
+import { builtReason, MADE } from '../act/built.ts';
 
 export type { WorkMover };
 
@@ -33,6 +33,8 @@ export type WorkLog =
   | { kind: 'smelted'; item: string; count: number; fuel: string[]; ms: number }
   | { kind: 'explore'; from: [number, number, number]; dir: [number, number]; dug: number; found: boolean; stop: string }
   | { kind: 'revisit'; block: string; pos: [number, number, number]; seen: string; arrived: boolean }
+  /** nothing it needs in sight: a hop overland to look (`found`: it saw some farther off and went for it) */
+  | { kind: 'scout'; item: string; from: [number, number, number]; to: [number, number, number]; arrived: boolean; found: boolean }
   | { kind: 'plan'; steps: number; first: string; inv: Record<string, number> }
   /** travel that digs and places planned a route (act/travel.ts) */
   | { kind: 'travel_plan'; status: string; nodes: number; dig: number; place: number; ms: number; /** the steps with work: feet cell, cells dug, blocks placed (on ref + face) */ route: string[]; ruledOut?: string };
@@ -61,6 +63,12 @@ const BRANCH_LEN = 8; // cells along a branch off it
 const BRANCH_EVERY = 3; // cells between branches (two blocks of rock between them, as in branch mining)
 const EXPLORE_DIG_BUDGET = 192; // tunnel blocks dug per gather run before we say we can't find any
 const EXPLORE_TRIES = 8;
+const DESCENT_STEP = 3; // blocks down (and as many along) per planned descent toward ore depth
+const DESCENT_FAILS = 3;
+const ROCK_DIG = 3; // how far down a step toward rock under the soil goes (DESCENT_STEP each) // planned descents in a row that got nowhere before it falls back to its own staircase
+const SCOUT_HOP = 40; // blocks per overland hop when nothing it needs is in sight
+const SCOUT_HOPS = 12; // hops per gather run (~500 blocks) before it says there is none around
+const SCOUT_SEE = 64; // how far it looks for what it needs between hops (loaded chunks, line of sight)
 
 const acquirers = new WeakMap<object, Acquirer>();
 /** one planner per registry (the tables are read-only; per-agent state lives in the skill) */
@@ -72,6 +80,8 @@ export function acquirerFor(bot: Bot): Acquirer {
 }
 
 class Cancelled extends Error {}
+/** get within `range` of `target()`, digging and placing on the way; throws saying why it can't */
+export type Travel = (target: () => Vec3, range: number, stopped: () => boolean) => Promise<void>;
 
 const STATIONS = new Set(['crafting_table', 'furnace']);
 
@@ -86,6 +96,11 @@ export class GatherSkill implements Skill {
   private loaded: Vec3 | null = null;
   private explored = 0;
   private explores = 0;
+  private scouted = 0;
+  private descentFails = 0;
+  private descentDir: [number, number] | null = null;
+  /** the scouting heading (radians): straight on, a quarter turn when the way is blocked */
+  private heading: number | null = null;
   /** the first tunnel's heading and the cells we walked along it; branches leave from those */
   private mainDir: [number, number] | null = null;
   private mainCells: Vec3[] = [];
@@ -102,7 +117,8 @@ export class GatherSkill implements Skill {
   private spared = new Set<string>();
 
   /** `claims`: a team's block reservations (team/coordinator.ts): blocks a teammate is working at are left to them */
-  constructor(private bot: Bot, private loco: WorkMover, private item: string, private count: number, private onWork?: (w: WorkLog) => void, private claims?: BlockClaims | null) {}
+  /** `travel`: digging and placing travel (act/travel.ts, the agent's hands): how it steps down toward ore depth */
+  constructor(private bot: Bot, private loco: WorkMover, private item: string, private count: number, private onWork?: (w: WorkLog) => void, private claims?: BlockClaims | null, private travel?: Travel) {}
 
   start(ctl: SkillCtl): void {
     this.token = ctl.token;
@@ -144,6 +160,12 @@ export class GatherSkill implements Skill {
           let dug = false;
           while (!dug && this.explored < EXPLORE_DIG_BUDGET && this.explores < EXPLORE_TRIES) dug = await this.explore(ctl, ores);
           if (dug) { idle = 0; continue; }
+        } else {
+          const want = [...new Set((plan.unseen ?? [plan.missing]).flatMap((m) => acq.sources(m)))].filter((b) => !b.endsWith('_ore') && !MADE.test(b));
+          // rock under the soil (a forest, a plain): dig down to it, as a player does; anything else: go and look
+          const rock = want.filter((b) => ROCK.test(b));
+          if (rock.length && (await this.descend(ctl, rock, Math.floor(this.bot.entity.position.y) - ROCK_DIG))) { idle = 0; continue; }
+          if (await this.scout(ctl, want, plan.missing)) { idle = 0; continue; }
         }
       }
       if (!plan.ok) { ctl.fail(plan.reason); return; }
@@ -196,7 +218,8 @@ export class GatherSkill implements Skill {
   private station(name: 'crafting_table' | 'furnace'): Block | null {
     const me = this.bot.entity.position;
     this.placed[name] = this.placed[name].filter((p) => this.bot.blockAt(p)?.name === name);
-    const mine = this.placed[name].filter((p) => p.distanceTo(me) <= TABLE_RANGE).sort((a, b) => a.distanceTo(me) - b.distanceTo(me))[0];
+    // one it couldn't get back to (skipped) is no use: it makes another
+    const mine = this.placed[name].filter((p) => p.distanceTo(me) <= TABLE_RANGE && !this.skip.has(p.toString())).sort((a, b) => a.distanceTo(me) - b.distanceTo(me))[0];
     return (mine && this.bot.blockAt(mine)) || (this.visible([name], 1, TABLE_RANGE, true)[0] ?? null);
   }
 
@@ -390,7 +413,7 @@ export class GatherSkill implements Skill {
   }
 
   private async place(ctl: SkillCtl, name: 'crafting_table' | 'furnace'): Promise<boolean> {
-    const spot = this.placeSpot();
+    const spot = this.placeSpot() ?? await this.makeSpot(ctl);
     if (!spot) throw new Error(`no_place_for_${name}`);
     const it = this.bot.inventory.items().find((i) => i.name === name);
     if (!it) throw new Error(`no_${name}_item`);
@@ -416,6 +439,18 @@ export class GatherSkill implements Skill {
   }
 
   /** An air cell on solid ground 1-2 blocks from us, not where anyone stands, in front of us if possible. */
+  /** No room around (a 1x2 tunnel): dig a natural block beside our feet open and put it there, as a player does. */
+  private async makeSpot(ctl: SkillCtl): Promise<Vec3 | null> {
+    const me = this.bot.entity.position, f = new Vec3(Math.floor(me.x), Math.floor(me.y + 0.2), Math.floor(me.z));
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const p = f.offset(dx, 0, dz);
+      if (this.badSpots.has(p.toString()) || !this.solid(p.offset(0, -1, 0)) || this.nearFluid(p)) continue;
+      if (p.offset(0.5, 0.5, 0.5).distanceTo(this.eye()) > REACH || (await this.digCell(ctl, p)) === 'blocked') continue;
+      if (this.bot.blockAt(p)?.boundingBox === 'empty') return p;
+    }
+    return null;
+  }
+
   private placeSpot(): Vec3 | null {
     const me = this.bot.entity.position;
     const fx = Math.floor(me.x), fy = Math.floor(me.y + 0.2), fz = Math.floor(me.z); // feet sit at 140.9999 as often as 141
@@ -470,7 +505,10 @@ export class GatherSkill implements Skill {
     }
     const rock = Object.keys(this.bot.registry.blocksByName).filter((n) => ROCK.test(n));
     const near = this.visible(rock, 64, 16).filter((b) => b.position.y >= fy - 1 && b.position.y <= fy + 1);
+    const oreDepth = Math.min(...ores.map((o) => ORE_Y[o.replace(/^deepslate_/, '')] ?? 16)) + 8;
     if (!near.length) {
+      // no rock at our height: step down the way travel digs first (it walks caves and keeps off water and sand)
+      if (await this.descend(ctl, ores, oreDepth)) return true;
       // no rock at our height (a grassy plain, a savanna, a hillside of dirt): a staircase down
       // through the ground until rock, the way we face first, as a player digs down to mine
       const yaw = this.bot.entity.yaw, ahead = ([dx, dz]: [number, number]) => -Math.sin(yaw) * dx - Math.cos(yaw) * dz;
@@ -495,7 +533,8 @@ export class GatherSkill implements Skill {
       const cells: Vec3[] = [];
       if (await this.tunnel(ctl, dir, near, ores, null, TUNNEL_LEN, cells)) { this.mainDir = dir; this.mainCells = cells; return true; }
     }
-    return false;
+    // no tunnel would start here: step down the way travel digs
+    return this.descend(ctl, ores, oreDepth);
   }
 
   /**
@@ -546,6 +585,32 @@ export class GatherSkill implements Skill {
     return dug > 0 || stop === 'found';
   }
 
+  /**
+   * Well above where the ore lies and its own staircase can't start (no rock at its height, no tunnel would start): step down toward it the way travel
+   * digs (pathfinder's dig moves: no digging beside water or lava or under sand and gravel, never through a
+   * build), DESCENT_STEP down and as many along, the same way while that works, a quarter turn when not.
+   * Caves on the way are walked, not dug. false: at depth, no travel, or it got nowhere DESCENT_FAILS times.
+   */
+  private async descend(ctl: SkillCtl, want: string[], deep: number): Promise<boolean> {
+    const fy = Math.floor(this.bot.entity.position.y + 0.2);
+    if (!this.travel || this.mainDir || fy <= deep || this.descentFails >= DESCENT_FAILS) return false;
+    if (!this.descentDir) {
+      const yaw = this.bot.entity.yaw, ahead = ([dx, dz]: [number, number]) => -Math.sin(yaw) * dx - Math.cos(yaw) * dz;
+      this.descentDir = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as Array<[number, number]>).sort((a, b) => ahead(b) - ahead(a))[0]!;
+    }
+    const [dx, dz] = this.descentDir, from = this.bot.entity.position.floored();
+    const step = Math.min(DESCENT_STEP, fy - deep);
+    const target = new Vec3(from.x + dx * step + 0.5, fy - step, from.z + dz * step + 0.5);
+    const token = ctl.token;
+    let stop = 'descended';
+    try { await this.travel(() => target, 1.5, () => token.cancelled || this.token !== token); } catch (err) { stop = (err as Error).message.split(':')[0] ?? 'failed'; }
+    this.check(ctl);
+    const down = fy - Math.floor(this.bot.entity.position.y + 0.2);
+    if (down <= 0) { this.descentFails++; const [a, b] = this.descentDir; this.descentDir = [-b, a]; } else this.descentFails = 0;
+    this.onWork?.({ kind: 'explore', from: [from.x, from.y, from.z], dir: [dx, dz], dug: Math.max(0, down), found: Boolean(this.visible(want, 1)[0]), stop: `descend:${stop}` });
+    return true;
+  }
+
   private logExplore(from: Vec3, dir: [number, number], dug: number, stop: string): void {
     this.onWork?.({ kind: 'explore', from: [from.x, from.y, from.z], dir, dug, found: stop === 'found', stop });
   }
@@ -588,6 +653,27 @@ export class GatherSkill implements Skill {
   // ---- helpers --------------------------------------------------------------------------------
 
   private syncInventory(): Promise<void> { return syncInventory(this.bot); }
+
+  /**
+   * Nothing it needs in sight (no tree from a bare hill, a desert): go and look, as a player does: what it can
+   * see farther off first, else a hop straight on in one heading, a quarter turn when the way is blocked (sea,
+   * cliff). false: hops used up (it says it found none).
+   */
+  private async scout(ctl: SkillCtl, blocks: string[], item: string): Promise<boolean> {
+    if (!blocks.length || this.scouted >= SCOUT_HOPS) return false;
+    this.scouted++;
+    const from = this.bot.entity.position.clone();
+    // what it can see farther off and walk to (not under water: a lake bed's stone is no use)
+    const far = this.visible(blocks, 8, SCOUT_SEE).find((b) => !this.nearFluid(b.position.offset(0, 1, 0)) && !/water/.test(this.bot.blockAt(b.position.offset(0, 1, 0))?.name ?? ''));
+    this.heading ??= Math.floor(Math.random() * 8) * Math.PI / 4;
+    const to = far ? far.position.offset(0.5, 0, 0.5) : from.offset(Math.cos(this.heading) * SCOUT_HOP, 0, Math.sin(this.heading) * SCOUT_HOP);
+    const arrived = await this.walk(ctl, to, far ? 3 : 4, !far, 900);
+    const moved = this.bot.entity.position.distanceTo(from);
+    if (!far && !arrived && moved < SCOUT_HOP / 2) this.heading += Math.PI / 2;
+    const r = (v: Vec3): [number, number, number] => [Math.round(v.x), Math.round(v.y), Math.round(v.z)];
+    this.onWork?.({ kind: 'scout', item, from: r(from), to: r(to), arrived, found: Boolean(far) });
+    return true;
+  }
 
   /** Walk back to the nearest ore of these kinds it remembers seeing (within 96 blocks, at most 3 a run); false: none left to try. */
   private async revisit(ctl: SkillCtl, ores: string[]): Promise<boolean> {

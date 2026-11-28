@@ -65,3 +65,8 @@ test('a tunnel cell that becomes part of a build while aiming is spared', async 
   assert.equal(digs, 0);
   assert.deepEqual(work, [{ kind: 'spared', block: 'stone', pos: [0, 1, 0], why: 'beside oak_planks at 1 1 0' }]);
 });
+
+test('moss carpets and geode basalt are terrain, other carpets are made', () => {
+  for (const n of ['pale_moss_carpet', 'moss_carpet', 'smooth_basalt', 'oak_log', 'stone']) assert.equal(MADE.test(n), false, n);
+  for (const n of ['red_carpet', 'oak_planks', 'cobblestone', 'smooth_stone', 'torch']) assert.equal(MADE.test(n), true, n);
+});

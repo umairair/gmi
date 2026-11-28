@@ -21,6 +21,7 @@
     "arena": "tsx scripts/movement/arena.ts",
     "scenarios": "tsx scripts/scenarios/run.ts",
     "team": "tsx scripts/scenarios/team.ts",
+    "natural": "tsx scripts/scenarios/natural.ts",
     "record-human": "tsx scripts/movement/record-human.ts",
     "chat:eval": "tsx scripts/chat/eval.ts",
     "mind:probe": "tsx scripts/mind/probe.ts",

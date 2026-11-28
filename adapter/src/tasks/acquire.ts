@@ -74,7 +74,7 @@ export interface AcquireWorld {
 }
 
 /** `missing`: an item that could be mined but whose source we can't see (what exploring would look for) */
-export type Plan = { ok: true; steps: Step[] } | { ok: false; reason: string; missing?: string };
+export type Plan = { ok: true; steps: Step[] } | { ok: false; reason: string; missing?: string; /** every item it found no source for in sight this pass */ unseen?: string[] };
 
 const ALIASES: Record<string, string> = {
   wood: 'log', logs: 'log', wood_log: 'log', wood_logs: 'log', plank: 'planks', wood_planks: 'planks', wooden_planks: 'planks',
@@ -166,7 +166,7 @@ export class Acquirer {
     if (!r) {
       // what to look for: an ore first (digging finds those), else whatever we saw no source for first
       const missing = this.unseen.find((m) => this.sources(m).some((b) => b.endsWith('_ore'))) ?? this.unseen[0];
-      return { ok: false, reason: this.lastFail, ...(missing ? { missing } : {}) };
+      return { ok: false, reason: this.lastFail, ...(missing ? { missing, unseen: [...this.unseen] } : {}) };
     }
     return { ok: true, steps: batchSteps(r.steps) };
   }

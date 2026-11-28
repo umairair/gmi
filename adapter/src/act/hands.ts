@@ -824,7 +824,7 @@ export class BotHands implements ProgramEnv {
       }
       case 'get': {
         const target = countOf(inventory(bot), p.item) + p.count;
-        const g = new GatherSkill(bot, loco, p.item, target, this.o.onWork);
+        const g = new GatherSkill(bot, loco, p.item, target, this.o.onWork, null, (t, r, s) => this.travel(t, r, s));
         this.gather = g;
         const reason = await this.runSkill(g, stopped);
         if (this.gather === g) { g.cancel(); this.gather = null; }
