@@ -101,7 +101,7 @@ export class TeamWorker extends EventEmitter {
         }
         failures = 0;
       }
-      return this.stopped ? 'stopped' : 'complete';
+      return this.coord.complete ? 'complete' : this.stopped ? 'stopped' : 'complete';
     } finally {
       clearInterval(hb);
       this.rt.team = null;
