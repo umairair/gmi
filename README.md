@@ -6,6 +6,8 @@ It is pre-alpha and runs on a disposable local server. [`docs/STATUS.md`](docs/S
 
 The main design decision is to keep the language model out of the 20 Hz control loop. A frontier model (Claude Opus 5.5 by default) chooses goals and talks to players, and a TypeScript controller built on Mineflayer carries out each decision tick by tick. Reflexes like holding its breath or eating don't wait for the model to answer.
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/movement-vs-stock-dark.svg"><img src="docs/images/movement-vs-stock-light.svg" width="100%" alt="Median time to finish each of 20 movement scenarios: GMI passed 100 of 100 trials and was faster wherever both finished, while the stock Mineflayer pathfinder passed 28 of 40 and failed six scenarios outright"></picture>
+
 ## Results so far
 
 Each result comes from the project's own harnesses on a local Minecraft 1.21.11 server. The linked reports record the commit, run ID and method.
