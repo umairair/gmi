@@ -519,26 +519,8 @@ export class GatherSkill implements Skill {
     this.onWork?.({ kind: 'explore', from: [from.x, from.y, from.z], dir, dug, found: stop === 'found', stop });
   }
 
-  /**
-   * Seal the cells we just opened when they came out beside water or lava, the way a player does,
-   * before it pours into the tunnel: an aquifer flooding a tunnel drowned A8 Dragon Run seed 1.
-   * Top cell first (the flow comes in from above or the side); each against any solid neighbour.
-   */
   private async plug(ctl: SkillCtl, cells: Vec3[]): Promise<void> {
-    for (const cell of [...cells].sort((a, b) => b.y - a.y)) {
-      const it = this.bot.inventory.items().filter((i) => PLUG.test(i.name)).sort((a, b) => b.count - a.count)[0];
-      if (!it) return;
-      if (this.bot.blockAt(cell)?.boundingBox !== 'empty') continue;
-      const ref = FACES.map(([dx, dy, dz]) => ({ block: this.bot.blockAt(cell.offset(dx, dy, dz)), face: new Vec3(-dx, -dy, -dz) })).find((r) => r.block?.boundingBox === 'block');
-      if (!ref) continue;
-      try {
-        await this.bot.equip(it, 'hand');
-        await this.aim(ctl, cell.offset(0.5, 0.5, 0.5));
-        await (this.bot as unknown as { _placeBlockWithOptions(b: Block, f: Vec3, o: object): Promise<void> })._placeBlockWithOptions(ref.block!, ref.face, { forceLook: 'ignore', swingArm: 'right' });
-        this.onWork?.({ kind: 'placed', block: it.name, pos: [cell.x, cell.y, cell.z] });
-      } catch { /* refused: the reflexes still have breath, and the tunnel has stopped */ }
-      this.check(ctl);
-    }
+    await sealCells(this.bot, cells, (p) => this.aim(ctl, p), this.onWork, () => this.check(ctl));
   }
 
   /** Dig out one tunnel cell (falling gravel refills it, so dig until it stays open). */
@@ -564,7 +546,7 @@ export class GatherSkill implements Skill {
   private passable(p: Vec3): boolean { const b = this.bot.blockAt(p); return Boolean(b) && b!.boundingBox === 'empty' && !FLUID.test(b!.name); }
   private solid(p: Vec3): boolean { const b = this.bot.blockAt(p); return Boolean(b) && b!.boundingBox === 'block'; }
   /** an opened cell shows its neighbours: any lava or water among them stops the tunnel */
-  private nearFluid(p: Vec3): boolean { return FACES.some(([dx, dy, dz]) => FLUID.test(this.bot.blockAt(p.offset(dx, dy, dz))?.name ?? '')); }
+  private nearFluid(p: Vec3): boolean { return fluidBeside(this.bot, p) !== null; }
 
   // ---- helpers --------------------------------------------------------------------------------
 
@@ -599,6 +581,42 @@ export class GatherSkill implements Skill {
   }
 
   private equipFor(block: Block, tool: string | null): Promise<void> { return equipFor(this.bot, block, tool); }
+}
+
+/** The water or lava beside a cell (an opened tunnel cell shows its neighbours), or null; `skip`: cells not to count (where we stand). */
+export function fluidBeside(bot: Bot, p: Vec3, skip: Vec3[] = []): string | null {
+  for (const [dx, dy, dz] of FACES) {
+    const q = p.offset(dx, dy, dz);
+    if (skip.some((c) => c.equals(q))) continue;
+    const n = bot.blockAt(q)?.name ?? ''; if (FLUID.test(n)) return n;
+  }
+  return null;
+}
+
+/**
+ * Seal cells just opened beside water or lava, the way a player does, before it pours in: an
+ * aquifer flooding a tunnel drowned A8 Dragon Run seeds 1 and (its own staircase) mission 7's seed 2.
+ * Top cell first (the flow comes in from above or the side); each against any solid neighbour, with
+ * what mining leaves us. Returns how many it placed.
+ */
+export async function sealCells(bot: Bot, cells: Vec3[], aim: (p: Vec3) => Promise<void>, onWork?: (w: WorkLog) => void, check?: () => void): Promise<number> {
+  let placed = 0;
+  for (const cell of [...cells].sort((a, b) => b.y - a.y)) {
+    const it = bot.inventory.items().filter((i) => PLUG.test(i.name)).sort((a, b) => b.count - a.count)[0];
+    if (!it) break;
+    if (bot.blockAt(cell)?.boundingBox !== 'empty') continue;
+    const ref = FACES.map(([dx, dy, dz]) => ({ block: bot.blockAt(cell.offset(dx, dy, dz)), face: new Vec3(-dx, -dy, -dz) })).find((r) => r.block?.boundingBox === 'block');
+    if (!ref) continue;
+    try {
+      await bot.equip(it, 'hand');
+      await aim(cell.offset(0.5, 0.5, 0.5));
+      await (bot as unknown as { _placeBlockWithOptions(b: Block, f: Vec3, o: object): Promise<void> })._placeBlockWithOptions(ref.block!, ref.face, { forceLook: 'ignore', swingArm: 'right' });
+      onWork?.({ kind: 'placed', block: it.name, pos: [cell.x, cell.y, cell.z] });
+      placed++;
+    } catch { /* refused: the reflexes still have breath */ }
+    check?.();
+  }
+  return placed;
 }
 
 /** Hold the fastest tool we carry for this block (a required harvest tool if it needs one); `tool` insists on one. */

@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,iron_pickaxe,give_items,chest_store,chest_take,program_basics,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,gather_logs,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -804,6 +804,33 @@ const PROGRAM_SCENARIOS: Scenario[] = [
       const open = (door?.getProperties() as { open?: boolean } | undefined)?.open === true;
       const moved = c.agent.entity.position.z > world(a, 10, 1, 10)[2] + 1.5; // walked south from z=10.5
       return { pass: end?.type === 'done' && placed && mined && open, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { placed, mined, doorOpen: open, moved, z: +c.agent.entity.position.z.toFixed(2) } };
+    },
+  }),
+  // its own staircase mines into an aquifer behind a wall (A8 mission 7, seed 2 drowned so): the
+  // mine step seals the opening with a block it carries and fails, and no water reaches it
+  programScenario('program_aquifer', 45, {
+    async setup(c, a) {
+      await place(c, c.agent, v(a, [10, 1, 12]), v(a, [10, 1, 20]));
+      // a stone box (x 8-12, y 1-4, z 13-17): its north face (z=13) is the wall it mines, water fills the inside
+      const [x0, y0, z0] = world(a, 8, 1, 13), [x1, y1, z1] = world(a, 12, 4, 17);
+      await c.cmd(`fill ${x0} ${y0} ${z0} ${x1} ${y1} ${z1} minecraft:stone`);
+      const [w0x, w0y, w0z] = world(a, 9, 1, 14), [w1x, w1y, w1z] = world(a, 11, 3, 16);
+      await c.cmd(`fill ${w0x} ${w0y} ${w0z} ${w1x} ${w1y} ${w1z} minecraft:water`);
+      await setInventory(c, [['cobblestone', 8], ['stone_pickaxe', 1]]);
+    },
+    program: (_c, a) => ({ maxTicks: 600, check: null, body: [
+      { op: 'mine', pos: world(a, 10, 2, 13) },
+      { op: 'mine', pos: world(a, 10, 1, 13) },
+      { op: 'goto', pos: world(a, 10, 1, 13), range: 0.5 },
+    ] }),
+    settleTicks: 60,
+    judge: (c, a, end) => {
+      const wall = c.agent.blockAt(new Vec3(...world(a, 10, 2, 13)))?.name ?? '?';
+      const feet = c.agent.entity.position.floored();
+      const wet = [0, 1].map((dy) => c.agent.blockAt(feet.offset(0, dy, 0))?.name ?? '').filter((n) => /water/.test(n));
+      const sealed = c.work.some((w) => w.kind === 'placed');
+      const air = c.agent.oxygenLevel ?? 20;
+      return { pass: end?.type === 'failed' && /water_behind/.test(end.reason ?? '') && sealed && wall !== 'water' && wall !== 'air' && wet.length === 0, reason: `${end?.type}:${end?.reason ?? ''}`, extra: { wall, sealed, wet: wet.length, air } };
     },
   }),
   // "sleep in that bed" at night
