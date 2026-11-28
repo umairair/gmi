@@ -301,6 +301,19 @@ const investigatePrompt = (stuck: string) => `Independent investigation. ${RUNNE
 /** A session the founder asked to run on Codex. */
 const founderCodexPrompt = () => `Founder request: an independent Codex session. ${RUNNER_NOTE} If founder steering below says what to look at, that is your assignment. If it doesn't, give an independent assessment of the current mission: read STATUS, the Active milestone in ROADMAP and the last ten commits, check the most consequential recent claim with its own command, and say whether the work is serving the product (docs/VISION.md) and where a different approach would clearly do better. Implement a fix only if it is small and clearly right; otherwise put recommendations in STATUS "Next action" with evidence. Commit and push.`;
 
+/**
+ * Every Claude session's note on its teammate: what Codex does on this project (so the work is written to be
+ * checked by an independent model) and what Codex did most recently. Only facts the runner knows.
+ */
+function teamNote(cfg: RunnerConfig, recs: SessionRecord[]): string {
+  if (!cfg.codexEnabled || auth.codex) return '';
+  const last = [...recs].reverse().find((r) => r.provider === 'codex');
+  const recent = last
+    ? ` Codex's most recent session (${last.startedAt.slice(0, 16).replace('T', ' ')} UTC, ${last.role ?? 'mission'}, ${last.outcome}, ${last.commits} commit(s)${last.headAfter ? ` up to ${last.headAfter}` : ''}) said: "${short(last.summary, 500)}". Build on what it got right and challenge, with evidence, what it got wrong.`
+    : '';
+  return `Team note: you are not the only agent on this project. OpenAI Codex works on it too, under the same runner and the same AGENTS.md ("Two providers, one runner"): it independently reviews the criteria you tick and your consequential claims by re-running their recorded evidence, takes an independent look at criteria that stay stuck, takes some missions, and you review its commits. Neither of you outranks the other; evidence decides, and "this is good" is a valid verdict either way. Work so that an independent model checking it finds it right: claims reproducible from the command you record, evidence labelled honestly (Verified, Measured, Hypothesis, Untested), no criterion ticked on thin evidence, changes simple enough to defend, and a STATUS handoff an agent with none of your context can continue from.${recent}`;
+}
+
 /** Prepended to the next Claude session after Codex changed code: Claude reviews it before its own mission. */
 const crossReviewBlock = (x: NonNullable<ProviderMemory['crossReview']>) => `First, a cross-review: the previous session was Codex (OpenAI), which committed ${x.from}..${x.to}. Its summary: "${short(x.summary, 600)}". Review that work before your own mission, proportionately: read the diff (\`git log -p ${x.from}..${x.to}\`), check its main claims with the cheapest representative command, and keep, fix or revert by evidence, not by authorship (a verdict that it is good is fine). Write a short verdict (kept / fixed / reverted, and why) in docs/reviews/<date>-cross-review.md, appending if it exists, and commit it. Then:`;
 
@@ -760,6 +773,7 @@ async function main() {
     else if (recovery || pending) prompt = `The previous session ended with: ${recovery ?? pending}. First recover per AGENTS.md "Recovering interrupted work" (inspect, finish or park on a wip branch, push), then: ${prompt}`;
     if (cross) prompt = `${crossReviewBlock(cross)} ${prompt}`;
     if (codex) prompt = `${codexPreamble(cfg)}\n\n${prompt}`;
+    else if (!verify && !vp) { const t = teamNote(cfg, recs); if (t) prompt = `${prompt}\n\n${t}`; }
     // Steering queued with "Ask Codex next" is Codex's assignment: it waits for that session.
     const steers: SteerMessage[] = codexAsked && choice.role !== 'founder' ? [] : verifiedPending();
     if (codexAsked && choice.role !== 'founder' && verifiedPending().length) log(`session ${n}: pending steering is held for the founder's Codex request`);
