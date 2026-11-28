@@ -204,13 +204,14 @@ function founderItems(): FounderItem[] {
   return parseFounderItems(existsSync(join(ROOT, 'docs/STATUS.md')) ? readFileSync(join(ROOT, 'docs/STATUS.md'), 'utf8') : '');
 }
 
+let quietFounderAlerts = false; // check modes (--verify-*) read STATUS but leave the founder's alerts to the real runner
 function alertNewFounderItems(): { blocked: string | null } {
   const sent: string[] = existsSync(P.alerts) ? JSON.parse(readFileSync(P.alerts, 'utf8')) : [];
   let blocked: string | null = null;
   for (const it of founderItems()) {
     if (it.kind === 'blocked') blocked = it.text;
     const h = createHash('sha1').update(it.kind + it.text).digest('hex').slice(0, 16);
-    if (sent.includes(h)) continue;
+    if (sent.includes(h) || quietFounderAlerts) continue;
     sent.push(h);
     alert(it.kind === 'playtest' ? 'playtest ready' : it.kind === 'decision' ? 'decision needed' : 'blocked', it.text);
   }
@@ -620,6 +621,7 @@ async function main() {
   const verify = Boolean(args['verify-handoff']);
   const vp = args['verify-providers'] ?? null; // a base commit: the cross-provider check
   const maxMissions = verify || vp ? 2 : Number(args.missions);
+  quietFounderAlerts = verify || Boolean(vp);
   if (vp) process.env.HANDOFF_SKIP_STATUS = '1'; // its sessions may not edit STATUS (handoff-check.sh); sessions inherit it
   const carried = (() => { try { return JSON.parse(process.env.RUNNER_CARRY ?? 'null') as { failures?: number; recovery?: string | null } | null; } catch { return null; } })();
   delete process.env.RUNNER_CARRY;

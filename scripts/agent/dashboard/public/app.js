@@ -1044,7 +1044,8 @@ const EVENT_LABEL = (e) => { const t = String(e ?? ''); return t.startsWith('too
 let heroRefs = null;
 function heroSession(el, c) {
   const s = c.s, cfg = c.st?.config ?? S.snap.config.effective ?? {};
-  const capMin = cfg.sessionTimeoutMin ?? 240, idleMin = cfg.idleTimeoutMin ?? 20;
+  const cx = s.provider === 'codex'; // Codex: its own cap, and twice the silence before the hung watchdog (it streams messages only)
+  const capMin = (cx ? cfg.codexTimeoutMin : cfg.sessionTimeoutMin) ?? 240, idleMin = (cfg.idleTimeoutMin ?? 20) * (cx ? 2 : 1);
   const elapsed = h('span', { class: 'hero-clock', data: { since: s.startedAt } }, clock(Date.now() - toMs(s.startedAt)));
   const capFill = h('span', { class: 'meter-fill' });
   const capText = h('span', { class: 'hero-cap-t' });
