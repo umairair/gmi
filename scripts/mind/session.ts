@@ -179,6 +179,10 @@ async function main() {
     // ROADMAP A11 "Inspect on demand": how big the mind's default observation is (JSON characters), from this session's experience log
     observationChars: observationSize(`${stateDir}/experience.jsonl`, t0),
     deaths: events.filter((e) => e.event === 'died').length,
+    goalsDone: events.filter((e) => e.event === 'goal' && e.type === 'done').length,
+    tasksDone: events.filter((e) => e.event === 'task' && e.type === 'done').length,
+    failedTasks: events.filter((e) => e.event === 'task' && e.type === 'failed')
+      .map((e) => ({ atS: Math.round((e.t - t0) / 1000), id: e.id, source: e.source, goal: e.goal, reason: e.reason })),
     ownTasks: events.filter((e) => e.event === 'task' && e.type === 'started' && e.source === 'self').map((e) => e.goal),
     // its own goals (A8): every choice and end, with the reason it gave
     goals: events.filter((e) => e.event === 'goal').map((e) => ({ atS: Math.round((e.t - t0) / 1000), type: e.type, goal: e.goal, reason: e.reason })),
