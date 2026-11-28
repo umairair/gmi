@@ -6,6 +6,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Bot } from 'mineflayer';
 import registryLoader from 'prismarine-registry';
 import chunkLoader from 'prismarine-chunk';
@@ -218,4 +221,54 @@ test('who hit it comes from the damage packet: the player it names is remembered
   assert.deepEqual(hits, ['Alex: hit you']);
   assert.deepEqual(s.recent().map((n) => n.what), ['Alex hit you']);
   s.stop();
+});
+
+test('memory: threats (zombies, lava, a deep drop) and structures as wholes (a ravine, a village, a camp) are kept with when, survive a restart, and are forgotten when seen gone', () => {
+  const trench: Record<string, string> = {};
+  for (let x = 4; x <= 6; x++) for (let z = -12; z <= 12; z++) trench[`${x},63,${z}`] = 'air'; // a ravine: floor both sides of it
+  const { bot, set } = world({ ...trench, '-3,64,-3': 'lava', '-10,64,6': 'bell', '-12,64,8': 'red_bed', '-12,64,10': 'red_bed', '-3,64,10': 'chest', '-2,64,11': 'crafting_table', '-4,64,11': 'furnace' });
+  (bot.entities as any)[2] = mob(2, 'zombie', new Vec3(1.5, 64, -8.5));
+  (bot.entities as any)[3] = mob(3, 'zombie', new Vec3(2.5, 64, -9.5));
+  (bot.entities as any)[4] = mob(4, 'villager', new Vec3(-10.5, 64, 9.5), { type: 'passive' });
+  const file = join(mkdtempSync(join(tmpdir(), 'mem-')), 'seen.json');
+  let now = 1_000_000;
+  const mem = new WorldMemory('GMI_Alpha', file, () => {}, () => now);
+  mem.update(bot, true);
+  const threats = mem.threatsFor(bot.entity.position, 'overworld');
+  assert.deepEqual(threats.find((t) => t.threat === 'zombie')?.most, 2, 'two zombies seen at once in one cell');
+  assert.ok(threats.some((t) => t.threat === 'lava'));
+  assert.ok(threats.some((t) => t.threat === 'drop' && t.depth! >= 8));
+  assert.ok(!threats.some((t) => t.threat === 'villager'), 'villagers are not threats');
+  const kinds = mem.structuresFor(bot.entity.position, 'overworld').map((s) => s.kind);
+  assert.ok(kinds.includes('ravine') && kinds.includes('village'), kinds.join());
+  assert.ok(!kinds.includes('camp'), 'chests by a village are the village\'s');
+  // the zombies leave; minutes later, after a restart, it still knows where they were, labelled with the age
+  delete (bot.entities as any)[2]; delete (bot.entities as any)[3];
+  mem.save();
+  now += 3 * 60_000;
+  const again = new WorldMemory('GMI_Alpha', file, () => {}, () => now);
+  const z = inspect(bot, { kind: 'zombies' }, { memory: again });
+  assert.equal((z.remembered_sightings as Array<{ seen: string }>)[0]!.seen, '3 min ago');
+  const all = inspect(bot, { kind: 'remembered' }, { memory: again });
+  assert.ok((all.structures as Array<{ kind: string; seen: string }>).some((s) => s.kind === 'village' && s.seen === '3 min ago'));
+  assert.ok((inspect(bot, { kind: 'threats' }, { memory: again }).threats as unknown[]).length >= 3);
+  // the lava is gone and the ravine filled in, in sight: forgotten
+  set('-3,64,-3', 'air');
+  for (const k of Object.keys(trench)) set(k, 'stone');
+  again.update(bot, true);
+  const left = again.threatsFor(bot.entity.position, 'overworld').map((t) => t.threat);
+  assert.deepEqual(left, ['zombie']);
+  assert.ok(!again.structuresFor(bot.entity.position, 'overworld').some((s) => s.kind === 'ravine'));
+});
+
+test('memory: a cliff edge is a drop, not a ravine; a chest, crafting table and furnace together away from a village are a camp', () => {
+  const cliff: Record<string, string> = {};
+  for (let x = 4; x <= 31; x++) for (let z = -16; z <= 16; z++) cliff[`${x},63,${z}`] = 'air';
+  const { bot } = world({ ...cliff, '-3,64,10': 'chest', '-2,64,11': 'crafting_table', '-4,64,11': 'furnace' });
+  const mem = new WorldMemory('GMI_Alpha', null, () => {}, () => 0);
+  mem.update(bot, true);
+  assert.ok(mem.threatsFor(bot.entity.position, 'overworld').some((t) => t.threat === 'drop'));
+  const s = mem.structuresFor(bot.entity.position, 'overworld');
+  assert.deepEqual(s.map((x) => x.kind), ['camp']);
+  assert.deepEqual([...s[0]!.from].sort(), ['chest', 'crafting_table', 'furnace']);
 });

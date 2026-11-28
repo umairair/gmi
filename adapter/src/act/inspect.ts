@@ -26,7 +26,7 @@ export function inspect(bot: Bot, q: InspectQuery, d: { memory?: WorldMemory; se
   if (Array.isArray(q.at) && q.at.length === 3) return inspectBlock(bot, new Vec3(...q.at.map(Math.floor) as [number, number, number]), d);
   if (typeof q.entity === 'number') return inspectEntity(bot, q.entity, d.senses);
   if (typeof q.kind === 'string' && q.kind.trim()) return inspectKind(bot, q.kind, d);
-  return { error: 'give at (a block), entity (an id) or kind (a block or mob name, "dark", "remembered" or "deaths")' };
+  return { error: 'give at (a block), entity (an id) or kind (a block or mob name, "dark", "remembered", "threats", "structures" or "deaths")' };
 }
 
 function inspectBlock(bot: Bot, p: Vec3, d: { memory?: WorldMemory }): Record<string, unknown> {
@@ -75,7 +75,9 @@ function inspectEntity(bot: Bot, id: number, senses?: Senses): Record<string, un
 
 function inspectKind(bot: Bot, raw: string, d: { memory?: WorldMemory; senses?: Senses }): Record<string, unknown> {
   const kind = raw.toLowerCase().trim().replace(/\s+/g, '_').slice(0, 40), eye = eyeOf(bot), dim = dimOf(bot), mem = d.memory;
-  if (/^(remembered|memory|places|named_places|everything)$/.test(kind)) return { places: d.memory?.placesFor(bot.entity.position, dim) ?? [], people: d.memory?.peopleFor(dim) ?? [], remembered: d.memory?.summary(bot.entity.position, dim) ?? {}, note: 'remembered from earlier: each may have changed since; places are the ones players named; people are the players you met' };
+  if (/^(remembered|memory|places|named_places|everything)$/.test(kind)) return { places: d.memory?.placesFor(bot.entity.position, dim) ?? [], people: d.memory?.peopleFor(dim) ?? [], remembered: d.memory?.summary(bot.entity.position, dim) ?? {}, threats: d.memory?.threatsFor(bot.entity.position, dim) ?? [], structures: d.memory?.structuresFor(bot.entity.position, dim) ?? [], note: 'remembered from earlier: each may have changed since; places are the ones players named; people are the players you met; threats are where you saw hostile mobs (most: how many at once), lava and deep drops; structures are read from what you saw' };
+  if (/^(threats?|dangers?|hostiles?|mobs)$/.test(kind)) return { threats: d.memory?.threatsFor(bot.entity.position, dim, '', 16) ?? [], note: 'where you saw them, remembered: mobs move, so they may be gone or elsewhere now' };
+  if (/^(structures?|buildings?|landmarks?)$/.test(kind)) return { structures: d.memory?.structuresFor(bot.entity.position, dim) ?? [], note: 'remembered, read from what you saw there' };
   if (/^deaths?$/.test(kind)) return { deaths: (d.memory?.deaths ?? []).filter((x) => x.dim === dim).map((x) => ({ pos: x.pos, cause: x.cause, seen: mem!.ago(x.at) })) };
   if (/^(dark|dark_spots?|spawn_spots?)$/.test(kind)) return darkSpots(bot);
   // a player by name: what they look like and do now when in sight, where it last saw them, what passed between them
@@ -94,12 +96,14 @@ function inspectKind(bot: Bot, raw: string, d: { memory?: WorldMemory; senses?: 
   const entities = perceive(bot, { blocks: false, range: RANGE, max: 40 }).entities.filter((e) => match(e.type) || (e.name !== undefined && match(e.name.toLowerCase()))).slice(0, 12);
   const now_ = new Set(blocks.map((b) => b.pos.join()));
   const remembered = (d.memory?.recall(kind, bot.entity.position, dim, 10) ?? []).filter((s) => !now_.has(s.pos.join())).map((s) => ({ block: s.block, pos: s.pos, dist: s.dist, seen: mem!.ago(s.last), ...(s.by !== mem?.agent ? { by: s.by } : {}) }));
+  const one = kind.replace(/s$/, ''); // "zombies", "villages"
+  const threats = (d.memory?.threatsFor(bot.entity.position, dim, one) ?? []), structures = (d.memory?.structuresFor(bot.entity.position, dim) ?? []).filter((x) => x.kind.includes(one));
   const heard = (d.senses?.all() ?? []).filter((n) => n.what.startsWith('heard ') && n.what.replace(/ /g, '_').includes(kind)).slice(-3).map((n) => ({ what: n.what, inferred: `heard ${d.senses!.ago(n.at)}` }));
   return {
     kind,
     ...(blocks.length ? { in_sight: blocks } : {}), ...(entities.length ? { entities_in_sight: entities } : {}),
-    ...(remembered.length ? { remembered } : {}), ...(heard.length ? { heard } : {}),
-    ...(!blocks.length && !entities.length && !remembered.length && !heard.length ? { note: `none in sight, remembered or heard` } : {}),
+    ...(remembered.length ? { remembered } : {}), ...(threats.length ? { remembered_sightings: threats } : {}), ...(structures.length ? { remembered_structures: structures } : {}), ...(heard.length ? { heard } : {}),
+    ...(!blocks.length && !entities.length && !remembered.length && !threats.length && !structures.length && !heard.length ? { note: `none in sight, remembered or heard` } : {}),
   };
 }
 
