@@ -229,10 +229,26 @@ async function mindDashboardOnce() {
     if (!pendingFault && child) { pendingFault = { kind: 'dashboard', text: `the dashboard died ${mem.dashboardRestarts.length - 1} times in 30 min; its output: ${short(tail(F.dashOut, 15), 600)}` }; setFlag('stop'); log('the dashboard keeps dying: the runner stops at its next boundary for a repair'); }
     return;
   }
-  log(`the dashboard is not answering on port ${DASHBOARD_PORT}: starting it (no browser; output in .local/runner/dashboard.out)`);
+  // the first start in this process opens it in the browser, as `npm run dashboard` does; restarts after a death don't
+  const open = !dashStarted;
+  dashStarted = true;
+  log(`the dashboard is not answering on port ${DASHBOARD_PORT}: starting it (${open ? 'opening it in the browser' : 'no browser'}; output in .local/runner/dashboard.out)`);
+  const from = existsSync(F.dashOut) ? statSync(F.dashOut).size : 0;
   const fd = openSync(F.dashOut, 'a');
-  try { dashChild = spawn(tsx(), [join(ROOT, 'scripts/agent/dashboard/server.ts'), '--no-open'], { cwd: ROOT, detached: true, stdio: ['ignore', fd, fd] }); dashChild.unref(); }
-  catch (e) { log(`could not start the dashboard: ${(e as Error).message}`); } finally { closeSync(fd); }
+  try { dashChild = spawn(tsx(), [join(ROOT, 'scripts/agent/dashboard/server.ts'), ...(open ? [] : ['--no-open'])], { cwd: ROOT, detached: true, stdio: ['ignore', fd, fd] }); dashChild.unref(); }
+  catch (e) { log(`could not start the dashboard: ${(e as Error).message}`); return; } finally { closeSync(fd); }
+  // its address carries the access token (which changes with the checkout's path): show it, or the founder can't get in
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    const url = existsSync(F.dashOut) ? dashboardAddress(readFileSync(F.dashOut).subarray(from).toString()) : null;
+    if (url) { log(`dashboard: ${url}`); return; }
+  }
+  log('the dashboard printed no address within 20 s (see .local/runner/dashboard.out)');
+}
+let dashStarted = false;
+/** The last address a dashboard printed ("Runner dashboard: http://127.0.0.1:<port>/?t=<token>"), or null. */
+export function dashboardAddress(text: string): string | null {
+  return [...text.matchAll(/Runner dashboard: (http:\/\/\S+)/g)].at(-1)?.[1] ?? null;
 }
 /** A fault found while the runner works (the dashboard): the runner is asked to stop at its boundary, then repair runs. */
 let pendingFault: { kind: string; text: string } | null = null;

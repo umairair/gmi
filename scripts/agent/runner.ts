@@ -50,6 +50,7 @@ import {
   type LiveSession, type RunnerConfig, type RunnerPhase, type RunnerState, type SessionRecord, type SteerMessage, type SteerTarget,
 } from './runner-control.ts';
 import { checkAuth as providerAuth, claudeUsageFromLine, codexLine, codexUsage, launchArgs, providerBin, providerEnv, PROVIDER_LABEL, PROVIDERS, type Provider, type ProviderUsage } from './providers.ts';
+import { dashboardAddress } from './supervisor.ts';
 import { chooseProvider, codexBudget, providerShare, usageLimitActive, type Choice, type Need } from './runner-lib.ts';
 
 const ROOT = process.env.RUNNER_ROOT ? resolve(process.env.RUNNER_ROOT) : fileURLToPath(new URL('../..', import.meta.url));
@@ -573,6 +574,8 @@ function status() {
     const lr = sv.repairs.at(-1);
     if (lr) console.log(`  last repair ${lr.at.slice(0, 16)}: ${lr.outcome}: ${short(lr.note, 140)}`);
   } catch { /* never supervised */ }
+  const dash = existsSync(join(P.dir, 'dashboard.out')) ? dashboardAddress(readFileSync(join(P.dir, 'dashboard.out'), 'utf8')) : null;
+  if (dash) console.log(`dashboard: ${dash}  (the last one the supervisor started; open it, don't share it)`);
   const flags = FLAGS.filter((f) => hasFlag(P, f));
   if (flags.length) console.log(`flags: ${flags.join(', ')}${flags.includes('stop') ? ' (it will stop after the current session)' : ''}`);
   const { views, rejected } = readSteerLog(P);

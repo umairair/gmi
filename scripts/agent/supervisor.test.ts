@@ -6,10 +6,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { faultSignature, hangReason, planFor } from './supervisor.ts';
+import { dashboardAddress, faultSignature, hangReason, planFor } from './supervisor.ts';
 
 const HERE = new URL('.', import.meta.url).pathname;
 const TSX = join(HERE, '../../node_modules/.bin/tsx');
@@ -40,6 +40,7 @@ step=$(sed -n "\${c}p" bin/steps); now=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
 st() { printf '{"version":1,"pid":%s,"startedAt":"%s","updatedAt":"%s","phase":"%s","detail":"d","exitReason":"%s"}' $$ "$now" "$1" "$2" "$3" > .local/runner/state.json; }
 case "$step" in
   ok) st "$now" exited "done: 1 sessions"; exit 0;;
+  slow) sleep 5; st "$now" exited "done: 1 sessions"; exit 0;;
   crash) echo "TypeError: boom at runner.ts:12" >&2; st "$now" exited "error: boom"; exit 1;;
   ask) st "$now" exited "needs repair: 2 sessions in a row ended without a single turn"; exit 75;;
   hang) st 2020-01-01T00:00:00.000Z between ""; sleep 60;;
@@ -165,4 +166,24 @@ test('supervisor: hang reasons (startup, stale heartbeat, stuck phase, overrun s
   assert.match(hangReason(st({ phase: 'session', session, config: { sessionTimeoutMin: 30 } }), t0, t0 + 60 * 60_000)!, /past its 30-min cap/);
   assert.match(hangReason(st({ phase: 'backoff', backoffUntil: iso(30) }), t0, t0 + 60 * 60_000)!, /still in backoff/);
   assert.equal(hangReason(st({ phase: 'paused', phaseSince: iso(0) }), t0, t0 + 60 * 60_000), null);
+});
+
+test('the dashboard address is the last one dashboard.out printed (its token changes with the checkout path)', () => {
+  const out = 'Runner dashboard: http://127.0.0.1:4777/?t=old  (watching /a; Ctrl-C to stop)\nboom\nRunner dashboard: http://127.0.0.1:4777/?t=new  (watching /b; Ctrl-C to stop)\n';
+  assert.equal(dashboardAddress(out), 'http://127.0.0.1:4777/?t=new');
+  assert.equal(dashboardAddress('Port 4777 is already in use (another dashboard?).'), null);
+});
+
+test('supervisor: its first dashboard start opens the browser and prints the address', () => {
+  const { base, root } = scratch();
+  try {
+    symlinkSync(join(HERE, '../../node_modules'), join(root, 'node_modules'));
+    mkdirSync(join(root, 'scripts/agent/dashboard'));
+    writeFileSync(join(root, 'scripts/agent/dashboard/server.ts'), `console.log(process.argv.includes('--no-open') ? 'args: no-open' : 'args: open');
+console.log('Runner dashboard: http://127.0.0.1:1/?t=tok  (watching x; Ctrl-C to stop)'); setTimeout(() => undefined, 3000);\n`);
+    const r = supervise(root, fakeRunner(root, ['slow']), null, { SUPERVISOR_DASHBOARD: '1', RUNNER_DASHBOARD_PORT: '1' });
+    assert.match(r.out, /starting it \(opening it in the browser;/);
+    assert.match(r.out, /supervisor: dashboard: http:\/\/127\.0\.0\.1:1\/\?t=tok/);
+    assert.match(readFileSync(join(root, '.local/runner/dashboard.out'), 'utf8'), /args: open/);
+  } finally { rmSync(base, { recursive: true, force: true }); }
 });
