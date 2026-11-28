@@ -10,8 +10,8 @@ import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } fr
 import { basename, join } from 'node:path';
 import type { AlertView, ConfigView, CriterionView, FounderItemView, GateView, SessionView, Snapshot } from './api.ts';
 import {
-  DEFAULT_CONFIG, EFFORTS, MODELS, effectiveConfig, flagsSet, pidAlive, readConfigOverrides, readSessionRecords, readState, readSteerViews, runnerPaths,
-  type LiveSession, type RunnerPaths, type RunnerState, type SessionRecord,
+  DEFAULT_CONFIG, EFFORTS, MODELS, envConfig, flagsSet, pidAlive, readConfigFile, readSessionRecords, readState, readSteerLog, runnerPaths,
+  type LiveSession, type RunnerConfig, type RunnerPaths, type RunnerState, type SessionRecord, type SteerReject,
 } from '../runner-control.ts';
 import { emptyCriteriaState, parseCriteria, parseFounderItems, type CriteriaState } from '../runner-lib.ts';
 import { TranscriptFile, cut, readResultFile, type ResultInfo } from './transcript.ts';
@@ -58,11 +58,45 @@ export function readLockPid(p: RunnerPaths): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+/**
+ * state.json if it is the live runner's own: its pid holds the lock and is alive. A runner killed without its exit
+ * hook leaves a stale one behind (also seen while a new runner hasn't written its first), and nothing in that one
+ * may count as a running session or a backoff. state.json is unsigned: this checks freshness, not authorship.
+ */
+export const ownState = (state: RunnerState | null, lockPid: number | null, alive: boolean): RunnerState | null =>
+  alive && lockPid !== null && state?.pid === lockPid ? state : null;
+
+/** The lock's pid, whether it is alive, state.json as written, and `own`: that state only if it is the live runner's (ownState). */
+export function readRunner(p: RunnerPaths): { lockPid: number | null; alive: boolean; state: RunnerState | null; own: RunnerState | null } {
+  const lockPid = readLockPid(p), alive = lockPid !== null && pidAlive(lockPid), state = readState(p);
+  return { lockPid, alive, state, own: ownState(state, lockPid, alive) };
+}
+
 /** Written when the dashboard starts a runner: the spawned process (the tsx wrapper of runner.ts). */
 export const dashboardStartFile = (p: RunnerPaths) => join(p.dir, 'dashboard-start.json');
 
-export const configView = (p: RunnerPaths): ConfigView =>
-  ({ effective: effectiveConfig(p), overrides: readConfigOverrides(p), defaults: DEFAULT_CONFIG, models: [...MODELS], efforts: [...EFFORTS] });
+/** The config as the page shows it, from config.json read once (`effective` is runner-control's effectiveConfig over that read). */
+export function configView(p: RunnerPaths, file: { overrides: Partial<RunnerConfig> } = readConfigFile(p)): ConfigView {
+  const { overrides } = file;
+  return { effective: { ...DEFAULT_CONFIG, ...envConfig(), ...overrides }, overrides, defaults: DEFAULT_CONFIG, models: [...MODELS], efforts: [...EFFORTS] };
+}
+
+const INTEGRITY_MAX = 20, INTEGRITY_LINE = 200;
+/**
+ * Snapshot.runner.integrity: control records the runner ignores because they failed their signature or shape check.
+ * Rejected steering lines of both logs, ordered by the time they claim (lines without one first), at most 20, newest
+ * last, each cut to 200 characters; and why config.json was ignored, if it was.
+ */
+export function integrityView(rejected: SteerReject[], configProblem: string | null): NonNullable<Snapshot['runner']['integrity']> {
+  const claimed = (line: string) => {
+    try { const at = (JSON.parse(line) as { at?: unknown } | null)?.at; const t = typeof at === 'string' ? Date.parse(at) : NaN; return Number.isFinite(t) ? t : -Infinity; } catch { return -Infinity; }
+  };
+  const ordered = rejected.map((r, i) => ({ r, i, t: claimed(r.line) })).sort((a, b) => a.t - b.t || a.i - b.i);
+  return {
+    rejectedSteer: ordered.slice(-INTEGRITY_MAX).map(({ r }) => ({ file: r.file, why: r.why, line: cut(r.line, INTEGRITY_LINE) })),
+    configProblem,
+  };
+}
 
 const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -387,12 +421,13 @@ export class DataSource {
    * only for the CLI's echo and the session will act on them, so they can no longer be cancelled.
    */
   sentLive(): Set<string> {
-    const lockPid = readLockPid(this.p), alive = lockPid !== null && pidAlive(lockPid);
-    return this.liveSent(lockPid, alive, readState(this.p));
+    const { lockPid, alive, own } = readRunner(this.p);
+    return this.liveSent(lockPid, alive, own);
   }
 
-  private liveSent(lockPid: number | null, alive: boolean, state: RunnerState | null): Set<string> {
-    if (!alive || state?.phase !== 'session' || state.pid !== lockPid) return new Set();
+  /** `own` is the live runner's own state (ownState); a stale state.json has no session to have sent anything to. */
+  private liveSent(lockPid: number | null, alive: boolean, own: RunnerState | null): Set<string> {
+    if (own?.phase !== 'session') return new Set();
     return new Set(this.log(lockPid, alive).liveSent);
   }
 
@@ -404,18 +439,18 @@ export class DataSource {
 
   private async build(): Promise<Snapshot> {
     const { p, root } = this, now = new Date();
-    const lockPid = readLockPid(p), alive = lockPid !== null && pidAlive(lockPid);
-    const state = readState(p);
-    const cfg = effectiveConfig(p);
+    const { lockPid, alive, state, own } = readRunner(p);
+    const cfgFile = readConfigFile(p), steerLog = readSteerLog(p); // each read once: the views and the integrity warnings
+    const config = configView(p, cfgFile), cfg = config.effective;
     const crit = readCriteria(p);
     const statusText = readText(join(root, 'docs/STATUS.md'));
     const [git, roadmap, statusUpdated] = await Promise.all([this.git(), this.roadmap(crit.attempts), this.statusUpdatedAt()]);
 
     const log = this.log(lockPid, alive);
     // state.json is the live runner's only if its pid holds the lock (a crashed runner leaves a stale one behind).
-    const live = alive && state?.phase === 'session' && state.pid === lockPid ? state.session : undefined;
-    const all = this.sessions(log, live, state?.pid, now);
-    const sending = this.liveSent(lockPid, alive, state);
+    const live = own?.phase === 'session' ? own.session : undefined;
+    const all = this.sessions(log, live, own?.pid, now);
+    const sending = this.liveSent(lockPid, alive, own);
     const serverPid = Number(readText(join(root, '.local/server/server.pid')).trim()) || null;
     const serverRunning = serverPid !== null && pidAlive(serverPid);
     this.refreshPlayers(serverRunning);
@@ -427,13 +462,14 @@ export class DataSource {
         lockPid, alive, state, flags: flagsSet(p),
         startedByDashboard: alive && typeof startRec?.pid === 'number' && pidAlive(startRec.pid),
         outTail: tailLines(p.runnerOut, 40, 16 << 10),
+        integrity: integrityView(steerLog.rejected, cfgFile.problem),
       },
-      config: configView(p),
+      config,
       sessions: all.slice(-SESSIONS_SENT), sessionsTotal: all.length,
       alerts: log.alerts.slice(-100),
       log: tailLines(p.log, 300, 256 << 10),
       founder: parseFounderItems(statusText).map((i) => ({ kind: i.kind as FounderItemView['kind'], text: i.text })),
-      steer: readSteerViews(p).map((v) => (v.status === 'pending' && sending.has(v.id) ? { ...v, sentLive: true } : v)),
+      steer: steerLog.views.map((v) => (v.status === 'pending' && sending.has(v.id) ? { ...v, sentLive: true } : v)),
       criteria: {
         ...crit, threshold: cfg.stuckThreshold, reviewEvery: cfg.reviewEvery,
         stuck: Object.entries(crit.attempts).filter(([, n]) => n >= cfg.stuckThreshold).sort((a, b) => b[1] - a[1]).map(([key, attempts]) => ({ key, attempts })),

@@ -1,6 +1,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { request, createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -171,6 +172,54 @@ test('server: a "now" message already written to the running session\'s stdin ca
     // That session ended without echoing it: it stays pending for the next session's prompt, so a cancel counts again.
     writeFileSync(p.log, `${[...log, '2026-11-27 10:30  session 1 end: 30 min, 9 turns, 1 commit(s), handoff ok: done'].join('\n')}\n`);
     assert.equal((await post('/api/steer/cancel', { id: sent.id })).status, 200);
+  } finally {
+    dash.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('server: abort, wrap-up and wake act only on the live runner\'s own state.json, never a stale one', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dash-stale-'));
+  const p = runnerPaths(root);
+  mkdirSync(p.sessionsDir, { recursive: true });
+  const port = await freePort();
+  const dash = createDashboard({ root, port, token: 't0ken', publicDir: join(root, 'none') });
+  await new Promise<void>((r) => dash.server.listen(port, '127.0.0.1', r));
+  const post = (action: string) => call(port, 'POST', '/api/control', { body: { action }, headers: { 'x-dashboard-token': 't0ken' } });
+  const dead = spawnSync(process.execPath, ['-e', '']).pid!; // exited: certainly not running
+  const state = (pid: number, phase: string) => {
+    const at = new Date().toISOString();
+    writeFileSync(p.state, JSON.stringify({ version: 1, pid, startedAt: at, updatedAt: at, phase, detail: phase, failures: 0, sessionsDone: 0, missionsLimit: 0, head: 'aaaaaaa',
+      ...(phase === 'session' ? { session: { n: 1, id: at, kind: ['mission'], startedAt: at, head: 'aaaaaaa', transcript: '.local/runner/sessions/x-s1.jsonl', model: 'm', effort: 'e', lastEvent: '', lastEventAt: at, turns: 1, outputTokens: 1, liveSteerable: true, wrapUpSent: false } } : {}) }));
+  };
+  const flags = () => (['abort', 'wrap-up', 'wake'] as const).filter((f) => existsSync(p.flag(f)));
+  try {
+    // A live lock (this process plays the runner) with a state.json another, dead runner left behind; then a dead lock.
+    for (const lock of [process.pid, dead]) {
+      writeFileSync(p.lock, String(lock));
+      state(dead, 'session');
+      for (const action of ['abort', 'wrap-up']) {
+        const r = await post(action);
+        assert.equal(r.status, 409, `${action} with lock ${lock}`);
+        assert.match(JSON.parse(r.body).error, /^no session is running \(state\.json says session, but it is stale/);
+      }
+      state(dead, 'backoff');
+      assert.equal((await post('wake')).status, 409, `wake with lock ${lock}`);
+      const snap = JSON.parse((await call(port, 'GET', '/api/snapshot', { headers: { 'x-dashboard-token': 't0ken' } })).body) as Snapshot;
+      assert.equal(snap.sessions.some((s) => s.outcome === 'running'), false);
+    }
+    assert.deepEqual(flags(), []);
+    // The runner's own state: the same requests go through.
+    writeFileSync(p.lock, String(process.pid));
+    state(process.pid, 'session');
+    for (const action of ['abort', 'wrap-up']) assert.equal((await post(action)).status, 200, action);
+    assert.equal((await post('wake')).status, 409); // not backing off
+    state(process.pid, 'backoff');
+    assert.equal((await post('wake')).status, 200);
+    assert.equal((await post('abort')).status, 409); // no session during a backoff
+    assert.deepEqual(flags(), ['abort', 'wrap-up', 'wake']);
+    unlinkSync(p.state);
+    assert.match(JSON.parse((await post('abort')).body).error, /^no session is running$/);
   } finally {
     dash.close();
     rmSync(root, { recursive: true, force: true });

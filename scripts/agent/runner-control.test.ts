@@ -129,3 +129,14 @@ test('steering records not signed with the key are dropped and reported, never d
   // With no key at all, nothing verifies.
   assert.deepEqual(readSteerLog(paths(root, 'missing.key')).views, []);
 }));
+
+test('a planted signature of multibyte characters is rejected, not a crash (string length = MAC length, byte length not)', () => withRoot((root) => {
+  const p = paths(root);
+  writeConfigOverrides(p, { effort: 'low' });
+  writeFileSync(p.config, JSON.stringify({ effort: 'max', _mac: 'é'.repeat(64) }));
+  assert.match(readConfigFile(p).problem ?? '', /not signed/);
+  assert.deepEqual(effectiveConfig(p, {}), DEFAULT_CONFIG);
+  appendFileSync(p.steer, JSON.stringify({ id: 'aaaaaaaaaaaa', at: '2026-11-28T02:00:00.000Z', text: 'x', target: 'now', source: 'dashboard', mac: 'é'.repeat(64) }) + '\n');
+  const { views, rejected } = readSteerLog(p);
+  assert.deepEqual([views.length, rejected.map((r) => r.why)], [0, ['unsigned or mis-signed steer record']]);
+}));

@@ -397,6 +397,28 @@ main { outline: none; }
 .card-title { margin-top: 4px; font-size: 15px; font-weight: 600; color: var(--ink); }
 .card-lead { margin: -4px 0 14px; font-size: 13px; }
 
+/* Control files the runner ignored: calm (amber, no motion) but always on top of the Live tab while they exist. */
+.integrity {
+  display: flex; gap: 14px; align-items: flex-start; min-width: 0;
+  padding: 14px 18px; border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent); border-radius: var(--r);
+  background: linear-gradient(var(--amber-soft), var(--amber-soft)), var(--surface);
+}
+.integrity-ico { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--amber-soft); color: var(--amber-ink); }
+.integrity-ico .ico { width: 17px; height: 17px; }
+.integrity-main { min-width: 0; flex: 1; }
+.integrity-title { font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.integrity-text { margin-top: 4px; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+.integrity-details { margin-top: 8px; font-size: 13px; }
+.integrity-details > summary { cursor: pointer; width: fit-content; color: var(--amber-ink); font-weight: 500; }
+.integrity-list { list-style: none; display: grid; gap: 10px; margin: 10px 0 8px; }
+.integrity-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 12.5px; color: var(--ink-2); }
+.integrity-h code { color: var(--ink); }
+.integrity-line { margin: 6px 0 0; padding: 8px 10px; max-height: 160px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font-family: var(--mono); font-size: 11.5px; line-height: 1.5; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.badge-btn { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 500; transition: box-shadow var(--t-fast); }
+.badge-btn:hover { box-shadow: inset 0 0 0 1px var(--t); }
+.link-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.link-btn:hover { color: var(--ink); }
+
 .live-grid { display: grid; grid-template-columns: minmax(0, 1fr) 384px; grid-template-areas: "hero side" "tl side"; grid-template-rows: auto 1fr; gap: 16px; align-items: start; }
 .live-main { display: contents; }
 .hero { grid-area: hero; }
@@ -596,6 +618,7 @@ details.ti > summary:hover, .ti-tool:not(details):hover { background: var(--surf
 .steer-list { list-style: none; display: grid; gap: 8px; }
 .steer-row { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
 .steer-row.st-pending { border-color: color-mix(in srgb, var(--amber) 35%, transparent); }
+.steer-row.st-pending.st-live { border-color: var(--accent-line); }
 .steer-row.st-cancelled { opacity: 0.6; }
 .steer-row-h { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .steer-row-h .rel { color: var(--ink-3); }
@@ -956,6 +979,8 @@ dialog::backdrop { background: var(--backdrop); -webkit-backdrop-filter: blur(3p
   .kv { grid-template-columns: 96px minmax(0, 1fr); }
   .composer-foot { flex-direction: column; align-items: stretch; }
   .composer-actions { justify-content: flex-end; }
+  .integrity { padding: 12px 14px; }
+  .integrity-ico { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

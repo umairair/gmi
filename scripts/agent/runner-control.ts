@@ -388,6 +388,9 @@ const mac = (key: Buffer, parts: unknown[]) => createHmac('sha256', key).update(
  */
 export const dashboardToken = (p: RunnerPaths, port: number) => mac(loadKey(p.key, true)!, ['dashboard-token', p.root, port]).slice(0, 48);
 function macOk(given: unknown, want: string): boolean {
-  if (typeof given !== 'string' || given.length !== want.length) return false;
-  return timingSafeEqual(Buffer.from(given), Buffer.from(want));
+  if (typeof given !== 'string') return false;
+  // Byte lengths, not string lengths: timingSafeEqual throws on buffers of different sizes, and a planted
+  // signature of multibyte characters would otherwise crash every reader (the runner's poll and heartbeat).
+  const a = Buffer.from(given), b = Buffer.from(want);
+  return a.length === b.length && timingSafeEqual(a, b);
 }

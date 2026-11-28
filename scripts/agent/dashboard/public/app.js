@@ -56,6 +56,7 @@ const S = {
   alertsAll: false, steerAll: false,
   form: null, formDirty: false, configUpdate: null,
   bannerMsg: null,
+  integrityOpen: false,        // the integrity warning's details are open (kept across rebuilds)
   answering: null,             // { kind, text } of the founder item whose composer is open (follows an edited item)
   answerNote: null,            // null | 'changed' (a session rewrote the item) | 'gone' (it left STATUS)
   composer: null,              // the open composer's elements (composerEl)
@@ -352,7 +353,9 @@ async function api(path, body) {
   try { res = await fetch(path, opts); } catch { throw new Error('the dashboard server is not reachable'); }
   let j = null;
   try { j = await res.json(); } catch { /* not JSON */ }
-  if (!res.ok || (j && j.ok === false)) throw new Error(j?.error || `${res.status} ${res.statusText}`.trim());
+  if (res.status === 401) checkToken(401);
+  if (!res.ok || (j && j.ok === false)) throw Object.assign(new Error(j?.error || `${res.status} ${res.statusText}`.trim()), { status: res.status });
+  tokenWorks();
   return j;
 }
 
@@ -363,7 +366,7 @@ function connect() {
   if (!TOKEN_OK) return;
   setConn(S.snap ? 'reconnecting' : 'connecting');
   es = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}`);
-  es.addEventListener('open', () => { retries = 0; S.lastMsgAt = Date.now(); setConn('live'); });
+  es.addEventListener('open', () => { retries = 0; S.lastMsgAt = Date.now(); setConn('live'); tokenWorks(); });
   es.addEventListener('snapshot', (e) => {
     S.lastMsgAt = Date.now();
     if (S.conn !== 'live') setConn('live');
@@ -382,18 +385,35 @@ function connect() {
     if (retries >= 2) checkToken();
   });
 }
-/** A restarted server has a new token: reload once to pick it up (the steering draft is kept in localStorage). */
-async function checkToken() {
-  let status = 0;
-  try { status = (await fetch('/api/snapshot', { headers: { 'x-dashboard-token': TOKEN }, cache: 'no-store' })).status; } catch { return; }
-  if (status !== 401) return;
-  clearTimeout(retryTimer);
-  let last = 0;
-  try { last = Number(sessionStorage.getItem('runner-dash:reloaded')) || 0; } catch { /* blocked */ }
-  if (Date.now() - last > 60_000) {
-    try { sessionStorage.setItem('runner-dash:reloaded', String(Date.now())); } catch { /* blocked */ }
-    location.reload();
-  } else { S.bannerMsg = 'The dashboard server restarted with a new access token. Reload this page to reconnect.'; renderBanner(); }
+/**
+ * The server refuses this page's token (its control key changed, or this page predates the persistent cookie).
+ * Reload once: the cookie that `npm run dashboard` refreshes when it opens the printed address brings the current
+ * token. At most one reload per token (remembered in sessionStorage until that token works): a reload that brings
+ * back the same refused token, or no token at all, shows the banner instead of reloading again. Without
+ * sessionStorage nothing could stop a loop, so it never reloads by itself. The steering draft is in localStorage.
+ */
+const RELOAD_KEY = 'runner-dash:reloadedFor';
+let tokenChecking = false;
+async function checkToken(known = 0) {
+  if (!TOKEN_OK || tokenChecking) return;
+  tokenChecking = true;
+  try {
+    let status = known;
+    if (!status) { try { status = (await fetch('/api/snapshot', { headers: { 'x-dashboard-token': TOKEN }, cache: 'no-store' })).status; } catch { return; } }
+    if (status !== 401) return;
+    clearTimeout(retryTimer);
+    try { es?.close(); } catch { /* closed */ }
+    let tried = true;
+    try { tried = sessionStorage.getItem(RELOAD_KEY) === TOKEN; if (!tried) sessionStorage.setItem(RELOAD_KEY, TOKEN); } catch { tried = true; }
+    if (!tried) { location.reload(); return; }
+    setConn('offline');
+    S.bannerMsg = 'The dashboard server no longer accepts this page\'s access token. Open the address printed by `npm run dashboard` (it opens it automatically when it starts), then reload.';
+    renderBanner();
+  } finally { tokenChecking = false; }
+}
+/** This page's token works again: a later refusal may reload once more. */
+function tokenWorks() {
+  try { if (sessionStorage.getItem(RELOAD_KEY) !== null) sessionStorage.removeItem(RELOAD_KEY); } catch { /* blocked */ }
 }
 function setConn(c) {
   if (S.conn === c) return;
@@ -424,7 +444,13 @@ function normalize(x) {
   const r = x.runner ?? {};
   return {
     ...x,
-    runner: { lockPid: null, alive: false, state: null, startedByDashboard: false, ...r, flags: { ...(r.flags ?? {}) } },
+    runner: {
+      lockPid: null, alive: false, state: null, startedByDashboard: false, ...r, flags: { ...(r.flags ?? {}) },
+      integrity: {
+        rejectedSteer: Array.isArray(r.integrity?.rejectedSteer) ? r.integrity.rejectedSteer.filter((x) => x && typeof x === 'object') : [],
+        configProblem: typeof r.integrity?.configProblem === 'string' && r.integrity.configProblem ? r.integrity.configProblem : null,
+      },
+    },
     config: x.config ?? { effective: {}, overrides: {}, defaults: {}, models: [], efforts: [] },
     sessions: Array.isArray(x.sessions) ? x.sessions : [],
     alerts: Array.isArray(x.alerts) ? x.alerts : [],
@@ -437,6 +463,7 @@ function normalize(x) {
     git: { branch: '', head: '', headSubject: '', ahead: 0, behind: 0, dirty: [], recent: [], ...(x.git ?? {}) },
     server: { running: false, pid: null, players: null, playersAt: null, ...(x.server ?? {}) },
     stats: {
+      ...(x.stats ?? {}), // all, outcomes and recent (the last 20 judged sessions) when the server sends them
       today: { sessions: 0, commits: 0, costUsd: 0, minutes: 0, ...(x.stats?.today ?? {}) },
       week: { sessions: 0, commits: 0, costUsd: 0, minutes: 0, okRate: null, ...(x.stats?.week ?? {}) },
       perDay: Array.isArray(x.stats?.perDay) ? x.stats.perDay : [],
@@ -497,7 +524,7 @@ function ctx(snap = S.snap) {
 
 /** The status pill: label, tone and an optional live timer. */
 function runnerStatus(snap = S.snap, conn = S.conn) {
-  if (!snap) return { key: 'connecting', tone: 'muted', label: 'Connecting…' };
+  if (!snap) return TOKEN_OK ? { key: 'connecting', tone: 'muted', label: 'Connecting…' } : { key: 'no-access', tone: 'muted', label: 'No access', sub: 'This page has no dashboard access token' };
   if (conn === 'offline' || conn === 'reconnecting') return { key: 'offline', tone: 'muted', label: 'Offline', sub: 'The event stream dropped; reconnecting' };
   const c = ctx(snap);
   if (c.phase === 'stopped') {
@@ -684,6 +711,12 @@ function detectEvents(prev, next) {
     if (b === 'stopped' && prev.runner.alive) ev.push(['Runner stopped', next.runner.state?.exitReason ?? 'The runner exited', 'info']);
     if (b === 'backoff') ev.push(['Usage limit', `Backing off until ${hm(nb.until)}`, 'info']);
   }
+  // Newly ignored control files (a forged steering line or config edit since the last snapshot).
+  const lineKey = (x) => `${x.file}\n${x.line}`;
+  const gi = integrityOf(prev), ni = integrityOf(next), seenLines = new Set(gi.rejectedSteer.map(lineKey));
+  const newLines = ni.rejectedSteer.filter((x) => !seenLines.has(lineKey(x))).length;
+  const newConfig = ni.configProblem && ni.configProblem !== gi.configProblem;
+  if (newLines || newConfig) ev.push(['Control files ignored', `${[newLines ? plural(newLines, 'steering-log line') : null, newConfig ? 'the runner config' : null].filter(Boolean).join(' and ')} not written by the dashboard or the runner CLI. Details on the Live tab.`, 'info']);
   for (const [title, body, kind] of ev) { toast(`${title}${body ? `: ${body}` : ''}`, kind); notify(title, body); }
 }
 
@@ -816,10 +849,11 @@ function renderConn() {
 function renderBanner(msg = S.bannerMsg) {
   const el = $('#banner');
   let text = msg;
-  if (!text && !TOKEN_OK) text = 'This page has no dashboard token, so it cannot talk to the runner. Open the dashboard from the address the dashboard server printed when it started.';
+  if (!text && !TOKEN_OK) text = 'This page has no dashboard access token, so it can\'t talk to the runner. Open the address printed by `npm run dashboard` (it opens it automatically when it starts); after that, this address works on its own.';
   if (!text && S.conn === 'offline' && S.snap) text = `Lost the connection to the dashboard server. Showing the last known state from ${ago(S.lastMsgAt)}; reconnecting automatically.`;
   el.hidden = !text;
-  if (text) put(el, icon('alert'), h('span', null, text), msg && /reload/i.test(msg) ? btn('Reload', { size: 'sm', tone: 'ghost', icon: 'refresh', onClick: () => location.reload() })
+  // The text is rendered with the inline renderer (nodes only), so `npm run dashboard` shows as code.
+  if (text) put(el, icon('alert'), h('span', null, inline(text)), msg && /reload/i.test(msg) ? btn('Reload', { size: 'sm', tone: 'ghost', icon: 'refresh', onClick: () => location.reload() })
     : S.conn === 'offline' && TOKEN_OK ? btn('Reconnect now', { size: 'sm', tone: 'ghost', onClick: connect }) : null);
   document.body.classList.toggle('is-offline', S.conn === 'offline' && Boolean(S.snap));
 }
@@ -869,8 +903,15 @@ function renderDock() {
   dock.hidden = false;
   const c = ctx();
   const st = c.st;
-  section('dock', [c.alive, c.phase, c.f, c.s?.wrapUpSent, c.steerable, c.attemptsCount, [...S.busy], c.blocked, st?.detail, st?.missionsLimit, st?.sessionsDone, st?.failures, st?.config?.maxFailures, Boolean(c.legacy), snap.runner.state?.exitReason], () => {
+  const integ = integrityOf(snap);
+  section('dock', [c.alive, c.phase, c.f, c.s?.wrapUpSent, c.steerable, c.attemptsCount, [...S.busy], c.blocked, st?.detail, st?.missionsLimit, st?.sessionsDone, st?.failures, st?.config?.maxFailures, Boolean(c.legacy), snap.runner.state?.exitReason, integ.n, integ.configProblem], () => {
     const chips = [];
+    if (integ.n) {
+      chips.push(fk(h('button', {
+        type: 'button', class: 'badge tone-warn badge-btn', on: { click: showIntegrity },
+        title: `${integritySummary(integ)[0].toUpperCase()}${integritySummary(integ).slice(1)} failed the signature check and ${integ.n === 1 ? 'was' : 'were'} ignored (written by something other than the dashboard or the runner CLI). Click for details.`,
+      }, icon('alert'), h('span', null, `Control files ignored${integ.n > 1 ? ` · ${int(integ.n)}` : ''}`)), 'dock-integrity'));
+    }
     for (const [f, [tone, text]] of Object.entries(FLAG_CHIP)) {
       if (!c.f[f]) continue;
       if (f === 'pause' && c.phase === 'paused') continue;
@@ -903,7 +944,11 @@ function renderDock() {
 
 function renderHero() {
   const snap = S.snap, el = $('#hero');
-  if (!snap) { put(el, h('div', { class: 'hero-loading' }, h('span', { class: 'spin' }), 'Loading the runner state…')); return; }
+  if (!snap) {
+    put(el, TOKEN_OK ? h('div', { class: 'hero-loading' }, h('span', { class: 'spin' }), 'Loading the runner state…')
+      : h('div', { class: 'hero-loading' }, icon('alert'), h('span', null, 'No access token: open the address printed by ', h('code', null, 'npm run dashboard'), '.')));
+    return;
+  }
   const c = ctx();
   const fin = finishedSessions();
   const last = [...fin].reverse().find((x) => x.outcome !== 'unknown' || x.summary) ?? fin.at(-1);
@@ -1076,6 +1121,14 @@ function toolClass(name) {
 }
 const toolChip = (name) => h('span', { class: `tool-chip ${toolClass(name)}` }, name || 'tool');
 
+/**
+ * A transcript item's identity and order: (i, j), its line in the file and its place among that line's items
+ * (one line can hold several, e.g. parallel tool results). Items from a server without `j` count as j = 0.
+ */
+const itemJ = (it) => (Number.isFinite(it.j) ? it.j : 0);
+const itemId = (it) => `${it.i}:${itemJ(it)}`;
+const cmpItem = (a, b) => a.i - b.i || itemJ(a) - itemJ(b);
+
 class Timeline {
   constructor(host, emptyNode) {
     this.items = []; this.seen = new Set(); this.q = ''; this.follow = true; this.unseen = 0; this.emptyNode = emptyNode;
@@ -1105,16 +1158,20 @@ class Timeline {
   set(items) { this.items = []; this.seen.clear(); this.follow = true; this.setUnseen(0); this.merge(items ?? [], true); }
   merge(items, full = false) {
     // (i, j) identifies an item: one transcript line can hold several (e.g. parallel tool results).
-    const pos = (it) => it.i + (it.j ?? 0) / 1000;
-    const fresh = (items ?? []).filter((it) => it && Number.isFinite(it.i) && !this.seen.has(pos(it)));
-    for (const it of fresh) this.seen.add(pos(it));
+    const fresh = [];
+    for (const it of items ?? []) {
+      if (!it || !Number.isFinite(it.i)) continue;
+      const k = itemId(it);
+      if (this.seen.has(k)) continue; // also a repeat within this chunk
+      this.seen.add(k); fresh.push(it);
+    }
     if (!fresh.length && !full) return;
-    const tail = this.items.length ? pos(this.items.at(-1)) : -1;
-    const ordered = fresh.every((it, k) => pos(it) > (k ? pos(fresh[k - 1]) : tail));
+    const tail = this.items.at(-1);
+    const ordered = fresh.every((it, k) => { const before = k ? fresh[k - 1] : tail; return !before || cmpItem(it, before) > 0; });
     this.items.push(...fresh);
-    if (!ordered) this.items.sort((a, b) => pos(a) - pos(b));
+    if (!ordered) this.items.sort(cmpItem);
     let capped = false;
-    if (this.items.length > TL_MAX) { for (const it of this.items.splice(0, this.items.length - TL_MAX)) this.seen.delete(pos(it)); capped = true; }
+    if (this.items.length > TL_MAX) { for (const it of this.items.splice(0, this.items.length - TL_MAX)) this.seen.delete(itemId(it)); capped = true; }
     if (full || !ordered || capped) this.render(); else this.appendNodes(fresh);
   }
   visible(it) {
@@ -1235,9 +1292,13 @@ async function loadInto(tl, file, tail, holder) {
  * merging would leave a silent gap: 'gap'. If it ends before that item, the file started over: 'restart'.
  */
 function resetMismatch(tl, chunk) {
-  const items = chunk.items ?? [], last = tl.items.at(-1)?.i;
-  if (!chunk.reset || !items.length || last === undefined) return null;
-  return items.at(-1).i < last ? 'restart' : items[0].i > last ? 'gap' : null;
+  const items = (chunk.items ?? []).filter((it) => it && Number.isFinite(it.i)), last = tl.items.at(-1);
+  if (!chunk.reset || !items.length || !last) return null;
+  if (cmpItem(items.at(-1), last) < 0) return 'restart';
+  // Items compare by (i, j). The next item of the same line follows on directly; one on a later line may not
+  // (a line can hold no items, so nothing tells whether some were skipped): refill to be sure.
+  const first = items[0];
+  return cmpItem(first, last) > 0 && !(first.i === last.i && itemJ(first) === itemJ(last) + 1) ? 'gap' : null;
 }
 function onTranscript(chunk) {
   if (!chunk?.file) return;
@@ -1304,12 +1365,25 @@ function addSteer(m) {
   if (!S.snap.steer.some((x) => x.id === m.id)) S.snap.steer = [...S.snap.steer, m];
   renderSteerLists();
 }
+const SENT_LIVE_TEXT = 'In the session\'s input: send a correction instead';
 async function cancelSteer(id) {
+  const key = `cancel:${id}`;
+  if (S.busy.has(key)) return;
+  S.busy.add(key); invalidate('steerLists'); renderSteerLists();
   try {
     await api('/api/steer/cancel', { id });
     S.snap.steer = S.snap.steer.map((x) => (x.id === id ? { ...x, status: 'cancelled' } : x));
-    renderSteerLists(); toast('Steering message cancelled', 'ok');
-  } catch (e) { toast(`Cancel failed: ${e.message}`, 'err'); }
+    toast('Steering message cancelled', 'ok');
+  } catch (e) {
+    if (e.status === 409) {
+      // Too late: the runner wrote it into the session's input (sentLive) between two snapshots, or it was
+      // delivered or cancelled meanwhile. Show the server's reason, and the row as it now is.
+      const live = /input/i.test(e.message);
+      if (live) S.snap.steer = S.snap.steer.map((x) => (x.id === id && x.status === 'pending' ? { ...x, sentLive: true } : x));
+      toast(live ? 'Too late to cancel: the message is already in the session\'s input, and the session will act on it. Send a correction instead.' : `Can't cancel: ${e.message}`, 'err', 10_000);
+      refreshSnapshot();
+    } else toast(`Cancel failed: ${e.message}`, 'err');
+  } finally { S.busy.delete(key); invalidate('steerLists'); renderSteerLists(); }
 }
 function deliveryText(m) {
   if (m.status === 'cancelled') return ['muted', 'Cancelled'];
@@ -1317,26 +1391,36 @@ function deliveryText(m) {
     const who = sessionName(m.delivery.session);
     return m.delivery.how === 'live' ? ['accent', `Delivered live into ${who} at ${hm(m.delivery.at)}`] : ['info', `Added to the prompt of ${who}`];
   }
+  if (m.sentLive) return ['accent', SENT_LIVE_TEXT];
   const c = ctx();
   if (m.target === 'now' && c.steerable) return ['warn', `Sending live into session ${c.s.n}…`];
   return ['warn', m.target === 'now' ? 'Waiting for the next session' : 'Queued for the next session'];
 }
 function steerRow(m, withCancel) {
   const [tone, text] = deliveryText(m);
-  return h('li', { class: `steer-row st-${m.status}` },
+  // A message already written to the running session's stdin can't be withdrawn (the server answers 409).
+  const cancellable = withCancel && m.status === 'pending' && !m.sentLive;
+  const busy = S.busy.has(`cancel:${m.id}`);
+  return h('li', { class: `steer-row st-${m.status}${m.sentLive ? ' st-live' : ''}` },
     h('div', { class: 'steer-row-h' },
       badge(m.target === 'now' ? 'Now' : 'Next session', m.target === 'now' ? 'accent' : 'muted'),
       m.source === 'cli' ? badge('CLI', 'muted') : null,
       h('span', { class: 'grow' }),
       timeAgo(m.at),
-      withCancel ? iconBtn('x', 'Cancel this message', () => cancelSteer(m.id), { cls: 'sm' }) : null),
+      cancellable ? fk(busy ? h('span', { class: 'spin', role: 'status', 'aria-label': 'Cancelling' }) : iconBtn('x', 'Cancel this message', () => cancelSteer(m.id), { cls: 'sm' }), `cancel:${m.id}`) : null),
     h('p', { class: 'steer-row-text' }, inline(m.text)),
-    h('p', { class: `steer-row-d tone-text-${tone}` }, text));
+    h('p', { class: `steer-row-d tone-text-${tone}` }, text,
+      m.sentLive && m.status === 'pending' ? [' ', h('button', { type: 'button', class: 'link-btn', 'data-fk': `correct:${m.id}`, on: { click: () => correctSteer() } }, 'Write a correction')] : null));
+}
+/** Open the composer for a follow-up to a message the session already has. */
+function correctSteer() {
+  if (ctx().steerable && S.steerTarget !== 'now') { S.steerTarget = 'now'; store.set('steerTarget', 'now'); renderSteerComposer(); }
+  focusComposer();
 }
 function renderSteerLists() {
   const steer = S.snap?.steer ?? [];
   const c = ctx();
-  section('steerLists', [steer, c.steerable, c.s?.n, S.snap?.sessions.length, S.steerAll], () => {
+  section('steerLists', [steer, c.steerable, c.s?.n, S.snap?.sessions.length, S.steerAll, [...S.busy].filter((b) => b.startsWith('cancel:'))], () => {
     const pending = steer.filter((m) => m.status === 'pending');
     put($('#steer-queue'), pending.length
       ? h('div', { class: 'queue' }, h('p', { class: 'label sub-label' }, `Pending · ${pending.length}`), h('ul', { class: 'steer-list' }, pending.map((m) => steerRow(m, true))))
@@ -1503,8 +1587,64 @@ function syncComposer() {
   c.note.textContent = text; c.note.hidden = !text;
 }
 
+// ==== live: integrity warning ======================================================================
+
+/** Control files the runner ignored: steering-log lines and config.json that failed their signature or shape check. */
+function integrityOf(snap = S.snap) {
+  const g = snap?.runner?.integrity ?? { rejectedSteer: [], configProblem: null };
+  const n = g.rejectedSteer.length + (g.configProblem ? 1 : 0);
+  return { ...g, n };
+}
+function integritySummary(g) {
+  const parts = [];
+  if (g.rejectedSteer.length) parts.push(plural(g.rejectedSteer.length, 'steering-log line'));
+  if (g.configProblem) parts.push('the runner config');
+  return parts.join(' and ');
+}
+/** Cap a line from a control file for display (it is shown as plain text only, never parsed as HTML or markdown). */
+const rawLine = (t, n = 400) => { const x = String(t ?? ''); return x.length > n ? `${x.slice(0, n)}… (${int(x.length - n)} more characters)` : x; };
+
+function renderIntegrity() {
+  const g = integrityOf(), el = $('#integrity');
+  section('integrity', [g.rejectedSteer, g.configProblem], () => {
+    el.hidden = !g.n;
+    if (!g.n) { el.replaceChildren(); return; }
+    const files = [...new Set(g.rejectedSteer.map((x) => String(x.file ?? '')).filter(Boolean))];
+    const details = h('details', { class: 'integrity-details', open: S.integrityOpen, on: { toggle: (e) => { S.integrityOpen = e.currentTarget.open; } } },
+      h('summary', { 'data-fk': 'integrity-sum' }, `Show what was ignored (${int(g.n)})`),
+      h('ul', { class: 'integrity-list' },
+        g.configProblem ? h('li', null,
+          h('div', { class: 'integrity-h' }, h('code', null, '.local/runner/config.json'), h('span', null, g.configProblem)),
+          h('p', { class: 'hint' }, 'The runner ignores the whole file and runs on the defaults (and environment overrides). Saving a setting in Settings writes a signed file in its place.')) : null,
+        g.rejectedSteer.slice(-20).map((x) => h('li', null,
+          h('div', { class: 'integrity-h' }, h('code', null, `.local/runner/${String(x.file ?? '?')}`), h('span', null, String(x.why ?? 'rejected'))),
+          // The line exactly as it is in the file, as a text node: never markup, never markdown.
+          h('pre', { class: 'integrity-line' }, rawLine(x.line))))),
+      h('p', { class: 'hint' }, files.length
+        ? `Remove ${g.rejectedSteer.length === 1 ? 'that line' : 'those lines'} from ${files.map((f) => `.local/runner/${f}`).join(' and ')} to clear this warning. status.log has the full record.`
+        : 'status.log has the full record.'));
+    put(el,
+      h('div', { class: 'integrity-ico', 'aria-hidden': 'true' }, icon('alert')),
+      h('div', { class: 'integrity-main' },
+        h('h2', { class: 'integrity-title', id: 'integrity-title' }, 'Some control files were ignored'),
+        h('p', { class: 'integrity-text' },
+          `${integritySummary(g)[0].toUpperCase()}${integritySummary(g).slice(1)} failed the signature or shape check. `,
+          'Something other than the dashboard or the runner CLI wrote ', g.n === 1 ? 'it' : 'them', ' (possibly a session), so the runner ignored ', g.n === 1 ? 'it' : 'them', ': nothing in ', g.n === 1 ? 'it' : 'them', ' was acted on. ',
+          'Only the dashboard and the runner CLI can queue steering or change the config.'),
+        details));
+  });
+}
+/** The dock chip's action: show the warning on the Live tab with its details open. */
+function showIntegrity() {
+  S.integrityOpen = true;
+  setTab('live');
+  const el = $('#integrity'), det = $('details', el);
+  if (det) det.open = true;
+  requestAnimationFrame(() => { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('summary', el)?.focus({ preventScroll: true }); });
+}
+
 function renderLive() {
-  renderHero(); renderLiveMeta(); renderSteerComposer(); renderSteerLists(); renderInbox();
+  renderIntegrity(); renderHero(); renderLiveMeta(); renderSteerComposer(); renderSteerLists(); renderInbox();
 }
 
 // ==== charts (hand-written SVG) ====================================================================
@@ -1788,9 +1928,16 @@ function renderKpis() {
   section('kpis', [snap.stats, snap.sessions.length, snap.sessions.at(-1)?.id, snap.criteria.tickedSinceReview, $('#panel-analytics').clientWidth], () => {
     const fin = finishedSessions();
     const last20 = fin.slice(-20);
-    const judged = last20.filter((x) => x.outcome !== 'unknown');
-    const ok = judged.filter((x) => x.outcome === 'ok').length;
-    const rate = judged.length ? ok / judged.length : snap.stats.week.okRate;
+    // The server's figure covers every known session (the snapshot carries only the latest): the last 20 that
+    // ended on their own (data.ts `judged`). Older servers don't send it: count the sessions on hand instead.
+    const R = snap.stats.recent;
+    const fromServer = Boolean(R && Number.isFinite(R.judged) && Number.isFinite(R.ok));
+    const judgedN = fromServer ? R.judged : last20.filter((x) => x.outcome !== 'unknown').length;
+    const ok = fromServer ? R.ok : last20.filter((x) => x.outcome === 'ok').length;
+    const rate = fromServer ? (Number.isFinite(R.okRate) ? R.okRate : null) : judgedN ? ok / judgedN : snap.stats.week.okRate;
+    const rateTitle = fromServer ? 'OK sessions among the last 20 that ended on their own. Running, unknown, usage-limit and aborted sessions are left out.' : undefined;
+    // Averaged over the sessions that report a cost (data.ts avgCostUsd), so sessions without cost data don't dilute it.
+    const perSession = (b) => (Number.isFinite(b.avgCostUsd) ? ` · ${money(b.avgCostUsd)} a session` : '');
     const durs = last20.map((x) => x.durationMin).filter(Number.isFinite);
     const avg = durs.length ? sum(durs) / durs.length : null;
     const weekAgo = Date.now() - 7 * 86_400_000;
@@ -1808,10 +1955,10 @@ function renderKpis() {
     };
     put($('#kpis'), 
       tile('Sessions today', int(T.sessions), `${dur(T.minutes)} of work`, [series((d) => d.sessions ?? 0), 's1']),
-      tile('Success rate', rate === null || rate === undefined ? '—' : pct(rate), judged.length ? `${ok} of the last ${judged.length} ok` : 'no finished sessions', null, rate !== null && rate !== undefined && rate < 0.6 ? 'warn' : null),
+      tile('Success rate', rate === null || rate === undefined ? '—' : pct(rate), judgedN ? `${ok} of the last ${judgedN} ok` : fromServer ? 'no session has ended on its own yet' : 'no finished sessions', null, rate !== null && rate !== undefined && rate < 0.6 ? 'warn' : null, rateTitle),
       tile('Commits today', int(T.commits), `${int(Wk.commits)} in 7 days`, [series((d) => d.commits ?? 0), 's3']),
-      tile('Spend today', money(T.costUsd), 'API-equivalent', [series((d) => d.costUsd ?? 0), 's4'], null, 'API-equivalent: what these tokens would cost on the API. Runner sessions use the subscription login, not per-token billing.'),
-      tile('Spend · 7 days', money(Wk.costUsd, 0), Wk.sessions ? `API-equivalent · ${money(Wk.costUsd / Wk.sessions)} a session` : 'API-equivalent', null, null, 'API-equivalent: what these tokens would cost on the API.'),
+      tile('Spend today', money(T.costUsd), `API-equivalent${perSession(T)}`, [series((d) => d.costUsd ?? 0), 's4'], null, 'API-equivalent: what these tokens would cost on the API. Runner sessions use the subscription login, not per-token billing. The per-session figure averages the sessions that report a cost.'),
+      tile('Spend · 7 days', money(Wk.costUsd, 0), `API-equivalent${perSession(Wk)}`, null, null, 'API-equivalent: what these tokens would cost on the API. The per-session figure averages the sessions that report a cost.'),
       tile('Average session', avg === null ? '—' : dur(avg), durs.length ? `median ${dur(median(durs))} · last ${durs.length}` : 'no finished sessions'),
       tile('Ticked this week', int(new Set(tickedWeek).size), `${int(snap.criteria.tickedSinceReview.length)} since the last review`, null, null, [...new Set(tickedWeek)].join('\n')));
     for (const [slot, values, cls] of sparks) add(slot, [sparkline(values, cls, Math.max(48, slot.clientWidth))]);
@@ -2229,16 +2376,17 @@ async function loadDrawer() {
     if (S.drawer.file !== file) return;
     S.drawer.loading = false;
     drawerTl.merge(chunk?.items ?? [], true);
-    const n = chunk?.items?.length ?? 0, first = chunk?.items?.[0]?.i ?? 0;
+    const n = chunk?.items?.length ?? 0, head = chunk?.items?.[0];
     const sumEl = $('#drawer-summary');
     sumEl.querySelector('.drawer-more')?.remove();
     // Fewer items than asked: that is everything the server has (lines before the first make no items).
-    // At the server's cap, earlier items exist only in the file.
+    // At the server's cap, earlier items exist only in the file. The tail can start inside a line (j > 0):
+    // that line's first items are then among the earlier ones.
     const full = n < tail && n < TAIL_MAX;
-    if (first > 0 && !full) {
+    if (head && (head.i > 0 || itemJ(head) > 0) && !full) {
       const canMore = tail < TAIL_MAX;
       sumEl.append(h('div', { class: 'drawer-more' },
-        h('span', { class: 'muted-t' }, `Showing the last ${plural(n, 'item')}, from line ${int(first + 1)} of ${int(chunk.totalLines)}.${canMore ? '' : ` The dashboard keeps at most ${int(TAIL_MAX)}; earlier lines are only in the file.`}`),
+        h('span', { class: 'muted-t' }, `Showing the last ${plural(n, 'item')}, from ${itemJ(head) > 0 ? 'part of ' : ''}line ${int(head.i + 1)} of ${int(chunk.totalLines)}.${canMore ? '' : ` The dashboard keeps at most ${int(TAIL_MAX)}; earlier lines are only in the file.`}`),
         canMore ? btn(`Load up to ${int(TAIL_MAX)}`, { size: 'sm', tone: 'ghost', onClick: () => { S.drawer.tail = TAIL_MAX; drawerTl.set([]); loadDrawer(); } }) : null));
     }
   } catch (e) {

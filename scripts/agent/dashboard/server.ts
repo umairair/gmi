@@ -16,10 +16,10 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ControlAction, Snapshot, TranscriptChunk } from './api.ts';
 import {
-  DEFAULT_CONFIG, STEER_MAX, appendSteer, dashboardToken, runnerPaths, cancelSteer, pidAlive, readConfigOverrides, readState, readSteerViews, setFlag, validateConfig, writeConfigOverrides,
+  DEFAULT_CONFIG, STEER_MAX, appendSteer, dashboardToken, runnerPaths, cancelSteer, pidAlive, readConfigOverrides, readSteerViews, setFlag, validateConfig, writeConfigOverrides,
   type Flag, type RunnerConfig, type SteerTarget, type SteerView,
 } from '../runner-control.ts';
-import { DataSource, configView, dashboardStartFile, readLockPid, run } from './data.ts';
+import { DataSource, configView, dashboardStartFile, readLockPid, readRunner, run } from './data.ts';
 import { TranscriptFile } from './transcript.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -154,9 +154,13 @@ export function createDashboard(opts: DashboardOptions) {
   async function control(body: Record<string, unknown>): Promise<string> {
     const action = body.action as ControlAction;
     if (!ACTIONS.includes(action)) throw new HttpError(400, `unknown action ${String(body.action)}`);
-    const { pid, alive } = runnerAlive();
+    const { lockPid: pid, alive, state, own } = readRunner(p);
     const needAlive = (what: string) => { if (!alive) throw new HttpError(409, `the runner is not running, so there is nothing to ${what}`); };
-    const inSession = () => { if (!alive || readState(p)?.phase !== 'session') throw new HttpError(409, 'no session is running'); };
+    // Only the live runner's own state.json counts (data.ts ownState): a stale one names a session or a backoff that
+    // isn't there, so a request against it would report success for nothing.
+    const stale = (phase: string) => (state && !own && state.phase === phase
+      ? ` (state.json says ${phase}, but it is stale: ${alive ? 'it was not written by the runner holding the lock' : 'the runner that wrote it is gone'})` : '');
+    const inSession = () => { if (own?.phase !== 'session') throw new HttpError(409, `no session is running${stale('session')}`); };
     switch (action) {
       case 'start': return startRunner(body.missions);
       case 'pause': needAlive('pause'); return flagAction('pause', true, 'Pause requested: the runner holds at the next session boundary (the running session finishes first).');
@@ -167,7 +171,7 @@ export function createDashboard(opts: DashboardOptions) {
       case 'abort': inSession(); return flagAction('abort', true, 'Abort requested: the runner kills the current session; the next one recovers.');
       case 'review-next': return flagAction('review-next', true, 'The next session will be an independent review.');
       case 'wake': // only a usage-limit backoff consumes it; one raised at another time would cut the next backoff short
-        if (!alive || readState(p)?.phase !== 'backoff') throw new HttpError(409, 'the runner is not backing off after a usage limit, so there is nothing to wake');
+        if (own?.phase !== 'backoff') throw new HttpError(409, `the runner is not backing off after a usage limit, so there is nothing to wake${stale('backoff')}`);
         return flagAction('wake', true, 'Wake requested: the usage-limit backoff ends now and the runner retries.');
       case 'forget-stuck': return flagAction('forget-stuck', true, 'Stuck-criteria counters are cleared at the next session boundary.');
       case 'kill': {
