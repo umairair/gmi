@@ -198,3 +198,22 @@ test('a player\'s heading comes from their moves (the server sends players\' pos
   assert.deepEqual(s.recent().map((n) => n.what), ['the zombie died, 3 m east']);
   s.stop();
 });
+
+test('who hit it comes from the damage packet: the player it names is remembered, once per hit window', () => {
+  const { bot } = world();
+  let now = 0;
+  const client = new EventEmitter();
+  (bot as any)._client = client;
+  (bot.entities as any)[3] = mob(3, 'player', new Vec3(6.5, 64, 0.5), { username: 'Alex', type: 'player' });
+  (bot.entities as any)[4] = mob(4, 'zombie', new Vec3(2.5, 64, 0.5));
+  const hits: string[] = [];
+  const s = new Senses(bot, { now: () => now, onPlayer: (name, what) => hits.push(`${name}: ${what}`) });
+  client.emit('damage_event', { entityId: 1, sourceTypeId: 0, sourceCauseId: 5, sourceDirectId: 5 }); // a zombie: not a player
+  client.emit('damage_event', { entityId: 4, sourceTypeId: 0, sourceCauseId: 4, sourceDirectId: 4 }); // someone else was hit
+  client.emit('damage_event', { entityId: 1, sourceTypeId: 0, sourceCauseId: 4, sourceDirectId: 4 }); // Alex hit it (6 blocks away: no swing needed)
+  now = 2000;
+  client.emit('damage_event', { entityId: 1, sourceTypeId: 0, sourceCauseId: 4, sourceDirectId: 4 });
+  assert.deepEqual(hits, ['Alex: hit you']);
+  assert.deepEqual(s.recent().map((n) => n.what), ['Alex hit you']);
+  s.stop();
+});

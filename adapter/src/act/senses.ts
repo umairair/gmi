@@ -166,6 +166,8 @@ export class Senses {
     const soundName = (p: { sound?: { soundId?: number; data?: { soundName?: string } } }) => p.sound?.data?.soundName ?? (p.sound?.soundId !== undefined ? (bot.registry as unknown as { sounds?: Record<number, { name: string }> }).sounds?.[p.sound.soundId + 1]?.name : undefined);
     if (client) on(client, 'sound_effect', (p) => { const pk = p as { x: number; y: number; z: number }, n = soundName(pk as never); if (n) this.sound(n, new Vec3(pk.x / 8, pk.y / 8, pk.z / 8)); });
     if (client) on(client, 'entity_sound_effect', (p) => { const pk = p as { entityId: number }, n = soundName(pk as never), e = bot.entities[pk.entityId]; if (n && e) this.sound(n, e.position.offset(0, 1, 0)); });
+    // who hit it, from the server's damage packet (1.20+: the attacker's entity id + 1), not guessed from swings
+    if (client) on(client, 'damage_event', (p) => { const pk = p as { entityId: number; sourceCauseId: number; sourceDirectId: number }; if (pk.entityId === bot.entity?.id) this.hitBy(bot.entities[pk.sourceCauseId - 1] ?? bot.entities[pk.sourceDirectId - 1]); });
     if (client) on(client, 'set_cooldown', (p) => {
       const pk = p as { cooldownGroup?: string; itemID?: number; cooldownTicks: number };
       const name = pk.cooldownGroup ?? (pk.itemID !== undefined ? (bot.registry.items[pk.itemID]?.name ?? `item ${pk.itemID}`) : 'item');
@@ -289,7 +291,7 @@ export class Senses {
 
   private hurt(e: Entity): void {
     if (!this.bot.entity) return;
-    if (e === this.bot.entity) { this.hitBy(); return; }
+    if (e === this.bot.entity) return; // who hit it comes from the damage packet (hitBy)
     if (e.position.distanceTo(this.bot.entity.position) > 24) return;
     const now = this.now(), key = `hurt:${e.id}`;
     if (now - (this.lastKey.get(key) ?? -Infinity) < 5000 || !this.seen(e.position.offset(0, 1, 0))) return;
@@ -301,18 +303,14 @@ export class Senses {
     this.add(by ? `${this.what(by)} hit ${this.what(e)}` : `${this.what(e)} got hurt, ${direction(eyeOf(this.bot), e.position)}`, false, e.id);
   }
 
-  /** a player beside it who just swung hit it: worth remembering about them */
-  private hitBy(): void {
-    const now = this.now();
-    for (const p of Object.values(this.bot.entities)) {
-      if (p.type !== 'player' || p === this.bot.entity || now - (this.swings.get(p.id) ?? -Infinity) > 700 || p.position.distanceTo(this.bot.entity.position) > 4.5) continue;
-      const key = `hitme:${p.id}`;
-      if (now - (this.lastKey.get(key) ?? -Infinity) < 10_000) return;
-      this.lastKey.set(key, now);
-      this.add(`${this.what(p)} hit you`);
-      if (p.username) this.o.onPlayer?.(p.username, 'hit you');
-      return;
-    }
+  /** a player hit it (the damage packet names them): worth remembering about them */
+  private hitBy(p: Entity | undefined): void {
+    if (!p || p.type !== 'player' || p === this.bot.entity) return;
+    const key = `hitme:${p.id}`, now = this.now();
+    if (now - (this.lastKey.get(key) ?? -Infinity) < 10_000) return;
+    this.lastKey.set(key, now);
+    this.add(`${this.what(p)} hit you`);
+    if (p.username) this.o.onPlayer?.(p.username, 'hit you');
   }
 
   private dead(e: Entity): void {

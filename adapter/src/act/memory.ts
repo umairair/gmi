@@ -74,10 +74,15 @@ export class WorldMemory {
    */
   update(bot: Bot, force = false): void {
     if (!bot.entity) return;
-    const now = this.now(), here = bot.entity.position;
-    if (!force && now - this.lastScan.at < RESCAN_MS && this.lastScan.pos && this.lastScan.pos.distanceTo(here) < MOVED) return;
+    const now = this.now(), here = bot.entity.position, dim = dimOf(bot), eye = eyeOf(bot);
+    // the players in sight, every call (cheap, and they come and go faster than a rescan): where it last saw each
+    for (const e of Object.values(bot.entities)) {
+      if (e.type !== 'player' || e === bot.entity || !e.username || e.position.distanceTo(eye) > 24 || !lineOfSight(bot, eye, e.position.offset(0, 1, 0).floored())) continue;
+      (this.people[e.username] ??= { dealings: [] }).last = { pos: [Math.floor(e.position.x), Math.floor(e.position.y), Math.floor(e.position.z)], dim, at: now, by: this.agent };
+      this.dirty = true;
+    }
+    if (!force && now - this.lastScan.at < RESCAN_MS && this.lastScan.pos && this.lastScan.pos.distanceTo(here) < MOVED) { if (this.dirty && now - this.lastSave > SAVE_MS) this.save(); return; }
     this.lastScan = { at: now, pos: here.clone() };
-    const dim = dimOf(bot), eye = eyeOf(bot);
     for (const b of visibleBlocks(bot, REMEMBERED, 16, 32)) {
       const p: [number, number, number] = [b.position.x, b.position.y, b.position.z], k = key(dim, p);
       const s = this.seen.get(k);
@@ -93,12 +98,6 @@ export class WorldMemory {
       const b = bot.blockAt(v);
       if (!b || b.name === s.block || !lineOfSight(bot, eye, v)) continue;
       this.seen.delete(k); this.dirty = true;
-    }
-    // the players in sight: where it last saw each
-    for (const e of Object.values(bot.entities)) {
-      if (e.type !== 'player' || e === bot.entity || !e.username || e.position.distanceTo(eye) > 24 || !lineOfSight(bot, eye, e.position.offset(0, 1, 0).floored())) continue;
-      (this.people[e.username] ??= { dealings: [] }).last = { pos: [Math.floor(e.position.x), Math.floor(e.position.y), Math.floor(e.position.z)], dim, at: now, by: this.agent };
-      this.dirty = true;
     }
     while (this.seen.size > MAX) this.seen.delete(this.seen.keys().next().value!);
     if (this.dirty && now - this.lastSave > SAVE_MS) this.save();
