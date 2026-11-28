@@ -1,18 +1,21 @@
 /**
  * The dashboard's HTTP contract (server.ts implements it; public/app.js consumes it).
  * Local only: the server binds 127.0.0.1, checks the Host header, and every /api call carries the
- * per-start token the server injects into index.html (`<meta name="dashboard-token">`):
- * header `x-dashboard-token` for fetch, `?token=` for the EventSource stream.
+ * per-start token: header `x-dashboard-token` for fetch, `?token=` for the EventSource stream. The page
+ * gets it in `<meta name="dashboard-token">` only when the request carries the cookie that the address
+ * printed at start (`/?t=<token>`) sets; to any other client the meta tag is empty.
  *
- *   GET  /                          index.html (token injected); /app.js, /styles.css, /favicon.svg
+ *   GET  /?t=<token>                303 to / with an HttpOnly SameSite=Strict cookie (401 for a wrong token)
+ *   GET  /                          index.html (token injected for that cookie); /app.js, /styles.css, /favicon.svg
  *   GET  /api/snapshot              Snapshot (below)
- *   GET  /api/events?token=         SSE: `snapshot` (a full Snapshot, on change, at most every 2 s, and a
- *                                   heartbeat every 15 s) and `transcript` (TranscriptChunk: new items of the
- *                                   live session's transcript as they are written)
+ *   GET  /api/events?token=         SSE: `snapshot` (a full Snapshot, on change, at most every 2 s, and resent
+ *                                   as a heartbeat after 20 s without any event) and `transcript` (TranscriptChunk:
+ *                                   new items of the live session's transcript as they are written). A page that
+ *                                   stops reading is skipped, and dropped after 60 s (its EventSource reconnects).
  *   GET  /api/transcript?file=<basename>&tail=<n>   TranscriptChunk for any session file in .local/runner/sessions
  *   POST /api/control   ControlRequest          -> { ok, message }
  *   POST /api/steer     SteerRequest            -> { ok, message: SteerView }
- *   POST /api/steer/cancel  { id }              -> { ok }
+ *   POST /api/steer/cancel  { id }              -> { ok } (409 once delivered, cancelled or `sentLive`)
  *   POST /api/config    { overrides } | { reset: true }  -> { ok, config: ConfigView, rejected: string[] }
  *                       (an override set to null removes it; anything invalid -> 400 with `rejected`, nothing applied)
  *   POST /api/founder/answer  { item: string, answer: string, target: SteerTarget } -> { ok, message: SteerView }
@@ -53,6 +56,13 @@ export interface SessionView extends Partial<Omit<SessionRecord, 'outcome'>> {
   tools?: Record<string, number>; // tool-use counts, when a transcript or result file has them
 }
 
+/** A steering message in the snapshot. */
+export interface SteerItemView extends SteerView {
+  // 'pending' but already written to the running session's stdin (waiting for the CLI's echo): the session will act
+  // on it, so it can't be cancelled any more (POST /api/steer/cancel answers 409); send a correction instead.
+  sentLive?: true;
+}
+
 export interface AlertView { at: string; kind: string; text: string }
 export interface FounderItemView { kind: 'playtest' | 'decision' | 'blocked'; text: string }
 
@@ -75,11 +85,12 @@ export interface Snapshot {
     outTail?: string[];       // last 40 lines of runner.out (stdout/stderr of a runner the dashboard started)
   };
   config: ConfigView;
-  sessions: SessionView[];  // oldest first, all known
+  sessions: SessionView[];  // oldest first: the most recent 300 (data.ts SESSIONS_SENT); stats cover every session
+  sessionsTotal?: number;   // how many sessions are known in all (> sessions.length when older ones are left out)
   alerts: AlertView[];      // newest last, last 100
   log: string[];            // last 300 lines of status.log
   founder: FounderItemView[];
-  steer: SteerView[];       // all, oldest first
+  steer: SteerItemView[];   // all, oldest first
   criteria: CriteriaState & { threshold: number; reviewEvery: number; stuck: { key: string; attempts: number }[] };
   roadmap: {
     active: string | null; gates: GateView[]; activeCriteria: CriterionView[];
@@ -88,13 +99,23 @@ export interface Snapshot {
   };
   status: { sizeKb: number; updatedAt: string | null; nextAction: string; charter: string; sections: string[]; charterTitle?: string };
   git: { branch: string; head: string; headSubject: string; ahead: number; behind: number; dirty: { status: string; path: string }[]; recent: { hash: string; at: string; subject: string }[] };
-  server: { running: boolean; pid: number | null; players: string | null; playersAt: string | null };
+  server: {
+    running: boolean; pid: number | null;
+    players: string | null;     // display text: '0' when nobody is online, else the names (the raw RCON reply if unparsed)
+    playersAt: string | null;
+    playerCount?: number | null; // parsed from `list`; null when unknown
+    playerNames?: string[];
+  };
+  // Minutes add up session lengths (a session whose end was never logged has none). costUsd sums sessions with cost
+  // data; avgCostUsd averages over those only. A success rate (okRate) is ok / sessions that ended on their own:
+  // running, unknown, usage-limit and aborted sessions are left out (data.ts `judged`).
   stats: {
-    today: { sessions: number; commits: number; costUsd: number; minutes: number };
-    week: { sessions: number; commits: number; costUsd: number; minutes: number; okRate: number | null };
+    today: { sessions: number; commits: number; costUsd: number; minutes: number; avgCostUsd?: number | null };
+    week: { sessions: number; commits: number; costUsd: number; minutes: number; okRate: number | null; avgCostUsd?: number | null };
     perDay: { day: string; sessions: number; commits: number; costUsd: number; minutes: number }[]; // last 14 days
-    all?: { sessions: number; commits: number; costUsd: number; minutes: number; okRate: number | null }; // every known session
+    all?: { sessions: number; commits: number; costUsd: number; minutes: number; okRate: number | null; avgCostUsd?: number | null }; // every known session
     outcomes?: Record<string, number>; // every known session, by outcome
+    recent?: { judged: number; ok: number; okRate: number | null }; // the last 20 judged sessions
   };
 }
 

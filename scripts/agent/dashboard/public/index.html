@@ -19,7 +19,8 @@
       <img class="brand-mark" src="/favicon.svg" alt="" width="22" height="22">
       <span class="brand-name">AI Player</span><span class="brand-sep" aria-hidden="true">·</span><span class="brand-sub">Runner</span>
     </div>
-    <div id="status-pill" class="pill" role="status" aria-live="polite"><span class="dot"></span><span class="pill-label">Connecting…</span></div>
+    <!-- Only the label is a live region: the clock beside it changes every second and must not be announced. -->
+    <div id="status-pill" class="pill"><span class="dot" aria-hidden="true"></span><span class="pill-label" role="status" aria-live="polite">Connecting…</span><span class="pill-time" hidden></span></div>
     <div class="top-right">
       <button id="head-chip" class="chip chip-btn mono" type="button" hidden></button>
       <span id="conn" class="conn" title="Event stream"><span class="dot"></span><span class="conn-label">Connecting</span></span>

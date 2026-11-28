@@ -610,7 +610,9 @@ details.ti > summary:hover, .ti-tool:not(details):hover { background: var(--surf
 .inbox-h { display: flex; align-items: center; gap: 8px; }
 .inbox-text { margin-top: 8px; font-size: 13.5px; }
 .kind-blocked .inbox-text { color: var(--ink); }
+.inbox-item.gone .inbox-text { color: var(--ink-3); }
 .answer { margin-top: 12px; }
+.answer-note { margin-bottom: 8px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--amber-soft); color: var(--amber-ink); font-size: 12.5px; line-height: 1.4; }
 .answer textarea { min-height: 72px; font-size: 13.5px; }
 .answer-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 

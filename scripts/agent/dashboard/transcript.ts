@@ -202,7 +202,7 @@ export class TranscriptFile {
 
   constructor(readonly path: string, private root = '', private keep = 2000) { this.parser = new TranscriptParser(root); }
 
-  /** New items since the last update (serialised: concurrent callers never read the same bytes twice). */
+  /** New items since the last update, at most the last `keep` of them (serialised: concurrent callers never read the same bytes twice). */
   update(): Promise<TranscriptItem[]> {
     const run = this.chain.then(() => this.read());
     this.chain = run.catch(() => undefined);
@@ -220,10 +220,12 @@ export class TranscriptFile {
 
   private push(items: TranscriptItem[], out: TranscriptItem[]) {
     this.total += items.length;
-    if (!this.keep) return;
-    out.push(...items);
-    this.items.push(...items);
-    if (this.items.length > this.keep * 1.5) this.items = this.items.slice(-this.keep);
+    if (!this.keep || !items.length) return;
+    // Both trimmed to `keep`: a first read of a big file would otherwise hold every item it ever parsed.
+    for (const list of [out, this.items]) {
+      list.push(...items);
+      if (list.length > this.keep * 1.5) list.splice(0, list.length - this.keep);
+    }
   }
 
   private async read(): Promise<TranscriptItem[]> {

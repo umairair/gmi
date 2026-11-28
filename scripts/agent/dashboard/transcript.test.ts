@@ -115,3 +115,15 @@ test('a growing transcript is read incrementally, partial last lines wait, a rew
     assert.deepEqual([t.gen, t.total, t.parser.lines], [gen + 1, 1, 1]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('a first read of a big transcript holds at most `keep` items, in what it keeps and in what update() returns', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dash-tr-'));
+  try {
+    const f = join(dir, 'big.jsonl');
+    writeFileSync(f, `${Array.from({ length: 100 }, () => LINES[3]).join('\n')}\n`);
+    const t = new TranscriptFile(f, ROOT, 10);
+    const out = await t.update();
+    assert.ok(out.length <= 15 && t.items.length <= 15, `${out.length} returned, ${t.items.length} kept`);
+    assert.deepEqual([out.at(-1)!.i, t.items.at(-1)!.i, t.total], [99, 99, 100]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

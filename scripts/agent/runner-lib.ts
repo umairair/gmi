@@ -25,6 +25,9 @@ export function limitWait(text: string, backoffStep: number, now = new Date()): 
   return Math.min(3 * 3600_000, 30 * 60_000 * 2 ** backoffStep);
 }
 
+/** A stream-json result line that reports a usage limit: an error result whose text limitWait recognises. */
+export const isLimitResult = (r: Record<string, unknown>) => r.is_error === true && limitWait(`${r.result ?? ''} ${r.subtype ?? ''}`, 0) !== null;
+
 // ---- roadmap criteria: what a session ticked, and what it worked on without meeting -----------
 
 export interface Criterion { key: string; ticked: boolean; line: string }

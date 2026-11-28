@@ -1,10 +1,15 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DataSource, activeCriteria, computeStats, matchFiles, mergeSessions, parseStatusDoc, parseStatusLog, withLiveSession } from './data.ts';
-import type { LiveSession, SessionRecord } from '../runner-control.ts';
+import { DataSource, activeCriteria, computeStats, matchFiles, mergeSessions, parseStatusDoc, parseStatusLog, playersView, withLiveSession } from './data.ts';
+import { appendSteer, runnerPaths, type LiveSession, type SessionRecord } from '../runner-control.ts';
+
+// Any signing key the control plane creates goes to a scratch file, never the real one in the home directory.
+const keyDir = mkdtempSync(join(tmpdir(), 'dash-key-'));
+process.env.RUNNER_KEY_FILE ??= join(keyDir, 'control.key');
+after(() => rmSync(keyDir, { recursive: true, force: true }));
 
 // status.log stamps are local time; files and records are UTC ISO. Build both from local dates so this passes in any TZ.
 const local = (d: number, h: number, m: number, s = 0, ms = 0) => new Date(2026, 10, d, h, m, s, ms);
@@ -58,6 +63,23 @@ test('status.log: sessions per runner run, outcomes, usage limits, alerts, and t
   assert.equal(parseStatusLog(LOG, { pid: 2888, alive: false }).sessions.at(-1)!.outcome, 'unknown');
 });
 
+test('status.log: an end never logged claims no end time or length; steering sent live into the open session', () => {
+  const log = [
+    '2026-11-26 21:40  runner started (pid 81658, until stopped, HEAD aaaaaaa)',
+    '2026-11-26 21:40  session 1 start at aaaaaaa',
+    '2026-11-26 21:50  session 1: steering 0123456789ab sent live: stop',
+    '2026-11-27 06:59  runner started (pid 90000, until stopped, HEAD aaaaaaa)', // crashed overnight: no end line
+    '2026-11-27 06:59  session 1 start at aaaaaaa',
+    '2026-11-27 07:00  session 1: steering aaaaaaaaaaaa sent live: eat',
+    '2026-11-27 07:00  session 2: steering bbbbbbbbbbbb sent live: (another session number: not this one)',
+  ].join('\n');
+  const { sessions, liveSent } = parseStatusLog(log, { pid: 90000, alive: true });
+  assert.deepEqual(sessions.map((s) => [s.runnerPid, s.outcome, s.endedAt, s.durationMin]), [[81658, 'unknown', undefined, undefined], [90000, 'running', undefined, undefined]]);
+  assert.deepEqual(liveSent, ['aaaaaaaaaaaa']);
+  assert.deepEqual(parseStatusLog(`${log}\n2026-11-27 07:30  session 1 end: 31 min, 2 turns, 1 commit(s), handoff ok: done`).liveSent, []);
+  assert.equal(computeStats(sessions, local(27, 8, 0)).all!.minutes, 0); // not the 9 hours until the next start
+});
+
 test('session files pair with log sessions by number and start time (UTC names, local log times)', () => {
   const { sessions } = parseStatusLog(LOG);
   const files = [
@@ -89,6 +111,42 @@ test('records replace the log sessions they cover; the rest of the history stays
   assert.ok(merged.every((s, i) => i === 0 || Date.parse(merged[i - 1]!.startedAt) <= Date.parse(s.startedAt)));
 });
 
+// Kill from the dashboard, Start again within a minute: runner 111's session 1 has no record (SIGTERM), runner 222's has one.
+const RESTART = [
+  '2026-11-27 10:00  runner started (pid 111, until stopped, claude-opus-5-5 effort high, HEAD aaaaaaa)',
+  '2026-11-27 10:00  session 1 start at aaaaaaa',
+  '2026-11-27 10:00  runner stopped (SIGTERM)',
+  '2026-11-27 10:01  runner started (pid 222, until stopped, claude-opus-5-5 effort high, HEAD aaaaaaa)',
+  '2026-11-27 10:01  session 1 start at aaaaaaa',
+].join('\n');
+const recordOf = (n: number, pid: number, at: Date, summary: string): SessionRecord => ({
+  id: at.toISOString(), n, runnerPid: pid, kind: ['mission'], startedAt: at.toISOString(), endedAt: at.toISOString(), durationMin: 39, model: 'm', effort: 'e',
+  headBefore: 'a', headAfter: 'b', commits: 3, costUsd: 5, outcome: 'ok', handoffOk: true, summary, transcript: 'x', ticked: [], workedUnmet: [], steered: [],
+});
+
+test('a quick runner restart: records pair with their own runner\'s log session, nothing doubled or lost', () => {
+  const log = `${RESTART}\n2026-11-27 10:40  session 1 end: 39 min, 50 turns, $5.00 API-equivalent, 3 commit(s), handoff ok: B did the work`;
+  const merged = mergeSessions([recordOf(1, 222, local(27, 10, 1, 30), 'B did the work')], parseStatusLog(log).sessions);
+  assert.deepEqual(merged.map((s) => [s.source, s.runnerPid, s.outcome]), [['log', 111, 'aborted'], ['record', 222, 'ok']]);
+  assert.equal(computeStats(merged, local(27, 12, 0)).all!.commits, 3);
+  // A DST fall-back hour shifts the local log stamp by an hour: with the pid on both sides it still pairs.
+  assert.deepEqual(mergeSessions([recordOf(1, 222, local(27, 11, 1, 30), 'x')], parseStatusLog(log).sessions).map((s) => s.source), ['log', 'record']);
+  // Without pids the old window applies.
+  const noPid = parseStatusLog(log).sessions.map(({ runnerPid: _, ...s }) => s);
+  assert.equal(mergeSessions([recordOf(1, 222, local(27, 11, 1, 30), 'x')], noPid).length, 3);
+});
+
+test('a quick runner restart after a crash: the live session merges into its own runner\'s log entry only', () => {
+  const log = RESTART.split('\n').filter((l) => !l.includes('runner stopped')).join('\n'); // 111 crashed: no stop line
+  const t = local(27, 10, 1, 30).toISOString();
+  const live: LiveSession = { n: 1, id: t, kind: ['mission'], startedAt: t, head: 'aaaaaaa', transcript: '.local/runner/sessions/b.jsonl', model: 'm', effort: 'e', lastEvent: '', lastEventAt: t, turns: 3, outputTokens: 10, liveSteerable: true, wrapUpSent: false };
+  const merged = withLiveSession(mergeSessions([], parseStatusLog(log, { pid: 222, alive: true }).sessions), live, local(27, 10, 5), 222);
+  assert.deepEqual(merged.map((s) => [s.runnerPid, s.id === t, s.outcome]), [[111, false, 'unknown'], [222, true, 'running']]);
+  // The log line not written yet: an older 'unknown' entry of another runner is not taken over.
+  const before = withLiveSession(mergeSessions([], parseStatusLog(log.split('\n').slice(0, 3).join('\n'), { pid: 222, alive: true }).sessions), live, local(27, 10, 5), 222);
+  assert.deepEqual(before.map((s) => [s.runnerPid, s.outcome]), [[111, 'unknown'], [222, 'running']]);
+});
+
 test('the live session from state.json takes over its log entry, once', () => {
   const live: LiveSession = {
     n: 3, id: local(27, 15, 1, 20).toISOString(), kind: ['mission', 'steered'], startedAt: local(27, 15, 1, 20).toISOString(), head: '863bac5',
@@ -111,13 +169,24 @@ test('stats: today, the last 7 days and 14 per-day buckets, in local dates', () 
   const s = (d: number, outcome: SessionView['outcome'], costUsd: number, commits: number, durationMin: number): SessionView =>
     ({ id: `${d}${outcome}`, startedAt: local(d, 23, 30).toISOString(), outcome, costUsd, commits, durationMin, summary: '', source: 'log' });
   type SessionView = import('./api.ts').SessionView;
-  const stats = computeStats([s(27, 'ok', 1.25, 2, 30), s(27, 'running', 0.5, 0, 10), s(26, 'failed', 2, 1, 20), s(26, 'usage-limit', 0, 0, 3), s(19, 'ok', 9, 9, 9)], now);
-  assert.deepEqual(stats.today, { sessions: 2, commits: 2, costUsd: 1.75, minutes: 40 });
-  assert.deepEqual(stats.week, { sessions: 4, commits: 3, costUsd: 3.75, minutes: 63, okRate: 0.5 }); // running and usage-limit don't count for okRate
+  const noCost = { ...s(26, 'aborted', 0, 0, 5), costUsd: undefined };
+  const stats = computeStats([s(19, 'ok', 9, 9, 9), s(26, 'failed', 2, 1, 20), s(26, 'usage-limit', 0, 0, 3), noCost, s(27, 'ok', 1.25, 2, 30), s(27, 'running', 0.5, 0, 10)], now);
+  assert.deepEqual(stats.today, { sessions: 2, commits: 2, costUsd: 1.75, minutes: 40, avgCostUsd: 0.88 });
+  // okRate leaves out running, usage-limit and aborted sessions; the average cost only counts sessions with cost data.
+  assert.deepEqual(stats.week, { sessions: 5, commits: 3, costUsd: 3.75, minutes: 68, okRate: 0.5, avgCostUsd: 0.94 });
+  assert.deepEqual(stats.recent, { judged: 3, ok: 2, okRate: 0.667 });
   assert.equal(stats.perDay.length, 14);
   assert.deepEqual([stats.perDay[0]!.day, stats.perDay[13]!.day], ['2026-11-14', '2026-11-27']);
   assert.deepEqual(stats.perDay.find((d) => d.day === '2026-11-19'), { day: '2026-11-19', sessions: 1, commits: 9, costUsd: 9, minutes: 9 });
-  assert.deepEqual(stats.outcomes, { ok: 2, running: 1, failed: 1, 'usage-limit': 1 });
+  assert.deepEqual(stats.outcomes, { ok: 2, running: 1, failed: 1, 'usage-limit': 1, aborted: 1 });
+  assert.equal(computeStats([noCost], now).week.avgCostUsd, null);
+});
+
+test('players online: parsed from the RCON reply; "0" (the page\'s "nobody") when empty', () => {
+  assert.deepEqual(playersView('> list\nThere are 0 of a max of 20 players online: \n'), { value: '0', count: 0, names: [] });
+  assert.deepEqual(playersView('> list\nThere are 2 of a max of 20 players online: Steve, §aAlex\n'), { value: 'Steve, Alex', count: 2, names: ['Steve', 'Alex'] });
+  assert.deepEqual(playersView('> list\nThere are 1/20 players online:\n'), { value: '1', count: 1, names: [] });
+  assert.deepEqual(playersView('> list\nUnknown command\n'), { value: 'Unknown command', count: null, names: [] });
 });
 
 const ROADMAP = `Active milestone: A8
@@ -165,7 +234,7 @@ test('snapshot from a runner directory: costs and summaries from old result file
       { type: 'assistant', message: { id: 'm2', usage: { output_tokens: 10 }, content: [{ type: 'tool_use', name: 'Bash', input: { command: 'pwd' } }, { type: 'tool_use', name: 'Read', input: { file_path: '/x' } }] } },
     ].map((j) => JSON.stringify(j)).join('\n') + '\n');
     writeFileSync(join(dir, 'pause'), 'x');
-    writeFileSync(join(dir, 'steer.jsonl'), JSON.stringify({ id: 'abc', at: iso(27, 15, 0), text: 'focus on food', target: 'next', source: 'dashboard' }) + '\n');
+    const steered = appendSteer(runnerPaths(root), 'focus on food', 'next');
     writeFileSync(join(dir, 'criteria.json'), JSON.stringify({ attempts: { 'A8: Dragon Run on 5 seeds.': 3, 'A8: other': 1 } }));
     writeFileSync(join(root, 'docs/STATUS.md'), '## Next action\nFix food.\n## Founder input wanted\n- [decision] pick a model\n');
     writeFileSync(join(root, 'docs/ROADMAP.md'), ROADMAP);
@@ -181,7 +250,8 @@ test('snapshot from a runner directory: costs and summaries from old result file
     assert.deepEqual([s3.outcome, s3.transcriptFile, s3.tools], ['unknown', jsonl, { Bash: 2, Read: 1 }]);
     assert.equal(snap.runner.alive, false);
     assert.equal(snap.runner.flags.pause, true);
-    assert.deepEqual(snap.steer.map((m) => [m.id, m.status]), [['abc', 'pending']]);
+    assert.deepEqual(snap.steer.map((m) => [m.id, m.status, m.sentLive]), [[steered.id, 'pending', undefined]]);
+    assert.deepEqual([snap.sessions.length, snap.sessionsTotal], [8, 8]);
     assert.deepEqual(snap.founder, [{ kind: 'decision', text: 'pick a model' }]);
     assert.equal(snap.status.nextAction, 'Fix food.');
     assert.deepEqual(snap.criteria.stuck, [{ key: 'A8: Dragon Run on 5 seeds.', attempts: 3 }]);

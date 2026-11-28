@@ -27,6 +27,7 @@ const MISSIONS_MAX = 100; // server.ts startRunner accepts 0-100
 const RANGES = { sessionTimeoutMin: [10, 720], idleTimeoutMin: [5, 240], reviewEvery: [0, 50], stuckThreshold: [2, 20], maxFailures: [1, 10] };
 const LIVE_TAIL = 400;
 const DRAWER_TAIL = 1500;
+const TAIL_MAX = 2000; // server.ts clamps ?tail= to 2000, and its transcript readers keep the last 2000 items
 const TL_MAX = 4000;
 
 const store = {
@@ -49,13 +50,17 @@ const S = {
   historyFilter: 'all', historyQuery: '', historyLimit: 25,
   expanded: new Set(),         // session ids open in the history table
   tables: new Set(),           // chart ids showing their table view
+  charts: {},                  // chart id -> columnChart handle, for in-place updates
   logQuery: '', logAlertsOnly: false, logFollow: true,
   hideMet: store.get('hideMet', false),
   alertsAll: false, steerAll: false,
   form: null, formDirty: false, configUpdate: null,
   bannerMsg: null,
-  answering: null,             // founder item (kind + text) with its composer open
-  answerDraft: '', answerTarget: 'now',
+  answering: null,             // { kind, text } of the founder item whose composer is open (follows an edited item)
+  answerNote: null,            // null | 'changed' (a session rewrote the item) | 'gone' (it left STATUS)
+  composer: null,              // the open composer's elements (composerEl)
+  answerTarget: 'now',
+  drafts: store.get('answerDrafts', {}),
   answered: store.get('answered', {}),
   live: { file: null, isLive: false, loading: false, session: null },
   drawer: { file: null, tail: DRAWER_TAIL, session: null },
@@ -84,8 +89,16 @@ function setProps(el, props) {
     else el.setAttribute(k, v === true ? '' : String(v));
   }
 }
-/** replaceChildren that skips null/false like h() does (replaceChildren(null) would print "null"). */
-function put(el, ...kids) { el.replaceChildren(); add(el, kids); }
+/**
+ * replaceChildren that skips null/false like h() does (replaceChildren(null) would print "null").
+ * Focus inside `el` on an element with a `data-fk` key moves to the rebuilt element with the same key.
+ */
+function put(el, ...kids) {
+  const a = document.activeElement;
+  const fk = a && a !== el && el.contains(a) ? a.getAttribute('data-fk') : null;
+  el.replaceChildren(); add(el, kids);
+  if (fk) el.querySelector(`[data-fk="${CSS.escape(fk)}"]`)?.focus({ preventScroll: true });
+}
 function add(el, kids) {
   for (const k of kids.flat(Infinity)) {
     if (k === null || k === undefined || k === false || k === '') continue;
@@ -433,15 +446,25 @@ function normalize(x) {
 
 // ==== derived runner state =========================================================================
 
-/** The session a pre-dashboard runner is running, read from status.log ("session N start ..."). */
-function logSession(log) {
+/**
+ * The session a pre-dashboard runner is running. The server's status.log parse already closes a session on
+ * its end line, a usage limit, or a runner stop/error/restart, and marks it running only for the lock's pid.
+ */
+function legacySession(snap) {
+  const x = snap?.sessions?.findLast((y) => y.outcome === 'running' && y.source === 'log'); // it writes no records
+  return x ? { n: x.n, startedAt: x.startedAt, kind: x.kind?.length ? x.kind : ['mission'], head: x.headBefore } : null;
+}
+/** A pre-dashboard runner waiting out a usage limit: its last session-related log line is the limit's wait. */
+function legacyBackoff(log) {
   for (let i = log.length - 1; i >= 0; i--) {
-    const m = String(log[i]).match(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d)\s+session (\d+) (start|end)(.*)$/);
+    const m = String(log[i]).match(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d)\s+(.*)$/);
     if (!m) continue;
-    if (m[4] === 'end') return null;
-    const kind = m[5].match(/\(([^)]+)\)/)?.[1];
-    const head = m[5].match(/at ([0-9a-f]{7,})/)?.[1];
-    return { n: Number(m[3]), startedAt: new Date(`${m[1]}T${m[2]}`).toISOString(), kind: kind ? kind.split(/,\s*/) : ['mission'], head };
+    const w = m[3].match(/^session(?: \d+)? hit a usage limit after \d+ min: waiting (\d+) min/);
+    if (w) {
+      const until = new Date(`${m[1]}T${m[2]}`).getTime() + Number(w[1]) * 60_000;
+      return until > Date.now() - 60_000 ? { until: new Date(until).toISOString() } : null;
+    }
+    if (/^(session \d+ (start|end)|runner (started|stopped|error)|stop requested|paused|done:)/.test(m[3])) return null;
   }
   return null;
 }
@@ -449,18 +472,21 @@ function logSession(log) {
 /** Everything the controls and the status pill need, in one place. */
 function ctx(snap = S.snap) {
   const r = snap?.runner ?? { flags: {} };
-  const st = r.alive ? r.state : null;
+  // state.json is this runner's only if it carries the lock's pid: a runner killed without its exit hook leaves
+  // a stale one behind (runner.ts status() checks the same).
+  const st = r.alive && r.state && r.state.pid === r.lockPid ? r.state : null;
   const f = r.flags ?? {};
   const blockedItem = snap?.founder?.find((i) => i.kind === 'blocked') ?? null;
   const phase = !r.alive ? 'stopped' : st ? st.phase : 'legacy';
-  const legacy = phase === 'legacy' ? logSession(snap?.log ?? []) : null;
+  const legacy = phase === 'legacy' ? legacySession(snap) : null;
+  const legacyWait = phase === 'legacy' && !legacy ? legacyBackoff(snap?.log ?? []) : null;
   const s = phase === 'session' ? st.session ?? null : null;
   const pausedBlocked = phase === 'paused' && /block/i.test(st?.detail ?? '');
   const stoppedBlocked = phase === 'stopped' && (Boolean(blockedItem) || /block/i.test(r.state?.exitReason ?? ''));
   const stuckCount = (snap?.criteria?.stuck ?? []).length;
   const attemptsCount = Object.keys(snap?.criteria?.attempts ?? {}).length;
   return {
-    alive: Boolean(r.alive), modern: Boolean(st), st, f, phase, s, legacy,
+    alive: Boolean(r.alive), modern: Boolean(st), st, f, phase, s, legacy, legacyWait,
     inSession: phase === 'session' || Boolean(legacy),
     blocked: pausedBlocked || stoppedBlocked, blockedItem,
     stuckCount, attemptsCount,
@@ -481,7 +507,9 @@ function runnerStatus(snap = S.snap, conn = S.conn) {
   if (c.phase === 'legacy') {
     return c.legacy
       ? { key: 'running', tone: 'accent', pulse: true, label: `Running · session ${c.legacy.n}`, since: c.legacy.startedAt, sub: 'A runner that predates the dashboard' }
-      : { key: 'running', tone: 'accent', label: 'Running', sub: 'A runner that predates the dashboard' };
+      : c.legacyWait
+        ? { key: 'backoff', tone: 'warn', label: `Backing off until ${hm(c.legacyWait.until)}`, until: c.legacyWait.until, sub: 'Usage limit. A runner that predates the dashboard' }
+        : { key: 'running', tone: 'accent', label: 'Running', sub: 'A runner that predates the dashboard' };
   }
   const st = c.st;
   let out;
@@ -522,6 +550,12 @@ const OUTCOME = {
 };
 const outcomeOf = (x) => OUTCOME[x?.outcome] ?? OUTCOME.unknown;
 const finishedSessions = () => (S.snap?.sessions ?? []).filter((x) => x.outcome !== 'running');
+/**
+ * Sessions as a render key: the running one only by identity. Its duration, turns, tokens and tool counts
+ * change on every snapshot; views show them in place (tickers, live cells) instead of rebuilding.
+ */
+const sessionsKey = (list) => list.map((x) => (x.outcome === 'running' ? ['running', x.id, x.n, x.kind, x.startedAt, x.transcriptFile] : x));
+const liveSessionView = (id) => S.snap?.sessions.find((x) => x.id === id && x.outcome === 'running') ?? null;
 
 function kindTone(k) {
   const t = String(k).toLowerCase();
@@ -555,21 +589,24 @@ function btn(label, { icon: ic, tone = '', size = '', onClick, title, disabled, 
     on: onClick ? { click: onClick } : undefined,
   }, busy ? h('span', { class: 'spin', 'aria-hidden': 'true' }) : ic ? icon(ic) : null, label ? h('span', null, label) : null, kbd ? h('kbd', { class: 'kbd-inline' }, kbd) : null);
 }
+/** Give a control a stable focus key, so put() keeps keyboard focus on it across a rebuild. */
+const fk = (el, key) => { el.setAttribute('data-fk', key); return el; };
 const iconBtn = (ic, label, onClick, extra = {}) => h('button', { type: 'button', class: ['btn', 'icon', 'ghost', extra.cls], 'aria-label': label, title: label, on: { click: onClick }, ...extra.attrs }, icon(ic));
 function cardHead(title, ...right) { return h('header', { class: 'card-h' }, h('h2', { class: 'label' }, title), right.length ? h('div', { class: 'card-h-right' }, right) : null); }
 function seg(options, current, onPick, label) {
   return h('div', { class: 'seg', role: 'radiogroup', 'aria-label': label },
     options.map(([v, text]) => h('button', {
-      type: 'button', role: 'radio', class: 'seg-btn', 'aria-checked': String(v === current),
-      on: { click: () => onPick(v), keydown: (e) => segKeys(e, onPick, options, v) },
+      type: 'button', role: 'radio', class: 'seg-btn', 'aria-checked': String(v === current), 'data-fk': `seg:${label}:${v}`,
+      on: { click: () => onPick(v), keydown: (e) => segKeys(e, onPick, options, v, label) },
     }, text)));
 }
-function segKeys(e, onPick, options, v) {
+function segKeys(e, onPick, options, v, label) {
   if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
   e.preventDefault();
   const i = options.findIndex(([x]) => x === v), j = (i + (e.key === 'ArrowRight' ? 1 : -1) + options.length) % options.length;
   onPick(options[j][0]);
-  requestAnimationFrame(() => e.target.parentElement?.children[j]?.focus());
+  // onPick may have rebuilt the seg: focus the picked option in the new one.
+  requestAnimationFrame(() => ((label && document.querySelector(`[data-fk="${CSS.escape(`seg:${label}:${options[j][0]}`)}"]`)) || e.target.parentElement?.children[j])?.focus());
 }
 const kv = (k, v, cls = '') => h('div', { class: `kv ${cls}`.trim() }, h('dt', null, k), h('dd', null, v));
 async function copy(text, what = 'Copied') {
@@ -640,12 +677,12 @@ function detectEvents(prev, next) {
     const o = outcomeOf(x);
     ev.push([x.n ? `Session ${x.n} finished` : 'Session finished', [o.label, dur(x.durationMin), plural(x.commits ?? 0, 'commit'), x.costUsd !== undefined ? `${money(x.costUsd)} API-equivalent` : null].filter(Boolean).join(' · '), o.tone === 'bad' ? 'err' : 'info']);
   }
-  const a = runnerStatus(prev, 'live').key, b = runnerStatus(next, 'live').key;
+  const a = runnerStatus(prev, 'live').key, nb = runnerStatus(next, 'live'), b = nb.key;
   if (a !== b) {
     if (b === 'paused') ev.push(['Runner paused', next.runner.state?.detail ?? 'Holding at the session boundary', 'info']);
     if (b === 'blocked') ev.push(['Runner blocked', oneLine(next.runner.state?.detail ?? ctx(next).blockedItem?.text ?? '', 200), 'err']);
     if (b === 'stopped' && prev.runner.alive) ev.push(['Runner stopped', next.runner.state?.exitReason ?? 'The runner exited', 'info']);
-    if (b === 'backoff') ev.push(['Usage limit', `Backing off until ${hm(next.runner.state?.backoffUntil)}`, 'info']);
+    if (b === 'backoff') ev.push(['Usage limit', `Backing off until ${hm(nb.until)}`, 'info']);
   }
   for (const [title, body, kind] of ev) { toast(`${title}${body ? `: ${body}` : ''}`, kind); notify(title, body); }
 }
@@ -756,12 +793,16 @@ function renderTop() {
 function renderPill() {
   const st = runnerStatus();
   section('pill', st, () => {
-    const pill = $('#status-pill');
+    // Updated in place: the label is the live region (index.html), the 1 s ticker rewrites only the time beside it.
+    const pill = $('#status-pill'), label = $('.pill-label', pill), time = $('.pill-time', pill);
     pill.className = `pill tone-${st.tone}${st.pulse ? ' pulse' : ''}`;
     pill.title = st.sub ?? '';
-    put(pill, h('span', { class: 'dot', 'aria-hidden': 'true' }), h('span', { class: 'pill-label' }, st.label),
-      st.since ? h('span', { class: 'pill-time', data: { since: st.since } }, clock(Date.now() - toMs(st.since)))
-        : st.until ? h('span', { class: 'pill-time', data: { until: st.until } }, clock(toMs(st.until) - Date.now())) : null);
+    if (label.textContent !== st.label) label.textContent = st.label;
+    delete time.dataset.since; delete time.dataset.until;
+    if (st.since) { time.dataset.since = st.since; time.textContent = clock(Date.now() - toMs(st.since)); }
+    else if (st.until) { time.dataset.until = st.until; time.textContent = clock(toMs(st.until) - Date.now()); }
+    else time.textContent = '';
+    time.hidden = !st.since && !st.until;
     document.title = `${st.label} · Runner · AI Player`;
   });
 }
@@ -866,10 +907,13 @@ function renderHero() {
   const c = ctx();
   const fin = finishedSessions();
   const last = [...fin].reverse().find((x) => x.outcome !== 'unknown' || x.summary) ?? fin.at(-1);
-  const act = liveTl.items.length ? lastActivity(liveTl.items) : null;
-  section('hero', [c.phase, c.s, c.legacy, c.blocked, c.st?.detail, c.st?.backoffUntil, c.st?.config, c.f.pause, c.f.stop, act, last?.id, c.blockedItem?.text, snap.runner.state?.exitReason, [...S.busy]], () => {
-    S.tickers.delete('hero');
-    if (c.phase === 'session' && c.s) heroSession(el, c, act);
+  const s = c.s;
+  // The running session only by identity (and its rare switches): turns, tokens, its last event and the "Now"
+  // activity change every few seconds and are updated in place by heroLive, so focus and selection survive.
+  const sKey = s && [s.id, s.n, s.kind, s.model, s.effort, s.startedAt, s.head, s.transcript, s.liveSteerable, s.wrapUpSent];
+  section('hero', [c.phase, sKey, c.legacy, c.legacyWait, c.blocked, c.st?.detail, c.st?.backoffUntil, c.st?.config, c.f.pause, c.f.stop, last?.id, c.blockedItem?.text, snap.runner.state?.exitReason, [...S.busy]], () => {
+    S.tickers.delete('hero'); heroRefs = null;
+    if (c.phase === 'session' && s) heroSession(el, c);
     else if (c.phase === 'legacy') heroLegacy(el, c);
     else if (c.blocked) heroState(el, { tone: 'bad', ico: 'alert', title: 'Blocked', text: c.blockedItem?.text ?? c.st?.detail ?? snap.runner.state?.exitReason, md: true, note: c.alive ? 'The runner holds until you answer in the inbox, or resume anyway.' : 'The runner stopped on a blocker. Answer it in the inbox, then start it again.', actions: [c.alive ? ctlBtn('resume', c) : ctlBtn('start', c)], last });
     else if (c.phase === 'paused') heroState(el, { tone: 'warn', ico: 'pause', title: 'Paused', text: c.st?.detail, note: 'The runner holds at the session boundary until you resume.', actions: [ctlBtn('resume', c), ctlBtn('stop', c)], last });
@@ -877,6 +921,7 @@ function renderHero() {
     else if (c.phase === 'starting' || c.phase === 'between') heroState(el, { tone: 'accent', ico: 'clock', title: c.f.stop ? 'Stopping' : c.f.pause ? 'Pausing' : 'Preparing the next session', text: c.st?.detail, note: 'Pulling, checking the handoff and building the prompt.', spinner: true, last });
     else heroState(el, { tone: 'muted', ico: 'power', title: 'The runner is stopped', text: snap.runner.state?.exitReason ? `Last exit: ${snap.runner.state.exitReason}` : 'Start it to run unattended missions, back to back.', actions: [ctlBtn('start', c)], last });
   });
+  if (c.phase === 'session' && s) heroLive(s, liveTl.items.length ? lastActivity(liveTl.items) : null);
 }
 const ctlBtn = (id, c) => { const ctl = CONTROLS.find((x) => x.id === id); return ctl && ctl.avail(c) ? btn(labelOf(ctl, c), { icon: ctl.icon, tone: ctl.tone ?? '', busy: S.busy.has(id), onClick: () => runControl(ctl) }) : null; };
 
@@ -894,7 +939,9 @@ function lastActivity(items) {
 }
 const EVENT_LABEL = (e) => { const t = String(e ?? ''); return t.startsWith('tool ') ? `Calling ${t.slice(5)}` : t === 'assistant' ? 'Writing' : t === 'user' ? 'Reading a tool result' : t === 'result' ? 'Finishing' : t || 'Starting'; };
 
-function heroSession(el, c, act) {
+/** The running session's hero, built once per session (heroSession); heroLive keeps its live parts current. */
+let heroRefs = null;
+function heroSession(el, c) {
   const s = c.s, cfg = c.st?.config ?? S.snap.config.effective ?? {};
   const capMin = cfg.sessionTimeoutMin ?? 240, idleMin = cfg.idleTimeoutMin ?? 20;
   const elapsed = h('span', { class: 'hero-clock', data: { since: s.startedAt } }, clock(Date.now() - toMs(s.startedAt)));
@@ -903,17 +950,18 @@ function heroSession(el, c, act) {
   const quiet = h('span', { class: 'num' });
   const quietFill = h('span', { class: 'meter-fill' });
   const quietBar = h('div', { class: 'meter tone-muted mini' }, quietFill);
+  const R = heroRefs = { s, nowKey: null, turns: h('span'), tokens: h('span'), nowBox: h('div', { class: 'hero-now' }) };
   S.tickers.set('hero', () => {
     const e = Date.now() - toMs(s.startedAt), p = Math.min(1, e / (capMin * 60_000));
     capFill.style.setProperty('--p', p.toFixed(4));
     capText.textContent = `${pct(p)} of the ${dur(capMin)} cap`;
-    const q = Date.now() - toMs(s.lastEventAt), qp = Math.min(1, q / (idleMin * 60_000));
-    quiet.textContent = valid(s.lastEventAt) ? durMs(q) : '—';
+    const last = R.s.lastEventAt; // the current snapshot's, not the one this view was built from
+    const q = Date.now() - toMs(last), qp = Math.min(1, q / (idleMin * 60_000));
+    quiet.textContent = valid(last) ? durMs(q) : '—';
     quietFill.style.setProperty('--p', qp.toFixed(4));
     quietBar.className = `meter mini tone-${qp > 0.75 ? 'bad' : qp > 0.4 ? 'warn' : 'muted'}`;
   });
-  const now = act ?? { kind: 'event', detail: EVENT_LABEL(s.lastEvent) };
-  put(el, 
+  put(el,
     h('div', { class: 'hero-top' },
       h('div', { class: 'hero-kinds' }, h('span', { class: 'hero-n' }, `Session ${s.n}`), kindBadges(s.kind)),
       h('div', { class: 'hero-model' }, h('span', null, modelLabel(s.model)), h('span', { class: 'sep' }, '·'), h('span', null, `${s.effort} effort`))),
@@ -922,36 +970,54 @@ function heroSession(el, c, act) {
         elapsed,
         h('div', { class: 'hero-time-sub' }, 'elapsed · started ', h('time', { title: absTime(s.startedAt) }, hm(s.startedAt)), ' at ', h('code', { class: 'hash' }, shortHash(s.head))),
         h('div', { class: 'hero-cap' }, h('div', { class: 'meter tone-accent' }, capFill), capText)),
-      h('div', { class: `hero-now now-${now.kind}` },
-        h('span', { class: 'label' }, 'Now'),
-        h('div', { class: 'hero-now-row' },
-          now.kind === 'tool' || now.kind === 'subagent' ? toolChip(now.tool) : h('span', { class: `now-tag now-tag-${now.kind}` }, { text: 'Writing', thinking: 'Thinking', steer: 'Steering', event: 'Event', subagent: 'Subagent' }[now.kind] ?? ''),
-          h('span', { class: now.kind === 'tool' ? 'hero-now-d mono' : 'hero-now-d' }, now.kind === 'thinking' ? '…' : now.kind === 'text' || now.kind === 'steer' ? inline(now.detail) : now.detail)),
-        h('div', { class: 'hero-now-meta' }, EVENT_LABEL(s.lastEvent), ' · ', timeAgo(s.lastEventAt)))),
+      R.nowBox),
     h('dl', { class: 'hero-stats' },
-      stat('Turns', int(s.turns)),
-      stat('Output tokens', compact(s.outputTokens)),
+      stat('Turns', R.turns),
+      stat('Output tokens', R.tokens),
       stat('Quiet for', quiet, quietBar, `Watchdog stops a session silent for ${dur(idleMin)}`),
       stat('Live steering', s.liveSteerable ? h('span', { class: 'ok-t' }, h('span', { class: 'bdot live' }), 'open') : h('span', { class: 'muted-t' }, 'closed'), null, s.liveSteerable ? 'Messages sent with Now go straight into this session' : 'Now messages wait for the next session')),
     h('div', { class: 'hero-foot' },
       h('span', { class: 'mono file', title: s.transcript }, icon('file'), basename(s.transcript)),
       s.wrapUpSent ? badge('Wrap-up sent', 'info') : null,
       h('span', { class: 'grow' }),
-      btn('Open transcript', { size: 'sm', tone: 'ghost', icon: 'external', onClick: () => openTranscript({ transcriptFile: basename(s.transcript), n: s.n, startedAt: s.startedAt, kind: s.kind, outcome: 'running', id: s.id }) })));
-  S.tickers.get('hero')();
+      fk(btn('Open transcript', { size: 'sm', tone: 'ghost', icon: 'external', onClick: () => openTranscript({ transcriptFile: basename(s.transcript), n: s.n, startedAt: s.startedAt, kind: s.kind, outcome: 'running', id: s.id }) }), 'hero-tx')));
+}
+/** The running session's figures and current activity, written into the hero heroSession built. */
+function heroLive(s, act) {
+  const R = heroRefs;
+  if (!R || R.s.id !== s.id) return;
+  R.s = s;
+  R.turns.textContent = int(s.turns);
+  R.tokens.textContent = compact(s.outputTokens);
+  const now = act ?? { kind: 'event', detail: EVENT_LABEL(s.lastEvent) };
+  const key = JSON.stringify([now, s.lastEvent, s.lastEventAt]);
+  if (R.nowKey !== key) {
+    R.nowKey = key;
+    R.nowBox.className = `hero-now now-${now.kind}`;
+    put(R.nowBox,
+      h('span', { class: 'label' }, 'Now'),
+      h('div', { class: 'hero-now-row' },
+        now.kind === 'tool' || now.kind === 'subagent' ? toolChip(now.tool) : h('span', { class: `now-tag now-tag-${now.kind}` }, { text: 'Writing', thinking: 'Thinking', steer: 'Steering', event: 'Event', subagent: 'Subagent' }[now.kind] ?? ''),
+        h('span', { class: now.kind === 'tool' ? 'hero-now-d mono' : 'hero-now-d' }, now.kind === 'thinking' ? '…' : now.kind === 'text' || now.kind === 'steer' ? inline(now.detail) : now.detail)),
+      h('div', { class: 'hero-now-meta' }, EVENT_LABEL(s.lastEvent), ' · ', timeAgo(s.lastEventAt)));
+  }
+  S.tickers.get('hero')?.();
 }
 const stat = (k, v, extra, title) => h('div', { class: 'stat', title }, h('dt', null, k), h('dd', null, v, extra ?? null));
 
 function heroLegacy(el, c) {
-  const l = c.legacy;
-  put(el, 
+  const l = c.legacy, wait = c.legacyWait;
+  put(el,
     h('div', { class: 'hero-top' },
-      h('div', { class: 'hero-kinds' }, h('span', { class: 'hero-n' }, l ? `Session ${l.n}` : 'Runner'), l ? kindBadges(l.kind) : null),
+      h('div', { class: 'hero-kinds' }, h('span', { class: 'hero-n' }, l ? `Session ${l.n}` : wait ? 'Usage limit: backing off' : 'Runner'), l ? kindBadges(l.kind) : null),
       h('div', { class: 'hero-model' }, `pid ${S.snap.runner.lockPid ?? '—'}`)),
     h('div', { class: 'hero-main' },
       h('div', { class: 'hero-time' },
-        l ? h('span', { class: 'hero-clock', data: { since: l.startedAt } }, clock(Date.now() - toMs(l.startedAt))) : h('span', { class: 'hero-clock muted-t' }, '—'),
-        h('div', { class: 'hero-time-sub' }, l ? ['elapsed · started ', hm(l.startedAt), l.head ? [' at ', h('code', { class: 'hash' }, l.head)] : null] : 'session in progress')),
+        l ? h('span', { class: 'hero-clock', data: { since: l.startedAt } }, clock(Date.now() - toMs(l.startedAt)))
+          : wait ? h('span', { class: 'hero-clock', data: { until: wait.until } }, clock(toMs(wait.until) - Date.now()))
+            : h('span', { class: 'hero-clock muted-t' }, '—'),
+        h('div', { class: 'hero-time-sub' }, l ? ['elapsed · started ', hm(l.startedAt), l.head ? [' at ', h('code', { class: 'hash' }, l.head)] : null]
+          : wait ? `until ${hm(wait.until)} (from status.log, to the minute); it retries on its own` : 'between sessions')),
       h('div', { class: 'hero-now' }, h('span', { class: 'label' }, 'Telemetry'),
         h('p', { class: 'hero-note' }, 'This runner started before the dashboard existed, so it publishes no live state: no turn counts, no live transcript, no pause or steering. Stop it after this session and start it from here to get all of that.'),
         h('div', { class: 'hero-actions' }, ctlBtn('stop', c), ctlBtn('cancel-stop', c)))));
@@ -1161,19 +1227,33 @@ async function loadInto(tl, file, tail, holder) {
   }
   if (tl === liveTl) { invalidate('liveMeta', 'hero'); renderLive(); }
 }
+/**
+ * A reset chunk is only the file's tail (FIRST_TAIL items, on connect or after falling behind). If it starts
+ * after the last item a timeline shows, the items in between were never received (a long disconnect), so
+ * merging would leave a silent gap: 'gap'. If it ends before that item, the file started over: 'restart'.
+ */
+function resetMismatch(tl, chunk) {
+  const items = chunk.items ?? [], last = tl.items.at(-1)?.i;
+  if (!chunk.reset || !items.length || last === undefined) return null;
+  return items.at(-1).i < last ? 'restart' : items[0].i > last ? 'gap' : null;
+}
 function onTranscript(chunk) {
   if (!chunk?.file) return;
   const f = basename(chunk.file);
-  if (S.drawer.file === f && $('#drawer').open) drawerTl.merge(chunk.items ?? []);
+  if (S.drawer.file === f && $('#drawer').open) {
+    if (resetMismatch(drawerTl, chunk)) { drawerTl.set([]); loadDrawer(); } else drawerTl.merge(chunk.items ?? []);
+  }
   if (f !== S.live.file) {
     if (!chunk.live) return;
     S.live.file = f; S.live.isLive = true; liveTl.set([]);
   }
-  // reset: the items are the file's tail (on connect, or after falling behind); a tail that ends before what
-  // we show means the file started over, so replace rather than merge (merging dedupes by line index).
   const items = chunk.items ?? [];
-  if (chunk.reset && items.length && items.at(-1).i < (liveTl.items.at(-1)?.i ?? -1)) liveTl.set(items);
-  else liveTl.merge(items, Boolean(chunk.reset));
+  const mismatch = resetMismatch(liveTl, chunk);
+  if (mismatch) {
+    // Show the contiguous tail now (never old items, a hole, then new ones), then refill the usual context.
+    liveTl.set(items);
+    if (mismatch === 'gap') loadInto(liveTl, f, LIVE_TAIL, S.live);
+  } else liveTl.merge(items, Boolean(chunk.reset));
   if (S.tab === 'live') { renderHero(); renderLiveMeta(); }
 }
 function renderLiveMeta() {
@@ -1270,50 +1350,155 @@ function renderSteerLists() {
 }
 
 const itemKey = (it) => `${it.kind}:${it.text}`;
+const parseKey = (k) => { const i = k.indexOf(':'); return i > 0 ? { kind: k.slice(0, i), text: k.slice(i + 1) } : null; };
+const wordSet = (t) => new Set(String(t).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+/** Dice similarity of two texts' word sets, 0-1. */
+function similarity(a, b) {
+  const A = wordSet(a), B = wordSet(b);
+  if (!A.size || !B.size) return 0;
+  let n = 0;
+  for (const w of A) if (B.has(w)) n++;
+  return (2 * n) / (A.size + B.size);
+}
+/**
+ * The item `old` became when a session rewrote it in STATUS: a new item (not there at the last render) of the
+ * same kind sharing at least half its words, the closest one if several.
+ */
+function successor(old, items, prevKeys) {
+  let best = null, score = 0.5;
+  for (const it of items) {
+    if (it.kind !== old.kind || prevKeys.has(itemKey(it))) continue;
+    const sc = similarity(old.text, it.text);
+    if (sc >= score) { best = it; score = sc; }
+  }
+  return best;
+}
+/** Answer drafts by item key (localStorage, the 10 most recent), so closing the composer or a reload keeps them. */
+function setDraft(k, v) {
+  delete S.drafts[k];
+  if (v) S.drafts[k] = v;
+  const ks = Object.keys(S.drafts);
+  for (const old of ks.slice(0, Math.max(0, ks.length - 10))) delete S.drafts[old];
+  store.set('answerDrafts', S.drafts);
+}
+function moveDraft(from, to) { if (from !== to && S.drafts[from] !== undefined && S.drafts[to] === undefined) { const v = S.drafts[from]; delete S.drafts[from]; setDraft(to, v); } }
+
+let inboxSeen = null;           // item keys at the last render: an item a session rewrote shows up as a new key
+const inboxLis = new Map();     // item key -> { rk, li }, so an unchanged item (and an open composer) is never rebuilt
 function renderInbox() {
   const items = S.snap?.founder ?? [];
-  section('inbox', [items, S.answering, S.answered], () => {
+  const keys = new Set(items.map(itemKey));
+  const prev = inboxSeen ?? keys;
+  inboxSeen = keys;
+  // An open composer and saved drafts follow their item when a running session edits its text.
+  for (const k of Object.keys(S.drafts)) {
+    const old = !keys.has(k) && parseKey(k), next = old && successor(old, items, prev);
+    if (next) moveDraft(k, itemKey(next));
+  }
+  if (S.answering) {
+    if (keys.has(itemKey(S.answering))) { if (S.answerNote === 'gone') S.answerNote = null; }
+    else {
+      const next = successor(S.answering, items, prev);
+      if (next) { S.answering = { kind: next.kind, text: next.text }; S.answerNote = 'changed'; } else S.answerNote = 'gone';
+    }
+  }
+  section('inbox', [items, S.answering, S.answerNote, S.answered], () => {
     $('#inbox-count').textContent = items.length ? plural(items.length, 'item') : '';
-    put($('#inbox'), items.length
-      ? h('ul', { class: 'inbox copy-code' }, items.map(inboxItem))
-      : empty('Inbox zero', 'Nothing needs you. Playtests, decisions and blockers from STATUS "Founder input wanted" show up here.', 'inbox'));
+    const host = $('#inbox'), ta = S.composer?.ta;
+    const typing = ta && document.activeElement === ta ? [ta.selectionStart, ta.selectionEnd, ta.selectionDirection] : null;
+    const openKey = S.answering ? itemKey(S.answering) : null, orphan = Boolean(S.answering) && S.answerNote === 'gone';
+    for (const k of inboxLis.keys()) if (!keys.has(k)) inboxLis.delete(k);
+    if (!items.length && !orphan) {
+      put(host, empty('Inbox zero', 'Nothing needs you. Playtests, decisions and blockers from STATUS "Founder input wanted" show up here.', 'inbox'));
+      return;
+    }
+    let ul = host.querySelector(':scope > ul.inbox');
+    if (!ul) { ul = h('ul', { class: 'inbox copy-code' }); put(host, ul); }
+    const want = orphan ? [inboxItem(S.answering, true, null, true)] : [];
+    for (const it of items) {
+      const k = itemKey(it), open = k === openKey, answered = S.answered[k] ?? null;
+      const rk = JSON.stringify([open, answered]);
+      let c = inboxLis.get(k);
+      if (!c || c.rk !== rk) inboxLis.set(k, c = { rk, li: inboxItem(it, open, answered) });
+      want.push(c.li);
+    }
+    placeChildren(ul, want);
+    syncComposer();
+    // The composer moved to the rewritten item's row: keep typing where the founder was.
+    if (typing && ta.isConnected && document.activeElement !== ta) { ta.focus({ preventScroll: true }); ta.setSelectionRange(...typing); }
   });
 }
-const INBOX_META = { playtest: ['accent', 'Playtest', 'play', 'Send feedback'], decision: ['info', 'Decision', 'flag', 'Answer'], blocked: ['bad', 'Blocked', 'alert', 'Unblock'] };
-function inboxItem(it) {
-  const [tone, label, ic, action] = INBOX_META[it.kind] ?? ['muted', it.kind, 'inbox', 'Reply'];
-  const key = itemKey(it), open = S.answering === key, answered = S.answered[key];
-  return h('li', { class: `inbox-item kind-${it.kind}` },
-    h('div', { class: 'inbox-h' }, badge(label, tone, ic), answered ? badge(`Answered ${ago(answered)}`, 'muted', 'check') : null, h('span', { class: 'grow' }),
-      open ? null : btn(action, { size: 'sm', tone: it.kind === 'decision' ? 'primary' : '', onClick: () => { S.answering = key; S.answerDraft = ''; S.answerTarget = ctx().steerable ? 'now' : 'next'; renderInbox(); requestAnimationFrame(() => $('.answer textarea')?.focus()); } })),
-    md(it.text, '', 'inbox-text'),
-    open ? answerComposer(it, key) : null);
+/** Make `parent`'s children exactly `nodes`, moving only what is out of place. */
+function placeChildren(parent, nodes) {
+  const want = new Set(nodes);
+  for (const ch of [...parent.children]) if (!want.has(ch)) ch.remove();
+  nodes.forEach((n, i) => { if (parent.children[i] !== n) parent.insertBefore(n, parent.children[i] ?? null); });
 }
-function answerComposer(it, key) {
-  const ta = h('textarea', { rows: 3, maxlength: STEER_MAX, placeholder: it.kind === 'decision' ? 'Your answer, e.g. "approve" or a number…' : it.kind === 'playtest' ? 'How did it feel?' : 'What unblocks it?', 'aria-label': 'Answer', value: S.answerDraft });
-  const send = btn('Send answer', { tone: 'primary', size: 'sm', icon: 'send', busy: S.busy.has('answer'), onClick: () => submit() });
+const INBOX_META = { playtest: ['accent', 'Playtest', 'play', 'Send feedback'], decision: ['info', 'Decision', 'flag', 'Answer'], blocked: ['bad', 'Blocked', 'alert', 'Unblock'] };
+function inboxItem(it, open, answered, gone = false) {
+  const [tone, label, ic, action] = INBOX_META[it.kind] ?? ['muted', it.kind, 'inbox', 'Reply'];
+  return h('li', { class: `inbox-item kind-${it.kind}${gone ? ' gone' : ''}` },
+    h('div', { class: 'inbox-h' }, badge(label, gone ? 'muted' : tone, ic), gone ? badge('No longer in STATUS', 'muted') : null,
+      answered ? badge(['Answered ', h('span', { data: { rel: answered } }, ago(answered))], 'muted', 'check') : null, h('span', { class: 'grow' }),
+      open ? null : fk(btn(action, { size: 'sm', tone: it.kind === 'decision' ? 'primary' : '', onClick: () => openAnswer(it) }), `answer:${itemKey(it)}`)),
+    md(it.text, '', 'inbox-text'),
+    open ? composerEl(it) : null);
+}
+function openAnswer(it) {
+  S.answering = { kind: it.kind, text: it.text }; S.answerNote = null; S.composer = null;
+  S.answerTarget = ctx().steerable ? 'now' : 'next';
+  renderInbox();
+  requestAnimationFrame(() => { const ta = S.composer?.ta; ta?.scrollIntoView({ block: 'nearest' }); ta?.focus(); });
+}
+function closeAnswer() {
+  const k = S.answering && itemKey(S.answering);
+  S.answering = null; S.answerNote = null; S.composer = null;
+  renderInbox();
+  if (k) $(`[data-fk="${CSS.escape(`answer:${k}`)}"]`)?.focus({ preventScroll: true });
+}
+/** The one answer composer, built once per opening and moved with its item, so the text and caret survive re-renders. */
+function composerEl(it) {
+  if (S.composer) return S.composer.el;
+  const ta = h('textarea', { rows: 3, maxlength: STEER_MAX, placeholder: it.kind === 'decision' ? 'Your answer, e.g. "approve" or a number…' : it.kind === 'playtest' ? 'How did it feel?' : 'What unblocks it?', 'aria-label': 'Answer', value: S.drafts[itemKey(it)] ?? '' });
+  const note = h('p', { class: 'answer-note', role: 'status', hidden: true });
+  const send = btn('Send answer', { tone: 'primary', size: 'sm', icon: 'send', onClick: () => submit() });
+  const segHost = h('span');
+  const drawSeg = () => put(segHost, seg([['now', 'Now'], ['next', 'Next']], S.answerTarget, (v) => { S.answerTarget = v; drawSeg(); }, 'Deliver'));
+  drawSeg();
+  const c = { ta, note, el: null };
   const submit = async () => {
     const answer = ta.value.trim();
     if (!answer) return ta.focus();
-    S.busy.add('answer');
+    if (send.disabled) return;
+    const item = S.answering, target = S.answerTarget; // the item as it reads now, edited or not
+    send.disabled = true; send.setAttribute('aria-busy', 'true');
     try {
-      const res = await api('/api/founder/answer', { item: it.text, answer, target: S.answerTarget });
+      const res = await api('/api/founder/answer', { item: item.text, answer, target });
       addSteer(res?.message);
-      S.answered = { ...S.answered, [key]: new Date().toISOString() }; store.set('answered', S.answered);
-      S.answering = null; S.answerDraft = '';
-      toast(S.answerTarget === 'now' && ctx().steerable ? 'Answer sent live into the session' : 'Answer queued for the next session', 'ok');
-    } catch (e) { toast(`Answer not sent: ${e.message}`, 'err'); } finally { S.busy.delete('answer'); invalidate('inbox'); renderInbox(); }
+      const k = itemKey(item);
+      S.answered = { ...S.answered, [k]: new Date().toISOString() }; store.set('answered', S.answered);
+      setDraft(k, '');
+      if (S.composer === c) closeAnswer();
+      toast(target === 'now' && ctx().steerable ? 'Answer sent live into the session' : 'Answer queued for the next session', 'ok');
+    } catch (e) { toast(`Answer not sent: ${e.message}`, 'err'); } finally { send.disabled = false; send.removeAttribute('aria-busy'); }
   };
-  ta.addEventListener('input', () => { S.answerDraft = ta.value; });
+  ta.addEventListener('input', () => { if (S.answering) setDraft(itemKey(S.answering), ta.value); });
   ta.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); submit(); }
-    if (e.key === 'Escape') { e.preventDefault(); S.answering = null; renderInbox(); }
+    if (e.key === 'Escape') { e.preventDefault(); closeAnswer(); }
   });
-  return h('div', { class: 'answer' }, ta,
-    h('div', { class: 'answer-foot' },
-      seg([['now', 'Now'], ['next', 'Next']], S.answerTarget, (v) => { S.answerTarget = v; S.answerDraft = ta.value; invalidate('inbox'); renderInbox(); }, 'Deliver'),
-      h('span', { class: 'grow' }),
-      btn('Cancel', { size: 'sm', tone: 'ghost', onClick: () => { S.answering = null; renderInbox(); } }), send));
+  c.el = h('div', { class: 'answer' }, note, ta,
+    h('div', { class: 'answer-foot' }, segHost, h('span', { class: 'grow' }),
+      btn('Cancel', { size: 'sm', tone: 'ghost', onClick: closeAnswer }), send));
+  S.composer = c;
+  return c.el;
+}
+function syncComposer() {
+  const c = S.composer;
+  if (!c) return;
+  const text = S.answerNote === 'changed' ? 'A session rewrote this item while you were writing: check it before you send.'
+    : S.answerNote === 'gone' ? 'This item is no longer in STATUS (answered, resolved or rewritten). Your draft is kept: send it anyway, or cancel.' : '';
+  c.note.textContent = text; c.note.hidden = !text;
 }
 
 function renderLive() {
@@ -1349,16 +1534,17 @@ function topRounded(x, y, w, hgt, r) {
 /**
  * Columns from one baseline: <= 24 px wide, 4 px rounded data end, square at the baseline, hairline grid,
  * three y ticks. Hover and arrow keys move one tooltip across the columns.
- * data: [{ value, cls, x (axis label or null), title, rows: [[value, label, key?]] }]
+ * data: [{ value, cls, x (axis label or null), title, rows: [[value, label, key?]] or a function returning them }]
+ * Returns { set(i, value) }: moves one column in place (false when the value no longer fits the axis: rebuild).
  */
-function columnChart(host, { data, fmt = int, height = 184, label = 'Chart', cls = 's1' }) {
+function columnChart(host, { data, fmt = int, height = 184, label = 'Chart', cls = 's1', fkey }) {
   const W = Math.max(240, Math.floor(host.clientWidth)), H = height;
   const m = { t: 12, r: 4, b: 24, l: 44 };
   const pw = W - m.l - m.r, ph = H - m.t - m.b;
   const max = niceMax(Math.max(0, ...data.map((d) => d.value ?? 0)));
   const band = pw / Math.max(1, data.length), bw = Math.max(3, Math.min(24, band - Math.max(2, band * 0.28)));
   const yOf = (v) => m.t + ph - (v / max) * ph;
-  const svg = sv('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', tabindex: 0, 'aria-label': `${label}. Use the arrow keys to read each value.` });
+  const svg = sv('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', tabindex: 0, 'data-fk': fkey, 'aria-label': `${label}. Use the arrow keys to read each value.` });
   for (const v of [0, max / 2, max]) {
     const y = Math.round(yOf(v)) + 0.5;
     svg.append(sv('line', { class: v === 0 ? 'axis' : 'grid', x1: m.l, x2: W - m.r, y1: y, y2: y }),
@@ -1369,7 +1555,7 @@ function columnChart(host, { data, fmt = int, height = 184, label = 'Chart', cls
     const x = m.l + i * band + (band - bw) / 2;
     const bar = sv('path', { class: `bar ${d.cls ?? cls}`, d: hgt ? topRounded(x, m.t + ph - hgt, bw, hgt, 4) : '' });
     svg.append(bar);
-    return { bar, cx: x + bw / 2, top: m.t + ph - hgt };
+    return { bar, x, cx: x + bw / 2, top: m.t + ph - hgt };
   });
   let lastX = -Infinity;
   data.forEach((d, i) => {
@@ -1387,7 +1573,7 @@ function columnChart(host, { data, fmt = int, height = 184, label = 'Chart', cls
     svg.classList.add('hovering');
     bars.forEach((b, k) => b.bar.classList.toggle('on', k === i));
     const r = svg.getBoundingClientRect(), d = data[i];
-    showTip(r.left + bars[i].cx * (r.width / W), r.top + Math.min(bars[i].top, m.t + ph - 4) * (r.height / H), d.title, d.rows);
+    showTip(r.left + bars[i].cx * (r.width / W), r.top + Math.min(bars[i].top, m.t + ph - 4) * (r.height / H), d.title, typeof d.rows === 'function' ? d.rows() : d.rows);
   };
   const clear = () => { cur = -1; svg.classList.remove('hovering'); bars.forEach((b) => b.bar.classList.remove('on')); hideTip(); };
   svg.addEventListener('pointermove', (e) => {
@@ -1405,6 +1591,19 @@ function columnChart(host, { data, fmt = int, height = 184, label = 'Chart', cls
     focus(Number.isFinite(k) ? Math.max(0, Math.min(data.length - 1, (cur < 0 ? data.length : cur) + k)) : k < 0 ? 0 : data.length - 1);
   });
   put(host, svg);
+  return {
+    set(i, value) {
+      const b = bars[i], v = Math.max(0, value ?? 0);
+      if (!b || v > max) return false;
+      if (v === data[i].value) return true;
+      data[i].value = v;
+      const hgt = v > 0 ? Math.max(2, (v / max) * ph) : 0;
+      b.bar.setAttribute('d', hgt ? topRounded(b.x, m.t + ph - hgt, bw, hgt, 4) : '');
+      b.top = m.t + ph - hgt;
+      if (cur === i && svg.isConnected) focus(i); // refresh an open tooltip
+      return true;
+    },
+  };
 }
 
 function sparkline(values, cls = 's1', W = 88) {
@@ -1426,7 +1625,7 @@ function chartCard(el, { id, title, sub, legend, controls, draw, table, emptySta
     h('header', { class: 'card-h' },
       h('div', { class: 'card-h-main' }, h('h2', { class: 'label' }, title), sub ? h('p', { class: 'card-sub' }, sub) : null),
       h('div', { class: 'card-h-right' }, controls ?? null,
-        emptyState ? null : h('button', { type: 'button', class: 'btn icon ghost sm', 'aria-pressed': String(asTable), 'aria-label': asTable ? 'Show as chart' : 'Show as table', title: asTable ? 'Show as chart' : 'Show as table', on: { click: () => { if (asTable) S.tables.delete(id); else S.tables.add(id); invalidate('charts'); renderAnalytics(); } } }, icon(asTable ? 'chart' : 'table')))),
+        emptyState ? null : h('button', { type: 'button', class: 'btn icon ghost sm', 'data-fk': `tbl:${id}`, 'aria-pressed': String(asTable), 'aria-label': asTable ? 'Show as chart' : 'Show as table', title: asTable ? 'Show as chart' : 'Show as table', on: { click: () => { if (asTable) S.tables.delete(id); else S.tables.add(id); invalidate('charts', 'days'); renderAnalytics(); } } }, icon(asTable ? 'chart' : 'table')))),
     legend && !asTable && !emptyState ? h('div', { class: 'legend' }, legend) : null,
     body);
   if (emptyState) body.append(emptyState);
@@ -1453,7 +1652,9 @@ function renderAnalytics() {
   const snap = S.snap; if (!snap) return;
   const width = $('#panel-analytics').clientWidth;
   renderKpis();
-  section('charts', [snap.sessions, snap.stats.perDay, width, [...S.tables], S.perDayMetric, ctx().s?.turns], () => {
+  // Keyed on finished sessions plus the running one's identity (sessionsKey): its bar grows in place (ticker).
+  section('charts', [sessionsKey(snap.sessions), width, [...S.tables]], () => {
+    hideTip(); S.tickers.delete('charts'); // the hovered chart is about to be replaced
     const all = snap.sessions;
     const host = $('#c-duration');
     const maxBars = Math.max(8, Math.floor(((host.clientWidth || 600) - 80) / 11));
@@ -1468,15 +1669,25 @@ function renderAnalytics() {
     const present = [...new Set(recent.map((x) => outcomeOf(x).mark))];
     // Emphasis: OK sessions in the quiet series blue, problems in amber and red (validated for CVD in both modes).
     const MARK_LABEL = { good: 'OK', warning: 'No progress', critical: 'Failed, hung or timed out', neutral: 'Aborted, usage limit or unknown', running: 'Running' };
+    // The running session's tooltip reads the current snapshot (its turns), not the one this chart was built from.
+    const durRows = (x) => { const y = (x.outcome === 'running' && liveSessionView(x.id)) || x; return [[dur(durOf(y)), outcomeOf(y).label.toLowerCase(), `m-${outcomeOf(y).mark}`], [int(y.turns), 'turns'], [plural(y.commits ?? 0, 'commit'), '']]; };
+    let durChart = null;
     chartCard(host, {
       id: 'duration', title: 'Session length', sub: recent.length ? `Last ${plural(recent.length, 'session')}, coloured by outcome` : '', emptyState: noSessions,
       legend: ['good', 'warning', 'critical', 'neutral', 'running'].filter((k) => present.includes(k)).map((k) => legendItem(`m-${k}`, MARK_LABEL[k])),
-      draw: (b) => columnChart(b, {
-        label: 'Session length per session', fmt: (v) => dur(v),
-        data: recent.map((x, i) => ({ value: durOf(x), cls: `m-${outcomeOf(x).mark}`, x: labels[i], title: sessTitle(x), rows: [[dur(durOf(x)), outcomeOf(x).label.toLowerCase(), `m-${outcomeOf(x).mark}`], [int(x.turns), 'turns'], [plural(x.commits ?? 0, 'commit'), '']] })),
-      }),
-      table: { cols: ['Session', 'Outcome', 'Length', 'Turns'], rows: [...recent].reverse().map((x) => [sessTitle(x), outcomeOf(x).label, dur(durOf(x)), int(x.turns)]) },
+      draw: (b) => { durChart = columnChart(b, {
+        label: 'Session length per session', fmt: (v) => dur(v), fkey: 'chart:duration',
+        data: recent.map((x, i) => ({ value: durOf(x), cls: `m-${outcomeOf(x).mark}`, x: labels[i], title: sessTitle(x), rows: x.outcome === 'running' ? () => durRows(x) : durRows(x) })),
+      }); },
+      table: { cols: ['Session', 'Outcome', 'Length', 'Turns'], rows: [...recent].reverse().map((x) => [sessTitle(x), outcomeOf(x).label, x.outcome === 'running' ? h('span', { data: { since: x.startedAt } }, clock(Date.now() - toMs(x.startedAt))) : dur(durOf(x)), x.outcome === 'running' ? liveCell(x, 'turns') : int(x.turns)]) },
     });
+    const liveIdx = recent.findIndex((x) => x.outcome === 'running');
+    if (durChart && liveIdx >= 0) {
+      const x = recent[liveIdx];
+      S.tickers.set('charts', () => {
+        if (S.tab === 'analytics' && !durChart.set(liveIdx, durOf(x))) { invalidate('charts'); renderAnalytics(); } // outgrew the axis
+      });
+    }
 
     const fin = recent.filter((x) => x.outcome !== 'running');
     const finLabels = xLabels(fin);
@@ -1501,8 +1712,8 @@ function renderAnalytics() {
       table: { cols: ['Session', 'Commits', 'Ticked'], rows: [...fin].reverse().map((x) => [sessTitle(x), int(x.commits ?? 0), int(x.ticked?.length ?? 0)]) },
     });
 
-    // Tool usage across the last 20 sessions that report tool counts.
-    const withTools = all.filter((x) => x.tools && Object.keys(x.tools).length).slice(-20);
+    // Tool usage across the last 20 finished sessions that report tool counts (a running one's keep changing).
+    const withTools = all.filter((x) => x.outcome !== 'running' && x.tools && Object.keys(x.tools).length).slice(-20);
     const counts = {};
     for (const x of withTools) for (const [k, v] of Object.entries(x.tools)) counts[k] = (counts[k] ?? 0) + (Number(v) || 0);
     const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
@@ -1515,31 +1726,47 @@ function renderAnalytics() {
       draw: (b) => hbars(b, top.map(([k, v]) => ({ label: k, value: v, share: v / total }))),
       table: { cols: ['Tool', 'Calls', 'Share'], rows: top.map(([k, v]) => [k, int(v), pct(v / total)]) },
     });
+  });
 
-    // The last 14 days, one metric at a time (one axis).
-    const days = snap.stats.perDay;
-    const metric = PER_DAY[S.perDayMetric] ?? PER_DAY.sessions;
+  // The last 14 days, one metric at a time (one axis). Today's figures grow while a session runs: the chart is
+  // keyed on its days and moves the bars in place; the table view (no focusable parts) rebuilds on change.
+  const days = snap.stats.perDay;
+  const metric = PER_DAY[S.perDayMetric] ?? PER_DAY.sessions;
+  const asTable = S.tables.has('days');
+  section('days', [days.map((d) => d.day), width, S.perDayMetric, asTable, asTable ? days : null], () => {
+    S.charts.days = null;
     const today = dayKey(Date.now());
+    const dayRows = (day) => { const d = S.snap.stats.perDay.find((x) => x.day === day) ?? {}; return [[plural(d.sessions ?? 0, 'session'), ''], [dur(d.minutes), 'of work'], [plural(d.commits ?? 0, 'commit'), ''], [money(d.costUsd), 'API-equivalent']]; };
     chartCard($('#c-days'), {
       id: 'days', title: 'Last 14 days', sub: `${metric.label} per day`,
-      controls: seg(Object.entries(PER_DAY).map(([k, v]) => [k, v.label.replace(' $', '')]), S.perDayMetric, (v) => { S.perDayMetric = v; store.set('perDayMetric', v); invalidate('charts'); renderAnalytics(); }, 'Metric'),
+      controls: seg(Object.entries(PER_DAY).map(([k, v]) => [k, v.label.replace(' $', '')]), S.perDayMetric, (v) => { S.perDayMetric = v; store.set('perDayMetric', v); invalidate('days'); renderAnalytics(); }, 'Metric'),
       emptyState: days.length ? null : empty('No daily data yet', '', 'chart'),
-      draw: (b) => columnChart(b, {
-        label: `${metric.label} per day`, cls: metric.cls, fmt: metric.fmt, height: 200,
+      draw: (b) => { S.charts.days = columnChart(b, {
+        label: `${metric.label} per day`, cls: metric.cls, fmt: metric.fmt, height: 200, fkey: 'chart:days',
         data: days.map((d) => {
           const dt = new Date(`${d.day}T12:00`);
           return {
             value: metric.get(d) ?? 0, strong: d.day === today,
             x: dt.getDate() === 1 || d === days[0] ? dt.toLocaleDateString([], { month: 'short', day: 'numeric' }) : String(dt.getDate()),
             title: d.day === today ? `Today · ${dt.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}` : dt.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }),
-            rows: [[plural(d.sessions ?? 0, 'session'), ''], [dur(d.minutes), 'of work'], [plural(d.commits ?? 0, 'commit'), ''], [money(d.costUsd), 'API-equivalent']],
+            rows: () => dayRows(d.day),
           };
         }),
-      }),
+      }); },
       table: { cols: ['Day', 'Sessions', 'Hours', 'Commits', 'API-equivalent'], rows: [...days].reverse().map((d) => [d.day, int(d.sessions), ((d.minutes ?? 0) / 60).toFixed(1), int(d.commits), money(d.costUsd)]) },
     });
   });
+  if (S.charts.days && !days.every((d, i) => S.charts.days.set(i, metric.get(d) ?? 0))) { invalidate('days'); renderAnalytics(); return; }
+  updateLiveCells($('#panel-analytics'));
   renderHistory();
+}
+/** A figure of the running session that changes on every snapshot: updateLiveCells rewrites it in place. */
+const liveCell = (x, field) => h('span', { data: { live: x.id, field } }, int(x[field]));
+function updateLiveCells(root) {
+  for (const el of $$('[data-live]', root)) {
+    const y = liveSessionView(el.dataset.live);
+    if (y) el.textContent = int(y[el.dataset.field]);
+  }
 }
 
 function hbars(host, rows) {
@@ -1598,7 +1825,8 @@ function renderHistoryTools() {
 }
 function renderHistory() {
   const snap = S.snap;
-  section('history', [snap.sessions, S.historyFilter, S.historyQuery, S.historyLimit, [...S.expanded]], () => {
+  // The running session by identity only (sessionsKey): its Length ticks from startedAt, its turns are a live cell.
+  section('history', [sessionsKey(snap.sessions), S.historyFilter, S.historyQuery, S.historyLimit, [...S.expanded]], () => {
     const all = snap.sessions.map((x, i) => ({ ...x, ord: i + 1 })).reverse();
     const q = S.historyQuery.toLowerCase();
     const rows = all.filter((x) => {
@@ -1615,16 +1843,16 @@ function renderHistory() {
       const open = S.expanded.has(x.id);
       const toggle = () => { if (S.expanded.has(x.id)) S.expanded.delete(x.id); else S.expanded.add(x.id); renderHistory(); };
       body.append(h('tr', { class: `row${open ? ' open' : ''}`, on: { click: (e) => { if (!e.target.closest('button, a')) toggle(); } } },
-        h('td', null, h('div', { class: 'c-when' }, h('button', { type: 'button', class: 'disclose', 'aria-expanded': String(open), 'aria-label': `${open ? 'Hide' : 'Show'} the summary of session ${x.n ?? x.ord}`, on: { click: toggle } }, icon('chevRight')),
+        h('td', null, h('div', { class: 'c-when' }, h('button', { type: 'button', class: 'disclose', 'data-fk': `disclose:${x.id}`, 'aria-expanded': String(open), 'aria-label': `${open ? 'Hide' : 'Show'} the summary of session ${x.n ?? x.ord}`, on: { click: toggle } }, icon('chevRight')),
           h('span', { title: absTime(x.startedAt) }, whenShort(x.startedAt)))),
         h('td', { class: 'c-n' }, h('span', { class: 'n' }, x.n ? `s${x.n}` : `#${x.ord}`), h('span', { class: 'kinds' }, kindBadges(x.kind, true))),
         h('td', null, outcomeBadge(x)),
         h('td', { class: 'r num' }, x.outcome === 'running' ? h('span', { data: { since: x.startedAt } }, clock(Date.now() - toMs(x.startedAt))) : dur(x.durationMin)),
-        h('td', { class: 'r num hide-sm' }, int(x.turns)),
+        h('td', { class: 'r num hide-sm' }, x.outcome === 'running' ? liveCell(x, 'turns') : int(x.turns)),
         h('td', { class: 'r num' }, int(x.commits)),
         h('td', { class: 'r num hide-sm' }, money(x.costUsd)),
         h('td', { class: 'r num hide-md' }, x.ticked?.length ? h('span', { class: 'ok-t' }, int(x.ticked.length)) : h('span', { class: 'muted-t' }, '0')),
-        h('td', { class: 'r c-act' }, x.transcriptFile ? iconBtn('external', 'Open transcript', () => openTranscript(x), { cls: 'sm' }) : null)));
+        h('td', { class: 'r c-act' }, x.transcriptFile ? fk(iconBtn('external', 'Open transcript', () => openTranscript(x), { cls: 'sm' }), `tx:${x.id}`) : null)));
       if (open) body.append(h('tr', { class: 'row-detail' }, h('td', { colspan: 9 }, sessionDetail(x))));
     }
     put(host, 
@@ -1633,25 +1861,27 @@ function renderHistory() {
         body)),
       h('div', { class: 'table-foot' },
         h('span', { class: 'muted-t' }, rows.length === all.length ? plural(all.length, 'session') : `${int(rows.length)} of ${plural(all.length, 'session')}`),
-        rows.length > shown.length ? btn(`Show ${Math.min(25, rows.length - shown.length)} more`, { size: 'sm', tone: 'ghost', onClick: () => { S.historyLimit += 25; renderHistory(); } }) : null),
+        rows.length > shown.length ? fk(btn(`Show ${Math.min(25, rows.length - shown.length)} more`, { size: 'sm', tone: 'ghost', onClick: () => { S.historyLimit += 25; renderHistory(); } }), 'history-more') : null),
       rows.length ? null : empty('No sessions match', 'Try another filter or search.', 'search'));
   });
 }
 function sessionDetail(x) {
-  const toolTop = Object.entries(x.tools ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  // A running session's tokens and tool counts change on every snapshot: the Live tab shows them as they happen.
+  const running = x.outcome === 'running';
+  const toolTop = running ? [] : Object.entries(x.tools ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
   return h('div', { class: 'detail' },
-    h('div', { class: 'detail-main' }, x.summary ? md(x.summary, S.historyQuery) : h('p', { class: 'muted-t' }, 'No summary recorded.')),
+    h('div', { class: 'detail-main' }, x.summary ? md(x.summary, S.historyQuery) : h('p', { class: 'muted-t' }, running ? 'Still running: the summary is recorded when it ends. Live figures are on the Live tab.' : 'No summary recorded.')),
     h('dl', { class: 'detail-side kvs' },
       x.endedAt ? kv('Ended', h('span', { title: absTime(x.endedAt) }, whenShort(x.endedAt))) : null,
       x.headBefore || x.headAfter ? kv('HEAD', h('span', { class: 'mono' }, shortHash(x.headBefore) || '?', ' → ', shortHash(x.headAfter) || '?')) : null,
       x.model ? kv('Model', `${modelLabel(x.model)}${x.effort ? ` · ${x.effort}` : ''}`) : null,
       x.handoffOk !== undefined ? kv('Handoff', x.handoffOk ? h('span', { class: 'ok-t' }, 'ok') : h('span', { class: 'bad-t' }, 'not ok')) : null,
-      x.usage?.output ? kv('Tokens', `${compact(x.usage.output)} out · ${compact((x.usage.cacheRead ?? 0) + (x.usage.input ?? 0) + (x.usage.cacheCreate ?? 0))} in`) : null,
+      x.usage?.output && !running ? kv('Tokens', `${compact(x.usage.output)} out · ${compact((x.usage.cacheRead ?? 0) + (x.usage.input ?? 0) + (x.usage.cacheCreate ?? 0))} in`) : null,
       x.steered?.length ? kv('Steering', plural(x.steered.length, 'message')) : null,
       toolTop.length ? kv('Tools', h('span', { class: 'tool-list' }, toolTop.map(([k, v]) => h('span', null, toolChip(k), h('span', { class: 'num muted-t' }, ` ${v}`))))) : null,
       x.ticked?.length ? kv('Ticked', h('ul', { class: 'mini-list' }, x.ticked.map((k) => h('li', { class: 'ok-t' }, oneLine(k, 160))))) : null,
       x.workedUnmet?.length ? kv('Worked, unmet', h('ul', { class: 'mini-list' }, x.workedUnmet.map((k) => h('li', null, oneLine(k, 160))))) : null,
-      x.transcriptFile ? h('div', { class: 'detail-act' }, btn('Open transcript', { size: 'sm', icon: 'external', onClick: () => openTranscript(x) })) : null));
+      x.transcriptFile ? h('div', { class: 'detail-act' }, fk(btn('Open transcript', { size: 'sm', icon: 'external', onClick: () => openTranscript(x) }), `dtx:${x.id}`)) : null));
 }
 
 // ==== roadmap ======================================================================================
@@ -1773,7 +2003,7 @@ function renderSystem() {
         h('span', { class: 'commit-subj', title: cm.subject }, cm.subject), timeAgo(cm.at)))) : h('p', { class: 'muted-t' }, 'No commits listed.'));
   });
 
-  const st = snap.runner.state;
+  const st = ctx(snap).st; // only the live runner's own state (a dead or foreign one's would mislead)
   const outTail = snap.runner.outTail ?? [];
   section('machine', [server, snap.runner.alive, snap.runner.lockPid, st?.pid, st?.startedAt, st?.sessionsDone, st?.failures, st?.missionsLimit, snap.runner.startedByDashboard, outTail, Math.floor(Date.now() / 30_000)], () => {
     put($('#machine-card'), 
@@ -1997,11 +2227,18 @@ async function loadDrawer() {
     if (S.drawer.file !== file) return;
     S.drawer.loading = false;
     drawerTl.merge(chunk?.items ?? [], true);
-    const first = chunk?.items?.[0]?.i ?? 0;
-    const more = first > 0;
+    const n = chunk?.items?.length ?? 0, first = chunk?.items?.[0]?.i ?? 0;
     const sumEl = $('#drawer-summary');
     sumEl.querySelector('.drawer-more')?.remove();
-    if (more) sumEl.append(h('div', { class: 'drawer-more' }, h('span', { class: 'muted-t' }, `Showing the last ${plural(chunk.items.length, 'item')} of ${int(chunk.totalLines)} lines.`), btn('Load earlier', { size: 'sm', tone: 'ghost', onClick: () => { S.drawer.tail *= 4; drawerTl.set([]); loadDrawer(); } })));
+    // Fewer items than asked: that is everything the server has (lines before the first make no items).
+    // At the server's cap, earlier items exist only in the file.
+    const full = n < tail && n < TAIL_MAX;
+    if (first > 0 && !full) {
+      const canMore = tail < TAIL_MAX;
+      sumEl.append(h('div', { class: 'drawer-more' },
+        h('span', { class: 'muted-t' }, `Showing the last ${plural(n, 'item')}, from line ${int(first + 1)} of ${int(chunk.totalLines)}.${canMore ? '' : ` The dashboard keeps at most ${int(TAIL_MAX)}; earlier lines are only in the file.`}`),
+        canMore ? btn(`Load up to ${int(TAIL_MAX)}`, { size: 'sm', tone: 'ghost', onClick: () => { S.drawer.tail = TAIL_MAX; drawerTl.set([]); loadDrawer(); } }) : null));
+    }
   } catch (e) {
     S.drawer.loading = false; drawerTl.render();
     toast(`Transcript ${file}: ${e.message}`, 'err');
@@ -2039,7 +2276,7 @@ function paletteItems(q) {
   TABS.forEach((t, i) => items.push({ label: `Go to ${TAB_LABEL[t]}`, group: 'Navigate', icon: TAB_ICON[t], hint: String(i + 1), run: () => setTab(t) }));
   items.push({ label: 'Write a steering message', group: 'Steer', icon: 'compass', hint: '/', run: focusComposer });
   if (S.live.file) items.push({ label: S.live.isLive ? 'Open the live transcript in the drawer' : 'Open the last transcript in the drawer', group: 'Transcript', icon: 'external', run: () => openTranscript(S.live.session ?? { transcriptFile: S.live.file }) });
-  for (const it of S.snap?.founder ?? []) items.push({ label: `${INBOX_META[it.kind]?.[3] ?? 'Reply'}: ${oneLine(it.text, 90)}`, group: 'Inbox', icon: INBOX_META[it.kind]?.[2] ?? 'inbox', run: () => { setTab('live'); S.answering = itemKey(it); S.answerTarget = c.steerable ? 'now' : 'next'; invalidate('inbox'); renderInbox(); requestAnimationFrame(() => { const ta = $('.answer textarea'); ta?.scrollIntoView({ block: 'center' }); ta?.focus(); }); } });
+  for (const it of S.snap?.founder ?? []) items.push({ label: `${INBOX_META[it.kind]?.[3] ?? 'Reply'}: ${oneLine(it.text, 90)}`, group: 'Inbox', icon: INBOX_META[it.kind]?.[2] ?? 'inbox', run: () => { setTab('live'); openAnswer(it); } });
   for (const x of [...(S.snap?.sessions ?? [])].reverse().filter((y) => y.transcriptFile).slice(0, 10)) items.push({ label: `Transcript: ${x.n ? `session ${x.n}` : 'session'} · ${whenShort(x.startedAt)} · ${outcomeOf(x).label}`, group: 'Transcript', icon: 'file', run: () => openTranscript(x) });
   items.push({ label: `Theme: ${S.theme === 'system' ? 'switch to light' : S.theme === 'light' ? 'switch to dark' : 'follow the system'}`, group: 'Preferences', icon: 'sun', run: cycleTheme });
   items.push({ label: S.notify ? 'Turn browser notifications off' : 'Turn browser notifications on', group: 'Preferences', icon: 'bell', run: () => setNotify(!S.notify) });
@@ -2100,7 +2337,7 @@ function applyTheme() {
   b.title = b.ariaLabel = `Theme: ${S.theme} (switch to ${next})`;
   b.setAttribute('aria-label', b.title);
 }
-function setTheme(t) { S.theme = t; store.set('theme', t); applyTheme(); invalidate('prefs', 'charts'); renderAll(); }
+function setTheme(t) { S.theme = t; store.set('theme', t); applyTheme(); invalidate('prefs', 'charts', 'days'); renderAll(); }
 const cycleTheme = () => setTheme({ system: 'light', light: 'dark', dark: 'system' }[S.theme] ?? 'system');
 $('#theme-btn').addEventListener('click', cycleTheme);
 
@@ -2145,7 +2382,7 @@ document.addEventListener('keydown', (e) => {
 
 window.addEventListener('resize', debounce(() => { hideTip(); if (S.tab === 'analytics') renderAnalytics(); }, 150));
 window.addEventListener('scroll', hideTip, { passive: true });
-matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { invalidate('charts'); renderAll(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { invalidate('charts', 'days'); renderAll(); });
 
 /** One-second ticker: elapsed timers, countdowns, relative times, and the per-section tickers. */
 setInterval(() => {

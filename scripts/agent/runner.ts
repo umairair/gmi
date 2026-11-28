@@ -30,17 +30,17 @@ import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
-  criteriaDelta, emptyCriteriaState, inputEcho, inputResult, inputSent, inputShouldClose, limitWait, liveInput, parseFounderItems,
+  criteriaDelta, emptyCriteriaState, inputEcho, inputResult, inputSent, inputShouldClose, isLimitResult, limitWait, liveInput, parseFounderItems,
   recordMission, reviewDue, stampLine, streamEvent, stuckNote, userMessage, type CriteriaState, type FounderItem,
 } from './runner-lib.ts';
 import {
-  appendSessionRecord, appendSteer, DEFAULT_CONFIG, effectiveConfig, FLAGS, hasFlag, liveSteerText, markSteerDelivered, pendingSteers,
-  pidAlive, readState, runnerPaths, setFlag, steerPromptBlock, takeFlag, WRAP_UP_TEXT, writeState,
-  type LiveSession, type RunnerConfig, type RunnerPhase, type RunnerState, type SessionRecord, type SteerMessage,
+  appendSessionRecord, appendSteer, DEFAULT_CONFIG, effectiveConfig, FLAGS, hasFlag, liveSteerText, markSteerDelivered, pendingOf,
+  pidAlive, readConfigFile, readState, readSteerLog, requeueSteers, runnerPaths, setFlag, steerPromptBlock, takeFlag, WRAP_UP_TEXT, writeState,
+  type LiveSession, type RunnerConfig, type RunnerPhase, type RunnerState, type SessionRecord, type SteerMessage, type SteerTarget,
 } from './runner-control.ts';
 
 const ROOT = process.env.RUNNER_ROOT ? resolve(process.env.RUNNER_ROOT) : fileURLToPath(new URL('../..', import.meta.url));
@@ -48,7 +48,9 @@ const P = runnerPaths(ROOT);
 const KEEP_TRANSCRIPTS = 60;
 const POLL_MS = 2_000;       // flags and live steering
 const HEARTBEAT_MS = 5_000;  // state.json
+const EXIT_DRAIN_MS = 3_000; // after the CLI exits, how long its output may still arrive (a descendant may hold the pipes)
 let current: ReturnType<typeof spawn> | null = null; // the live session, killed if the runner stops
+let stopCurrent: ((why: string) => void) | null = null; // ends the live session gracefully (SIGTERM, then SIGKILL)
 
 const { values: args, positionals } = parseArgs({
   allowPositionals: true,
@@ -90,10 +92,21 @@ function claudeBin(): string {
 function childEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
   delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN;
-  env.AI_PLAYER_RUNNER_SESSION = '1'; // lets the Stop hook tell runner sessions from interactive ones
+  delete env.RUNNER_KEY_FILE; // the session has no business with the steering key
+  env.AI_PLAYER_RUNNER_SESSION = '1'; // lets the Stop hook tell runner sessions from interactive ones; the runner CLI refuses founder controls
   env.PATH = `${join(homedir(), '.local/bin')}:${env.PATH ?? ''}`;
   return env;
 }
+
+/**
+ * Extra settings for every session: its file tools may not read or edit the steering key's directory
+ * (runner-control.ts "Integrity"). Bash is not sandboxed, so this keeps honest tools away from the key
+ * rather than stopping a determined process running as the founder's user.
+ */
+const sessionSettings = () => {
+  const keyDir = `/${dirname(P.key)}/**`; // `//abs/path` is an absolute path in permission rules
+  return JSON.stringify({ permissions: { deny: [`Read(${keyDir})`, `Edit(${keyDir})`] } });
+};
 
 function checkAuth(bin: string): string | null {
   const r = spawnSync(bin, ['auth', 'status'], { encoding: 'utf8', env: childEnv(), timeout: 60_000 });
@@ -109,6 +122,7 @@ function checkAuth(bin: string): string | null {
 
 let state: RunnerState | null = null; // set once this process holds the lock
 let exitReason: string | null = null;
+let stopping: string | null = null;   // set by a signal while a session runs: exit once that session is recorded
 
 function saveState() {
   if (!state) return;
@@ -180,6 +194,31 @@ function alertNewFounderItems(): { blocked: string | null } {
   return { blocked };
 }
 
+// ---- verified control records: steering and config the founder signed -------------------------
+
+const reported = new Set<string>();
+/** Logs each planted or broken control record once, with one alert per batch; record text never goes into a notification. */
+function reportRejected(items: { what: string; record: string }[]) {
+  const fresh = items.filter(({ what, record }) => {
+    const h = createHash('sha1').update(`${what}\n${record}`).digest('hex');
+    return reported.has(h) ? false : (reported.add(h), true);
+  });
+  if (!fresh.length) return;
+  for (const { what, record } of fresh) log(`rejected ${what}: ${short(record, 300)}`);
+  const kinds = [...new Set(fresh.map((x) => x.what))].join('; ');
+  alert('control file rejected', `${fresh.length} record(s) ignored (${short(kinds, 160)}). Only the dashboard and the runner CLI can queue steering or change the config; remove them from .local/runner/ (details in status.log)`);
+}
+function verifiedPending(target?: SteerTarget) {
+  const { views, rejected } = readSteerLog(P);
+  reportRejected(rejected.map((x) => ({ what: `${x.why} in .local/runner/${x.file}`, record: x.line })));
+  return pendingOf(views, target);
+}
+function verifiedConfig(): RunnerConfig {
+  const f = readConfigFile(P);
+  if (f.problem) reportRejected([{ what: f.problem, record: f.raw ?? '' }]);
+  return effectiveConfig(P);
+}
+
 // ---- flags: interruptible waits ----------------------------------------------------------------
 
 /** Session-only one-shots raised while no session runs would otherwise hit the next session. */
@@ -216,7 +255,7 @@ async function holdPaused(reason: string): Promise<'resumed' | 'stop'> {
 
 // ---- one session -----------------------------------------------------------------------------
 
-const RUNNER_NOTE = `You are running unattended under the AI Player session runner (AGENTS.md "Autonomous runner"); nobody will answer questions in this session.`;
+const RUNNER_NOTE = `You are running unattended under the AI Player session runner (AGENTS.md "Autonomous runner"); nobody will answer questions in this session. The runner's control files in .local/runner/ and the runner:steer, runner:pause, runner:resume and runner:stop commands are the founder's channel to the runner: never write or run them.`;
 const MISSION_PROMPT = `Continue the current mission. ${RUNNER_NOTE} Do one bounded mission, or one coherent part of it, exactly as AGENTS.md describes: verify, implement, test proportionately, commit and push each unit, update docs/STATUS.md (and ROADMAP), and end the session at the mission's exit criteria or after a substantial unit of work. Anything that needs the founder goes in docs/STATUS.md "## Founder input wanted" as "- [playtest] ..." (ready to play, with the commands) or "- [decision] ..." lines, then carry on with work you can do alone. If nothing useful can proceed without the founder, add "- [blocked] <the specific blocker>" there, commit, push and stop.`;
 
 /** A review session: an independent check of the criteria ticked since the last one (.agents/skills/independent-review). */
@@ -229,8 +268,14 @@ function reviewPrompt(s: CriteriaState): string {
 }
 
 interface SessionResult {
-  ok: boolean; text: string; summary: string; turns?: number; cost?: number; usage?: SessionRecord['usage'];
-  durationMs: number; timedOut: boolean; idle: string | null; aborted: boolean; transcript: string; steered: string[];
+  ok: boolean;              // the mission turn finished, and the session was not aborted
+  finished: boolean;        // some turn ended in a non-error result before the runner stopped the session
+  text: string; summary: string;
+  limitText: string | null; // what to test for a usage limit: all of it if no turn finished, else the later error results
+  turns?: number; cost?: number; usage?: SessionRecord['usage'];
+  durationMs: number; timedOut: boolean; idle: string | null; aborted: boolean; stoppedBy: string | null; transcript: string;
+  steered: string[];        // steering delivered to it (prompt and live)
+  lost: string[];           // steering delivered in a turn that ended in a usage-limit error
 }
 
 async function runSession(bin: string, prompt: string, live: LiveSession, cfg: RunnerConfig, steers: SteerMessage[]): Promise<SessionResult> {
@@ -246,11 +291,16 @@ async function runSession(bin: string, prompt: string, live: LiveSession, cfg: R
   for (const m of steers) note('runner_steer', { id: m.id, how: 'prompt', text: m.text });
 
   return await new Promise((resolveSession) => {
-    const child = spawn(bin, ['-p', '--model', cfg.model, '--effort', cfg.effort, '--permission-mode', 'auto', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--replay-user-messages'],
+    const child = spawn(bin, ['-p', '--model', cfg.model, '--effort', cfg.effort, '--permission-mode', 'auto', '--settings', sessionSettings(),
+      '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--replay-user-messages'],
       { cwd: ROOT, env: childEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
     current = child;
     let buf = '', stderr = '', timedOut = false, idle: string | null = null, aborted = false, lastEvent = Date.now(), lastWhat = 'start';
-    let result: Record<string, unknown> | undefined;
+    let stoppedAt: number | null = null, stoppedBy: string | null = null; // when (and, for a runner stop, why) the runner stopped it
+    let exitCode: number | null | undefined; // set once the CLI has exited
+    const results: { r: Record<string, unknown>; at: number }[] = [];
+    let turnSteers = steers.map((m) => m.id); // delivered and not yet followed by a result (the prompt's belong to turn 1)
+    const lost: string[] = [];
     let input = liveInput();
     const sentLive = new Map<string, string>(); // steering id -> text, sent live this session
     const msgTokens = new Map<string, number>();
@@ -268,12 +318,18 @@ async function runSession(bin: string, prompt: string, live: LiveSession, cfg: R
     const acked = (key: string) => {
       if (key === 'wrap-up') { log(`session ${live.n}: wrap-up request delivered`); note('runner_steer', { id: 'wrap-up', how: 'live', text: WRAP_UP_TEXT }); return; }
       markSteerDelivered(P, { id: key, at: new Date().toISOString(), how: 'live', session: live.id });
-      steered.push(key);
+      steered.push(key); turnSteers.push(key);
       note('runner_steer', { id: key, how: 'live', text: sentLive.get(key) ?? '' });
       log(`session ${live.n}: steering ${key} delivered live`);
       saveState();
     };
-    const kill = () => { child.kill('SIGTERM'); setTimeout(() => child.kill('SIGKILL'), 30_000).unref(); };
+    const kill = () => { stoppedAt ??= Date.now(); child.kill('SIGTERM'); setTimeout(() => child.kill('SIGKILL'), 30_000).unref(); };
+    stopCurrent = (why) => {
+      if (exitCode !== undefined || stoppedBy) return;
+      stoppedBy = why; aborted = true;
+      log(`session ${live.n}: ${why}; stopping it (SIGTERM, then SIGKILL after 30 s)`);
+      kill();
+    };
 
     child.on('error', (e) => { stderr += `${e.message}\n`; });
     child.stdin.write(userMessage(prompt)); // its replay echo acknowledges nothing
@@ -293,7 +349,12 @@ async function runSession(bin: string, prompt: string, live: LiveSession, cfg: R
         live.turns = msgTokens.size; live.outputTokens += tokens - (prev ?? 0);
       }
       if (e.userText !== undefined) { const r = inputEcho(input, e.userText); input = r.s; if (r.key) acked(r.key); }
-      if (e.result) { result = e.result; input = inputResult(input, now); if (inputShouldClose(input, now)) closeInput(); }
+      if (e.result) {
+        results.push({ r: e.result, at: now });
+        if (isLimitResult(e.result)) lost.push(...turnSteers); // that turn did nothing with them
+        turnSteers = [];
+        input = inputResult(input, now); if (inputShouldClose(input, now)) closeInput();
+      }
     };
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (d: string) => {
@@ -303,12 +364,15 @@ async function runSession(bin: string, prompt: string, live: LiveSession, cfg: R
     });
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', (d: string) => { stderr += d; lastEvent = Date.now(); note('runner_stderr', { text: d }); });
-    const timer = setTimeout(() => { timedOut = true; log(`session ${live.n}: over ${cfg.sessionTimeoutMin} min; stopping it`); kill(); }, cfg.sessionTimeoutMin * 60_000);
+    const timer = setTimeout(() => {
+      if (exitCode !== undefined) return; // already gone: only its output is still draining
+      timedOut = true; log(`session ${live.n}: over ${cfg.sessionTimeoutMin} min; stopping it`); kill();
+    }, cfg.sessionTimeoutMin * 60_000);
     // Hung-session watchdog: a silent stream AND nothing written under artifacts/ (a game run in progress).
     const idleMs = cfg.idleTimeoutMin * 60_000;
     const watch = setInterval(() => {
       const quiet = Date.now() - Math.max(lastEvent, lastFileWrite());
-      if (quiet < idleMs || idle) return;
+      if (quiet < idleMs || idle || exitCode !== undefined) return;
       idle = `silent for ${Math.round(quiet / 60_000)} min after ${lastWhat}`;
       log(`session ${live.n}: ${idle}; stopping it as hung`);
       kill();
@@ -321,7 +385,7 @@ async function runSession(bin: string, prompt: string, live: LiveSession, cfg: R
         if (input.closed) log(`session ${live.n}: wrap-up request could not be delivered (the session's input is already closed)`);
         else { send('wrap-up', WRAP_UP_TEXT); live.wrapUpSent = true; log(`session ${live.n}: wrap-up request sent`); saveState(); }
       }
-      if (!input.closed) for (const m of pendingSteers(P, 'now')) {
+      if (!input.closed) for (const m of verifiedPending('now')) {
         if (sentLive.has(m.id)) continue;
         sentLive.set(m.id, m.text); send(m.id, liveSteerText(m));
         log(`session ${live.n}: steering ${m.id} sent live: ${short(m.text, 80)}`);
@@ -329,22 +393,46 @@ async function runSession(bin: string, prompt: string, live: LiveSession, cfg: R
       if (inputShouldClose(input, Date.now())) closeInput();
     }, POLL_MS);
 
-    child.on('close', (code) => {
-      clearTimeout(timer); clearInterval(watch); clearInterval(poll); current = null;
+    let settled = false, drain: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer); clearTimeout(drain); clearInterval(watch); clearInterval(poll); current = null; stopCurrent = null;
       live.liveSteerable = false;
-      if (buf) onLine(buf);
-      note('runner_exit', { code, timedOut, idle, aborted });
+      if (buf) { onLine(buf); buf = ''; }
+      const code = exitCode ?? null;
+      note('runner_exit', { code, timedOut, idle, aborted, ...(stoppedBy ? { stoppedBy } : {}) });
       closeSync(fd);
-      let text = stderr, ok = code === 0 && !timedOut && !idle && !aborted, turns: number | undefined, cost: number | undefined, usage: SessionRecord['usage'];
-      if (result) {
-        text = `${result.result ?? ''} ${result.subtype ?? ''} ${stderr}`; ok = ok && !result.is_error;
-        turns = result.num_turns as number | undefined; cost = result.total_cost_usd as number | undefined;
-        const u = result.usage as Record<string, number> | undefined;
+      // The mission is the first turn that ended well before the runner stopped the session; later turns
+      // (live steering, wrap-up) can still fail, hang or hit a limit without undoing it.
+      const resText = (r: Record<string, unknown>) => `${r.result ?? ''} ${r.subtype ?? ''}`;
+      const inTime = results.filter((x) => stoppedAt === null || x.at <= stoppedAt);
+      const mission = inTime.find((x) => !x.r.is_error);
+      const lastOk = [...inTime].reverse().find((x) => !x.r.is_error)?.r;
+      const last = results.at(-1)?.r;
+      const text = lastOk ? `${resText(lastOk)} ${stderr}` : last ? `${resText(last)} ${stderr}`
+        : stderr || (stoppedBy ? `no result (${stoppedBy})` : `no result (exit ${code}, last event: ${lastWhat})`);
+      const laterErrors = mission ? results.slice(results.indexOf(mission) + 1).filter((x) => x.r.is_error).map((x) => resText(x.r)) : [];
+      const limitText = mission ? (laterErrors.length ? laterErrors.join(' ') : null) : text;
+      let turns: number | undefined, cost: number | undefined, usage: SessionRecord['usage'];
+      if (last) { // the CLI's counters are cumulative over the session's turns
+        turns = last.num_turns as number | undefined; cost = last.total_cost_usd as number | undefined;
+        const u = last.usage as Record<string, number> | undefined;
         if (u) usage = { input: u.input_tokens, output: u.output_tokens, cacheRead: u.cache_read_input_tokens, cacheCreate: u.cache_creation_input_tokens };
-      } else if (!stderr) text = `no result (exit ${code}, last event: ${lastWhat})`;
-      const summary = String(result?.result ?? text).trim().slice(0, 4000);
-      resolveSession({ ok, text, summary, turns: turns ?? (live.turns || undefined), cost, usage, durationMs: Date.now() - t0, timedOut, idle, aborted, transcript, steered });
+      }
+      const summary = String(lastOk?.result ?? last?.result ?? text).trim().slice(0, 4000);
+      resolveSession({
+        ok: Boolean(mission) && !aborted, finished: Boolean(mission), text, summary, limitText, turns: turns ?? (live.turns || undefined), cost, usage,
+        durationMs: Date.now() - t0, timedOut, idle, aborted, stoppedBy, transcript, steered, lost,
+      });
+    };
+    // 'close' waits for every holder of the CLI's stdout/stderr; a descendant that inherited them could
+    // hold the session open long after the CLI exited. So after 'exit', drain briefly, then let go.
+    child.on('exit', (code) => {
+      exitCode = code;
+      drain = setTimeout(() => { child.stdout.destroy(); child.stderr.destroy(); finish(); }, EXIT_DRAIN_MS);
     });
+    child.on('close', (code) => { if (exitCode === undefined) exitCode = code; finish(); }); // also the only event after a spawn error
   });
 }
 
@@ -367,14 +455,30 @@ function takeLock(missionsLimit: number) {
     if (state) { const { session: _s, backoffUntil: _b, ...rest } = state; const reason = exitReason ?? `exit code ${code}`; state = { ...rest, phase: 'exited', detail: `exited: ${reason}`, exitReason: reason }; saveState(); }
     release();
   });
-  for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { log(`runner stopped (${sig})`); exitReason = `stopped by ${sig}`; process.exit(130); });
+  // A stop during a session ends that session first and records it, keeping the lock until its CLI is
+  // gone, so a runner started right after this one can't overlap it. A second signal exits at once
+  // (one keypress can arrive twice, from the terminal and relayed by npm/tsx, so not within 2 s).
+  let firstSignal = 0;
+  for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => {
+    if (stopping && Date.now() - firstSignal < 2_000) return;
+    if (!stopping && stopCurrent) {
+      stopping = `stopped by ${sig}`; exitReason = stopping; firstSignal = Date.now();
+      log(`runner stopping (${sig}): ending the running session first; send ${sig} again to exit at once`);
+      stopCurrent(`the runner was ${stopping}`);
+      return;
+    }
+    log(`runner stopped (${sig})`); exitReason = stopping ? `${stopping}, then forced by ${sig}` : `stopped by ${sig}`; process.exit(130);
+  });
 }
 
 function status() {
   const pid = existsSync(P.lock) ? Number(readFileSync(P.lock, 'utf8')) : 0;
   const running = Boolean(pid && pidAlive(pid));
-  console.log(running ? `runner: RUNNING (pid ${pid}) - the sole writer for this checkout` : 'runner: not running');
   const st = readState(P);
+  const paused = running && st?.pid === pid && st.phase === 'paused';
+  console.log(!running ? 'runner: not running'
+    : paused ? `runner: PAUSED (pid ${pid}) - no session is running, but it holds the lock and resumes here (npm run runner:resume, or npm run runner:stop before working in this checkout)`
+    : `runner: RUNNING (pid ${pid}) - the sole writer for this checkout`);
   if (running && st && st.pid === pid) {
     const ago = Math.round((Date.now() - Date.parse(st.updatedAt)) / 1000);
     console.log(`state: ${st.phase} - ${st.detail} (updated ${ago}s ago; ${st.sessionsDone} session(s) done, ${st.failures} failure(s) in a row)`);
@@ -382,8 +486,12 @@ function status() {
   } else if (st) console.log(`state: not running (last: ${st.phase}${st.exitReason ? `, ${st.exitReason}` : ''}, ${st.updatedAt})`);
   const flags = FLAGS.filter((f) => hasFlag(P, f));
   if (flags.length) console.log(`flags: ${flags.join(', ')}${flags.includes('stop') ? ' (it will stop after the current session)' : ''}`);
-  const steer = pendingSteers(P);
+  const { views, rejected } = readSteerLog(P);
+  const steer = pendingOf(views);
   if (steer.length) { console.log('\nPending steering:'); for (const m of steer) console.log(`  [${m.target}] ${m.id} ${short(m.text, 120)}`); }
+  if (rejected.length) console.log(`\n${rejected.length} steering record(s) in .local/runner/ ignored (unsigned, mis-signed or malformed; not from the dashboard or the runner CLI)`);
+  const cfg = readConfigFile(P);
+  if (cfg.problem) console.log(`\n${cfg.problem}: ignored`);
   const items = founderItems();
   if (items.length) { console.log('\nFounder input wanted (docs/STATUS.md):'); for (const i of items) console.log(`  [${i.kind}] ${i.text}`); }
   if (existsSync(P.log)) { console.log('\nRecent log (.local/runner/status.log):'); console.log(readFileSync(P.log, 'utf8').trimEnd().split('\n').slice(-25).join('\n')); }
@@ -391,7 +499,13 @@ function status() {
 
 /** CLI subcommands; true if one ran. */
 function command(): boolean {
-  switch (positionals[0]) {
+  const cmd = positionals[0];
+  if (cmd && ['stop', 'pause', 'resume', 'steer'].includes(cmd) && process.env.AI_PLAYER_RUNNER_SESSION) {
+    console.error(`runner ${cmd}: refused inside a runner session (AI_PLAYER_RUNNER_SESSION is set). The runner's controls are the founder's; to ask for something, add a line to docs/STATUS.md "## Founder input wanted".`);
+    process.exitCode = 1;
+    return true;
+  }
+  switch (cmd) {
     case 'status': status(); return true;
     case 'stop': setFlag(P, 'stop'); console.log('stop requested: the runner stops after its current session'); return true;
     case 'pause': setFlag(P, 'pause'); console.log('pause requested: the runner holds at the next session boundary (npm run runner:resume to carry on)'); return true;
@@ -422,12 +536,13 @@ async function main() {
   const authProblem = checkAuth(bin);
   if (authProblem) { alert('blocked', `Runner can't start: ${authProblem}`); exitReason = `can't start: ${authProblem}`; process.exit(2); }
 
-  const startCfg = effectiveConfig(P);
+  const startCfg = verifiedConfig();
   log(`runner started (pid ${process.pid}, ${verify ? 'handoff verification: 2 sessions' : maxMissions ? `${maxMissions} missions` : 'until stopped'}, ${startCfg.model} effort ${startCfg.effort}, HEAD ${head()})`);
 
   let failures = 0, backoffStep = 0, n = 0, recovery: string | null = null;
   let pauseReason: string | null = null; // set when the runner paused itself
   let resumed = false;                   // the founder resumed: run the next session despite a [blocked] item
+  let backoff: number | null = null;     // a usage limit: wait this long (ms) before the next session
   const done = (reason: string) => { exitReason = reason; log(reason); };
   for (;;) {
     if (takeFlag(P, 'stop')) return done('stop requested: runner exits at the mission boundary');
@@ -436,6 +551,14 @@ async function main() {
       if ((await holdPaused(pauseReason ?? 'paused from the dashboard')) === 'stop') continue;
       log(`resumed${failures ? ` (failure count ${failures} reset)` : ''}`);
       failures = 0; pauseReason = null; resumed = true; state!.failures = 0;
+      continue;
+    }
+    if (backoff !== null) {
+      const until = new Date(Date.now() + backoff);
+      setPhase('backoff', `usage limit: retry ${clock(until)}`, { backoffUntil: until.toISOString() });
+      const w = await interruptibleWait(backoff);
+      backoff = null;
+      if (w === 'wake') log('backoff cut short (wake): retrying now');
       continue;
     }
     setPhase('between', n ? `between sessions: preparing session ${n + 1}` : 'preparing the first session');
@@ -451,10 +574,11 @@ async function main() {
       if (!resumed) { pauseReason = `STATUS reports a blocker: ${blocked}`; setFlag(P, 'pause'); continue; }
       log(`running despite the [blocked] item in STATUS: the founder resumed (${short(blocked, 100)})`);
     }
+    const wasResumed: boolean = resumed;
     resumed = false;
 
     n++;
-    const cfg = effectiveConfig(P);
+    const cfg = verifiedConfig();
     const diff = (Object.keys(cfg) as (keyof RunnerConfig)[]).filter((k) => cfg[k] !== DEFAULT_CONFIG[k]).map((k) => `${k} ${cfg[k]}`);
     if (diff.length) log(`session ${n} config (overrides): ${diff.join(', ')}`);
     let crit = loadCriteria();
@@ -466,7 +590,7 @@ async function main() {
       ? `Runner handoff check 1 of 2. ${RUNNER_NOTE} Do only AGENTS.md "Continue the current mission" steps 1-3 (npm run resume, read the core docs, npm run doctor and npm run check). Then add a line to docs/STATUS.md under a "## Runner" section (create it before "## Open branches" if missing): "- Handoff check 1 (${stamp()}): next action found = <the next action, in one line>; npm run check <passed|failed>." Commit with message "runner: handoff check 1", push, and stop. Do not start implementation.`
       : `Runner handoff check 2 of 2. ${RUNNER_NOTE} Run npm run resume. Confirm docs/STATUS.md "## Runner" has handoff check 1's line from the previous session and that its next action matches STATUS "Next action". Add "- Handoff check 2 (${stamp()}): found check 1 = <yes|no>; next action matches = <yes|no>; <one-line note>." Commit with message "runner: handoff check 2", push, and stop. Do not start implementation.`;
     else if (recovery || pending) prompt = `The previous session ended with: ${recovery ?? pending}. First recover per AGENTS.md "Recovering interrupted work" (inspect, finish or park on a wip branch, push), then: ${prompt}`;
-    const steers: SteerMessage[] = pendingSteers(P);
+    const steers: SteerMessage[] = verifiedPending();
     const block = steerPromptBlock(steers);
     if (block) prompt = `${prompt}\n\n${block}`;
     const isRecovery = !verify && Boolean(recovery || pending);
@@ -486,15 +610,19 @@ async function main() {
 
     // What the session did, recorded for the dashboard before deciding what comes next.
     const mins = Math.round(r.durationMs / 60_000);
-    const wait = !r.ok && !r.aborted ? limitWait(r.text, backoffStep) : null;
+    const wait = !r.aborted && r.limitText !== null ? limitWait(r.limitText, backoffStep) : null;
+    const retry = wait !== null && !r.finished; // the limit came before any turn finished: run it again, uncounted
+    const noWork = retry || live.turns === 0;   // it did nothing with what it was handed
     const after = head();
     const commits = Number(git('rev-list', '--count', `${before}..${after}`).stdout.trim() || 0);
     const problem = handoffProblem();
     const progressed = commits > 0;
     const roadmaps = !verify && commits > 0 ? [roadmapAt(before), roadmapAt(after)] as const : null;
     const delta = roadmaps && !review ? criteriaDelta(...roadmaps) : { ticked: [] as string[], workedUnmet: [] as string[] };
-    const outcome: SessionRecord['outcome'] = r.aborted ? 'aborted' : wait !== null ? 'usage-limit' : r.idle ? 'hung' : r.timedOut ? 'timed-out'
-      : !r.ok ? 'failed' : !progressed ? 'no-progress' : problem ? 'failed' : 'ok';
+    // A finished mission is judged by its own result; a later turn's hang, timeout or limit doesn't undo it.
+    const outcome: SessionRecord['outcome'] = r.aborted ? 'aborted' : retry ? 'usage-limit'
+      : !r.finished ? (r.idle ? 'hung' : r.timedOut ? 'timed-out' : 'failed')
+      : !progressed ? 'no-progress' : problem ? 'failed' : 'ok';
     try {
       appendSessionRecord(P, {
         id: live.id, n, runnerPid: process.pid, kind, startedAt: live.startedAt, endedAt: new Date().toISOString(), durationMin: Math.round(r.durationMs / 6_000) / 10,
@@ -505,30 +633,41 @@ async function main() {
     state!.sessionsDone++;
     setPhase('between', `session ${n} ended: ${outcome}`);
 
-    if (wait !== null) {
-      backoffStep++; n--;
-      const until = new Date(Date.now() + wait);
-      log(`session hit a usage limit after ${mins} min: waiting ${Math.round(wait / 60_000)} min (${short(r.text, 120)})`);
-      setPhase('backoff', `usage limit: retry ${clock(until)}`, { backoffUntil: until.toISOString() });
-      const w = await interruptibleWait(wait);
-      if (w === 'wake') log('backoff cut short (wake): retrying now');
-      continue;
+    // What it was handed and did nothing with goes to the next session: steering, a founder-requested
+    // review, and the founder's resume past a [blocked] item.
+    const requeue = noWork ? r.steered : r.lost;
+    if (requeue.length) {
+      requeueSteers(P, requeue, live.id);
+      log(`session ${n}: ${requeue.length} steering message(s) pending again for the next session (${noWork ? 'it did no work on them' : 'their turn hit a usage limit'})`);
     }
-    backoffStep = 0;
-    const cost = r.cost !== undefined ? `, $${r.cost.toFixed(2)} API-equivalent` : '';
-    log(`session ${n} end: ${mins} min, ${r.turns ?? '?'} turns${cost}, ${commits} commit(s), handoff ${problem ? 'NOT ok' : 'ok'}${r.aborted ? ', ABORTED' : ''}${r.timedOut ? ', TIMED OUT' : ''}${r.idle ? `, HUNG (${r.idle})` : ''}${r.ok || r.aborted ? '' : ', session error'}: ${short(r.text)}`);
-    alertNewFounderItems();
+    if (noWork && forcedReview) { setFlag(P, 'review-next'); log(`session ${n}: the founder-requested review moves to the next session`); }
+    if (noWork) resumed = wasResumed;
+    backoffStep = wait !== null ? backoffStep + 1 : 0;
+    if (wait !== null) backoff = wait;
 
-    // What the session did to the roadmap: ticks feed the next review, unmet edits count as attempts.
-    if (roadmaps) {
-      crit = loadCriteria();
-      if (review && r.ok && !problem) crit = { ...crit, tickedSinceReview: [], missionsSinceReview: 0, reviewBase: null };
-      else if (!review) {
-        crit = recordMission(crit, ...roadmaps, before);
-        if (stuckNote(crit, cfg.stuckThreshold)) log(`stuck criteria (next prompt gets a reassess note): ${Object.entries(crit.attempts).filter(([, k]) => k >= cfg.stuckThreshold).map(([c, k]) => `${short(c, 60)} x${k}`).join('; ')}`);
+    if (retry) {
+      n--;
+      log(`session hit a usage limit after ${mins} min: waiting ${Math.round(wait / 60_000)} min, then running it again (${short(r.text, 120)})`);
+    } else {
+      const cost = r.cost !== undefined ? `, $${r.cost.toFixed(2)} API-equivalent` : '';
+      const later = r.finished && (r.timedOut || r.idle) ? ' in a later turn' : '';
+      log(`session ${n} end: ${mins} min, ${r.turns ?? '?'} turns${cost}, ${commits} commit(s), handoff ${problem ? 'NOT ok' : 'ok'}${r.aborted ? ', ABORTED' : ''}${r.timedOut ? `, TIMED OUT${later}` : ''}${r.idle ? `, HUNG${later} (${r.idle})` : ''}${r.ok || r.aborted ? '' : ', session error'}: ${short(r.text)}`);
+      if (wait !== null) log(`session ${n}: a turn after its mission hit a usage limit: waiting ${Math.round(wait / 60_000)} min before the next session (${short(r.limitText ?? '', 120)})`);
+      alertNewFounderItems();
+
+      // What the session did to the roadmap: ticks feed the next review, unmet edits count as attempts.
+      if (roadmaps) {
+        crit = loadCriteria();
+        if (review && r.ok && !problem) crit = { ...crit, tickedSinceReview: [], missionsSinceReview: 0, reviewBase: null };
+        else if (!review) {
+          crit = recordMission(crit, ...roadmaps, before);
+          if (stuckNote(crit, cfg.stuckThreshold)) log(`stuck criteria (next prompt gets a reassess note): ${Object.entries(crit.attempts).filter(([, k]) => k >= cfg.stuckThreshold).map(([c, k]) => `${short(c, 60)} x${k}`).join('; ')}`);
+        }
+        saveCriteria(crit);
       }
-      saveCriteria(crit);
     }
+    if (stopping) { process.exitCode = 130; return done(`runner ${stopping}: session ${n} ended (${outcome}) and is recorded`); }
+    if (retry) continue;
 
     if (verify) {
       const st = readFileSync(join(ROOT, 'docs/STATUS.md'), 'utf8');

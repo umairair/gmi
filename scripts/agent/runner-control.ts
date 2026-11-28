@@ -11,17 +11,31 @@
  *   flag files        dashboard creates, runner consumes (see FLAGS); `stop` predates the dashboard
  *
  * The runner also still writes lock, status.log, alerts.json, criteria.json and sessions/*.jsonl.
+ *
+ * Integrity: the session the runner supervises can write .local/runner/ too (it works in this repo with
+ * full file access), so founder-authority records are signed: every steer.jsonl and steer-done.jsonl line
+ * and config.json carry an HMAC-SHA256 (`mac`, `_mac`) under a key kept outside the repo
+ * (~/.config/ai-player-runner/control.key, 0600, created on first use; RUNNER_KEY_FILE overrides it).
+ * Readers drop unsigned, mis-signed or malformed records and report them (readSteerLog, readConfigFile),
+ * so a planted line is neither delivered as founder steering nor shown as sent by the founder.
+ * Flag files are not signed: each only makes the runner do less (pause, stop, abort) or is benign.
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import { randomBytes } from 'node:crypto';
-import { dirname, join } from 'node:path';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 
 // ---- paths -------------------------------------------------------------------------------------
 
-export function runnerPaths(root: string) {
+/** The signing key for founder-authority records: outside the repo, so a runner session's file tools never see it. */
+export const runnerKeyFile = (env: NodeJS.ProcessEnv = process.env) =>
+  env.RUNNER_KEY_FILE ? resolve(env.RUNNER_KEY_FILE) : join(homedir(), '.config/ai-player-runner/control.key');
+
+export function runnerPaths(root: string, opts: { keyFile?: string } = {}) {
   const dir = join(root, '.local/runner');
   return {
     root, dir,
+    key: opts.keyFile ?? runnerKeyFile(),
     lock: join(dir, 'lock'),
     log: join(dir, 'status.log'),
     alerts: join(dir, 'alerts.json'),
@@ -119,12 +133,25 @@ export function envConfig(env: NodeJS.ProcessEnv = process.env): Partial<RunnerC
   return out;
 }
 
-export function readConfigOverrides(p: RunnerPaths): Partial<RunnerConfig> {
-  try { return validateConfig(JSON.parse(readFileSync(p.config, 'utf8'))).overrides; } catch { return {}; }
+const configMac = (key: Buffer, o: Record<string, unknown>) => mac(key, ['config', ...Object.keys(o).sort().map((k) => [k, o[k]])]);
+
+/** config.json's overrides if the dashboard signed them; `problem` says why a file that exists was ignored. */
+export function readConfigFile(p: RunnerPaths): { overrides: Partial<RunnerConfig>; problem: string | null; raw: string | null } {
+  let raw: string;
+  try { raw = readFileSync(p.config, 'utf8'); } catch { return { overrides: {}, problem: null, raw: null }; }
+  let j: unknown;
+  try { j = JSON.parse(raw); } catch { return { overrides: {}, problem: 'config.json is not valid JSON', raw }; }
+  if (!j || typeof j !== 'object' || Array.isArray(j)) return { overrides: {}, problem: 'config.json is not an object', raw };
+  const { _mac, ...rest } = j as Record<string, unknown>;
+  if (!Object.keys(rest).length) return { overrides: {}, problem: null, raw }; // overrides nothing
+  const key = loadKey(p.key, false);
+  if (!key || !macOk(_mac, configMac(key, rest))) return { overrides: {}, problem: 'config.json is not signed by the dashboard (edited by hand or by a session)', raw };
+  return { overrides: validateConfig(rest).overrides, problem: null, raw };
 }
+export const readConfigOverrides = (p: RunnerPaths): Partial<RunnerConfig> => readConfigFile(p).overrides;
 export function writeConfigOverrides(p: RunnerPaths, o: Partial<RunnerConfig>) {
   if (!Object.keys(o).length) { try { unlinkSync(p.config); } catch { /* none */ } return; }
-  writeJsonAtomic(p.config, o);
+  writeJsonAtomic(p.config, { ...o, _mac: configMac(loadKey(p.key, true)!, o) });
 }
 export const effectiveConfig = (p: RunnerPaths, env: NodeJS.ProcessEnv = process.env): RunnerConfig =>
   ({ ...DEFAULT_CONFIG, ...envConfig(env), ...readConfigOverrides(p) });
@@ -212,44 +239,109 @@ export type SteerTarget = 'now' | 'next';
 export interface SteerMessage { id: string; at: string; text: string; target: SteerTarget; source: 'dashboard' | 'cli'; cancelled?: false }
 export interface SteerCancel { id: string; at: string; cancelled: true }
 export interface SteerDelivery { id: string; at: string; how: 'live' | 'prompt'; session: string /* LiveSession.id */ }
+/** Undoes a delivery: the session that got the message did no work on it (a usage-limit retry), so it is pending again. */
+export interface SteerRequeue { id: string; at: string; how: 'requeued'; session: string }
+export type SteerDone = SteerDelivery | SteerRequeue;
 
 export const STEER_MAX = 4000;
+
+// Each record kind is signed over these fields, tagged with its kind (a cancel can't pass for a delivery).
+const SIGNED_FIELDS = { steer: ['id', 'at', 'text', 'target', 'source'], cancel: ['id', 'at'], done: ['id', 'at', 'how', 'session'] } as const;
+type RecordKind = keyof typeof SIGNED_FIELDS;
+const recordMac = (key: Buffer, kind: RecordKind, r: Record<string, unknown>) => mac(key, [kind, ...SIGNED_FIELDS[kind].map((f) => r[f] ?? null)]);
+/** A record as written to steer.jsonl or steer-done.jsonl: with its signature (creates the key if needed). */
+export function sealRecord<T extends object>(p: RunnerPaths, kind: RecordKind, r: T): T & { mac: string } {
+  return { ...r, mac: recordMac(loadKey(p.key, true)!, kind, r as Record<string, unknown>) };
+}
 
 export function appendSteer(p: RunnerPaths, text: string, target: SteerTarget, source: SteerMessage['source'] = 'dashboard'): SteerMessage {
   const clean = text.replace(/\r\n/g, '\n').trim().slice(0, STEER_MAX);
   if (!clean) throw new Error('empty steering message');
   const m: SteerMessage = { id: randomBytes(6).toString('hex'), at: new Date().toISOString(), text: clean, target, source };
-  appendJsonl(p.steer, m);
+  appendJsonl(p.steer, sealRecord(p, 'steer', m));
   return m;
 }
-export const cancelSteer = (p: RunnerPaths, id: string) => appendJsonl(p.steer, { id, at: new Date().toISOString(), cancelled: true } satisfies SteerCancel);
-export const markSteerDelivered = (p: RunnerPaths, d: SteerDelivery) => appendJsonl(p.steerDone, d);
+export const cancelSteer = (p: RunnerPaths, id: string) =>
+  appendJsonl(p.steer, sealRecord(p, 'cancel', { id, at: new Date().toISOString(), cancelled: true } satisfies SteerCancel));
+export const markSteerDelivered = (p: RunnerPaths, d: SteerDelivery) => appendJsonl(p.steerDone, sealRecord(p, 'done', d));
+/** Make delivered messages pending again: their session did no work on them (a usage-limit retry, or it never started). */
+export function requeueSteers(p: RunnerPaths, ids: string[], session: string) {
+  const at = new Date().toISOString();
+  for (const id of new Set(ids)) appendJsonl(p.steerDone, sealRecord(p, 'done', { id, at, how: 'requeued', session } satisfies SteerRequeue));
+}
 
 export interface SteerView extends SteerMessage { status: 'pending' | 'cancelled' | 'delivered'; delivery?: SteerDelivery }
 
-/** All steering messages with their status, oldest first (pure over the two logs). */
-export function steerViews(steer: (SteerMessage | SteerCancel)[], done: SteerDelivery[]): SteerView[] {
+/**
+ * All steering messages with their status, oldest first (pure over the two verified logs). The latest
+ * delivery record by time decides, so a replayed old line changes nothing: a delivery makes the message
+ * delivered (it beats a cancel that raced it); a requeue, or none, leaves it pending unless it was
+ * cancelled. A repeated id keeps its first line.
+ */
+export function steerViews(steer: (SteerMessage | SteerCancel)[], done: SteerDone[]): SteerView[] {
   const cancelled = new Set(steer.filter((s): s is SteerCancel => s.cancelled === true).map((s) => s.id));
-  const delivered = new Map(done.map((d) => [d.id, d]));
-  return steer.filter((s): s is SteerMessage => s.cancelled !== true).map((m) => {
-    const d = delivered.get(m.id);
-    return { ...m, status: d ? 'delivered' : cancelled.has(m.id) ? 'cancelled' : 'pending', delivery: d };
-  });
+  const latest = new Map<string, SteerDone>();
+  for (const d of done) { const cur = latest.get(d.id); if (!cur || d.at >= cur.at) latest.set(d.id, d); }
+  const seen = new Set<string>(), out: SteerView[] = [];
+  for (const s of steer) {
+    if (s.cancelled === true || seen.has(s.id)) continue;
+    seen.add(s.id);
+    const { id, at, text, target, source } = s; // never the signature
+    const d = latest.get(id);
+    const delivery = d && d.how !== 'requeued' ? { id: d.id, at: d.at, how: d.how, session: d.session } : undefined;
+    out.push({ id, at, text, target, source, status: delivery ? 'delivered' : cancelled.has(id) ? 'cancelled' : 'pending', delivery });
+  }
+  return out;
 }
-export const readSteerViews = (p: RunnerPaths) => steerViews(readJsonl(p.steer), readJsonl(p.steerDone));
-export const pendingSteers = (p: RunnerPaths, target?: SteerTarget) =>
-  readSteerViews(p).filter((v) => v.status === 'pending' && (!target || v.target === target));
 
-/** The prompt block for steering messages delivered at session start. */
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
+const isStr = (v: unknown): v is string => typeof v === 'string';
+const shapeOk: Record<RecordKind, (r: Record<string, unknown>) => boolean> = {
+  steer: (r) => isStr(r.id) && /^[0-9a-f]{12}$/.test(r.id) && isStr(r.at) && ISO.test(r.at) && isStr(r.text) && r.text.trim() !== '' && r.text.length <= STEER_MAX
+    && (r.target === 'now' || r.target === 'next') && (r.source === 'dashboard' || r.source === 'cli') && (r.cancelled === undefined || r.cancelled === false),
+  cancel: (r) => isStr(r.id) && isStr(r.at) && ISO.test(r.at),
+  done: (r) => isStr(r.id) && isStr(r.at) && ISO.test(r.at) && (r.how === 'live' || r.how === 'prompt' || r.how === 'requeued') && isStr(r.session),
+};
+
+/** A steering-log line that was dropped: unsigned, signed with another key, or malformed. */
+export interface SteerReject { file: 'steer.jsonl' | 'steer-done.jsonl'; line: string; why: string }
+
+/** The steering logs with every line verified; dropped lines are listed in `rejected` (the runner alerts on them). */
+export function readSteerLog(p: RunnerPaths): { views: SteerView[]; rejected: SteerReject[] } {
+  const key = loadKey(p.key, false);
+  const rejected: SteerReject[] = [];
+  const verified = <T>(path: string, file: SteerReject['file'], kindOf: (r: Record<string, unknown>) => RecordKind): T[] => {
+    const out: T[] = [];
+    for (const { line, value } of readJsonlLines(path)) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) { rejected.push({ file, line, why: 'not a record' }); continue; }
+      const r = value as Record<string, unknown>, kind = kindOf(r);
+      if (!shapeOk[kind](r)) rejected.push({ file, line, why: `malformed ${kind} record` });
+      else if (!key || !macOk(r.mac, recordMac(key, kind, r))) rejected.push({ file, line, why: `unsigned or mis-signed ${kind} record` });
+      else out.push(r as T);
+    }
+    return out;
+  };
+  const steer = verified<SteerMessage | SteerCancel>(p.steer, 'steer.jsonl', (r) => (r.cancelled === true ? 'cancel' : 'steer'));
+  const done = verified<SteerDone>(p.steerDone, 'steer-done.jsonl', () => 'done');
+  return { views: steerViews(steer, done), rejected };
+}
+export const readSteerViews = (p: RunnerPaths) => readSteerLog(p).views;
+export const pendingOf = (views: SteerView[], target?: SteerTarget) => views.filter((v) => v.status === 'pending' && (!target || v.target === target));
+export const pendingSteers = (p: RunnerPaths, target?: SteerTarget) => pendingOf(readSteerViews(p), target);
+
+/** Where a verified message came from, as the session is told (no colon: the dashboard strips the header up to the first one). */
+const steerOrigin = (m: SteerMessage) => (m.source === 'cli' ? 'with the runner CLI on this machine' : 'from the runner dashboard');
+
+/** The prompt block for steering messages delivered at session start (verified records only). */
 export function steerPromptBlock(msgs: SteerMessage[]): string | null {
   if (!msgs.length) return null;
-  const items = msgs.map((m) => `- (${m.at.slice(0, 16).replace('T', ' ')} UTC) ${m.text}`).join('\n');
-  return `Founder steering, sent from the runner dashboard (the founder's own words, a direct instruction for this session; if it is durable direction, record it in docs/TASTE.md; if it answers a "Founder input wanted" item, act on it and remove that line):\n${items}`;
+  const items = msgs.map((m) => `- (${m.at.slice(0, 16).replace('T', ' ')} UTC, sent ${steerOrigin(m)}) ${m.text}`).join('\n');
+  return `Founder steering, signed by the founder's runner dashboard or runner CLI (the founder's own words, a direct instruction for this session; if it is durable direction, record it in docs/TASTE.md; if it answers a "Founder input wanted" item, act on it and remove that line):\n${items}`;
 }
 
 /** The text of a live steering message as the running session sees it. */
 export const liveSteerText = (m: SteerMessage) =>
-  `Founder steering, sent live from the runner dashboard while you work (the founder's own words; adjust course accordingly, and record durable direction in docs/TASTE.md):\n${m.text}`;
+  `Founder steering, sent live ${steerOrigin(m)} while you work (the founder's own words; adjust course accordingly, and record durable direction in docs/TASTE.md):\n${m.text}`;
 
 export const WRAP_UP_TEXT = 'Founder request from the runner dashboard: wrap up now. Finish or park the current unit at a clean boundary (commit and push; anything half-done goes on a wip branch or is described in docs/STATUS.md with the exact next step), make sure `npm run handoff` passes, then end the session. Do not start anything new.';
 
@@ -265,10 +357,31 @@ export function appendJsonl(file: string, value: unknown) {
   mkdirSync(dirname(file), { recursive: true });
   appendFileSync(file, JSON.stringify(value) + '\n');
 }
-export function readJsonl<T>(file: string): T[] {
+/** Parsed lines with their text; torn or partial lines are skipped. */
+function readJsonlLines(file: string): { line: string; value: unknown }[] {
   let text: string;
   try { text = readFileSync(file, 'utf8'); } catch { return []; }
-  const out: T[] = [];
-  for (const line of text.split('\n')) { if (!line.trim()) continue; try { out.push(JSON.parse(line) as T); } catch { /* torn or partial line */ } }
+  const out: { line: string; value: unknown }[] = [];
+  for (const line of text.split('\n')) { if (!line.trim()) continue; try { out.push({ line, value: JSON.parse(line) }); } catch { /* torn or partial line */ } }
   return out;
+}
+export const readJsonl = <T>(file: string): T[] => readJsonlLines(file).map((l) => l.value as T);
+
+// ---- signing ------------------------------------------------------------------------------------
+
+/** The key, or null if there is none yet; `create` makes one (0600, in a 0700 directory). Read each time: rotating it is deleting it. */
+function loadKey(file: string, create: boolean): Buffer | null {
+  try { const k = readFileSync(file); if (k.length >= 32) return k; } catch { /* none yet */ }
+  if (!create) return null;
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  try { writeFileSync(file, randomBytes(32), { mode: 0o600, flag: 'wx' }); }
+  catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw new Error(`cannot create the runner control key ${file}: ${(e as Error).message}`); }
+  const k = readFileSync(file);
+  if (k.length < 32) throw new Error(`the runner control key ${file} is too short; delete it to make a new one`);
+  return k;
+}
+const mac = (key: Buffer, parts: unknown[]) => createHmac('sha256', key).update(JSON.stringify(parts)).digest('hex');
+function macOk(given: unknown, want: string): boolean {
+  if (typeof given !== 'string' || given.length !== want.length) return false;
+  return timingSafeEqual(Buffer.from(given), Buffer.from(want));
 }

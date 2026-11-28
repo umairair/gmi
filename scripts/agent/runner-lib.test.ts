@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  criteriaDelta, emptyCriteriaState, INPUT_GRACE_MS, inputEcho, inputResult, inputSent, inputShouldClose, limitWait, liveInput,
+  criteriaDelta, emptyCriteriaState, INPUT_GRACE_MS, inputEcho, inputResult, inputSent, inputShouldClose, isLimitResult, limitWait, liveInput,
   parseCriteria, parseFounderItems, recordMission, reviewDue, stampLine, streamEvent, stuckNote,
 } from './runner-lib.ts';
 
@@ -86,4 +86,10 @@ test('usage-limit waits: epoch, clock time, backoff, and ordinary errors', () =>
   assert.equal(limitWait('5-hour limit reached, resets 1pm', 0, now), 23 * 3600_000 + 120_000); // tomorrow
   assert.equal(limitWait('rate limit exceeded', 1, now), 60 * 60_000);
   assert.equal(limitWait('TypeError: x is undefined', 0, now), null);
+});
+
+test('usage-limit results: only error results whose text names a limit', () => {
+  assert.equal(isLimitResult({ type: 'result', is_error: true, subtype: 'success', result: 'Claude AI usage limit reached|1764000000' }), true);
+  assert.equal(isLimitResult({ type: 'result', is_error: false, result: 'Fixed the rate limit handling in the bot' }), false);
+  assert.equal(isLimitResult({ type: 'result', is_error: true, subtype: 'error_max_turns' }), false);
 });
