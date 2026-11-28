@@ -2,7 +2,7 @@
 
 Reviewer: Claude (Opus 5.5), runner review session. Range `0451d2a..ea6a2f9` (19 commits), centred on the four A9 criteria ticked in it: restart recall, the inspectable local store, the memory probe set, and remembered sightings. The A7 "protect me" tick (ea6a2f9) is in the range too, so it got one rep. Nobody was on the main server; every real-server run used the second server (`MC_SERVER_DIR=.local/server-alt MC_PORT=25566 MC_RCON_PORT=25576`). Clean tree at ea6a2f9 unless a commit is named.
 
-## Verdict: all five criteria kept; two harness/memory defects fixed
+## Verdict: all five criteria kept; three small defects fixed
 
 | Claim | Command (this review) | Result |
 |---|---|---|
