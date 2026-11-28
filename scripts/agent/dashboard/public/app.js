@@ -554,6 +554,7 @@ function runnerStatus(snap = S.snap, conn = S.conn) {
     case 'paused': out = c.blocked ? { key: 'blocked', tone: 'bad', label: 'Blocked', sub: st.detail } : { key: 'paused', tone: 'warn', label: 'Paused', sub: st.detail }; break;
     case 'backoff': out = { key: 'backoff', tone: 'warn', label: `${/^usage limit/.test(st.detail ?? '') ? 'Backing off' : 'Waiting'} until ${hm(st.backoffUntil)}`, until: st.backoffUntil, sub: st.detail }; break;
     case 'starting': out = { key: 'starting', tone: 'accent', label: 'Starting', sub: st.detail }; break;
+    case 'repairing': out = { key: 'repairing', tone: 'warn', pulse: true, label: 'Repairing itself', since: st.phaseSince, sub: st.detail }; break;
     case 'between': out = c.f.stop ? { key: 'stopping', tone: 'warn', label: 'Stopping', sub: st.detail } : c.f.pause ? { key: 'pausing', tone: 'warn', label: 'Pausing', sub: st.detail } : { key: 'between', tone: 'accent', label: 'Between sessions', sub: st.detail }; break;
     case 'exited': out = { key: 'stopping', tone: 'muted', label: 'Exiting', sub: st.exitReason ?? st.detail }; break;
     default: out = { key: 'running', tone: 'accent', label: 'Running', sub: st.detail };

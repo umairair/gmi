@@ -189,7 +189,7 @@ export const effectiveConfig = (p: RunnerPaths, env: NodeJS.ProcessEnv = process
 
 // ---- state.json: the runner's present ------------------------------------------------------------
 
-export type RunnerPhase = 'starting' | 'session' | 'between' | 'paused' | 'backoff' | 'exited';
+export type RunnerPhase = 'starting' | 'session' | 'between' | 'paused' | 'backoff' | 'repairing' | 'exited'; // repairing: supervisor.ts
 
 export interface LiveSession {
   n: number;                // session number within this runner process
@@ -242,6 +242,9 @@ export interface RunnerState {
   providers?: Record<Provider, ProviderView>;
   next?: { provider: Provider | null; role: string; why: string }; // what the runner means to run next (between sessions)
   codeChanged?: boolean;    // the runner's own code changed on disk: it restarts itself at the next boundary
+  phaseSince?: string;      // ISO, when this phase began (the supervisor's hang check)
+  health?: string[];        // machine problems found between sessions (disk, writable state)
+  supervisor?: boolean;     // written by supervisor.ts while the runner is down (repairing, or holding for the founder)
 }
 
 export function readState(p: RunnerPaths): RunnerState | null {

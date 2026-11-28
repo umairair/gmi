@@ -216,7 +216,7 @@ export function createDashboard(opts: DashboardOptions) {
     const tsx = join(root, 'node_modules/.bin/tsx');
     if (!existsSync(tsx)) throw new HttpError(500, 'node_modules/.bin/tsx is missing: run npm ci');
     mkdirSync(p.dir, { recursive: true });
-    const args = ['scripts/agent/runner.ts', ...(n ? ['--missions', String(n)] : [])];
+    const args = ['scripts/agent/supervisor.ts', ...(n ? ['--missions', String(n)] : [])]; // supervised: restarted and repaired if it breaks
     const fd = openSync(p.runnerOut, 'a');
     let child: ChildProcess;
     try {

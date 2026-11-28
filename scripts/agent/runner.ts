@@ -34,7 +34,7 @@
  * so the lock holds and no second runner appears).
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statfsSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -157,7 +157,8 @@ function saveState() {
 function setPhase(phase: RunnerPhase, detail: string, extra: Partial<RunnerState> = {}) {
   if (!state) return;
   const { session: _s, backoffUntil: _b, ...rest } = state;
-  state = { ...rest, phase, detail, head: head(), ...extra };
+  const phaseSince = phase === state.phase && state.phaseSince ? state.phaseSince : new Date().toISOString(); // the supervisor's hang check
+  state = { ...rest, phase, phaseSince, detail, head: head(), ...extra };
   saveState();
 }
 
@@ -504,15 +505,30 @@ async function runSession(provider: Provider, prompt: string, live: LiveSession,
 
 // ---- main loop -------------------------------------------------------------------------------
 
+let pullFailures = 0;
+const healthAlerted = new Set<string>();
+/** Between sessions: what a session needs from this machine. Each problem alerts once, until it clears. */
+function healthCheck() {
+  const problems: Record<string, string | null> = {};
+  try { const f = statfsSync(ROOT); const gb = (f.bavail * f.bsize) / 1e9; problems.disk = gb < 3 ? `only ${gb.toFixed(1)} GB free on the disk` : null; } catch { problems.disk = null; }
+  try { writeFileSync(join(P.dir, '.write-test'), '1'); unlinkSync(join(P.dir, '.write-test')); problems.write = null; } catch (e) { problems.write = `can't write .local/runner: ${(e as Error).message}`; }
+  for (const [k, v] of Object.entries(problems)) {
+    if (v && !healthAlerted.has(k)) { healthAlerted.add(k); alert('runner health', v); }
+    if (!v && healthAlerted.delete(k)) log(`health: ${k} is fine again`);
+  }
+  if (state) state.health = Object.values(problems).filter((v): v is string => Boolean(v));
+}
+
 function takeLock(missionsLimit: number) {
   mkdirSync(P.dir, { recursive: true });
   if (existsSync(P.lock)) {
     const pid = Number(readFileSync(P.lock, 'utf8'));
-    if (pid !== process.pid && pidAlive(pid)) throw new Error(`a runner is already the writer for this checkout (pid ${pid})`); // own pid: a self-restart
+    const supervisor = Number(process.env.RUNNER_SUPERVISOR_PID ?? 0); // supervisor.ts holds the lock while the runner is down
+    if (pid !== process.pid && pid !== supervisor && pidAlive(pid)) throw new Error(`a runner is already the writer for this checkout (pid ${pid})`); // own pid: a self-restart
   }
   writeFileSync(P.lock, String(process.pid));
   const now = new Date().toISOString();
-  state = { version: 1, pid: process.pid, startedAt: now, updatedAt: now, phase: 'starting', detail: 'starting', config: effectiveConfig(P), failures: 0, sessionsDone: 0, missionsLimit, head: head() };
+  state = { version: 1, pid: process.pid, startedAt: now, updatedAt: now, phase: 'starting', phaseSince: now, detail: 'starting', config: effectiveConfig(P), failures: 0, sessionsDone: 0, missionsLimit, head: head() };
   saveState();
   setInterval(saveState, HEARTBEAT_MS).unref();
   const release = () => { try { if (readFileSync(P.lock, 'utf8') === String(process.pid)) unlinkSync(P.lock); } catch { /* gone */ } };
@@ -550,6 +566,13 @@ function status() {
     console.log(`state: ${st.phase} - ${st.detail} (updated ${ago}s ago; ${st.sessionsDone} session(s) done, ${st.failures} failure(s) in a row)`);
     if (st.session) console.log(`session ${st.session.n}: ${st.session.kind.join(', ')}, ${st.session.turns} turns, ${st.session.outputTokens} output tokens, last ${st.session.lastEvent}${st.session.liveSteerable ? ', live steering open' : ''}${st.session.wrapUpSent ? ', wrap-up sent' : ''}`);
   } else if (st) console.log(`state: not running (last: ${st.phase}${st.exitReason ? `, ${st.exitReason}` : ''}, ${st.updatedAt})`);
+  try { // supervisor.ts: restarts, repairs and rollbacks of the runner itself
+    const sv = JSON.parse(readFileSync(join(P.dir, 'supervisor.json'), 'utf8')) as { pid: number; faults: { at: string; kind: string; text: string }[]; repairs: { at: string; outcome: string; note: string }[]; lastGood: { commit: string } | null };
+    const day = (x: { at: string }) => Date.now() - Date.parse(x.at) < 86_400_000;
+    console.log(`supervisor: ${pidAlive(sv.pid) ? `running (pid ${sv.pid})` : 'not running (npm run runner starts it)'}; last 24 h: ${sv.faults.filter(day).length} fault(s), ${sv.repairs.filter(day).length} repair(s); known-good runner code ${sv.lastGood?.commit.slice(0, 7) ?? 'none yet'}`);
+    const lr = sv.repairs.at(-1);
+    if (lr) console.log(`  last repair ${lr.at.slice(0, 16)}: ${lr.outcome}: ${short(lr.note, 140)}`);
+  } catch { /* never supervised */ }
   const flags = FLAGS.filter((f) => hasFlag(P, f));
   if (flags.length) console.log(`flags: ${flags.join(', ')}${flags.includes('stop') ? ' (it will stop after the current session)' : ''}`);
   const { views, rejected } = readSteerLog(P);
@@ -639,7 +662,7 @@ async function main() {
   const carried = (() => { try { return JSON.parse(process.env.RUNNER_CARRY ?? 'null') as { failures?: number; recovery?: string | null } | null; } catch { return null; } })();
   delete process.env.RUNNER_CARRY;
   takeLock(maxMissions);
-  if (!carried) {
+  if (!carried && !process.env.RUNNER_KEEP_FLAGS) { // a supervised restart keeps the founder's flags
     if (takeFlag(P, 'stop')) log('a stop request from before this start was cleared');
     if (takeFlag(P, 'pause')) log('a pause from before this start was cleared');
   }
@@ -649,6 +672,7 @@ async function main() {
   log(`runner ${carried ? 're' : ''}started (pid ${process.pid}, ${verify ? 'handoff verification: 2 sessions' : maxMissions ? `${maxMissions} missions` : 'until stopped'}, Claude ${startCfg.claudeEnabled ? `${startCfg.model} effort ${startCfg.effort}` : 'off'}, Codex ${startCfg.codexEnabled ? `${startCfg.codexModel} effort ${startCfg.codexEffort}` : 'off'}, HEAD ${head()})`);
 
   let failures = carried?.failures ?? 0, backoffStep = 0, n = 0, recovery: string | null = carried?.recovery ?? null;
+  let deadStarts = 0; // sessions in a row that did nothing at all (no turn, no usage limit, not aborted): a launch problem, likely the runner's own
   let pauseReason: string | null = null; // set when the runner paused itself
   let resumed = false;                   // the founder resumed: run the next session despite a [blocked] item
   let backoff: number | null = null;     // nobody can run: wait this long (ms) before choosing again
@@ -692,7 +716,10 @@ async function main() {
     if (takeFlag(P, 'forget-stuck')) { saveCriteria({ ...loadCriteria(), attempts: {} }); mem.codexStuck = []; saveMem(); log('stuck-criteria counters cleared (dashboard)'); }
 
     const pull = git('pull', '--ff-only');
+    pullFailures = pull.status === 0 ? 0 : pullFailures + 1;
     if (pull.status !== 0) log(`git pull --ff-only failed: ${short(pull.stderr)}`);
+    if (pullFailures === 3) alert('runner health', `git pull has failed 3 times in a row: ${short(pull.stderr, 140)}`);
+    healthCheck();
     if (!verify && !maxMissions && runnerCodeChanged() && state?.codeChanged !== true) continue; // the pull brought new runner code: restart before choosing
     const before = head();
     const pending = handoffProblem();
@@ -884,6 +911,11 @@ async function main() {
       continue;
     }
 
+    deadStarts = !r.aborted && live.turns === 0 && !r.finished ? deadStarts + 1 : 0;
+    if (deadStarts >= 2 && process.env.RUNNER_SUPERVISOR_PID && !verify && !vp) {
+      exitReason = `needs repair: ${deadStarts} sessions in a row ended without a single turn (last, ${PROVIDER_LABEL[provider]}: ${short(r.text, 200)})`;
+      log(exitReason); process.exit(75); // supervisor.ts: a repair session, then a fresh start
+    }
     if (r.aborted) { recovery = `the founder aborting it from the runner dashboard (its transcript: ${rel(r.transcript)}); its work may be half-done and must be recovered`; continue; }
     if (problem || !progressed || !r.ok) {
       failures++; state!.failures = failures;
@@ -899,4 +931,13 @@ async function main() {
   }
 }
 
-main().catch((e) => { log(`runner error: ${(e as Error).message}`); exitReason ??= `error: ${(e as Error).message}`; process.exit(1); });
+/** Crashes leave their stack in status.log for the supervisor's repair session; exitReason (state.json) is the fault's identity. */
+const crash = (what: string) => (e: unknown) => {
+  const err = e instanceof Error ? e : new Error(String(e));
+  log(`runner error (${what}): ${err.stack ?? err.message}`);
+  exitReason ??= `error: ${err.message}`;
+  process.exit(1);
+};
+process.on('uncaughtException', crash('uncaught exception'));
+process.on('unhandledRejection', crash('unhandled rejection'));
+main().catch(crash('main loop'));

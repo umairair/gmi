@@ -52,7 +52,9 @@ wip="$(git log --oneline -10 | grep -i ' wip:' || true)"
 if [[ -f .local/runner/lock ]] && kill -0 "$(cat .local/runner/lock)" 2>/dev/null; then
   runner_state="$(node -e 'try { const s = require(process.argv[1]); console.log(`${s.phase}: ${s.detail ?? ""}`) } catch { }' "$PWD/.local/runner/state.json" 2>/dev/null)"
   echo; echo "Session runner (pid $(cat .local/runner/lock)): ${runner_state:-running}. Dashboard: npm run dashboard."
-  if [[ "$runner_state" == paused* ]]; then
+  if [[ -n "${GMI_RUNNER_SESSION:-}" ]]; then
+    echo "This session was started by that runner (or its supervisor, for a repair): it is this checkout's writer; the lock is not a reason to stop."
+  elif [[ "$runner_state" == paused* ]]; then
     actions+=("The session runner is PAUSED (${runner_state#paused: }) but still holds the lock as the sole writer for this checkout. Don't edit here: resume it ('npm run runner:resume' or the dashboard), stop it ('npm run runner:stop' exits it while paused), or work in a separate worktree.")
   else
     actions+=("The session runner (pid $(cat .local/runner/lock)) is the sole writer for this checkout: don't edit, commit or push here. Read only, or 'npm run runner:stop' (stops after its current session), or work in a separate worktree.")
