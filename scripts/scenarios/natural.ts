@@ -56,13 +56,20 @@ async function main() {
   let end: TaskEvent | null = null;
   agent.tasks.arbiter.on('task', (e: TaskEvent) => { if (e.task.id === task.id && ['done', 'failed', 'cancelled'].includes(e.type)) end = e; });
   const deadline = t0 + minutes * 60_000;
-  while (!end && Date.now() < deadline) await sleep(500);
+  // A Mac on battery with the lid closed sleeps through runs (three 0-tick records on 2026-11-29): wall time jumps
+  // past the deadline while the server and bot are frozen. Measure the gaps and mark such a run invalid, not failed.
+  let sleptS = 0;
+  for (let last = Date.now(); !end && Date.now() < deadline; last = Date.now()) {
+    await sleep(500);
+    const gap = Date.now() - last - 500;
+    if (gap > 5000) sleptS += gap / 1000;
+  }
   const ticks = agent.time.age - tick0;
   const got = agent.inventory.items().some((i) => i.name === args.item);
   const e = end as TaskEvent | null;
   const summary = {
     runId, commit, dirty, seed, item: args.item, start,
-    result: e ? `${e.type}:${e.task.reason ?? ''}` : 'timeout', pass: got && ticks <= 24000, gameTicks: ticks, gameMin: +(ticks / 1200).toFixed(2), realS: +((Date.now() - t0) / 1000).toFixed(1),
+    result: sleptS > 0 ? 'invalid:machine_slept' : e ? `${e.type}:${e.task.reason ?? ''}` : 'timeout', sleptS: +sleptS.toFixed(1), pass: sleptS === 0 && got && ticks <= 24000, gameTicks: ticks, gameMin: +(ticks / 1200).toFixed(2), realS: +((Date.now() - t0) / 1000).toFixed(1),
     end: { pos: agent.entity.position.toArray().map(Math.round), hp: agent.health, food: agent.food },
     deaths: events.filter((x) => x.event === 'died').length,
     damage: events.filter((x) => x.event === 'damage').map((x) => ({ t: x.t, type: x.type, by: x.by, hp: x.health })).slice(0, 40),

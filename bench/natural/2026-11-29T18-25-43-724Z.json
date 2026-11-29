@@ -1,0 +1,43 @@
+{
+  "runId": "2026-11-29T18-25-43-724Z",
+  "commit": "8e0c4e1",
+  "dirty": false,
+  "seed": "-797082077454604",
+  "item": "iron_pickaxe",
+  "start": {
+    "pos": [
+      6,
+      114,
+      5
+    ],
+    "biome": "",
+    "logs32": 105,
+    "stone32": 200
+  },
+  "result": "timeout",
+  "pass": false,
+  "gameTicks": 218,
+  "gameMin": 0.18,
+  "realS": 1045.1,
+  "end": {
+    "pos": [
+      6,
+      114,
+      6
+    ],
+    "hp": 20,
+    "food": 20
+  },
+  "deaths": 0,
+  "damage": [],
+  "mined": [
+    [
+      "oak_log",
+      1
+    ]
+  ],
+  "crafted": [],
+  "explore": [],
+  "smelted": [],
+  "tasks": []
+}
