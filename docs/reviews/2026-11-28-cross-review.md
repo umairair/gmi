@@ -34,3 +34,7 @@ Reviewer: Claude (Opus 5.5), runner session. Range `b044c41..3eb329d`: `7f8d3b4`
 - **`3eb329d` the review: kept.** Its reproduction table matches the committed summaries; finding 2 (team progress read from deposit deltas, harness-only entry point) is accurate and stays as STATUS next-action context.
 
 **Verified** at 3eb329d: `npm run check` passed (218 TypeScript tests, roadmap, typecheck, Rust). `npm run scenarios -- --scenario travel_changed_wall,protect_deliberate,travel_wall --reps 1 --save-summary` 3/3 (`bench/scenarios/2026-11-28T22-21-42-965Z.json`): the changed wall stopped `blocked_by_build` before any dig (0 mined, 0 planks missing: the near stone now touches the new planks, so it too counts as the build, by the existing rule), the deliberate plank mine logged `oak_planks is made, not natural`, and the plain stone wall still dug through (4 stone, 10 s).
+
+# Cross-review request repeated for `b044c41..3eb329d`, 2026-11-29
+
+Reviewer: Claude (Opus 5.5), runner session. The runner asked again for a cross-review of this range; it was already reviewed above (commit `f0a33eb`, verdict **kept**, scenarios 3/3 at `bench/scenarios/2026-11-28T22-21-42-965Z.json`). Nothing in `7f8d3b4` or `3eb329d` has changed since, so it was not rerun. **Verified** today: `npm run check` passes at `aa2abd2` (which includes the fix). Verdict stands: kept.
