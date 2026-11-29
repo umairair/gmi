@@ -1,0 +1,172 @@
+{
+  "runId": "2026-11-28T23-19-24-850Z",
+  "commit": "fc5fa5b",
+  "dirty": false,
+  "seed": "-1141228618261740",
+  "item": "iron_pickaxe",
+  "start": {
+    "pos": [
+      58,
+      66,
+      30
+    ],
+    "biome": "",
+    "logs32": 200,
+    "stone32": 200
+  },
+  "result": "failed:no_source",
+  "pass": false,
+  "gameTicks": 9180,
+  "gameMin": 7.65,
+  "realS": 464.5,
+  "end": {
+    "pos": [
+      116,
+      68,
+      -4
+    ],
+    "hp": 20,
+    "food": 15
+  },
+  "deaths": 0,
+  "damage": [],
+  "mined": [
+    [
+      "grass_block",
+      3
+    ],
+    [
+      "dirt",
+      2
+    ],
+    [
+      "spruce_log",
+      10
+    ]
+  ],
+  "crafted": [
+    "spruce_planks@8160",
+    "crafting_table@8180",
+    "spruce_planks@8200",
+    "stick@8220",
+    "wooden_pickaxe@8240"
+  ],
+  "explore": [
+    {
+      "kind": "explore",
+      "from": [
+        57,
+        66,
+        29
+      ],
+      "dir": [
+        0,
+        1
+      ],
+      "dug": 1,
+      "found": false,
+      "stop": "descend:cant_get_there",
+      "tick": 60
+    },
+    {
+      "kind": "explore",
+      "from": [
+        57,
+        65,
+        27
+      ],
+      "dir": [
+        0,
+        1
+      ],
+      "dug": 1,
+      "found": false,
+      "stop": "descend:cant_get_there",
+      "tick": 260
+    },
+    {
+      "kind": "explore",
+      "from": [
+        57,
+        64,
+        25
+      ],
+      "dir": [
+        0,
+        1
+      ],
+      "dug": 0,
+      "found": false,
+      "stop": "descend:blocked_by_build",
+      "tick": 340
+    },
+    {
+      "kind": "explore",
+      "from": [
+        57,
+        64,
+        25
+      ],
+      "dir": [
+        -1,
+        0
+      ],
+      "dug": 2,
+      "found": false,
+      "stop": "descend:water_behind",
+      "tick": 720
+    },
+    {
+      "kind": "explore",
+      "from": [
+        50,
+        62,
+        19
+      ],
+      "dir": [
+        -1,
+        0
+      ],
+      "dug": 0,
+      "found": false,
+      "stop": "descend:no_way",
+      "tick": 780
+    },
+    {
+      "kind": "explore",
+      "from": [
+        50,
+        62,
+        19
+      ],
+      "dir": [
+        0,
+        -1
+      ],
+      "dug": 0,
+      "found": false,
+      "stop": "descend:no_way",
+      "tick": 860
+    },
+    {
+      "kind": "explore",
+      "from": [
+        50,
+        62,
+        19
+      ],
+      "dir": [
+        1,
+        0
+      ],
+      "dug": 0,
+      "found": false,
+      "stop": "descend:no_way",
+      "tick": 920
+    }
+  ],
+  "smelted": [],
+  "tasks": [
+    "464499ms failed have 1 iron_pickaxe no_source"
+  ]
+}

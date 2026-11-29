@@ -1,0 +1,298 @@
+{
+  "runId": "2026-11-28T23-19-24-858Z",
+  "commit": "fc5fa5b",
+  "dirty": false,
+  "seed": "-797082077454604",
+  "item": "iron_pickaxe",
+  "start": {
+    "pos": [
+      -9,
+      112,
+      -2
+    ],
+    "biome": "",
+    "logs32": 93,
+    "stone32": 200
+  },
+  "result": "timeout",
+  "pass": false,
+  "gameTicks": 11900,
+  "gameMin": 9.92,
+  "realS": 600,
+  "end": {
+    "pos": [
+      -36,
+      103,
+      -17
+    ],
+    "hp": 20,
+    "food": 20
+  },
+  "deaths": 1,
+  "damage": [
+    {
+      "t": 319917,
+      "type": "arrow",
+      "by": "skeleton",
+      "hp": 20
+    },
+    {
+      "t": 322909,
+      "type": "arrow",
+      "by": "skeleton",
+      "hp": 19
+    },
+    {
+      "t": 325909,
+      "type": "arrow",
+      "by": "skeleton",
+      "hp": 16
+    },
+    {
+      "t": 328910,
+      "type": "arrow",
+      "by": "skeleton",
+      "hp": 14
+    },
+    {
+      "t": 330085,
+      "type": "player_explosion",
+      "by": "creeper",
+      "hp": 11
+    },
+    {
+      "t": 332058,
+      "type": "arrow",
+      "by": "skeleton",
+      "hp": 10
+    },
+    {
+      "t": 334007,
+      "type": "arrow",
+      "by": "skeleton",
+      "hp": 7
+    },
+    {
+      "t": 335110,
+      "type": "arrow",
+      "by": "skeleton",
+      "hp": 4
+    },
+    {
+      "t": 337268,
+      "type": "arrow",
+      "by": "skeleton",
+      "hp": 0
+    }
+  ],
+  "mined": [
+    [
+      "grass_block",
+      16
+    ],
+    [
+      "acacia_log",
+      6
+    ],
+    [
+      "stone",
+      113
+    ],
+    [
+      "dirt",
+      12
+    ]
+  ],
+  "crafted": [
+    "acacia_planks@1640",
+    "crafting_table@1640",
+    "stick@1680",
+    "wooden_pickaxe@1700",
+    "stone_pickaxe@4720",
+    "acacia_planks@8260",
+    "crafting_table@8280",
+    "stick@8320",
+    "wooden_pickaxe@8340",
+    "stone_pickaxe@9700"
+  ],
+  "explore": [
+    {
+      "kind": "explore",
+      "from": [
+        -10,
+        112,
+        -3
+      ],
+      "dir": [
+        0,
+        1
+      ],
+      "dug": 1,
+      "found": false,
+      "stop": "descend:cant_get_there",
+      "tick": 140
+    },
+    {
+      "kind": "explore",
+      "from": [
+        -10,
+        111,
+        2
+      ],
+      "dir": [
+        0,
+        1
+      ],
+      "dug": 1,
+      "found": false,
+      "stop": "descend:cant_get_there",
+      "tick": 520
+    },
+    {
+      "kind": "explore",
+      "from": [
+        -10,
+        110,
+        9
+      ],
+      "dir": [
+        0,
+        1
+      ],
+      "dug": 1,
+      "found": false,
+      "stop": "descend:cant_get_there",
+      "tick": 600
+    },
+    {
+      "kind": "explore",
+      "from": [
+        -15,
+        109,
+        15
+      ],
+      "dir": [
+        0,
+        1
+      ],
+      "dug": 2,
+      "found": false,
+      "stop": "descend:descended",
+      "tick": 720
+    },
+    {
+      "kind": "explore",
+      "from": [
+        -16,
+        107,
+        18
+      ],
+      "dir": [
+        0,
+        1
+      ],
+      "dug": 1,
+      "found": false,
+      "stop": "descend:cant_get_there",
+      "tick": 780
+    },
+    {
+      "kind": "explore",
+      "from": [
+        -21,
+        106,
+        21
+      ],
+      "dir": [
+        0,
+        1
+      ],
+      "dug": 2,
+      "found": false,
+      "stop": "descend:descended",
+      "tick": 800
+    },
+    {
+      "kind": "explore",
+      "from": [
+        -22,
+        104,
+        24
+      ],
+      "dir": [
+        0,
+        1
+      ],
+      "dug": 0,
+      "found": false,
+      "stop": "descend:no_way",
+      "tick": 860
+    },
+    {
+      "kind": "explore",
+      "from": [
+        -22,
+        104,
+        24
+      ],
+      "dir": [
+        -1,
+        0
+      ],
+      "dug": 0,
+      "found": false,
+      "stop": "descend:no_way",
+      "tick": 920
+    },
+    {
+      "kind": "explore",
+      "from": [
+        -22,
+        104,
+        24
+      ],
+      "dir": [
+        0,
+        -1
+      ],
+      "dug": 0,
+      "found": false,
+      "stop": "descend:no_way",
+      "tick": 1000
+    },
+    {
+      "kind": "explore",
+      "from": [
+        -28,
+        112,
+        -19
+      ],
+      "dir": [
+        0,
+        -1
+      ],
+      "dug": 0,
+      "found": false,
+      "stop": "not_natural:crafting_table",
+      "tick": 9700
+    },
+    {
+      "kind": "explore",
+      "from": [
+        -29,
+        112,
+        -18
+      ],
+      "dir": [
+        -1,
+        0
+      ],
+      "dug": 68,
+      "found": false,
+      "stop": "length",
+      "tick": 11740
+    }
+  ],
+  "smelted": [],
+  "tasks": []
+}

@@ -16,7 +16,7 @@ import type { Bot } from 'mineflayer';
 import type { Block } from 'prismarine-block';
 import { Vec3 } from 'vec3';
 import type { WorldMemory } from '../act/memory.ts';
-import { Acquirer, countOf, FAMILIES, type AcquireWorld, type Registry, type Step } from './acquire.ts';
+import { Acquirer, countOf, FAMILIES, type AcquireWorld, type Plan, type Registry, type Step } from './acquire.ts';
 import type { Channel, Skill, SkillCtl } from './arbiter.ts';
 import { aimAt, blocksWithin, syncInventory, walkTo, type WorkMover } from '../act/body.ts';
 import type { BlockClaims } from '../team/coordinator.ts';
@@ -161,11 +161,16 @@ export class GatherSkill implements Skill {
           while (!dug && this.explored < EXPLORE_DIG_BUDGET && this.explores < EXPLORE_TRIES) dug = await this.explore(ctl, ores);
           if (dug) { idle = 0; continue; }
         } else {
-          const want = [...new Set((plan.unseen ?? [plan.missing]).flatMap((m) => acq.sources(m)))].filter((b) => !b.endsWith('_ore') && !MADE.test(b));
-          // rock under the soil (a forest, a plain): dig down to it, as a player does; anything else: go and look
+          const natural = (p: Plan & { ok: false }) => [...new Set((p.unseen ?? (p.missing ? [p.missing] : [])).flatMap((m) => acq.sources(m)))].filter((b) => !b.endsWith('_ore') && !MADE.test(b));
+          const want = natural(plan);
+          // rock under the soil (a forest, a plain): with the pickaxe it needs, dig down to it, as a player does; anything else: go and look
           const rock = want.filter((b) => ROCK.test(b));
-          if (rock.length && (await this.descend(ctl, rock, Math.floor(this.bot.entity.position.y) - ROCK_DIG))) { idle = 0; continue; }
-          if (await this.scout(ctl, want, plan.missing)) { idle = 0; continue; }
+          const rockTools = rock.length ? acq.toolsFor(rock[0]!) : [];
+          const tp = rockTools.length && !rockTools.some((t) => (inventory(this.bot)[t] ?? 0) > 0) ? acq.plan(rockTools[0]!, 1, inventory(this.bot), world) : null;
+          if (tp?.ok) plan = tp;
+          else if (tp && (await this.scout(ctl, natural(tp), tp.missing ?? rockTools[0]!))) { idle = 0; continue; }
+          else if (!tp && rock.length && (await this.descend(ctl, rock, Math.floor(this.bot.entity.position.y) - ROCK_DIG))) { idle = 0; continue; }
+          else if (await this.scout(ctl, want, plan.missing)) { idle = 0; continue; }
         }
       }
       if (!plan.ok) { ctl.fail(plan.reason); return; }
@@ -456,11 +461,18 @@ export class GatherSkill implements Skill {
     const fx = Math.floor(me.x), fy = Math.floor(me.y + 0.2), fz = Math.floor(me.z); // feet sit at 140.9999 as often as 141
     const fwd = new Vec3(-Math.sin(this.bot.entity.yaw), 0, -Math.cos(this.bot.entity.yaw));
     const occupied = Object.values(this.bot.entities).filter((e) => e.type === 'player' || e.type === 'mob').map((e) => `${Math.floor(e.position.x)},${Math.floor(e.position.z)}`);
+    // never between us and ore in sight (in a tunnel the cell ahead is the way to the ore it just found)
+    const eye = this.eye();
+    const ores = blocksWithin(this.bot, (n) => n.endsWith('_ore'), 8).filter((o) => lineOfSight(this.bot, eye, o)).map((o) => o.offset(0.5, 0.5, 0.5));
+    const inTheWay = (p: Vec3) => ores.some((o) => {
+      const c = p.offset(0.5, 0.5, 0.5), d = o.minus(eye), t = Math.max(0, Math.min(1, c.minus(eye).dot(d) / d.dot(d)));
+      return c.distanceTo(eye.plus(d.scaled(t))) < 0.9;
+    });
     let best: Vec3 | null = null, bestScore = -Infinity;
     for (const dy of [0, -1, 1]) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
       if (dx === 0 && dz === 0) continue;
       const p = new Vec3(fx + dx, fy + dy, fz + dz);
-      if (occupied.includes(`${p.x},${p.z}`) || this.badSpots.has(p.toString())) continue;
+      if (occupied.includes(`${p.x},${p.z}`) || this.badSpots.has(p.toString()) || inTheWay(p)) continue;
       const at = this.bot.blockAt(p), under = this.bot.blockAt(p.offset(0, -1, 0));
       if (!at || !under || at.boundingBox !== 'empty' || /water|lava/.test(at.name) || under.boundingBox !== 'block') continue;
       const d = Math.hypot(dx, dz);
