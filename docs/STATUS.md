@@ -5,7 +5,7 @@ The session handoff for any coding agent (start with `AGENTS.md` and `npm run re
 Runner: one fresh session per mission, Claude Code and Codex (`codex exec`), under a self-repairing supervisor; `npm run dashboard` to watch and steer (AGENTS.md "Autonomous runner", DEVELOPMENT "Supervisor and self-repair"). Project renamed GMI, bot `GMI_Alpha` (2026-11-28, TASTE). Detail: `docs/archive/status-2026-11.md`.
 
 ## A12 God mode (from 2026-11-30, 3 missions, 2 spent)
-**Independent review (2026-11-30). A12 is 4/7.** Verified at `65dbefe`: `npm run god:chat -- --save` 7/8 (five world answers and both event decisions passed, coal timed out at 1/3). A live edge case found that the tool misses an ordinary biome ID the API locates. Two small fixes, verified with `npm run check`, keep automatic mod discovery on the configured game server and attribute block edits to the correct place. Pending A12 coverage is listed in Next action. Original mission records: ROADMAP A12 and `docs/archive/status-2026-11.md` ("A12 missions 1-2").
+**Independent review (2026-11-30). A12 is 4/7.** Verified at `65dbefe`: `npm run god:chat -- --save` 7/8 (five world answers and both event decisions passed, coal timed out at 1/3). A live edge case found that the tool misses an ordinary biome ID the API locates. Verified at `571da12`: discovery and base-alert fixes pass `npm run check`; `far_stone` passed on a fresh Fabric server. [Review and commands](reviews/2026-11-30-runner-review.md). Original mission records: ROADMAP A12 and `docs/archive/status-2026-11.md` ("A12 missions 1-2").
 
 ## A6 Core gameplay skills (from 2026-11-28, 4 missions, 2 done; paused for A12)
 A6 resumes after A12 for natural-seed iron, its remaining P0. ROADMAP records the S4 budget and A7 reassessment.

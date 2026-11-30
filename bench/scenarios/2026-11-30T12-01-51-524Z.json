@@ -1,0 +1,43 @@
+{
+  "run": "2026-11-30T12-01-51-524Z",
+  "commit": "571da12",
+  "dirty": false,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "far_stone",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 3,
+      "doneTick": 462,
+      "known": [
+        {
+          "kind": "known",
+          "item": "cobblestone",
+          "block": "stone",
+          "pos": [
+            3112,
+            141,
+            4368
+          ],
+          "dist": 109,
+          "exposed": true,
+          "how": "walk",
+          "arrived": true,
+          "ms": 15950,
+          "at": 321
+        }
+      ],
+      "scouts": 0,
+      "explores": 0,
+      "mined": 3,
+      "hpLoss": 0,
+      "timeS": 23.4,
+      "tickIntervalP95Ms": 51.3
+    }
+  ]
+}
