@@ -49,8 +49,10 @@ await Promise.all([spawned(tester), spawned(far)]);
 const p = agent.entity.position;
 const base = { x: Math.round(p.x), z: Math.round(p.z) };
 await cmd(`spreadplayers ${base.x} ${base.z} 0 2 false ${AGENT} ${TESTER}`);
-await cmd(`spreadplayers ${base.x + 300} ${base.z} 0 2 false ${FAR}`);
-for (const n of [AGENT, TESTER, FAR]) await cmd(`gamemode survival ${n}`);
+// the far player in creative, dropped from the sky 300 blocks east (spreadplayers 300 blocks off left it beside us in the first run)
+for (const n of [AGENT, TESTER]) await cmd(`gamemode survival ${n}`);
+await cmd(`gamemode creative ${FAR}`);
+console.log(await cmd(`tp ${FAR} ${base.x + 300} 200 ${base.z}`));
 await sleep(3000);
 const me = agent.entity.position.floored();
 // a chest buried 30 blocks down beside the agent: nobody can see it
@@ -96,6 +98,9 @@ await cmd(`setblock ${chest.x} ${chest.y} ${chest.z} minecraft:stone`);
 for (const c of ['gamerule advance_time true', 'gamerule spawn_mobs true']) await cmd(c);
 tester.quit(); far.quit(); agent.quit();
 await rcon.end();
+const trace = `artifacts/god-chat/events-${new Date(t0).toISOString().replace(/[:.]/g, '-')}.jsonl`;
+writeFileSync(trace, events.map((e) => JSON.stringify(e)).join('\n'));
+console.log(`trace ${trace}`);
 const spend = Math.max(0, ...events.filter((e) => e.event === 'model_call').map((e) => Number(e.spentUsd ?? 0)));
 const out = { commit: process.env.GIT_COMMIT ?? null, model: process.env.GMI_CHAT_MODEL ?? 'default', results, passed: results.filter((r) => r.pass).length, of: results.length, usd: +spend.toFixed(4) };
 console.log(JSON.stringify(out, null, 1));

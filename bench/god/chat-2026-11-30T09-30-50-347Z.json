@@ -1,0 +1,76 @@
+{
+ "commit": "f73167a",
+ "model": "default",
+ "results": [
+  {
+   "ask": "GMI_God where's the nearest village?",
+   "expect": "world structure, a direction or position",
+   "reply": "nearest village is a savanna one around -304, -240, about 530 blocks away",
+   "world": [
+    {
+     "structure": "village"
+    }
+   ],
+   "ms": 3493,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God where is Faraway?",
+   "expect": "world player, ~300 blocks",
+   "reply": "faraway's about 22 blocks away, up at 110, 83, 120",
+   "world": [],
+   "ms": 1330,
+   "pass": false
+  },
+  {
+   "ask": "GMI_God are there diamonds anywhere near here?",
+   "expect": "world find, a position",
+   "reply": "yeah, the closest is buried at 87, 14, 70, about 70 blocks off, and there are two exposed ones in a cave at 86, -1, 80",
+   "world": [
+    {
+     "find": "diamond_ore,deepslate_diamond_ore"
+    }
+   ],
+   "ms": 2947,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God what's in the chest at 101 39 118?",
+   "expect": "world at, golden apples and diamonds",
+   "reply": "3 golden apples and 7 diamonds",
+   "world": [
+    {
+     "at": [
+      101,
+      39,
+      118
+     ]
+    }
+   ],
+   "ms": 2555,
+   "pass": true
+  },
+  {
+   "ask": "get me 3 coal",
+   "ended": "failed:no_source",
+   "known": [
+    {
+     "pos": [
+      96,
+      52,
+      113
+     ],
+     "dist": 18,
+     "how": "walk",
+     "arrived": false
+    }
+   ],
+   "coal": 0,
+   "s": 43,
+   "pass": false
+  }
+ ],
+ "passed": 3,
+ "of": 5,
+ "usd": 0.1041
+}

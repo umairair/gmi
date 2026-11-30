@@ -172,7 +172,9 @@ final class Finder {
 		return false;
 	}
 
-	static boolean open(BlockState s) { return s.isAir() || !s.canOcclude(); }
+	/** a face a player can stand at: air or a non-occluding block, never water or lava (an underwater
+	 *  ore is no walk away: god:chat 2026-11-30 sent the agent to coal beside an underground pocket of water) */
+	static boolean open(BlockState s) { return s.getFluidState().isEmpty() && (s.isAir() || !s.canOcclude()); }
 
 	// ---- saved chunks: the region files, through the server's async IO ----------------------------
 

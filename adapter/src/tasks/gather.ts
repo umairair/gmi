@@ -75,6 +75,8 @@ const SCOUT_SEE = 64; // how far it looks for what it needs between hops (loaded
 const GOD_RANGE = 512; // god mode: how far the world mod searches
 const GOD_OPEN_FIRST = 96; // god mode: one with an open face this close is taken over a nearer buried one (walking beats digging)
 const GOD_LEVEL_BAND = 12; // god mode: open blocks within this many blocks of our feet's height are looked for first
+const DIG_LEG = 5; // god mode: blocks along each axis per planned dig leg toward a known block
+const DIG_LEGS = 24; // legs per dig toward one block
 const GOD_TRIES = 8; // god mode: known targets tried per run before falling back to looking
 
 const acquirers = new WeakMap<object, Acquirer>();
@@ -704,7 +706,7 @@ export class GatherSkill implements Skill {
   /**
    * God mode: ask the world mod for the nearest of these blocks and go there: walk to one with an
    * open face (a cave wall, a hillside, the next tree), or dig to a buried one when that is much
-   * nearer. false: no mod, nothing known, or nothing left to try.
+   * nearer. true: it went for one (got there or not); false: no mod, nothing known, or nothing left to try.
    */
   private async goToKnown(ctl: SkillCtl, blocks: string[], item: string): Promise<boolean> {
     const god = godFor(this.bot);
@@ -740,14 +742,28 @@ export class GatherSkill implements Skill {
       if (!arrived && this.travel) arrived = await this.dig(ctl, target);
     } else if (this.travel) arrived = await this.dig(ctl, target);
     this.onWork?.({ kind: 'known', item, block: pick.block, pos: pick.pos, dist: Math.round(pick.dist), exposed: pick.exposed, how, arrived, ms: Date.now() - t0 });
-    return arrived || this.bot.entity.position.distanceTo(target) < 6;
+    // true even when it didn't get there: the caller looks again, and the next known one is tried (up to GOD_TRIES)
+    return true;
   }
 
-  /** dig our way to within reach of a block (travel's digging planner); true: we're there */
+  /**
+   * Dig our way to within reach of a block (travel's digging planner) in legs of at most DIG_LEG
+   * blocks along each axis, replanning from each stop: one plan to ore 15 blocks down timed out in
+   * the planner's 3 s (god:chat, 2026-11-30). true: we're there; false: two legs in a row gained nothing.
+   */
   private async dig(ctl: SkillCtl, target: Vec3): Promise<boolean> {
-    const token = ctl.token;
-    try { await this.travel!(() => target, REACH - 0.3, () => token.cancelled || this.token !== token); } catch { /* blocked: says so by distance */ }
-    this.check(ctl);
+    const token = ctl.token, stopped = () => token.cancelled || this.token !== token;
+    let stuck = 0;
+    for (let leg = 0; leg < DIG_LEGS && stuck < 2; leg++) {
+      const before = this.eye().distanceTo(target);
+      if (before <= REACH) break;
+      const me = this.bot.entity.position, clamp = (v: number) => Math.max(-DIG_LEG, Math.min(DIG_LEG, v));
+      const d = target.minus(me), last = Math.abs(d.x) <= DIG_LEG && Math.abs(d.y) <= DIG_LEG && Math.abs(d.z) <= DIG_LEG;
+      const to = last ? target : new Vec3(Math.floor(me.x + clamp(d.x)) + 0.5, Math.floor(me.y + clamp(d.y)), Math.floor(me.z + clamp(d.z)) + 0.5);
+      try { await this.travel!(() => to, last ? REACH - 0.3 : 1.5, stopped); } catch { /* blocked: judged by distance */ }
+      this.check(ctl);
+      stuck = this.eye().distanceTo(target) < before - 1 ? 0 : stuck + 1;
+    }
     return this.eye().distanceTo(target) <= REACH;
   }
 
