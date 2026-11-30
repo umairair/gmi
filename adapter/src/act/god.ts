@@ -89,3 +89,62 @@ export async function attachGod(bot: Bot, log: (event: string, data: Record<stri
 
 /** the dimension name the mod uses for where the bot is */
 export function dimOf(bot: Bot): string { return String((bot.game as { dimension?: string }).dimension ?? 'overworld').replace(/^minecraft:/, ''); }
+
+/** What the model's `world` tool asks (exactly one field set). */
+export interface WorldAsk { find?: string | null; player?: string | null; mobs?: string | null; structure?: string | null; biome?: string | null; at?: Pos | null; events?: boolean | null }
+
+const r1 = (v: number) => Math.round(v * 10) / 10;
+const items = (xs: WorldItem[] | undefined) => (xs ?? []).map((i) => `${i.item}${i.count > 1 ? ` x${i.count}` : ''}`);
+const unprefix = (s: string) => s.trim().toLowerCase().replace(/^minecraft:/, '').replace(/\s+/g, '_');
+
+/**
+ * The model's `world` tool (god mode): one question about the whole world, answered compactly from the
+ * mod. `blocksFor` maps a name ("iron", "diamonds", "oak_log") to the block kinds that give it.
+ */
+export async function askWorld(bot: Bot, mod: WorldMod, q: WorldAsk, blocksFor: (name: string) => string[]): Promise<Record<string, unknown>> {
+  const me = bot.entity.position, dim = dimOf(bot);
+  const at = { x: me.x, y: me.y + 1.62, z: me.z };
+  if (q.find) {
+    const blocks = [...new Set(q.find.split(',').flatMap((n) => blocksFor(unprefix(n))))].slice(0, 12);
+    if (!blocks.length) return { error: `no block gives ${q.find}` };
+    const [open, all] = await Promise.all([mod.find({ blocks, at, r: 512, max: 5, exposed: true, dim }), mod.find({ blocks, at, r: 512, max: 5, dim })]);
+    const show = (f: FoundBlock) => ({ block: f.block, pos: f.pos, dist: r1(f.dist), ...(f.exposed ? { open: true } : { buried: true }) });
+    return { blocks, nearest_open: open.found.map(show), nearest_any: all.found.map(show), searched: all.searched, note: 'open: a face shows to air (walk to it); buried: dig to it. get goes to the nearest by itself.' };
+  }
+  if (q.player) {
+    const want = unprefix(q.player);
+    const ps = (await mod.players()).filter((p) => want === 'all' || p.name.toLowerCase() === want);
+    if (!ps.length) return { error: `${q.player} is not online` };
+    return { players: ps.map((p) => ({ name: p.name, dim: p.dim, pos: p.pos.map(Math.round), dist: p.dim === dim ? r1(Math.hypot(p.pos[0] - me.x, p.pos[1] - me.y, p.pos[2] - me.z)) : null, health: p.health, food: p.food, gamemode: p.gamemode, holds: p.holds?.item ?? null, armor: Object.values(p.armor).map((a) => a.item), carries: items(p.inventory).slice(0, 36), ...(p.sleeping ? { sleeping: true } : {}), ...(p.riding ? { riding: p.riding } : {}) })) };
+  }
+  if (q.mobs) {
+    const kinds = unprefix(q.mobs) === 'all' ? undefined : q.mobs.split(',').map(unprefix);
+    const es = (await mod.entities({ at, r: 160, types: kinds, max: 60, dim })).filter((e) => e.type !== 'player' && e.id !== bot.entity.id && (kinds || e.type !== 'item'));
+    const byKind: Record<string, number> = {};
+    for (const e of es) byKind[e.type] = (byKind[e.type] ?? 0) + 1;
+    return { within: 160, counts: byKind, nearest: es.slice(0, 15).map((e) => ({ type: e.type, id: e.id, pos: e.pos.map(Math.round), dist: e.dist, ...(e.health !== undefined ? { health: e.health } : {}), ...(e.name ? { name: e.name } : {}), ...(e.stack ? { item: `${e.stack.item} x${e.stack.count}` } : {}) })) };
+  }
+  if (q.structure || q.biome) {
+    const name = unprefix((q.structure ?? q.biome)!);
+    const kind = q.structure ? 'structure' : 'biome';
+    // a family ("village", "is_forest") is a tag; a single kind ("stronghold", "plains") an id
+    for (const n of name.startsWith('#') ? [name] : [`#${name}`, name]) {
+      try {
+        const r = await mod.locate({ [kind]: n, at, dim });
+        if (r.pos) return { [kind]: r.structure ?? r.biome, pos: r.pos, dist: r.dist };
+        return { [kind]: name, found: null, note: 'none within range' };
+      } catch { /* not a tag: try the id */ }
+    }
+    return { error: `no ${kind} called ${name}` };
+  }
+  if (q.at) {
+    const b = await mod.block({ x: q.at[0], y: q.at[1], z: q.at[2] }, dim);
+    return b.block_entity ? { ...b, block_entity: b.block_entity.slice(0, 1500) } : { ...b };
+  }
+  if (q.events) {
+    const latest = (await mod.events(0, 1)).latest;
+    const r = await mod.events(Math.max(0, latest - 30), 30);
+    return { events: r.events.filter((e) => !(e.player === bot.username)).map(({ seq: _s, ms: _m, ...e }) => e) };
+  }
+  return { error: 'ask one of find, player, mobs, structure, biome, at, events' };
+}

@@ -395,6 +395,31 @@ test('inspect: up to two rounds of answers added to the line, then act; inspect 
   assert.equal(plan.rejected.length, 0);
 });
 
+test('world (god mode): offered only with the world mod; its answer is added to the line, then act; world is never a step', async () => {
+  const reqs: ModelRequest[] = [];
+  const asked: unknown[] = [];
+  const gw = new ChatGateway({ provider: new ScriptedProvider((req) => {
+    reqs.push(req);
+    const usage = { inputTokens: 100, outputTokens: 10 };
+    if (reqs.length === 1) return { text: '', calls: [{ name: 'world', args: { find: null, player: null, mobs: null, structure: 'village', biome: null, at: null, events: null } }], usage };
+    return { text: '', calls: [{ name: 'act', args: { say: 'nearest village is about 540 blocks northwest', steps: [] } }], usage };
+  }) });
+  const world = async (q: object) => { asked.push(q); return { structure: 'village_savanna', pos: [-304, 0, -240], dist: 544 }; };
+  const plan = await gw.interpret('where is the nearest village?', { ...ctx, world });
+  assert.equal((asked[0] as { structure: string }).structure, 'village');
+  assert.ok(reqs[0]!.tools.some((t) => t.name === 'world'));
+  assert.match(reqs[0]!.system, /God mode/);
+  assert.match(reqs[1]!.messages.at(-1)!.content, /\[you asked the world \{"structure":"village"\}\] .*village_savanna/);
+  assert.equal(plan.reply, 'nearest village is about 540 blocks northwest');
+  assert.deepEqual(plan.actions, []);
+  // without the mod: no world tool, and the prompt keeps the no-x-ray rule
+  const plain: ModelRequest[] = [];
+  const gw2 = new ChatGateway({ provider: new ScriptedProvider((req) => { plain.push(req); return { text: 'hm', calls: [], usage: { inputTokens: 1, outputTokens: 1 } }; }) });
+  await gw2.interpret('where is the nearest village?', ctx);
+  assert.ok(!plain[0]!.tools.some((t) => t.name === 'world'));
+  assert.doesNotMatch(plain[0]!.system, /God mode/);
+});
+
 test('a tool call written out as text never reaches chat: only its say is used', async () => {
   const { textReply } = await import('./gateway.ts');
   assert.deepEqual(textReply('act(say: "from here it\'s a flat \\"brick\\" wall", steps: [])'), { reply: 'from here it\'s a flat "brick" wall', writtenCall: true });

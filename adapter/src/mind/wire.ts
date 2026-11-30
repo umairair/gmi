@@ -44,6 +44,8 @@ export interface MindDeps {
   senses?: Senses;
   /** details on demand for the model's `inspect` (act/inspect.ts) */
   inspect?: ToolContext['inspect'];
+  /** god mode: the model's `world` tool, when the server's world mod answers (act/god.ts) */
+  world?: () => ToolContext['world'];
   /** places players named for it (act/memory.ts) */
   places?: () => NonNullable<ChatContext['places']>;
   say: (text: string) => void;
@@ -212,7 +214,7 @@ export function startMind(d: MindDeps): Mind {
     const known = d.skills?.relevant(about) ?? [], lessons = d.experience?.relevant(about) ?? [];
     if (known.length) Object.assign(observation, { known_skills: known });
     if (lessons.length) Object.assign(observation, { lessons });
-    const plan = await d.gateway.decide(observation, { self: bot.username, speaker, players: others.filter((n) => n !== speaker), item: (raw) => acquirerFor(bot).canonical(raw), ...(d.skills ? { skill: d.skills.resolve } : {}), ...(d.view ? { view: d.view } : {}), ...(d.inspect ? { inspect: d.inspect } : {}) });
+    const plan = await d.gateway.decide(observation, { self: bot.username, speaker, players: others.filter((n) => n !== speaker), item: (raw) => acquirerFor(bot).canonical(raw), ...(d.skills ? { skill: d.skills.resolve } : {}), ...(d.view ? { view: d.view } : {}), ...(d.inspect ? { inspect: d.inspect } : {}), ...(d.world?.() ? { world: d.world()! } : {}) });
     if (!plan) return 'skipped';
     // a player spoke while it was thinking: their line decides what happens now
     if (d.chat.seq() !== seq0 || d.chat.busy()) { log('mind_stale', { ms: Date.now() - t0 }); return 'skipped'; }

@@ -7,6 +7,7 @@
  */
 
 import mcData from 'minecraft-data';
+import type { WorldAsk } from '../act/god.ts';
 import { STYLES, type StyleName } from '../playstyle.ts';
 import { Acquirer, type Registry } from '../tasks/acquire.ts';
 import { PRIM_OPS, validateProgram, type Count, type Program } from '../act/program.ts';
@@ -54,6 +55,8 @@ export interface ToolContext {
   view?: (at: [number, number, number] | null) => Promise<{ png: string; note: string } | null>;
   /** inspect (act/inspect.ts): what the observation leaves out, on demand, labelled seen now, remembered or inferred; absent: no `inspect` tool */
   inspect?: (q: { at?: [number, number, number] | null; entity?: number | null; kind?: string | null }) => Record<string, unknown>;
+  /** god mode (act/god.ts): one question about the whole world, from the server's world mod; absent: no `world` tool */
+  world?: (q: WorldAsk) => Promise<Record<string, unknown>>;
 }
 
 export const GAME_VERSION = '1.21.11';

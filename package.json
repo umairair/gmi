@@ -32,6 +32,7 @@
     "mind:memory": "tsx scripts/mind/memory-probe.ts",
     "memory": "tsx scripts/memory.ts",
     "god": "tsx scripts/god.ts",
+    "god:chat": "tsx scripts/chat/god.ts",
     "noskill": "tsx scripts/noskill/run.ts",
     "typecheck": "tsc --noEmit",
     "test:ts": "tsx --test 'adapter/src/**/*.test.ts' 'scripts/**/*.test.ts'",

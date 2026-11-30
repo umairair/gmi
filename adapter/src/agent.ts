@@ -9,12 +9,12 @@
  * LOCO=baseline selects the stock mineflayer-pathfinder executor for side-by-side comparison.
  */
 import mineflayer, { type Bot } from 'mineflayer';
-import { attachGod } from './act/god.ts';
+import { askWorld, attachGod, godFor } from './act/god.ts';
 import { Vec3 } from 'vec3';
 import { addressedToOther, mentions } from './chat/fallback.ts';
 import { ChatGateway, sanitizeReply, type ChatContext, type ChatPlan, type Failure, type ModelProvider } from './chat/gateway.ts';
 import { watchChanges, type ChangeKind } from './tasks/disrupt.ts';
-import type { Action, Role } from './chat/tools.ts';
+import type { Action, Role, ToolContext } from './chat/tools.ts';
 import { Locomotion } from './locomotion/controller.ts';
 import { BaselineLocomotion } from './locomotion/baseline.ts';
 import { planAfterRespawn, TaskRuntime, type RespawnEvent } from './tasks/runtime.ts';
@@ -209,6 +209,16 @@ export function createAgent(opts: AgentOptions): AgentBot {
   };
   bot.senses = null;
   const ask = (q: Parameters<typeof inspect>[1]) => inspect(bot, q, { memory, ...(bot.senses ? { senses: bot.senses } : {}) });
+  // god mode: the block kinds a name stands for ("diamonds", "iron", "oak_log"), then the model's world tool
+  const blocksFor = (name: string): string[] => {
+    const reg = bot.registry.blocksByName, out = new Set<string>();
+    for (const n of [name, name.replace(/e?s$/, '')]) {
+      for (const b of [n, `${n}_ore`]) if (reg[b]) { out.add(b); if (reg[`deepslate_${b}`] && b.endsWith('_ore')) out.add(`deepslate_${b}`); }
+    }
+    if (!out.size) { const acq = acquirerFor(bot), item = acq.canonical(name); if (item) for (const b of acq.sources(item)) out.add(b); }
+    return [...out];
+  };
+  const worldTool = (): ToolContext['world'] => { const mod = godFor(bot); return mod ? (q) => askWorld(bot, mod, q, blocksFor) : undefined; };
   const kind = opts.locomotion ?? (process.env.LOCO === 'baseline' ? 'baseline' : 'ours');
 
   bot.once('spawn', () => {
@@ -259,7 +269,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
         bot, gateway, say, log, describeTask, ownSlot: OWN_SLOT, lastSaid: () => lastSayAt,
         execute: (plan, own, line) => execute('', plan, own, line),
         skills: { relevant: (text) => skills.relevant(text, 3), resolve: skillFor },
-        experience, goals, ...(bot.senses ? { senses: bot.senses } : {}), ...(view ? { view } : {}), inspect: ask, places: () => memory.placesFor(bot.entity.position, dimOf(bot)),
+        experience, goals, ...(bot.senses ? { senses: bot.senses } : {}), ...(view ? { view } : {}), inspect: ask, world: worldTool, places: () => memory.placesFor(bot.entity.position, dimOf(bot)),
         chat: { busy: () => chatBusy > 0, seq: () => seq, partner: () => lastPartner },
         options: typeof opts.mind === 'object' ? opts.mind : undefined,
       });
@@ -517,7 +527,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
     return {
       self: bot.username, speaker: username,
       players: Object.keys(bot.players).filter((n) => n !== bot.username), item: (raw) => acquirerFor(bot).canonical(raw),
-      skill: skillFor, skills: known, lessons, ...(view ? { view } : {}), inspect: ask,
+      skill: skillFor, skills: known, lessons, ...(view ? { view } : {}), inspect: ask, ...(worldTool() ? { world: worldTool()! } : {}),
       pos: bot.entity.position.toArray() as [number, number, number], facing: facingOf(bot.entity.yaw), health: bot.health, food: bot.food,
       inventory: inventory(bot), task: running ? describeTask(running) : null, role: bot.role, mode: bot.tasks.playStyle, seen: perceive(bot), time: timeOfDay(bot),
       body: selfState(bot, bot.senses ?? undefined), around: (({ time: _t, ...rest }) => rest)(surroundings(bot)), ...(bot.senses ? { noticed: bot.senses.recent() } : {}),
