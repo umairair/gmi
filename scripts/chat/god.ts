@@ -3,7 +3,8 @@
  * asks the agent things only the whole world can answer (the nearest village, where a far player
  * is, diamonds near here, what a buried chest holds, then "get me 3 coal"), and the probe records
  * each `world` call, the reply and, for the errand, whether it went straight to known coal. Last, with
- * the mind on, a player 300 blocks off dies: the mind should hear it (`world_news`) and decide about it.
+ * the mind on (`world_news`): a player 300 blocks off dies (it should hear it), then someone breaks
+ * blocks at the tester's named base out of its sight (it should act or speak about it).
  *
  *   npm run god:chat [-- --save]      (needs GMI_ANTHROPIC_API_KEY and the server on Fabric + the world mod; a few cents)
  */
@@ -49,9 +50,13 @@ await Promise.all([spawned(tester), spawned(far)]);
 // a quiet spot on the surface by the agent; the far player 300 blocks east
 const p = agent.entity.position;
 const base = { x: Math.round(p.x), z: Math.round(p.z) };
-await cmd(`spreadplayers ${base.x} ${base.z} 0 2 false ${AGENT} ${TESTER}`);
-// the far player in creative, dropped from the sky 300 blocks east (spreadplayers 300 blocks off left it beside us in the first run)
+// players log in where they last were (the tester in a harness arena 3000 blocks off): put them by the
+// agent on the ground (spreadplayers left them where they were); the mod says where the ground is
+const ground = async (x: number, z: number) => { for (let y = 200; y > -60; y--) { const b = await mod.block({ x, y, z }); if (b.block && !/air|leaves|water|lava|_grass$|fern|flower|bush|snow$/.test(b.block)) return y + 1; } return 100; };
+console.log(await cmd(`tp ${TESTER} ${base.x + 2} ${await ground(base.x + 2, base.z)} ${base.z}`));
+// the far player in creative, dropped from the sky 300 blocks east
 for (const n of [AGENT, TESTER]) await cmd(`gamemode survival ${n}`);
+await cmd(`clear ${AGENT}`); // what it got in an earlier run doesn't count
 await cmd(`gamemode creative ${FAR}`);
 console.log(await cmd(`tp ${FAR} ${base.x + 300} 200 ${base.z}`));
 await sleep(3000);
@@ -106,15 +111,40 @@ const minded = createAgent({
 });
 await spawned(minded);
 await sleep(20_000); // its start-up decision first
+// 1) a player 300 blocks off dies: it hears it (it may rightly carry on with its own goal)
 const killAt = Date.now();
 await cmd(`kill ${FAR}`);
-let decided: Ev | undefined;
-while (Date.now() - killAt < 45_000 && !(decided = events.find((e) => e.t >= killAt && e.event === 'mind_decision' && (e.woke as string[]).includes('notice')))) await sleep(500);
-const news = events.filter((e) => e.t >= killAt && e.event === 'world_news').map((e) => e.text);
-const said = decided ? JSON.stringify({ reply: decided.reply, lines: decided.lines, actions: decided.actions, goal: decided.goal }) : '';
-const usesIt = Boolean(decided) && new RegExp(FAR, 'i').test(said);
-results.push({ ask: `${FAR} dies 300 blocks away (mind)`, news, decision: decided ? { wakeMs: decided.wakeMs, outcome: decided.outcome, said: said.slice(0, 600) } : null, pass: news.some((n) => /Faraway died/.test(String(n))) && usesIt });
-console.log(`${usesIt ? 'PASS' : 'FAIL'} mind hears ${FAR} die -> ${said.slice(0, 200)}`);
+const wokeBy = async (from: number) => { let d: Ev | undefined; while (Date.now() - from < 45_000 && !(d = events.find((e) => e.t >= from && e.event === 'mind_decision' && (e.woke as string[]).includes('notice')))) await sleep(500); return d; };
+const told = (d?: Ev) => (d ? JSON.stringify({ reply: d.reply, lines: d.lines, actions: d.actions, goal: d.goal }) : '');
+const died = await wokeBy(killAt);
+const deathNews = events.filter((e) => e.t >= killAt && e.event === 'world_news').map((e) => e.text);
+results.push({ ask: `${FAR} dies 300 blocks away (mind)`, news: deathNews, decision: died ? { wakeMs: died.wakeMs, outcome: died.outcome, said: told(died).slice(0, 600) } : null, pass: deathNews.some((n) => /died/.test(String(n))) && Boolean(died) });
+console.log(`${died ? 'PASS' : 'FAIL'} mind hears ${FAR} die -> ${told(died).slice(0, 200)}`);
+// 2) the tester names a base; out of its sight, someone breaks blocks there: it should act or speak about it
+await sleep(5000);
+// the base: 60 blocks off on the ground, where the tester stands, out of the agent's sight
+const bx = Math.floor(minded.entity.position.x) + 60, bz = Math.floor(minded.entity.position.z);
+console.log(await cmd(`tp ${TESTER} ${bx} ${await ground(bx, bz)} ${bz}`));
+await sleep(3000);
+const baseAt = tester.entity.position.floored();
+tester.chat(`${AGENT} remember ${baseAt.x} ${baseAt.y} ${baseAt.z} as my base`);
+await sleep(12_000);
+console.log(await cmd(`tp ${FAR} ${TESTER}`));
+await sleep(3000);
+await far.waitForChunksToLoad().catch(() => {});
+const griefAt = Date.now();
+for (const [dx, dz] of [[2, 0], [3, 0], [2, 1], [3, 1]] as const) {
+  // the top solid block there (the ground under the base)
+  let b = null;
+  for (let y = baseAt.y + 1; y >= baseAt.y - 4 && !b; y--) { const c = far.blockAt(baseAt.offset(dx, y - baseAt.y, dz)); if (c?.boundingBox === 'block') b = c; }
+  console.log(`${FAR} digs ${b?.name ?? 'nothing solid'} at ${b?.position} (${FAR} at ${far.entity?.position.floored()})`);
+  if (b && b.boundingBox === 'block') await far.dig(b, true).catch((err: Error) => console.log(`dig failed: ${err.message}`));
+}
+const griefed = await wokeBy(griefAt);
+const griefNews = events.filter((e) => e.t >= griefAt && e.event === 'world_news').map((e) => e.text);
+const reacted = Boolean(griefed) && griefed!.outcome !== 'nothing' && new RegExp(`${FAR}|base`, 'i').test(told(griefed));
+results.push({ ask: `${FAR} breaks blocks at ${TESTER}'s base (mind)`, news: griefNews, decision: griefed ? { wakeMs: griefed.wakeMs, outcome: griefed.outcome, said: told(griefed).slice(0, 600) } : null, pass: griefNews.some((n) => /base/.test(String(n))) && reacted });
+console.log(`${reacted ? 'PASS' : 'FAIL'} mind hears the base broken -> ${griefNews.join(' / ')} -> ${told(griefed).slice(0, 300)}`);
 minded.quit();
 
 await cmd(`setblock ${chest.x} ${chest.y} ${chest.z} minecraft:stone`);

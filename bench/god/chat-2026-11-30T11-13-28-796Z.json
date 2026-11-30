@@ -1,0 +1,92 @@
+{
+ "commit": "21e06a7",
+ "model": "default",
+ "results": [
+  {
+   "ask": "GMI_God where's the nearest village?",
+   "expect": "world structure, a direction or position",
+   "reply": "nearest village is a savanna one around -304, -240, about 577 blocks away",
+   "world": [
+    {
+     "structure": "village"
+    }
+   ],
+   "ms": 2653,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God where is Faraway?",
+   "expect": "world player, ~300 blocks",
+   "reply": "Faraway is at 447, 55, 123, about 300 blocks east of you",
+   "world": [
+    {
+     "player": "Faraway"
+    }
+   ],
+   "ms": 2598,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God are there diamonds anywhere near here?",
+   "expect": "world find, a position",
+   "reply": "yeah, closest are buried around 128, 1, 101 (about 64 blocks away), and there's exposed ones in a cave at 140, -10, 95",
+   "world": [
+    {
+     "find": "diamond_ore,deepslate_diamond_ore"
+    }
+   ],
+   "ms": 2878,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God what's in the chest at 151 28 128?",
+   "expect": "world at, golden apples and diamonds",
+   "reply": "it has 3 golden apples and 7 diamonds",
+   "world": [
+    {
+     "at": [
+      151,
+      28,
+      128
+     ]
+    }
+   ],
+   "ms": 2482,
+   "pass": true
+  },
+  {
+   "ask": "get me 3 coal",
+   "ended": "done:goal_met",
+   "known": [
+    {
+     "pos": [
+      146,
+      53,
+      120
+     ],
+     "dist": 6,
+     "how": "walk",
+     "arrived": true
+    }
+   ],
+   "coal": 3,
+   "s": 43,
+   "pass": true
+  },
+  {
+   "ask": "Faraway dies 300 blocks away (mind)",
+   "news": [
+    "Faraway died (generic kill) at 447 55 123, 292 m from you"
+   ],
+   "decision": {
+    "wakeMs": 1552,
+    "outcome": "nothing",
+    "said": "{\"reply\":null,\"lines\":[],\"actions\":[],\"goal\":\"get iron tools\"}"
+   },
+   "pass": false
+  }
+ ],
+ "passed": 5,
+ "of": 6,
+ "usd": 0.1052
+}

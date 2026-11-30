@@ -165,7 +165,7 @@ const SYSTEM = (self: string, sight = false, inspect = false, god = false) => [
   PEOPLE_LINE,
   ...(sight ? [SIGHT_LINE] : []),
   ...(inspect ? [INSPECT_LINE] : []),
-  ...(god ? [WORLD_LINE] : []),
+  ...(god ? [WORLD_LINE, WORLD_NEWS_LINE] : []),
 ].join('\n');
 
 const PEOPLE_LINE = 'people are the players you have met in this world, latest first: when you last saw each, and the latest things that passed between you (what they asked and how it went, who hit you). Asked who you have seen, who hit you or what someone asked, answer from it (inspect a name for more); never make up a player or something that passed between you that is not there.';
@@ -190,6 +190,8 @@ export const INSPECT_TOOL: ModelTool = {
 };
 /** God mode (act/god.ts): the whole world from the server's world mod, when this server has it. */
 const WORLD_LINE = 'God mode: you know the whole world through the server, not only what you see or remember. When you need where something is or what is going on beyond your sight (the nearest diamonds, iron, a tree or stone; where a player or mob is, what a player carries; the nearest village or biome; what a far chest holds; what happened lately), call world first, alone, instead of act, then answer with act from what it says (goto its pos; get walks to the nearest source by itself). Answer questions about the world from it, never guess.';
+/** the mind only: how to weigh what it hears from anywhere (act/god.ts worldNews) */
+const WORLD_NEWS_LINE = 'You also hear what happens anywhere in the world (woke_by and earlier: deaths, joins, blocks broken and placed and by whom). Weigh it as a player who heard it would: someone breaking or building at a place a player named (their base, their farm) while they are not there is worth telling that player in one line, or going to see; a player you know dying is worth a word; a stranger dying far off or blocks changing in the wild usually are not.';
 export const WORLD_TOOL: ModelTool = {
   name: 'world',
   description: 'God mode: ask the server about the whole world. Set exactly one field, the rest null: find, block or item names ("diamonds", "iron", "oak_log,birch_log"): the nearest within 512 blocks, open ones and buried ones; player, a username or "all": where they are, health, what they hold, wear and carry; mobs, kinds ("zombie,skeleton") or "all": counts and nearest within 160; structure ("village", "stronghold", "ancient_city", "trial_chambers") or biome ("plains", "is_forest", "cherry_grove"): the nearest; at, a block [x,y,z] anywhere: what it is, and a chest\'s or furnace\'s contents; events true: what happened in the world lately (blocks broken and placed by whom, deaths, chat, joins). Call it alone; then answer with act.',
@@ -224,7 +226,7 @@ const MIND_SYSTEM = (self: string, sight = false, inspect = false, god = false) 
   PLACES_LINE,
   ...(sight ? [SIGHT_LINE] : []),
   ...(inspect ? [INSPECT_LINE] : []),
-  ...(god ? [WORLD_LINE] : []),
+  ...(god ? [WORLD_LINE, WORLD_NEWS_LINE] : []),
 ].join('\n');
 
 /** The mind's tool: `act` plus the goal it is working towards. Same name, so steps validate exactly like chat's. */

@@ -159,7 +159,7 @@ type Ref = { id?: number; type?: string; name?: string };
  * wakes it; someone breaking or placing blocks near one of its places wakes it, elsewhere it is context;
  * joins and leaves are news; a named mob or pet dying is news; other mobs dying are not.
  */
-export function worldNews(events: WorldEvent[], o: { self: string; me: { x: number; y: number; z: number }; dim: string; places: Array<{ name: string; pos: Pos }> }): News[] {
+export function worldNews(events: WorldEvent[], o: { self: string; me: { x: number; y: number; z: number }; dim: string; places: Array<{ name: string; pos: Pos; whose?: string }> }): News[] {
   const out: News[] = [];
   const away = (dim: string, p?: unknown) => {
     if (!Array.isArray(p)) return '';
@@ -184,14 +184,15 @@ export function worldNews(events: WorldEvent[], o: { self: string; me: { x: numb
       const g = blocks.get(key) ?? { player: who, verb, dim: e.dim, kinds: new Map<string, number>(), last: e.pos as Pos };
       g.kinds.set(String(e.block), (g.kinds.get(String(e.block)) ?? 0) + 1);
       g.last = e.pos as Pos;
-      g.place ??= nearPlace(e.dim, e.pos as Pos)?.name;
+      const pl = nearPlace(e.dim, e.pos as Pos);
+      g.place ??= pl ? `${!pl.whose || pl.whose === 'you' ? 'your' : pl.whose === who ? 'their own' : `${pl.whose}'s`} "${pl.name}"` : undefined;
       blocks.set(key, g);
     }
   }
   for (const g of blocks.values()) {
     const n = [...g.kinds.values()].reduce((a, b) => a + b, 0);
     const kinds = [...g.kinds].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, c]) => `${k}${c > 1 ? ` x${c}` : ''}`).join(', ');
-    out.push({ text: `${g.player} ${g.verb} ${n} block${n > 1 ? 's' : ''} (${kinds})${g.place ? ` at "${g.place}"` : ''}${away(g.dim, g.last)}`, urgent: Boolean(g.place), silent: !g.place });
+    out.push({ text: `${g.player} ${g.verb} ${n} block${n > 1 ? 's' : ''} (${kinds})${g.place ? ` at ${g.place}` : ''}${away(g.dim, g.last)}`, urgent: Boolean(g.place), silent: !g.place });
   }
   return out;
 }
