@@ -80,7 +80,10 @@ const DIG_LEGS = 24; // legs per dig toward one block
 const GOD_TRIES = 8; // god mode: known targets tried per run before falling back to looking
 const GOD_NEAR_FAILED = 4; // god mode: a known target this close to one it couldn't reach is the same patch: skip it
 const GOD_DIG_NEAR = 6; // god mode: a buried one this close is dug to before walking to an open one (the stone under the soil)
+const LOG = /(^|_)(log|stem)$/;
+const SPARE_LOGS = 2;
 const STAIR_MAX = 96; // steps of a direct staircase toward a known block
+const STAIR_STALL = 6; // steps without getting nearer before a direct staircase gives up
 const UNSEEN_DIST = 64; // planning as if a source out of sight were this far (which step is in sight now)
 const PACK_RANGE = 8; // a table or furnace it placed this close is taken along when it leaves for somewhere far
 
@@ -245,7 +248,9 @@ export class GatherSkill implements Skill {
     switch (step.kind) {
       case 'mine': {
         // gather the whole batch before replanning (a player chops the logs it needs, then crafts)
-        const target = countOf(inventory(this.bot), step.item) + step.count;
+        // wood for something else: two logs spare, as a player chops a few more than the recipe (a table or fuel by the ore, not a trip back up)
+        const spare = LOG.test(step.item) && !LOG.test(this.item) ? SPARE_LOGS : 0;
+        const target = countOf(inventory(this.bot), step.item) + step.count + spare;
         let any = false;
         while (countOf(inventory(this.bot), step.item) < target) {
           const ok = await this.mineOne(ctl, step.blocks, step.tool);
@@ -824,9 +829,13 @@ export class GatherSkill implements Skill {
     const me = this.bot.entity.position;
     let cur = new Vec3(Math.floor(me.x), Math.floor(me.y + 0.2), Math.floor(me.z));
     const been = new Set([cur.toString()]);
-    let dug = 0, stop = 'steps';
-    for (let k = 0; k < STAIR_MAX; k++) {
+    let dug = 0, stop: string = 'steps', best = Infinity, since = 0, refused = false;
+    // a block above it is walked or climbed to, not tunnelled toward (it dug 177 blocks into a hill toward a tree, seed -797082077454604)
+    if (cell.y > cur.y + 2) stop = 'above';
+    for (let k = 0; k < STAIR_MAX && stop !== 'above'; k++) {
       if (there()) { stop = 'there'; break; }
+      const d = this.eye().distanceTo(target);
+      if (d < best - 0.5) { best = d; since = 0; } else if (++since > STAIR_STALL) { stop = 'no_closer'; break; }
       const options = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as Array<[number, number]>).map(([dx, dz]) => {
         const n = cur.offset(dx, 0, dz);
         const down = cur.y > cell.y && this.solid(n.offset(0, -2, 0));
@@ -835,7 +844,7 @@ export class GatherSkill implements Skill {
       }).filter((o) => !been.has(o.to.toString()) && this.solid(o.to.offset(0, -1, 0)))
         .sort((a, b) => a.d - b.d);
       const step = options[0];
-      if (!step) { stop = stop === 'not_natural' ? stop : 'drop'; break; }
+      if (!step) { stop = refused ? 'not_natural' : 'drop'; break; }
       // the block itself is left for the usual mining (it picks up what drops); the cells beside it open a face
       const cells = step.cells.filter((c) => !c.equals(cell));
       let blocked = false;
@@ -844,7 +853,7 @@ export class GatherSkill implements Skill {
         if (r === 'blocked') { blocked = true; break; }
         if (r === 'dug') dug++;
       }
-      if (blocked) { been.add(step.to.toString()); stop = 'not_natural'; continue; }
+      if (blocked) { been.add(step.to.toString()); refused = true; continue; }
       if (cells.length < step.cells.length) { stop = there() ? 'there' : 'beside'; break; }
       if (cells.some((c) => this.nearFluid(c))) { await this.plug(ctl, cells); stop = 'fluid'; break; }
       if (!(await this.walk(ctl, step.to.offset(0.5, 0, 0.5), 0.45, false, 100))) { stop = 'cant_step'; break; }
