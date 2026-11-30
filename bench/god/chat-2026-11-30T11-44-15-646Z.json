@@ -1,0 +1,116 @@
+{
+ "commit": "60c5a7d",
+ "model": "default",
+ "results": [
+  {
+   "ask": "GMI_God where's the nearest village?",
+   "expect": "world structure, a direction or position",
+   "reply": "nearest village is a savanna one at about -304, -240, roughly 570 blocks away",
+   "world": [
+    {
+     "structure": "village"
+    }
+   ],
+   "ms": 2930,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God where is Faraway?",
+   "expect": "world player, ~300 blocks",
+   "reply": "Faraway is at 456, 51, 96, about 300 blocks east of us",
+   "world": [
+    {
+     "player": "Faraway"
+    }
+   ],
+   "ms": 2617,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God are there diamonds anywhere near here?",
+   "expect": "world find, a position",
+   "reply": "yes, a buried cluster about 26 blocks off at 161, 1, 81, and two exposed ones in a cave at 140, -10, 94",
+   "world": [
+    {
+     "find": "diamond_ore,deepslate_diamond_ore"
+    }
+   ],
+   "ms": 3053,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God what animals are around here?",
+   "expect": "world mobs, kinds and counts",
+   "reply": "mostly turtles and squid nearby, closest turtle about 40 blocks off at 187, 40, 75; there are also 5 sheep, a cow and a chicken farther out, the sheep about...",
+   "world": [
+    {
+     "mobs": "cow,pig,sheep,chicken,rabbit,horse,turtle,cod,salmon,squid,d"
+    }
+   ],
+   "ms": 3936,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God what's in the chest at 160 -9 100?",
+   "expect": "world at, golden apples and diamonds",
+   "reply": "3 golden apples and 7 diamonds",
+   "world": [
+    {
+     "at": [
+      160,
+      -9,
+      100
+     ]
+    }
+   ],
+   "ms": 3195,
+   "pass": true
+  },
+  {
+   "ask": "get me 3 coal",
+   "ended": "done:goal_met",
+   "known": [
+    {
+     "pos": [
+      151,
+      22,
+      82
+     ],
+     "dist": 13,
+     "how": "walk",
+     "arrived": true
+    }
+   ],
+   "coal": 3,
+   "s": 75,
+   "pass": true
+  },
+  {
+   "ask": "Faraway dies 300 blocks away (mind)",
+   "news": [
+    "Faraway died (generic kill) at 456 51 96, 330 m from you"
+   ],
+   "decision": {
+    "wakeMs": 3907,
+    "outcome": "nothing",
+    "said": "{\"reply\":null,\"lines\":[],\"actions\":[],\"goal\":\"get food and iron tools\"}"
+   },
+   "pass": true
+  },
+  {
+   "ask": "Faraway breaks blocks at Tester's base (mind)",
+   "news": [
+    "Faraway broke 4 blocks (oak_planks x4) at Tester's \"base\" at 190 63 79, 71 m from you"
+   ],
+   "decision": {
+    "wakeMs": 3240,
+    "outcome": "nothing",
+    "said": "{\"reply\":null,\"lines\":[],\"actions\":[],\"goal\":\"get food and iron tools\"}"
+   },
+   "pass": false
+  }
+ ],
+ "passed": 7,
+ "of": 8,
+ "usd": 0.131
+}
