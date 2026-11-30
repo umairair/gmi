@@ -1,11 +1,14 @@
 # Current project state
 
-The session handoff for any coding agent (start with `AGENTS.md` and `npm run resume`). Active milestone: **A6 Core gameplay skills** (from 2026-11-28, 4 missions; A7 budget spent the same day), slice **S4 "Its own player"** continued. Criteria and evidence: `docs/ROADMAP.md` (`npm run roadmap`). Past mission logs: `docs/archive/` (read on demand) and git history.
+The session handoff for any coding agent (start with `AGENTS.md` and `npm run resume`). Active milestone: **A12 God mode: the world mod** (from 2026-11-30, 3 missions; founder direction, TASTE "god mode"), slice **S4b**; A6 mission 3 (natural-seed iron) resumes after it. Criteria and evidence: `docs/ROADMAP.md` (`npm run roadmap`). Past mission logs: `docs/archive/` (read on demand) and git history.
 
 Runner: one fresh session per mission, Claude Code and Codex (`codex exec`), under a self-repairing supervisor; `npm run dashboard` to watch and steer (AGENTS.md "Autonomous runner", DEVELOPMENT "Supervisor and self-repair"). Project renamed GMI, bot `GMI_Alpha` (2026-11-28, TASTE). Detail: `docs/archive/status-2026-11.md`.
 
-## A6 Core gameplay skills (Active from 2026-11-28, 4 missions, 2 done)
-A6 remains Active for natural-seed iron, its remaining P0. ROADMAP records the S4 budget and A7 reassessment.
+## A12 God mode (Active from 2026-11-30, 3 missions)
+**Mission 1 charter.** Outcome: on our test server the agent knows the whole world through a Fabric mod (`mod/`) and gathering goes straight to blocks it can't see (the founder's far-stone case). Sufficient: the server runs Fabric + the mod from `npm run server:start`; the mod's loopback API answers find (loaded and saved chunks, radius up to 512), players, entities, events, locate (structures, biomes) and volume; `get` uses find when the mod answers; a far-stone scenario passes. Deferred to mission 2: a mind/chat tool and events in the mind's observation. Blocking: none known (Java 21, Loom 1.19.6, Fabric API 0.141.6+1.21.11, loader 0.20.1).
+
+## A6 Core gameplay skills (from 2026-11-28, 4 missions, 2 done; paused for A12)
+A6 resumes after A12 for natural-seed iron, its remaining P0. ROADMAP records the S4 budget and A7 reassessment.
 
 **Missions 1–2 (2026-11-28).** Protected gathering and travel digging and placing both met their criteria. The commands, run IDs and limitations are in ROADMAP A6. One physics stall after two digs on the first freshly built pit did not recur in the following 30 runs.
 
@@ -15,17 +18,17 @@ A6 remains Active for natural-seed iron, its remaining P0. ROADMAP records the S
 
 **Mission 3 progress (wip, fc5fa5b/aa2abd2, not met).** `npm run natural` (fresh seed on a disposable server, empty hand, built-in `have`, no model; usage in `scripts/scenarios/natural.ts`). Gather now scouts overland for unseen sources, digs down through soil to rock (getting a pickaxe first) and toward ore depth with travel's planner. Measured: the first two runs at fc5fa5b both fail (`bench/natural/2026-11-28T23-19-24-8{50,58}Z.json`; seed -1141228618261740 `no_source` after a wooden pickaxe at 7.65 game min). Since then three runs (aa2abd2, 8e0c4e1) are **invalid, not failures**: 0-320 game ticks in ~1050 s real, because the Mac slept (lid closed, on battery: `pmset -g log` shows maintenance sleep/DarkWake cycles all 2026-11-29). The harness now records `sleptS` and marks such a run `invalid:machine_slept`. Next: rerun 2 seeds at aa2abd2+ once the machine stays awake, then fix what fails.
 
-Done 2026-11-28 (evidence and limits in ROADMAP; mission logs in `docs/archive/status-2026-11.md`): **A7** budget spent, 3/4. The independent review reproduced 1.88× and completion after the kill. Race rules remain R11. [Review and run IDs](reviews/2026-11-28-runner-review.md#independent-review-of-a6-protection-travel-and-the-a7-team-task). **A9 Verified** 4/4 (`docs/benchmarks/persistence.md`). **A11** budget spent; "Uncommon mechanics" 10/12 pending the `[decision]` below. **A8 Verified** (Dragon Run stages 1-2 moved to R10; playtest E remains).
 
 ## Earlier slices
-S1-S4 results and pending playtests: ROADMAP evidence, `docs/archive/status-2026-11.md` ("Earlier slices").
+S1-S4 results (and the 2026-11-28 A7/A9/A11/A8 closures) and pending playtests: ROADMAP evidence, `docs/archive/status-2026-11.md` ("Earlier slices").
 
 ## Next action
-1. **A6 mission 3: natural-seed iron** (charter and progress above; the pre-dig fix review is done, kept). Needs the Mac awake and on power for 10-minute runs (see the `[blocked]` line). Mission 4 remains the shelter blueprint executor or reassessment.
-2. Playtests E, F and A–D are queued. **Founder steering 2026-11-28 22:17 (TASTE "one agent first"):** no team/coordination work until the founder asks; every mission goes to a single agent's competence. (The A7 team entry point and chest-read progress from the Codex review stay noted in its review, not scheduled.)
-3. If the founder declines deferring the two Uncommon cases: splash first (judge the burst on the target's inflated box; the hypothesis is in the archive), then the elytra landing.
-4. From the review: future model comparisons should report failures per task and progression as well as counts, with more than one run per model. Re-measure Cost after anything that grows the mind's prompt or wake rate (the margin is thin on busy play; `structures_seen` and `people` add tokens only when there is something to say).
-5. From the A9 review (`docs/reviews/2026-11-28-a9-runner-review.md`, all A9 criteria and A7 "protect me" reproduced; three small fixes): when cheap and on the way (P2), drop a mob sighting it saw die (`entityDead`), and check why "what was the last thing I asked?" gets the order wrong (2 of 5 scored reps).
+1. **A12 mission 1: the world mod** (charter above).
+2. **A6 mission 3: natural-seed iron** (charter and progress above; the pre-dig fix review is done, kept). Needs the Mac awake and on power for 10-minute runs (see the `[blocked]` line). Mission 4 remains the shelter blueprint executor or reassessment.
+3. Playtests E, F and A–D are queued. **Founder steering 2026-11-28 22:17 (TASTE "one agent first"):** no team/coordination work until the founder asks; every mission goes to a single agent's competence. (The A7 team entry point and chest-read progress from the Codex review stay noted in its review, not scheduled.)
+4. If the founder declines deferring the two Uncommon cases: splash first (judge the burst on the target's inflated box; the hypothesis is in the archive), then the elytra landing.
+5. From the review: future model comparisons should report failures per task and progression as well as counts, with more than one run per model. Re-measure Cost after anything that grows the mind's prompt or wake rate (the margin is thin on busy play; `structures_seen` and `people` add tokens only when there is something to say).
+6. From the A9 review (`docs/reviews/2026-11-28-a9-runner-review.md`, all A9 criteria and A7 "protect me" reproduced; three small fixes): when cheap and on the way (P2), drop a mob sighting it saw die (`entityDead`), and check why "what was the last thing I asked?" gets the order wrong (2 of 5 scored reps).
 
 ## Known limitations
 - Riding: reflexes and locomotion don't run in a vehicle (mineflayer's physics tick is off; only programs keep a clock); boats on still water only; mounts without charged jumps or dashes; pig/strider/camel steering not run.
