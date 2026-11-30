@@ -262,7 +262,9 @@ export function startMind(d: MindDeps): Mind {
     const ownAfter = bot.tasks.arbiter.find((t) => t.slot === d.ownSlot)?.id;
     for (const l of lines) if (/^I (can't|don't)/.test(l)) loop.wake({ kind: 'note', text: `couldn't do that: ${l}`, silent: true });
     // unprompted lines are rare: none within QUIET_MS of its last line, except greeting someone who just showed up
-    const greeting = woke.some((e) => e.kind === 'sees' && e.urgent);
+    // or news that can't wait (an urgent notice: someone at a player's base, an explosion; god:chat 2026-11-30 lost
+    // "Tester, Faraway just broke some oak planks at your base" to this because it had said "sure" 15 s before)
+    const greeting = woke.some((e) => (e.kind === 'sees' || e.kind === 'notice') && e.urgent);
     const reply = others.length && plan.reply && (greeting || Date.now() - d.lastSaid() >= QUIET_MS) ? plan.reply : null;
     if (plan.reply && !reply) log('mind_quiet', { reply: plan.reply });
     if (reply) d.say(reply);
