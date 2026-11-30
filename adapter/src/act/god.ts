@@ -148,3 +148,50 @@ export async function askWorld(bot: Bot, mod: WorldMod, q: WorldAsk, blocksFor: 
   }
   return { error: 'ask one of find, player, mobs, structure, biome, at, events' };
 }
+
+/** one line for the mind from the world's events: urgent wakes it, silent is context for its next decision */
+export interface News { text: string; urgent: boolean; silent: boolean }
+type Ref = { id?: number; type?: string; name?: string };
+
+/**
+ * God mode: what the mind hears of what happened anywhere since it last looked (ROADMAP A12 "everyone
+ * and everything"). Its own doings and chat (the chat path hears that) are left out; a player dying
+ * wakes it; someone breaking or placing blocks near one of its places wakes it, elsewhere it is context;
+ * joins and leaves are news; a named mob or pet dying is news; other mobs dying are not.
+ */
+export function worldNews(events: WorldEvent[], o: { self: string; me: { x: number; y: number; z: number }; dim: string; places: Array<{ name: string; pos: Pos }> }): News[] {
+  const out: News[] = [];
+  const away = (dim: string, p?: unknown) => {
+    if (!Array.isArray(p)) return '';
+    const at = (p as number[]).map(Math.round).join(' ');
+    return dim !== o.dim ? ` at ${at} in the ${dim}` : ` at ${at}, ${Math.round(Math.hypot(p[0] - o.me.x, p[1] - o.me.y, p[2] - o.me.z))} m from you`;
+  };
+  const nearPlace = (dim: string, p: Pos) => dim === o.dim ? o.places.find((pl) => Math.hypot(pl.pos[0] - p[0], pl.pos[1] - p[1], pl.pos[2] - p[2]) <= 16) : undefined;
+  const blocks = new Map<string, { player: string; verb: string; dim: string; kinds: Map<string, number>; last: Pos; place?: string }>();
+  for (const e of events) {
+    const who = typeof e.player === 'string' ? e.player : undefined;
+    if (e.type === 'chat' || who === o.self) continue;
+    if (e.type === 'join' || e.type === 'leave') out.push({ text: `${who} ${e.type === 'join' ? 'joined the game' : 'left the game'}`, urgent: false, silent: false });
+    else if (e.type === 'dimension') out.push({ text: `${who} went to the ${e.dim}`, urgent: false, silent: true });
+    else if (e.type === 'death') {
+      const ent = (e.entity ?? {}) as Ref, killer = e.killer as Ref | undefined;
+      const player = ent.type === 'player';
+      if ((!player && !ent.name) || ent.name === o.self) continue;
+      const by = killer ? `, killed by ${killer.name ?? `a ${String(killer.type).replace(/_/g, ' ')}`}` : '';
+      out.push({ text: `${player ? ent.name : `${ent.name} (a ${String(ent.type).replace(/_/g, ' ')})`} died (${String(e.cause).replace(/([A-Z])/g, ' $1').toLowerCase()}${by})${away(e.dim, e.pos)}`, urgent: player, silent: false });
+    } else if ((e.type === 'block_break' || e.type === 'block_place') && who && Array.isArray(e.pos)) {
+      const verb = e.type === 'block_break' ? 'broke' : 'placed', key = `${who}|${verb}|${e.dim}`;
+      const g = blocks.get(key) ?? { player: who, verb, dim: e.dim, kinds: new Map<string, number>(), last: e.pos as Pos };
+      g.kinds.set(String(e.block), (g.kinds.get(String(e.block)) ?? 0) + 1);
+      g.last = e.pos as Pos;
+      g.place ??= nearPlace(e.dim, e.pos as Pos)?.name;
+      blocks.set(key, g);
+    }
+  }
+  for (const g of blocks.values()) {
+    const n = [...g.kinds.values()].reduce((a, b) => a + b, 0);
+    const kinds = [...g.kinds].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, c]) => `${k}${c > 1 ? ` x${c}` : ''}`).join(', ');
+    out.push({ text: `${g.player} ${g.verb} ${n} block${n > 1 ? 's' : ''} (${kinds})${g.place ? ` at "${g.place}"` : ''}${away(g.dim, g.last)}`, urgent: Boolean(g.place), silent: !g.place });
+  }
+  return out;
+}

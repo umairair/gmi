@@ -269,7 +269,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
         bot, gateway, say, log, describeTask, ownSlot: OWN_SLOT, lastSaid: () => lastSayAt,
         execute: (plan, own, line) => execute('', plan, own, line),
         skills: { relevant: (text) => skills.relevant(text, 3), resolve: skillFor },
-        experience, goals, ...(bot.senses ? { senses: bot.senses } : {}), ...(view ? { view } : {}), inspect: ask, world: worldTool, places: () => memory.placesFor(bot.entity.position, dimOf(bot)),
+        experience, goals, ...(bot.senses ? { senses: bot.senses } : {}), ...(view ? { view } : {}), inspect: ask, world: worldTool, god: () => godFor(bot), places: () => memory.placesFor(bot.entity.position, dimOf(bot)),
         chat: { busy: () => chatBusy > 0, seq: () => seq, partner: () => lastPartner },
         options: typeof opts.mind === 'object' ? opts.mind : undefined,
       });

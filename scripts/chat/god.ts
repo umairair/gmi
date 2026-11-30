@@ -2,7 +2,8 @@
  * God mode in chat (ROADMAP A12 "the mind and chat can ask the world"), on the live model: a tester
  * asks the agent things only the whole world can answer (the nearest village, where a far player
  * is, diamonds near here, what a buried chest holds, then "get me 3 coal"), and the probe records
- * each `world` call, the reply and, for the errand, whether it went straight to known coal.
+ * each `world` call, the reply and, for the errand, whether it went straight to known coal. Last, with
+ * the mind on, a player 300 blocks off dies: the mind should hear it (`world_news`) and decide about it.
  *
  *   npm run god:chat [-- --save]      (needs GMI_ANTHROPIC_API_KEY and the server on Fabric + the world mod; a few cents)
  */
@@ -94,9 +95,31 @@ const known = events.filter((e) => e.t >= from && e.event === 'work' && (e as { 
 results.push({ ask: 'get me 3 coal', ended: done ? `${String(done.type)}:${String(done.reason ?? '')}` : 'timeout', known: known.map((k) => ({ pos: k.pos, dist: k.dist, how: k.how, arrived: k.arrived })), coal, s: Math.round((Date.now() - from) / 1000), pass: coal >= 3 });
 console.log(`${coal >= 3 ? 'PASS' : 'FAIL'} get me 3 coal -> ${done ? String(done.type) : 'timeout'}, coal ${coal}, known walks/digs ${known.length}`);
 
+// the mind hears the world: a player 300 blocks off dies; its next decision should be about that
+agent.quit();
+await sleep(2000);
+const minded = createAgent({
+  host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION, sight: false, mind: true,
+  chatProvider: conf.provider, chatSecrets: conf.secrets, chatBudgetUsd: 0.5,
+  stateDir: `artifacts/god-chat/agent-${new Date(t0).toISOString().replace(/[:.]/g, '-')}`,
+  log: (event, data) => { events.push({ t: Date.now(), event, ...data }); if (/^(world_news|mind_wake|mind_decision|say)$/.test(event)) console.log(JSON.stringify({ event, ...data }).slice(0, 300)); },
+});
+await spawned(minded);
+await sleep(20_000); // its start-up decision first
+const killAt = Date.now();
+await cmd(`kill ${FAR}`);
+let decided: Ev | undefined;
+while (Date.now() - killAt < 45_000 && !(decided = events.find((e) => e.t >= killAt && e.event === 'mind_decision' && (e.woke as string[]).includes('notice')))) await sleep(500);
+const news = events.filter((e) => e.t >= killAt && e.event === 'world_news').map((e) => e.text);
+const said = decided ? JSON.stringify({ reply: decided.reply, lines: decided.lines, actions: decided.actions, goal: decided.goal }) : '';
+const usesIt = Boolean(decided) && new RegExp(FAR, 'i').test(said);
+results.push({ ask: `${FAR} dies 300 blocks away (mind)`, news, decision: decided ? { wakeMs: decided.wakeMs, outcome: decided.outcome, said: said.slice(0, 600) } : null, pass: news.some((n) => /Faraway died/.test(String(n))) && usesIt });
+console.log(`${usesIt ? 'PASS' : 'FAIL'} mind hears ${FAR} die -> ${said.slice(0, 200)}`);
+minded.quit();
+
 await cmd(`setblock ${chest.x} ${chest.y} ${chest.z} minecraft:stone`);
 for (const c of ['gamerule advance_time true', 'gamerule spawn_mobs true']) await cmd(c);
-tester.quit(); far.quit(); agent.quit();
+tester.quit(); far.quit();
 await rcon.end();
 const trace = `artifacts/god-chat/events-${new Date(t0).toISOString().replace(/[:.]/g, '-')}.jsonl`;
 writeFileSync(trace, events.map((e) => JSON.stringify(e)).join('\n'));

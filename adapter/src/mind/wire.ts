@@ -24,6 +24,7 @@ import { bestFood } from '../tasks/skills.ts';
 import { facingOf, perceive } from '../act/perceive.ts';
 import { selfState, surroundings, type Senses } from '../act/senses.ts';
 import { isNight, watchChanges } from '../tasks/disrupt.ts';
+import { dimOf, worldNews, type WorldMod } from '../act/god.ts';
 import { ago, Goals } from './goals.ts';
 import { MindLoop, type MindEvent, type MindLoopOptions, type Outcome } from './loop.ts';
 
@@ -46,6 +47,8 @@ export interface MindDeps {
   inspect?: ToolContext['inspect'];
   /** god mode: the model's `world` tool, when the server's world mod answers (act/god.ts) */
   world?: () => ToolContext['world'];
+  /** god mode: the world mod, whose events (deaths, joins, blocks broken and placed anywhere) it hears (act/god.ts `worldNews`) */
+  god?: () => WorldMod | null;
   /** places players named for it (act/memory.ts) */
   places?: () => NonNullable<ChatContext['places']>;
   say: (text: string) => void;
@@ -126,6 +129,25 @@ export function startMind(d: MindDeps): Mind {
     else if (!idleWoken && now - idleSince >= IDLE_MS) { idleWoken = true; wake({ kind: 'idle', text: `nothing to do for ${Math.round((now - idleSince) / 1000)} s` }); }
   };
   const scanTimer = setInterval(scan, 1000);
+  // god mode: what happened anywhere (act/god.ts worldNews), from the mod's event stream, every 2 s from now on
+  let cursor: number | null = null, polling = false;
+  const pollWorld = async () => {
+    const mod = d.god?.();
+    if (!mod || polling || !bot.entity) return;
+    polling = true;
+    try {
+      if (cursor === null) { cursor = (await mod.events(0, 1)).latest; return; }
+      const r = await mod.events(cursor, 200);
+      cursor = r.next;
+      const news = worldNews(r.events, { self: bot.username, me: bot.entity.position, dim: dimOf(bot), places: d.places?.() ?? [] });
+      for (const n of news) {
+        log('world_news', { text: n.text, urgent: n.urgent, silent: n.silent });
+        if (n.silent) loop.wake({ kind: 'note', text: n.text, silent: true });
+        else wake({ kind: 'notice', text: n.text, urgent: n.urgent });
+      }
+    } catch { /* the mod is busy or gone: try again next time */ } finally { polling = false; }
+  };
+  const worldTimer = setInterval(() => void pollWorld(), 2000);
 
   // what hurt it, as a player knows (a fall, a wall, hunger, a zombie), and its health once the hit lands (the health packet follows the damage one)
   let hurtTimer: NodeJS.Timeout | null = null;
@@ -262,6 +284,7 @@ export function startMind(d: MindDeps): Mind {
     stop: () => {
       loop.stop();
       clearInterval(scanTimer);
+      clearInterval(worldTimer);
       if (invTimer) clearTimeout(invTimer);
       bot.tasks.removeListener('damage', onHurt);
       if (hurtTimer) clearTimeout(hurtTimer);
