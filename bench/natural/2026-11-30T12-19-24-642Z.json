@@ -1,0 +1,192 @@
+{
+  "runId": "2026-11-30T12-19-24-642Z",
+  "commit": "3a48f22",
+  "dirty": true,
+  "seed": "-1141228618261740",
+  "item": "iron_pickaxe",
+  "start": {
+    "pos": [
+      52,
+      67,
+      31
+    ],
+    "biome": "",
+    "logs32": 200,
+    "stone32": 200
+  },
+  "result": "timeout",
+  "sleptS": 0,
+  "pass": false,
+  "gameTicks": 11900,
+  "gameMin": 9.92,
+  "realS": 600.4,
+  "end": {
+    "pos": [
+      69,
+      72,
+      62
+    ],
+    "hp": 20,
+    "food": 20
+  },
+  "deaths": 0,
+  "damage": [],
+  "mined": [
+    [
+      "spruce_log",
+      10
+    ],
+    [
+      "stone",
+      68
+    ],
+    [
+      "grass_block",
+      3
+    ],
+    [
+      "dirt",
+      15
+    ],
+    [
+      "granite",
+      32
+    ],
+    [
+      "copper_ore",
+      3
+    ],
+    [
+      "iron_ore",
+      3
+    ],
+    [
+      "coal_ore",
+      2
+    ],
+    [
+      "lapis_ore",
+      1
+    ],
+    [
+      "gravel",
+      1
+    ]
+  ],
+  "crafted": [
+    "spruce_planks@1800",
+    "crafting_table@1820",
+    "spruce_planks@1920",
+    "stick@1940",
+    "wooden_pickaxe@1960",
+    "spruce_planks@2440",
+    "crafting_table@2440",
+    "stone_pickaxe@2480",
+    "spruce_planks@11800",
+    "crafting_table@11800",
+    "furnace@11840"
+  ],
+  "explore": [
+    {
+      "kind": "explore",
+      "from": [
+        69,
+        44,
+        50
+      ],
+      "dir": [
+        0,
+        0
+      ],
+      "dug": 58,
+      "found": true,
+      "stop": "stair:there",
+      "tick": 5520
+    },
+    {
+      "kind": "explore",
+      "from": [
+        69,
+        44,
+        49
+      ],
+      "dir": [
+        0,
+        0
+      ],
+      "dug": 2,
+      "found": false,
+      "stop": "stair:fluid",
+      "tick": 5620
+    },
+    {
+      "kind": "explore",
+      "from": [
+        63,
+        53,
+        45
+      ],
+      "dir": [
+        0,
+        0
+      ],
+      "dug": 18,
+      "found": false,
+      "stop": "stair:cant_step",
+      "tick": 7240
+    }
+  ],
+  "known": [
+    {
+      "kind": "known",
+      "item": "raw_iron",
+      "block": "iron_ore",
+      "pos": [
+        70,
+        44,
+        50
+      ],
+      "dist": 36,
+      "exposed": true,
+      "how": "walk",
+      "arrived": true,
+      "ms": 151929,
+      "tick": 5520
+    },
+    {
+      "kind": "known",
+      "item": "cherry_log",
+      "block": "spruce_log",
+      "pos": [
+        72,
+        70,
+        45
+      ],
+      "dist": 25,
+      "exposed": true,
+      "how": "walk",
+      "arrived": false,
+      "ms": 50000,
+      "tick": 6520
+    },
+    {
+      "kind": "known",
+      "item": "iron_block",
+      "block": "spruce_log",
+      "pos": [
+        53,
+        64,
+        35
+      ],
+      "dist": 23,
+      "exposed": true,
+      "how": "walk",
+      "arrived": true,
+      "ms": 118848,
+      "tick": 8900
+    }
+  ],
+  "scouts": 0,
+  "smelted": [],
+  "tasks": []
+}

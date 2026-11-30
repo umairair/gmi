@@ -81,6 +81,8 @@ const GOD_TRIES = 8; // god mode: known targets tried per run before falling bac
 const GOD_NEAR_FAILED = 4; // god mode: a known target this close to one it couldn't reach is the same patch: skip it
 const GOD_DIG_NEAR = 6; // god mode: a buried one this close is dug to before walking to an open one (the stone under the soil)
 const STAIR_MAX = 96; // steps of a direct staircase toward a known block
+const UNSEEN_DIST = 64; // planning as if a source out of sight were this far (which step is in sight now)
+const PACK_RANGE = 8; // a table or furnace it placed this close is taken along when it leaves for somewhere far
 
 const acquirers = new WeakMap<object, Acquirer>();
 /** one planner per registry (the tables are read-only; per-agent state lives in the skill) */
@@ -163,6 +165,10 @@ export class GatherSkill implements Skill {
       const world = this.world();
       let plan = acq.plan(this.item, this.count, inventory(this.bot), world);
       if (!plan.ok && plan.missing) {
+        // gather what is here before going for what isn't: the plan needs every source in sight at once, so
+        // walking from the iron to the trees and back it forgot each (natural seed -797082077454604, 2026-11-30)
+        const here = this.stepInSight(acq, world);
+        if (here && (await this.execute(ctl, here))) { idle = 0; continue; }
         // an ore we can't see: get the pickaxe it needs, then dig for it
         const ores = acq.sources(plan.missing).filter((b) => b.endsWith('_ore'));
         const tools = ores.length ? acq.toolsFor(ores[0]!) : [];
@@ -203,6 +209,36 @@ export class GatherSkill implements Skill {
       if (idle >= MAX_IDLE_UNITS) { ctl.fail('no_progress'); return; }
     }
     ctl.fail('too_long');
+  }
+
+  /** A mine step of the whole plan (as if every source were in sight) whose blocks are in sight and whose tool it holds. */
+  private stepInSight(acq: Acquirer, world: AcquireWorld): Step | null {
+    const p = acq.plan(this.item, this.count, inventory(this.bot), { ...world, nearest: (b) => world.nearest(b) ?? UNSEEN_DIST });
+    if (!p.ok) return null;
+    const inv = inventory(this.bot);
+    return p.steps.find((st) => st.kind === 'mine' && (!st.tool || (inv[st.tool] ?? 0) > 0) && world.nearest(st.blocks) !== null) ?? null;
+  }
+
+  /**
+   * Leaving for somewhere far: take the table and furnace it put down here, as a player does, rather than
+   * come back for wood (natural seed -1141228618261740, 2026-11-30: 3 planks short of a table by the iron, it
+   * spent 4 game minutes going up for a log).
+   */
+  private async pack(ctl: SkillCtl, to: Vec3): Promise<void> {
+    if (this.bot.entity.position.distanceTo(to) <= TABLE_RANGE) return;
+    for (const name of ['crafting_table', 'furnace'] as const) {
+      if (name === 'furnace' && (this.loaded || !this.bot.inventory.items().some((i) => i.name.endsWith('_pickaxe')))) continue;
+      for (const p of [...this.placed[name]]) {
+        const b = this.bot.blockAt(p);
+        if (b?.name !== name || p.distanceTo(this.bot.entity.position) > PACK_RANGE || !(await this.approach(ctl, b))) continue;
+        await this.equipFor(b, null);
+        await this.bot.dig(b, 'ignore');
+        this.check(ctl);
+        this.placed[name] = this.placed[name].filter((q) => !q.equals(p));
+        this.onWork?.({ kind: 'mined', block: name, pos: [p.x, p.y, p.z], tool: this.bot.heldItem?.name ?? null, ms: 0 });
+        await this.collect(ctl, p.offset(0.5, 0.5, 0.5));
+      }
+    }
   }
 
   private async execute(ctl: SkillCtl, step: Step): Promise<boolean> {
@@ -742,6 +778,7 @@ export class GatherSkill implements Skill {
     const target = new Vec3(pick.pos[0] + 0.5, pick.pos[1] + 0.5, pick.pos[2] + 0.5);
     const how: 'walk' | 'dig' = pick.exposed ? 'walk' : 'dig';
     let arrived = false;
+    await this.pack(ctl, target);
     // stand near an open one, then the usual sight-based mining takes over; one it can't walk to, or a buried one,
     // it digs to straight, as a player digs to ore it knows is there; where that stops (a cave, water), travel's planner
     if (pick.exposed) arrived = await this.walk(ctl, target, 3, false, Math.min(2400, 200 + Math.round(pick.dist * 15)));
