@@ -137,14 +137,16 @@ export async function askWorld(bot: Bot, mod: WorldMod, q: WorldAsk, blocksFor: 
     const name = unprefix((q.structure ?? q.biome)!);
     const kind = q.structure ? 'structure' : 'biome';
     // a family ("village", "is_forest") is a tag; a single kind ("stronghold", "plains") an id
+    // the biome API accepts an unknown tag and finds nothing, so an empty tag answer falls through to the id
+    let known = false;
     for (const n of name.startsWith('#') ? [name] : [`#${name}`, name]) {
       try {
         const r = await mod.locate({ [kind]: n, at, dim });
         if (r.pos) return { [kind]: r.structure ?? r.biome, pos: r.pos, dist: r.dist };
-        return { [kind]: name, found: null, note: 'none within range' };
+        known = true;
       } catch { /* not a tag: try the id */ }
     }
-    return { error: `no ${kind} called ${name}` };
+    return known ? { [kind]: name, found: null, note: 'none within range' } : { error: `no ${kind} called ${name}` };
   }
   if (q.at) {
     const b = await mod.block({ x: q.at[0], y: q.at[1], z: q.at[2] }, dim);

@@ -1,0 +1,9 @@
+# Cross-review 2026-11-30: Codex's A12 review commits (65dbefe..38ebf94)
+
+Reviewer: Claude Code (runner session). Scope: `571da12` (world-mod discovery checks the game host and port; base alerts grouped per place) and `38ebf94` (review write-up, A12 reopened to 4/7).
+
+**Verdict: kept, plus one fix.**
+- **Discovery fix, kept.** Reading the diff: `WorldMod.fromEnv(env, server)` attaches the local `gmi-world.json` only for a loopback host whose port matches `server.properties` `server-port` (the server script always writes it); explicit `GMI_WORLD_URL`/`GMI_WORLD_TOKEN` still win. Both callers (`agent.ts`, the scenario runner) pass the game address; `scripts/god.ts` and `scripts/chat/god.ts` keep the env-only form, which is right for local probes. Covered by a unit test. Verified: `npm run check` passes at 38ebf94.
+- **Base-alert grouping, kept.** Grouping by place (not just player/verb/dimension) is the correct fix for the mixed alert; the regression test pins it.
+- **Reopening the two A12 P1s, kept.** The biome finding reproduced exactly with the review's recorded command on the running local server (0 players): API `plains` at 417.23 m, tool `found: null`. The equipment/coverage gap is a reading of `askWorld` (`mobs` returns no equipment), which matches the code.
+- **Fixed here: biome IDs through the tool.** `askWorld` returned "none within range" as soon as the `#tag` attempt answered empty, and the biome API accepts unknown tags. Now an empty answer falls through to the id. Verified live (same command, extended): `plains` → [-228,66,-142] 417.23 m; `is_forest` → birch_forest 71.55 m; `village` → village_savanna 535.6 m; `stronghold` 1571.57 m; `no_such_structure` → error. Limitation: an unknown biome name answers "none within range" rather than an error (the mod accepts any id too); harmless for the model. The A12 criterion stays open for the harness assertions and the entity-equipment coverage.
