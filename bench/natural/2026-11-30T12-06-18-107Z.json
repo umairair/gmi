@@ -1,0 +1,185 @@
+{
+  "runId": "2026-11-30T12-06-18-107Z",
+  "commit": "3a48f22",
+  "dirty": true,
+  "seed": "-797082077454604",
+  "item": "iron_pickaxe",
+  "start": {
+    "pos": [
+      9,
+      111,
+      3
+    ],
+    "biome": "",
+    "logs32": 85,
+    "stone32": 200
+  },
+  "result": "timeout",
+  "sleptS": 0,
+  "pass": false,
+  "gameTicks": 11900,
+  "gameMin": 9.92,
+  "realS": 600.1,
+  "end": {
+    "pos": [
+      -3,
+      103,
+      -202
+    ],
+    "hp": 20,
+    "food": 15
+  },
+  "deaths": 0,
+  "damage": [],
+  "mined": [
+    [
+      "oak_log",
+      6
+    ],
+    [
+      "acacia_log",
+      1
+    ],
+    [
+      "stone",
+      24
+    ],
+    [
+      "grass_block",
+      2
+    ],
+    [
+      "dirt",
+      4
+    ],
+    [
+      "iron_ore",
+      1
+    ]
+  ],
+  "crafted": [
+    "oak_planks@1680",
+    "crafting_table@1680",
+    "stick@1720",
+    "wooden_pickaxe@1740",
+    "acacia_planks@7300",
+    "crafting_table@7300",
+    "stone_pickaxe@7860"
+  ],
+  "explore": [
+    {
+      "kind": "explore",
+      "from": [
+        24,
+        111,
+        -16
+      ],
+      "dir": [
+        1,
+        0
+      ],
+      "dug": 0,
+      "found": false,
+      "stop": "descend:no_way",
+      "tick": 6340
+    },
+    {
+      "kind": "explore",
+      "from": [
+        24,
+        111,
+        -16
+      ],
+      "dir": [
+        0,
+        1
+      ],
+      "dug": 0,
+      "found": false,
+      "stop": "descend:no_way",
+      "tick": 6400
+    },
+    {
+      "kind": "explore",
+      "from": [
+        24,
+        111,
+        -16
+      ],
+      "dir": [
+        -1,
+        0
+      ],
+      "dug": 0,
+      "found": false,
+      "stop": "descend:no_way",
+      "tick": 6460
+    },
+    {
+      "kind": "explore",
+      "from": [
+        -5,
+        112,
+        -160
+      ],
+      "dir": [
+        0,
+        -1
+      ],
+      "dug": 24,
+      "found": true,
+      "stop": "found",
+      "tick": 9720
+    },
+    {
+      "kind": "explore",
+      "from": [
+        -5,
+        103,
+        -169
+      ],
+      "dir": [
+        0,
+        -1
+      ],
+      "dug": 0,
+      "found": false,
+      "stop": "cant_reach_start",
+      "tick": 10720
+    },
+    {
+      "kind": "explore",
+      "from": [
+        -4,
+        103,
+        -168
+      ],
+      "dir": [
+        1,
+        0
+      ],
+      "dug": 2,
+      "found": true,
+      "stop": "found",
+      "tick": 10880
+    },
+    {
+      "kind": "explore",
+      "from": [
+        -5,
+        103,
+        -169
+      ],
+      "dir": [
+        0,
+        -1
+      ],
+      "dug": 2,
+      "found": true,
+      "stop": "found",
+      "tick": 11600
+    }
+  ],
+  "smelted": [],
+  "tasks": []
+}

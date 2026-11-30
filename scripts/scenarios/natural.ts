@@ -76,6 +76,8 @@ async function main() {
     mined: Object.entries(work.filter((w) => w.kind === 'mined').reduce<Record<string, number>>((m, w) => ((m[(w as { block: string }).block] = (m[(w as { block: string }).block] ?? 0) + 1), m), {})),
     crafted: work.filter((w) => w.kind === 'crafted').map((w) => `${(w as { item?: string }).item ?? ''}@${w.tick}`),
     explore: work.filter((w) => w.kind === 'explore').map((w) => ({ ...w })).slice(0, 20),
+    known: work.filter((w) => w.kind === 'known').map((w) => ({ ...w })).slice(0, 20),
+    scouts: work.filter((w) => w.kind === 'scout').length,
     smelted: work.filter((w) => w.kind === 'smelted').map((w) => `${(w as { item: string }).item}x${(w as { count: number }).count}@${w.tick}`),
     tasks: events.filter((x) => x.event === 'task' && ['failed', 'done'].includes(String(x.type))).map((x) => `${x.t}ms ${x.type} ${x.goal} ${x.reason ?? ''}`).slice(-30),
   };

@@ -78,6 +78,9 @@ const GOD_LEVEL_BAND = 12; // god mode: open blocks within this many blocks of o
 const DIG_LEG = 5; // god mode: blocks along each axis per planned dig leg toward a known block
 const DIG_LEGS = 24; // legs per dig toward one block
 const GOD_TRIES = 8; // god mode: known targets tried per run before falling back to looking
+const GOD_NEAR_FAILED = 4; // god mode: a known target this close to one it couldn't reach is the same patch: skip it
+const GOD_DIG_NEAR = 6; // god mode: a buried one this close is dug to before walking to an open one (the stone under the soil)
+const STAIR_MAX = 96; // steps of a direct staircase toward a known block
 
 const acquirers = new WeakMap<object, Acquirer>();
 /** one planner per registry (the tables are read-only; per-agent state lives in the skill) */
@@ -124,6 +127,8 @@ export class GatherSkill implements Skill {
   private revisited = new Set<string>();
   /** god mode: known targets already tried this run */
   private godTried = new Set<string>();
+  /** god mode: known targets it went for and couldn't reach this run */
+  private godFailed: Vec3[] = [];
   /** blocks it left this run as someone's build (said once each) */
   private spared = new Set<string>();
 
@@ -714,7 +719,8 @@ export class GatherSkill implements Skill {
     const eye = this.eye(), feet = Math.floor(this.bot.entity.position.y);
     const at = { x: eye.x, y: eye.y, z: eye.z }, dim = dimOf(this.bot);
     const t0 = Date.now();
-    const fresh = (f: FoundBlock) => !this.godTried.has(f.pos.join(',')) && !this.skip.has(new Vec3(...f.pos).toString());
+    const fresh = (f: FoundBlock) => !this.godTried.has(f.pos.join(',')) && !this.skip.has(new Vec3(...f.pos).toString())
+      && !this.godFailed.some((q) => q.distanceTo(new Vec3(...f.pos)) <= GOD_NEAR_FAILED);
     // a block far above or below costs more than one at our level (a cliff below is not a short walk)
     const score = (f: FoundBlock) => f.dist + 1.5 * Math.abs(f.pos[1] - feet);
     let open: FoundBlock | undefined, any: FoundBlock | undefined;
@@ -730,17 +736,18 @@ export class GatherSkill implements Skill {
     } catch { return false; }
     this.check(ctl);
     // walking to an open one beats digging to a buried one unless the buried one is much nearer
-    const pick = open && (!any || score(open) <= GOD_OPEN_FIRST || score(open) <= any.dist * 3) ? open : any;
+    const pick = open && (!any || (any.dist > GOD_DIG_NEAR && (score(open) <= GOD_OPEN_FIRST || score(open) <= any.dist * 3))) ? open : any;
     if (!pick) return false;
     this.godTried.add(pick.pos.join(','));
     const target = new Vec3(pick.pos[0] + 0.5, pick.pos[1] + 0.5, pick.pos[2] + 0.5);
     const how: 'walk' | 'dig' = pick.exposed ? 'walk' : 'dig';
     let arrived = false;
-    if (pick.exposed) {
-      // stand near it, then the usual sight-based mining takes over; a walk that can't get there digs
-      arrived = await this.walk(ctl, target, 3, false, Math.min(2400, 200 + Math.round(pick.dist * 15)));
-      if (!arrived && this.travel) arrived = await this.dig(ctl, target);
-    } else if (this.travel) arrived = await this.dig(ctl, target);
+    // stand near an open one, then the usual sight-based mining takes over; one it can't walk to, or a buried one,
+    // it digs to straight, as a player digs to ore it knows is there; where that stops (a cave, water), travel's planner
+    if (pick.exposed) arrived = await this.walk(ctl, target, 3, false, Math.min(2400, 200 + Math.round(pick.dist * 15)));
+    if (!arrived) arrived = await this.stairTo(ctl, target);
+    if (!arrived && this.travel) arrived = await this.dig(ctl, target);
+    if (!arrived) this.godFailed.push(target.floored());
     this.onWork?.({ kind: 'known', item, block: pick.block, pos: pick.pos, dist: Math.round(pick.dist), exposed: pick.exposed, how, arrived, ms: Date.now() - t0 });
     // true even when it didn't get there: the caller looks again, and the next known one is tried (up to GOD_TRIES)
     return true;
@@ -765,6 +772,50 @@ export class GatherSkill implements Skill {
       stuck = this.eye().distanceTo(target) < before - 1 ? 0 : stuck + 1;
     }
     return this.eye().distanceTo(target) <= REACH;
+  }
+
+  /**
+   * Dig straight toward a known block, as a player digs to ore it knows is there: a 1x2 tunnel, a step
+   * down a level while its feet are above the block, each step the way that ends nearest it, no route
+   * search (the digging planner timed out at 3 s on blocks 15-35 away, natural seeds 2026-11-30). Stops,
+   * false, at fluid (plugged), a drop it can't step into (a cave: travel takes over), a block it may not
+   * break, or after STAIR_MAX steps. true: the block is in reach with a face open (or mined on the way).
+   */
+  private async stairTo(ctl: SkillCtl, target: Vec3): Promise<boolean> {
+    const cell = target.floored(), kind = this.bot.blockAt(cell)?.name;
+    const there = () => this.bot.blockAt(cell)?.name !== kind || (this.eye().distanceTo(target) <= REACH && this.exposed(cell) && lineOfSight(this.bot, this.eye(), cell));
+    const me = this.bot.entity.position;
+    let cur = new Vec3(Math.floor(me.x), Math.floor(me.y + 0.2), Math.floor(me.z));
+    const been = new Set([cur.toString()]);
+    let dug = 0, stop = 'steps';
+    for (let k = 0; k < STAIR_MAX; k++) {
+      if (there()) { stop = 'there'; break; }
+      const options = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as Array<[number, number]>).map(([dx, dz]) => {
+        const n = cur.offset(dx, 0, dz);
+        const down = cur.y > cell.y && this.solid(n.offset(0, -2, 0));
+        const to = down ? n.offset(0, -1, 0) : n;
+        return { to, cells: down ? [n.offset(0, 1, 0), n, to] : [n.offset(0, 1, 0), n], d: to.offset(0.5, 1.6, 0.5).distanceTo(target) };
+      }).filter((o) => !been.has(o.to.toString()) && this.solid(o.to.offset(0, -1, 0)))
+        .sort((a, b) => a.d - b.d);
+      const step = options[0];
+      if (!step) { stop = stop === 'not_natural' ? stop : 'drop'; break; }
+      // the block itself is left for the usual mining (it picks up what drops); the cells beside it open a face
+      const cells = step.cells.filter((c) => !c.equals(cell));
+      let blocked = false;
+      for (const c of cells) {
+        const r = await this.digCell(ctl, c);
+        if (r === 'blocked') { blocked = true; break; }
+        if (r === 'dug') dug++;
+      }
+      if (blocked) { been.add(step.to.toString()); stop = 'not_natural'; continue; }
+      if (cells.length < step.cells.length) { stop = there() ? 'there' : 'beside'; break; }
+      if (cells.some((c) => this.nearFluid(c))) { await this.plug(ctl, cells); stop = 'fluid'; break; }
+      if (!(await this.walk(ctl, step.to.offset(0.5, 0, 0.5), 0.45, false, 100))) { stop = 'cant_step'; break; }
+      cur = step.to; been.add(cur.toString());
+    }
+    const ok = stop === 'there';
+    this.onWork?.({ kind: 'explore', from: [cur.x, cur.y, cur.z], dir: [0, 0], dug, found: ok, stop: `stair:${stop}` });
+    return ok;
   }
 
   private async revisit(ctl: SkillCtl, ores: string[]): Promise<boolean> {
