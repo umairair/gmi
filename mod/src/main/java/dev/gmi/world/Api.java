@@ -171,6 +171,10 @@ final class Api {
 		o.addProperty("raining", ow.isRaining());
 		o.addProperty("thundering", ow.isThundering());
 		o.addProperty("players", s.getPlayerCount());
+		double[] t = GmiWorld.takeTickStats();
+		JsonObject ticks = new JsonObject();
+		ticks.addProperty("max_ms", Json.r(t[0])); ticks.addProperty("avg_ms", Json.r(t[1])); ticks.addProperty("count", (long) t[2]); ticks.addProperty("max_gap_ms", Json.r(t[3]));
+		o.add("ticks_since_last_info", ticks);
 		return o;
 	}
 

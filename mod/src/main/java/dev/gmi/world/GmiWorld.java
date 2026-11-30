@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,9 +31,29 @@ public class GmiWorld implements DedicatedServerModInitializer {
 	static volatile MinecraftServer server;
 	private Api api;
 
+	/** server tick timing: the longest tick since the last read (to show a search doesn't stall the game) */
+	private static long tickStart;
+	static volatile long maxTickNanos, maxGapNanos, ticks, tickNanosTotal;
+
+	/** {max tick, avg tick, ticks, max start-to-start gap (50 ms when nothing stalls)} since the last call, then reset */
+	static synchronized double[] takeTickStats() {
+		double[] r = {maxTickNanos / 1e6, ticks == 0 ? 0 : tickNanosTotal / 1e6 / ticks, ticks, maxGapNanos / 1e6};
+		maxTickNanos = 0; maxGapNanos = 0; ticks = 0; tickNanosTotal = 0;
+		return r;
+	}
+
 	@Override
 	public void onInitializeServer() {
 		Events.register();
+		ServerTickEvents.START_SERVER_TICK.register(s -> {
+			long now = System.nanoTime();
+			synchronized (GmiWorld.class) { if (tickStart != 0 && now - tickStart > maxGapNanos) maxGapNanos = now - tickStart; }
+			tickStart = now;
+		});
+		ServerTickEvents.END_SERVER_TICK.register(s -> {
+			long d = System.nanoTime() - tickStart;
+			synchronized (GmiWorld.class) { if (d > maxTickNanos) maxTickNanos = d; ticks++; tickNanosTotal += d; }
+		});
 		ServerLifecycleEvents.SERVER_STARTED.register(s -> {
 			server = s;
 			try {

@@ -1,0 +1,166 @@
+{
+ "at": {
+  "x": 116.5,
+  "y": 75.62,
+  "z": 106.5
+ },
+ "commit": null,
+ "find_stone_open": {
+  "ms": 8,
+  "n": 16,
+  "nearest": {
+   "block": "stone",
+   "pos": [
+    119,
+    62,
+    110
+   ],
+   "dist": 14.04,
+   "exposed": true,
+   "loaded": true
+  },
+  "chunks": {
+   "loaded": 9,
+   "saved": 0,
+   "unknown": 0
+  },
+  "searched": 32
+ },
+ "find_diamond_512": {
+  "ms": 29,
+  "n": 16,
+  "nearest": {
+   "block": "deepslate_diamond_ore",
+   "pos": [
+    128,
+    1,
+    101
+   ],
+   "dist": 75.25,
+   "exposed": false,
+   "loaded": true
+  },
+  "chunks": {
+   "loaded": 169,
+   "saved": 0,
+   "unknown": 0
+  },
+  "searched": 112
+ },
+ "find_ancient_debris_512": {
+  "ms": 124,
+  "n": 0,
+  "chunks": {
+   "loaded": 441,
+   "saved": 173,
+   "unknown": 2733
+  },
+  "searched": 512
+ },
+ "find_ores_1000_512": {
+  "ms": 10,
+  "n": 1000,
+  "farthest": 39.78,
+  "chunks": {
+   "loaded": 49,
+   "saved": 0,
+   "unknown": 0
+  },
+  "searched": 64
+ },
+ "ticks_during_finds": {
+  "max_ms": 0.75,
+  "avg_ms": 0.72,
+  "count": 3,
+  "max_gap_ms": 50.46
+ },
+ "players": {
+  "ms": 1,
+  "n": 1,
+  "names": [
+   "GMI_GodProbe"
+  ],
+  "inventoryOf": 0
+ },
+ "entities": {
+  "ms": 1,
+  "n": 41,
+  "types": [
+   "player",
+   "item",
+   "ocelot",
+   "turtle",
+   "chicken",
+   "chest_minecart",
+   "sheep"
+  ]
+ },
+ "find_for_block": {
+  "ms": 2,
+  "pos": [
+   113,
+   62,
+   108
+  ]
+ },
+ "block": {
+  "ms": 1,
+  "pos": [
+   113,
+   62,
+   108
+  ],
+  "loaded": true,
+  "block": "stone",
+  "state": "stone"
+ },
+ "volume_16": {
+  "ms": 3,
+  "size": [
+   16,
+   16,
+   16
+  ],
+  "palette": 31,
+  "unknown": 0
+ },
+ "volume_64": {
+  "ms": 45,
+  "size": [
+   64,
+   64,
+   64
+  ],
+  "cells": 262144,
+  "palette": 119,
+  "unknown": 0
+ },
+ "locate_village": {
+  "ms": 1,
+  "pos": [
+   -304,
+   0,
+   -240
+  ],
+  "structure": "village_savanna",
+  "dist": 544.17
+ },
+ "locate_forest": {
+  "ms": 1,
+  "pos": [
+   148,
+   75,
+   138
+  ],
+  "biome": "birch_forest",
+  "dist": 45.25
+ },
+ "events": {
+  "ms": 5,
+  "n": 1,
+  "types": [
+   "chat"
+  ]
+ },
+ "pass": true
+}

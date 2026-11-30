@@ -1,0 +1,107 @@
+{
+  "run": "2026-11-30T09-19-50-681Z",
+  "commit": "90a2ec6",
+  "dirty": true,
+  "style": "human",
+  "mcVersion": "1.21.11",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "results": [
+    {
+      "scenario": "far_stone",
+      "rep": 0,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 3,
+      "doneTick": 463,
+      "known": [
+        {
+          "kind": "known",
+          "item": "cobblestone",
+          "block": "stone",
+          "pos": [
+            3112,
+            141,
+            4368
+          ],
+          "dist": 109,
+          "exposed": true,
+          "how": "walk",
+          "arrived": true,
+          "ms": 15945,
+          "at": 320
+        }
+      ],
+      "scouts": 0,
+      "explores": 0,
+      "mined": 3,
+      "hpLoss": 0,
+      "timeS": 23.45,
+      "tickIntervalP95Ms": 51.2
+    },
+    {
+      "scenario": "far_stone",
+      "rep": 1,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 3,
+      "doneTick": 461,
+      "known": [
+        {
+          "kind": "known",
+          "item": "cobblestone",
+          "block": "stone",
+          "pos": [
+            3112,
+            141,
+            4368
+          ],
+          "dist": 109,
+          "exposed": true,
+          "how": "walk",
+          "arrived": true,
+          "ms": 15914,
+          "at": 319
+        }
+      ],
+      "scouts": 0,
+      "explores": 0,
+      "mined": 3,
+      "hpLoss": 0,
+      "timeS": 23.35,
+      "tickIntervalP95Ms": 51.3
+    },
+    {
+      "scenario": "far_stone",
+      "rep": 2,
+      "pass": true,
+      "reason": "done:goal_met",
+      "have": 3,
+      "doneTick": 461,
+      "known": [
+        {
+          "kind": "known",
+          "item": "cobblestone",
+          "block": "stone",
+          "pos": [
+            3112,
+            141,
+            4368
+          ],
+          "dist": 109,
+          "exposed": true,
+          "how": "walk",
+          "arrived": true,
+          "ms": 15924,
+          "at": 319
+        }
+      ],
+      "scouts": 0,
+      "explores": 0,
+      "mined": 3,
+      "hpLoss": 0,
+      "timeS": 23.35,
+      "tickIntervalP95Ms": 51.3
+    }
+  ]
+}

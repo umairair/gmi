@@ -5,7 +5,7 @@
  * movement harness: artifacts/scenarios/<run>/<scenario>-<rep>.json and summary.json;
  * --save-summary also writes bench/scenarios/<run>.json (committed).
  *
- *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,protect_trip,co_mine,gather_logs,protect_logs,protect_stone,travel_pit,travel_pit_program,travel_pit_come,travel_wall,travel_ledge,travel_gap,travel_planks,travel_refused,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,program_stair_drop,approach_distance,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
+ *   npm run scenarios -- [--scenario eat_follow,eat_goto,stop_now,fight_zombie,friendly_fire,death_respawn,lava_escape,ambush,night_follow,hazard_*,guard_bodyguard,guard_companion,protect_trip,co_mine,far_stone,gather_logs,protect_logs,protect_stone,travel_pit,travel_pit_program,travel_pit_come,travel_wall,travel_ledge,travel_gap,travel_planks,travel_refused,craft_pickaxe,gather_hungry,stone_pickaxe,mine_iron,mine_iron_hidden,tunnel_night,iron_pickaxe,give_items,chest_store,chest_take,program_basics,program_aquifer,program_stair_drop,approach_distance,sleep_bed,body_inputs,craft_prim,anvil_rename,enchant_pickaxe,smithing_netherite,grindstone_clean,stonecutter_bricks,loom_banner,brew_awkward,trade_villager,fish_pool,shield_bow,boat_steer,tag_swing_get,furnace_take,sign_write,ride_horse,minecart_ride,lectern_read,cartography_zoom,crafter_fill,beacon_power,write_book,elytra_glide,input_crit,input_bow_strafe,input_bridge] [--reps 3] [--save-summary] [--style human|expert|unrestrained]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -30,6 +30,7 @@ import { DEFAULT_STYLE, STYLES, type StyleName } from '../../adapter/src/playsty
 import { chestProgram, giveProgram } from '../../adapter/src/act/builtins.ts';
 import { validateProgram, type Program } from '../../adapter/src/act/program.ts';
 import { canonicalItem, knownItem } from '../../adapter/src/chat/tools.ts';
+import { attachGod, setGod } from '../../adapter/src/act/god.ts';
 
 const VERSION = '1.21.11';
 const AGENT_NAME = 'GMI_Bench';
@@ -59,7 +60,7 @@ interface Ctx {
 }
 interface Outcome { pass: boolean; reason: string; extra?: Record<string, unknown> }
 interface Running { done: () => boolean; evaluate: (s: TickSample[]) => Outcome; onTick?: () => void; cleanup?: () => void }
-interface Scenario { name: string; arena: string; timeoutS: number; /** the run consumes the arena (mining): rebuild it first */ rebuild?: boolean; /** damage is part of the scenario (fights): pass doesn't require 0 hp lost */ allowDamage?: boolean; setup: (c: Ctx, a: Arena) => Promise<void>; run: (c: Ctx, a: Arena) => Promise<Running> }
+interface Scenario { name: string; arena: string; timeoutS: number; /** god mode: the agent knows the world through the world mod for this run (act/god.ts) */ god?: boolean; /** the run consumes the arena (mining): rebuild it first */ rebuild?: boolean; /** damage is part of the scenario (fights): pass doesn't require 0 hp lost */ allowDamage?: boolean; setup: (c: Ctx, a: Arena) => Promise<void>; run: (c: Ctx, a: Arena) => Promise<Running> }
 
 const v = (a: Arena, p: [number, number, number]) => new Vec3(...world(a, p[0] + 0.5, p[1], p[2] + 0.5));
 
@@ -1636,7 +1637,41 @@ let slept = false;
 let seenFlags = 0, foodBefore = 20, seenHands = 0, boatId = 0, boatZ0 = 0, cowId = 0, pigId = 0, horseId = 0, horseZ0 = 0, cartId = 0, cartZ0 = 0;
 let strafeX0 = 0, strafedDrawing = 0, bridgeLowest = Infinity;
 
+/**
+ * God mode (A12): the founder's case. Flat ground, a wooden pickaxe in hand, the only stone an
+ * outcrop 110 blocks off in plain view (beyond what sight-based gathering searches). With the world
+ * mod it walks straight there: passes with the stone mined, a `known` walk and no scouting hops.
+ */
+const farStone: Scenario = {
+  name: 'far_stone', arena: 'outcrop', timeoutS: 120, rebuild: true, god: true,
+  async setup(c, a) {
+    await place(c, c.agent, v(a, a.start), v(a, [12, 1, 8]));
+    await setInventory(c, [['wooden_pickaxe', 1]], 'wooden_pickaxe');
+  },
+  async run(c) {
+    const task = c.rt.arbiter.submit({ kind: 'have', item: 'cobblestone', count: 3 }, { slot: 'directive' })!;
+    const ended = () => c.events.find((e) => e.ev.task.id === task.id && ['done', 'failed', 'cancelled'].includes(e.ev.type));
+    return {
+      done: () => Boolean(ended()),
+      evaluate: () => {
+        const end = ended();
+        const inv: Record<string, number> = {};
+        for (const it of c.agent.inventory.items()) inv[it.name] = (inv[it.name] ?? 0) + it.count;
+        const known = c.work.filter((w) => w.kind === 'known');
+        const scouts = c.work.filter((w) => w.kind === 'scout').length;
+        const explores = c.work.filter((w) => w.kind === 'explore').length;
+        return {
+          pass: end?.ev.type === 'done' && countOf(inv, 'cobblestone') >= 3 && known.some((w) => (w as { arrived: boolean }).arrived) && scouts === 0 && explores === 0,
+          reason: end ? `${end.ev.type}:${end.ev.task.reason ?? ''}` : 'not_ended',
+          extra: { have: countOf(inv, 'cobblestone'), doneTick: end?.tick ?? null, known, scouts, explores, mined: c.work.filter((w) => w.kind === 'mined').length },
+        };
+      },
+    };
+  },
+};
+
 const SCENARIOS: Scenario[] = [
+  farStone,
   ...PROGRAM_SCENARIOS,
   gatherScenario('gather_logs', 'log', 8, 90),
   // a player's builds beside the work (A6 protected blocks): the logs and stone come from the trees and the mound, never from the builds
@@ -2001,6 +2036,8 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
   await c.cmd(`effect clear ${c.agent.username}`);
   await c.cmd(`effect give ${c.agent.username} minecraft:saturation 1 20 true`);
   await c.cmd(`effect give ${c.agent.username} minecraft:instant_health 1 5 true`);
+  // GMI_GOD=0 runs a god scenario without the mod, for comparison
+  if (sc.god && process.env.GMI_GOD !== '0' && !(await attachGod(c.agent, (event, data) => console.log(JSON.stringify({ event, ...data }))))) throw new Error('god scenario: the world mod does not answer (is the server running Fabric with the mod?)');
   await sc.setup(c, a);
   c.events.length = 0;
   c.loco_.length = 0; c.work.length = 0; c.attacks.length = 0; c.friendlyHits.length = 0; c.explosions.length = 0; c.deaths.length = 0;
@@ -2020,6 +2057,7 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
   const recording = rec.stop();
   const outcome = r.evaluate(recording.samples);
   r.cleanup?.();
+  if (sc.god) setGod(c.agent, null);
   c.rt.stop('end_of_run', false);
   await clearMobs(c, a);
   if (c.explosions.length) await buildArena(c.cmd, a); // a creeper blew a hole in the floor

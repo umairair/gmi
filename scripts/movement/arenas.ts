@@ -352,9 +352,24 @@ function earthworks(): Omit<Arena, 'origin'> {
 }
 
 /** arenas that play consumes (mining): rebuilt before each use */
-export const CONSUMED = new Set(['grove', 'quarry', 'lumberyard', 'earthworks']);
+/**
+ * God mode (A12): flat open ground 128 long with one tree by the start and the only stone a low
+ * outcrop 100+ blocks away, in plain view (the founder's 2026-11-30 case: stone in the distance it
+ * couldn't see). Rebuilt before each run.
+ */
+function outcrop(): Omit<Arena, 'origin'> {
+  const L = 128, W = 16;
+  const ops = frame(L, W);
+  ops.push([0, -3, 0, L - 1, -1, W - 1, 'dirt']);
+  ops.push([6, 4, 6, 10, 5, 10, 'oak_leaves[persistent=true]'], [8, 1, 8, 8, 5, 8, 'oak_log']);
+  ops.push([112, 1, 5, 118, 1, 11, 'stone'], [113, 2, 6, 117, 2, 10, 'stone'], [114, 3, 7, 116, 3, 9, 'stone']);
+  return { name: 'outcrop', size: { x: L, z: W }, ops, start: [3, 1, 8], goal: [110, 1, 8], note: 'flat ground, the only stone an outcrop 110 blocks off in plain view: god-mode gathering' };
+}
 
-const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool, cliff, underground, grove, quarry, lumberyard, earthworks];
+export const CONSUMED = new Set(['grove', 'quarry', 'lumberyard', 'earthworks', 'outcrop']);
+
+// append only: an arena's place in this list fixes where it is built
+const DEFS = [flat, field, corridor, forest, hills, obstacles, water, gaps, hazards, blocked, pool, cliff, underground, grove, quarry, lumberyard, earthworks, outcrop];
 
 export const ARENAS: Record<string, Arena> = Object.fromEntries(
   DEFS.map((f, i) => {

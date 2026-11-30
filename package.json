@@ -31,6 +31,7 @@
     "mind:restart": "tsx scripts/mind/restart.ts",
     "mind:memory": "tsx scripts/mind/memory-probe.ts",
     "memory": "tsx scripts/memory.ts",
+    "god": "tsx scripts/god.ts",
     "noskill": "tsx scripts/noskill/run.ts",
     "typecheck": "tsc --noEmit",
     "test:ts": "tsx --test 'adapter/src/**/*.test.ts' 'scripts/**/*.test.ts'",

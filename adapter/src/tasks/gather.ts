@@ -21,6 +21,7 @@ import type { Channel, Skill, SkillCtl } from './arbiter.ts';
 import { aimAt, blocksWithin, syncInventory, walkTo, type WorkMover } from '../act/body.ts';
 import type { BlockClaims } from '../team/coordinator.ts';
 import { builtReason, MADE } from '../act/built.ts';
+import { dimOf, godFor, type FoundBlock } from '../act/god.ts';
 
 export type { WorkMover };
 
@@ -35,6 +36,8 @@ export type WorkLog =
   | { kind: 'revisit'; block: string; pos: [number, number, number]; seen: string; arrived: boolean }
   /** nothing it needs in sight: a hop overland to look (`found`: it saw some farther off and went for it) */
   | { kind: 'scout'; item: string; from: [number, number, number]; to: [number, number, number]; arrived: boolean; found: boolean }
+  /** god mode: the world mod said where the nearest is, and it went there (`how`: walked, or dug its way) */
+  | { kind: 'known'; item: string; block: string; pos: [number, number, number]; dist: number; exposed: boolean; how: 'walk' | 'dig'; arrived: boolean; ms: number }
   | { kind: 'plan'; steps: number; first: string; inv: Record<string, number> }
   /** travel that digs and places planned a route (act/travel.ts) */
   | { kind: 'travel_plan'; status: string; nodes: number; dig: number; place: number; ms: number; /** the steps with work: feet cell, cells dug, blocks placed (on ref + face) */ route: string[]; ruledOut?: string };
@@ -69,6 +72,10 @@ const ROCK_DIG = 3; // how far down a step toward rock under the soil goes (DESC
 const SCOUT_HOP = 40; // blocks per overland hop when nothing it needs is in sight
 const SCOUT_HOPS = 12; // hops per gather run (~500 blocks) before it says there is none around
 const SCOUT_SEE = 64; // how far it looks for what it needs between hops (loaded chunks, line of sight)
+const GOD_RANGE = 512; // god mode: how far the world mod searches
+const GOD_OPEN_FIRST = 96; // god mode: one with an open face this close is taken over a nearer buried one (walking beats digging)
+const GOD_LEVEL_BAND = 12; // god mode: open blocks within this many blocks of our feet's height are looked for first
+const GOD_TRIES = 8; // god mode: known targets tried per run before falling back to looking
 
 const acquirers = new WeakMap<object, Acquirer>();
 /** one planner per registry (the tables are read-only; per-agent state lives in the skill) */
@@ -113,6 +120,8 @@ export class GatherSkill implements Skill {
   private badSpots = new Set<string>();
   /** remembered ores we already walked back to this run */
   private revisited = new Set<string>();
+  /** god mode: known targets already tried this run */
+  private godTried = new Set<string>();
   /** blocks it left this run as someone's build (said once each) */
   private spared = new Set<string>();
 
@@ -155,6 +164,8 @@ export class GatherSkill implements Skill {
           const tp = acq.plan(tools[0]!, 1, inventory(this.bot), world);
           if (tp.ok) plan = tp;
         } else if (ores.length) {
+          // god mode: the world mod knows where the nearest is
+          if (await this.goToKnown(ctl, ores, plan.missing)) { idle = 0; continue; }
           // one it saw before (act/memory.ts): go back to it before digging blind; gone, it is forgotten and the next is tried
           if (await this.revisit(ctl, ores)) { idle = 0; continue; }
           let dug = false;
@@ -168,7 +179,9 @@ export class GatherSkill implements Skill {
           const rockTools = rock.length ? acq.toolsFor(rock[0]!) : [];
           const tp = rockTools.length && !rockTools.some((t) => (inventory(this.bot)[t] ?? 0) > 0) ? acq.plan(rockTools[0]!, 1, inventory(this.bot), world) : null;
           if (tp?.ok) plan = tp;
+          else if (tp && (await this.goToKnown(ctl, natural(tp), tp.missing ?? rockTools[0]!))) { idle = 0; continue; }
           else if (tp && (await this.scout(ctl, natural(tp), tp.missing ?? rockTools[0]!))) { idle = 0; continue; }
+          else if (await this.goToKnown(ctl, want, plan.missing)) { idle = 0; continue; }
           else if (!tp && rock.length && (await this.descend(ctl, rock, Math.floor(this.bot.entity.position.y) - ROCK_DIG))) { idle = 0; continue; }
           else if (await this.scout(ctl, want, plan.missing)) { idle = 0; continue; }
         }
@@ -688,6 +701,56 @@ export class GatherSkill implements Skill {
   }
 
   /** Walk back to the nearest ore of these kinds it remembers seeing (within 96 blocks, at most 3 a run); false: none left to try. */
+  /**
+   * God mode: ask the world mod for the nearest of these blocks and go there: walk to one with an
+   * open face (a cave wall, a hillside, the next tree), or dig to a buried one when that is much
+   * nearer. false: no mod, nothing known, or nothing left to try.
+   */
+  private async goToKnown(ctl: SkillCtl, blocks: string[], item: string): Promise<boolean> {
+    const god = godFor(this.bot);
+    if (!god || !blocks.length || this.godTried.size >= GOD_TRIES) return false;
+    const eye = this.eye(), feet = Math.floor(this.bot.entity.position.y);
+    const at = { x: eye.x, y: eye.y, z: eye.z }, dim = dimOf(this.bot);
+    const t0 = Date.now();
+    const fresh = (f: FoundBlock) => !this.godTried.has(f.pos.join(',')) && !this.skip.has(new Vec3(...f.pos).toString());
+    // a block far above or below costs more than one at our level (a cliff below is not a short walk)
+    const score = (f: FoundBlock) => f.dist + 1.5 * Math.abs(f.pos[1] - feet);
+    let open: FoundBlock | undefined, any: FoundBlock | undefined;
+    try {
+      // open faces near our own level first (thousands of cave walls far below would crowd them out), then anywhere; and the nearest at all
+      const [level, anyOpen, buried] = await Promise.all([
+        god.find({ blocks, at, r: GOD_RANGE, max: 24, exposed: true, ymin: feet - GOD_LEVEL_BAND, ymax: feet + GOD_LEVEL_BAND, dim }),
+        god.find({ blocks, at, r: GOD_RANGE, max: 24, exposed: true, dim }),
+        god.find({ blocks, at, r: GOD_RANGE, max: 12, dim }),
+      ]);
+      open = [...level.found, ...anyOpen.found].filter(fresh).sort((a, b) => score(a) - score(b))[0];
+      any = buried.found.find(fresh);
+    } catch { return false; }
+    this.check(ctl);
+    // walking to an open one beats digging to a buried one unless the buried one is much nearer
+    const pick = open && (!any || score(open) <= GOD_OPEN_FIRST || score(open) <= any.dist * 3) ? open : any;
+    if (!pick) return false;
+    this.godTried.add(pick.pos.join(','));
+    const target = new Vec3(pick.pos[0] + 0.5, pick.pos[1] + 0.5, pick.pos[2] + 0.5);
+    const how: 'walk' | 'dig' = pick.exposed ? 'walk' : 'dig';
+    let arrived = false;
+    if (pick.exposed) {
+      // stand near it, then the usual sight-based mining takes over; a walk that can't get there digs
+      arrived = await this.walk(ctl, target, 3, false, Math.min(2400, 200 + Math.round(pick.dist * 15)));
+      if (!arrived && this.travel) arrived = await this.dig(ctl, target);
+    } else if (this.travel) arrived = await this.dig(ctl, target);
+    this.onWork?.({ kind: 'known', item, block: pick.block, pos: pick.pos, dist: Math.round(pick.dist), exposed: pick.exposed, how, arrived, ms: Date.now() - t0 });
+    return arrived || this.bot.entity.position.distanceTo(target) < 6;
+  }
+
+  /** dig our way to within reach of a block (travel's digging planner); true: we're there */
+  private async dig(ctl: SkillCtl, target: Vec3): Promise<boolean> {
+    const token = ctl.token;
+    try { await this.travel!(() => target, REACH - 0.3, () => token.cancelled || this.token !== token); } catch { /* blocked: says so by distance */ }
+    this.check(ctl);
+    return this.eye().distanceTo(target) <= REACH;
+  }
+
   private async revisit(ctl: SkillCtl, ores: string[]): Promise<boolean> {
     const memory = (this.bot as Bot & { memory?: WorldMemory }).memory;
     if (!memory || this.revisited.size >= 3) return false;
