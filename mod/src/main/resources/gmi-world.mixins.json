@@ -1,0 +1,7 @@
+{
+	"required": true,
+	"package": "dev.gmi.world.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"server": ["BlockItemMixin"],
+	"injectors": { "defaultRequire": 1 }
+}

@@ -1,0 +1,17 @@
+{
+	"schemaVersion": 1,
+	"id": "gmi-world",
+	"version": "${version}",
+	"name": "GMI world",
+	"description": "Server-side world knowledge for GMI agents (god mode): blocks, players, entities, structures, biomes and events over a loopback HTTP API.",
+	"license": "UNLICENSED",
+	"environment": "server",
+	"entrypoints": { "server": ["dev.gmi.world.GmiWorld"] },
+	"mixins": ["gmi-world.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}

@@ -23,6 +23,7 @@ coverage/
 artifacts/
 recordings/
 world/
+!/mod/src/main/java/dev/gmi/world/
 world_nether/
 world_the_end/
 
