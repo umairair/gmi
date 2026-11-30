@@ -1,0 +1,84 @@
+{
+  "runId": "2026-11-30T16-28-55-509Z",
+  "commit": "3bc0d9d",
+  "dirty": true,
+  "seed": "-797082077454604",
+  "item": "iron_pickaxe",
+  "start": {
+    "pos": [
+      -5,
+      119,
+      2
+    ],
+    "biome": "",
+    "logs32": 78,
+    "stone32": 200
+  },
+  "result": "invalid:machine_slept",
+  "sleptS": 263.9,
+  "pass": false,
+  "gameTicks": 2800,
+  "gameMin": 2.33,
+  "realS": 422.4,
+  "end": {
+    "pos": [
+      28,
+      111,
+      22
+    ],
+    "hp": 20,
+    "food": 20
+  },
+  "deaths": 0,
+  "damage": [],
+  "mined": [
+    [
+      "acacia_log",
+      4
+    ],
+    [
+      "oak_log",
+      5
+    ]
+  ],
+  "crafted": [],
+  "explore": [
+    {
+      "kind": "explore",
+      "from": [
+        -7,
+        119,
+        4
+      ],
+      "dir": [
+        0,
+        0
+      ],
+      "dug": 0,
+      "found": false,
+      "stop": "stair:drop",
+      "tick": 1360
+    }
+  ],
+  "known": [
+    {
+      "kind": "known",
+      "item": "cherry_log",
+      "block": "oak_log",
+      "pos": [
+        6,
+        111,
+        6
+      ],
+      "dist": 15,
+      "exposed": true,
+      "how": "walk",
+      "arrived": false,
+      "ms": 8616,
+      "tick": 1480
+    }
+  ],
+  "scouts": 0,
+  "smelted": [],
+  "tasks": []
+}

@@ -29,7 +29,7 @@ import { Vec3 } from 'vec3';
 import { createAgent } from '../../adapter/src/agent.ts';
 import { chatProviderFromEnv } from '../../adapter/src/chat/anthropic.ts';
 import { ARENAS, buildArena, world } from '../movement/arenas.ts';
-import { assertServerFree } from '../harness-guard.ts';
+import { assertCanStayAwake, assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11', PORT = Number(process.env.MC_PORT ?? 25565);
 const AGENT = 'GMI_Play', TESTER = 'Tester';
@@ -56,6 +56,7 @@ const SCRIPT: Array<{ at: number; do: 'join' | 'leave' | 'say'; line?: string }>
 async function main() {
   const minutes = Number(args.minutes);
   if (!(minutes > 0 && minutes <= 10)) throw new Error('--minutes must be in (0, 10]: no test run over ~10 minutes (AGENTS.md)');
+  assertCanStayAwake();
   const conf = chatProviderFromEnv();
   if (!conf) throw new Error('needs GMI_ANTHROPIC_API_KEY (env or .env.local)');
   const stateDir = args.continue || `artifacts/mind/session-${new Date().toISOString().replace(/[:.]/g, '-')}`;

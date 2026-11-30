@@ -17,7 +17,7 @@ import { Rcon } from 'rcon-client';
 import { createAgent } from '../../adapter/src/agent.ts';
 import type { TaskEvent } from '../../adapter/src/tasks/arbiter.ts';
 import type { WorkLog } from '../../adapter/src/tasks/gather.ts';
-import { assertServerFree } from '../harness-guard.ts';
+import { assertCanStayAwake, assertServerFree } from '../harness-guard.ts';
 
 const VERSION = '1.21.11', PORT = Number(process.env.MC_PORT ?? 25565), AGENT = 'GMI_Natural';
 const { values: args } = parseArgs({ options: { seed: { type: 'string', default: 'random' }, item: { type: 'string', default: 'iron_pickaxe' }, minutes: { type: 'string', default: '10' }, 'save-summary': { type: 'boolean', default: false } } });
@@ -25,6 +25,7 @@ const { values: args } = parseArgs({ options: { seed: { type: 'string', default:
 async function main() {
   const minutes = Number(args.minutes);
   if (!(minutes > 0 && minutes <= 10)) throw new Error('--minutes must be in (0, 10]');
+  assertCanStayAwake();
   if (!process.env.MC_SERVER_DIR || /(^|\/)\.local\/server\/?$/.test(process.env.MC_SERVER_DIR)) throw new Error('resets the world: point MC_SERVER_DIR (with MC_PORT, MC_RCON_PORT) at a disposable server, not the playtest one');
   const seed = args.seed === 'random' ? String(Math.floor(Math.random() * 2 ** 52) - 2 ** 51) : args.seed!;
   const env = { ...process.env, MC_SEED: seed };

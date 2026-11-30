@@ -748,7 +748,6 @@ export class GatherSkill implements Skill {
     return true;
   }
 
-  /** Walk back to the nearest ore of these kinds it remembers seeing (within 96 blocks, at most 3 a run); false: none left to try. */
   /**
    * God mode: ask the world mod for the nearest of these blocks and go there: walk to one with an
    * open face (a cave wall, a hillside, the next tree), or dig to a buried one when that is much
@@ -864,6 +863,7 @@ export class GatherSkill implements Skill {
     return ok;
   }
 
+  /** Walk back to the nearest ore of these kinds it remembers seeing (within 96 blocks, at most 3 a run); false: none left to try. */
   private async revisit(ctl: SkillCtl, ores: string[]): Promise<boolean> {
     const memory = (this.bot as Bot & { memory?: WorldMemory }).memory;
     if (!memory || this.revisited.size >= 3) return false;
