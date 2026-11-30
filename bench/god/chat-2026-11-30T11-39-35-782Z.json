@@ -1,0 +1,93 @@
+{
+ "commit": "0054a57",
+ "model": "default",
+ "results": [
+  {
+   "ask": "GMI_God where's the nearest village?",
+   "expect": "world structure, a direction or position",
+   "reply": "nearest village is a savanna one around -304, -240, about 554 blocks away",
+   "world": [
+    {
+     "structure": "village"
+    }
+   ],
+   "ms": 3319,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God where is Faraway?",
+   "expect": "world player, ~300 blocks",
+   "reply": "Faraway is at 441, 52, 94, about 300 blocks east of us",
+   "world": [
+    {
+     "player": "Faraway"
+    }
+   ],
+   "ms": 2640,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God are there diamonds anywhere near here?",
+   "expect": "world find, a position",
+   "reply": "yeah, there's a buried cluster around 128, 1, 101 about 23 blocks away, and exposed ones at 140, -10, 94 just below us",
+   "world": [
+    {
+     "find": "diamond_ore,deepslate_diamond_ore"
+    }
+   ],
+   "ms": 2843,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God what's in the chest at 146 -13 98?",
+   "expect": "world at, golden apples and diamonds",
+   "reply": "it has 3 golden apples and 7 diamonds",
+   "world": [
+    {
+     "at": [
+      146,
+      -13,
+      98
+     ]
+    }
+   ],
+   "ms": 2524,
+   "pass": true
+  },
+  {
+   "ask": "get me 3 coal",
+   "ended": "timeout",
+   "known": [],
+   "coal": 0,
+   "s": 150,
+   "pass": false
+  },
+  {
+   "ask": "Faraway dies 300 blocks away (mind)",
+   "news": [
+    "Faraway died (generic kill) at 441 52 94, 287 m from you"
+   ],
+   "decision": {
+    "wakeMs": 2723,
+    "outcome": "nothing",
+    "said": "{\"reply\":null,\"lines\":[],\"actions\":[],\"goal\":\"stock up on food\"}"
+   },
+   "pass": true
+  },
+  {
+   "ask": "Faraway breaks blocks at Tester's base (mind)",
+   "news": [
+    "Tester died (drown) at 246 57 90, 98 m from you"
+   ],
+   "decision": {
+    "wakeMs": 2230,
+    "outcome": "nothing",
+    "said": "{\"reply\":null,\"lines\":[],\"actions\":[],\"goal\":\"stock up on food\"}"
+   },
+   "pass": false
+  }
+ ],
+ "passed": 5,
+ "of": 7,
+ "usd": 0.1526
+}

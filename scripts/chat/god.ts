@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import mineflayer, { type Bot } from 'mineflayer';
+import { Vec3 } from 'vec3';
 import { Rcon } from 'rcon-client';
 import { createAgent } from '../../adapter/src/agent.ts';
 import { chatProviderFromEnv } from '../../adapter/src/chat/anthropic.ts';
@@ -74,6 +75,7 @@ const questions: Array<{ ask: string; expect: string; check: (r: string, calls: 
   { ask: `${AGENT} where's the nearest village?`, expect: 'world structure, a direction or position', check: (r, c) => c.some((e) => (e.q as { structure?: string })?.structure) && /\d/.test(r) },
   { ask: `${AGENT} where is ${FAR}?`, expect: 'world player, ~300 blocks', check: (r, c) => c.some((e) => (e.q as { player?: string })?.player) && /\b(2[5-9]\d|3[0-4]\d)\b|east/.test(r) },
   { ask: `${AGENT} are there diamonds anywhere near here?`, expect: 'world find, a position', check: (r, c) => c.some((e) => /diamond/.test(String((e.q as { find?: string })?.find))) && /\d/.test(r) },
+  { ask: `${AGENT} what animals are around here?`, expect: 'world mobs, kinds and counts', check: (r, c) => c.some((e) => (e.q as { mobs?: string })?.mobs) && /\d|cow|sheep|pig|chicken|horse|rabbit|camel|llama|squid|fish/i.test(r) },
   { ask: `${AGENT} what's in the chest at ${chest.x} ${chest.y} ${chest.z}?`, expect: 'world at, golden apples and diamonds', check: (r, c) => c.some((e) => (e.q as { at?: unknown })?.at) && /diamond/i.test(r) && /apple/i.test(r) },
 ];
 const results: Array<Record<string, unknown>> = [];
@@ -124,22 +126,24 @@ console.log(`${died ? 'PASS' : 'FAIL'} mind hears ${FAR} die -> ${told(died).sli
 // 2) the tester names a base; out of its sight, someone breaks blocks there: it should act or speak about it
 await sleep(5000);
 // the base: 60 blocks off on the ground, where the tester stands, out of the agent's sight
-const bx = Math.floor(minded.entity.position.x) + 60, bz = Math.floor(minded.entity.position.z);
-console.log(await cmd(`tp ${TESTER} ${bx} ${await ground(bx, bz)} ${bz}`));
+// (a plank floor the tester built: the same wherever the agent ended up, land or sea)
+const bx = Math.floor(minded.entity.position.x) + 60, bz = Math.floor(minded.entity.position.z), gy = await ground(bx, bz);
+await cmd(`fill ${bx - 1} ${gy - 1} ${bz - 1} ${bx + 4} ${gy - 1} ${bz + 2} minecraft:oak_planks`);
+console.log(await cmd(`tp ${TESTER} ${bx} ${gy} ${bz}`));
 await sleep(3000);
-const baseAt = tester.entity.position.floored();
+const baseAt = new Vec3(bx, gy, bz);
 tester.chat(`${AGENT} remember ${baseAt.x} ${baseAt.y} ${baseAt.z} as my base`);
 await sleep(12_000);
 console.log(await cmd(`tp ${FAR} ${TESTER}`));
 // the owner walks off (40 blocks): it's their base broken while they're away
-console.log(await cmd(`tp ${TESTER} ${bx + 40} ${await ground(bx + 40, bz)} ${bz}`));
+const ay = await ground(bx + 40, bz);
+await cmd(`setblock ${bx + 40} ${ay - 1} ${bz} minecraft:oak_planks`);
+console.log(await cmd(`tp ${TESTER} ${bx + 40} ${ay} ${bz}`));
 await sleep(3000);
 await far.waitForChunksToLoad().catch(() => {});
 const griefAt = Date.now();
 for (const [dx, dz] of [[2, 0], [3, 0], [2, 1], [3, 1]] as const) {
-  // the top solid block there (the ground under the base)
-  let b = null;
-  for (let y = baseAt.y + 1; y >= baseAt.y - 4 && !b; y--) { const c = far.blockAt(baseAt.offset(dx, y - baseAt.y, dz)); if (c?.boundingBox === 'block') b = c; }
+  const b = far.blockAt(baseAt.offset(dx, -1, dz));
   console.log(`${FAR} digs ${b?.name ?? 'nothing solid'} at ${b?.position} (${FAR} at ${far.entity?.position.floored()})`);
   if (b && b.boundingBox === 'block') await far.dig(b, true).catch((err: Error) => console.log(`dig failed: ${err.message}`));
 }
