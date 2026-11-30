@@ -1,0 +1,46 @@
+{
+  "runId": "2026-11-30T13-19-25-476Z",
+  "commit": "d2ac555",
+  "dirty": false,
+  "seed": "-797082077454604",
+  "item": "iron_pickaxe",
+  "start": {
+    "pos": [
+      6,
+      111,
+      -3
+    ],
+    "biome": "",
+    "logs32": 74,
+    "stone32": 200
+  },
+  "result": "invalid:machine_slept",
+  "sleptS": 1016.2,
+  "pass": false,
+  "gameTicks": 140,
+  "gameMin": 0.12,
+  "realS": 1028.7,
+  "end": {
+    "pos": [
+      1,
+      112,
+      -3
+    ],
+    "hp": 20,
+    "food": 20
+  },
+  "deaths": 0,
+  "damage": [],
+  "mined": [
+    [
+      "acacia_log",
+      1
+    ]
+  ],
+  "crafted": [],
+  "explore": [],
+  "known": [],
+  "scouts": 0,
+  "smelted": [],
+  "tasks": []
+}
