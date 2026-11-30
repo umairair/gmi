@@ -1,0 +1,116 @@
+{
+ "commit": "5aada2e",
+ "model": "default",
+ "results": [
+  {
+   "ask": "GMI_God where's the nearest village?",
+   "expect": "world structure, a direction or position",
+   "reply": "nearest village is a savanna one at about -304, -240, roughly 580 blocks away",
+   "world": [
+    {
+     "structure": "village"
+    }
+   ],
+   "ms": 2769,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God where is Faraway?",
+   "expect": "world player, ~300 blocks",
+   "reply": "Faraway is at about 455, 55, 125, roughly 305 blocks east of us",
+   "world": [
+    {
+     "player": "Faraway"
+    }
+   ],
+   "ms": 2693,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God are there diamonds anywhere near here?",
+   "expect": "world find, a position",
+   "reply": "yeah, there's a buried cluster about 20 blocks down at 142, -9, 130, and an exposed one at 177, -16, 115",
+   "world": [
+    {
+     "find": "diamond_ore,deepslate_diamond_ore"
+    }
+   ],
+   "ms": 2781,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God what animals are around here?",
+   "expect": "world mobs, kinds and counts",
+   "reply": "nothing right next to us, but within 160 blocks there are bats, turtles, squid, glow squid, 5 sheep, 4 pigs, 2 cows and 2 chickens",
+   "world": [
+    {
+     "mobs": "all"
+    }
+   ],
+   "ms": 3137,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God what's in the chest at 159 -26 129?",
+   "expect": "world at, golden apples and diamonds",
+   "reply": "it has 3 golden apples and 7 diamonds",
+   "world": [
+    {
+     "at": [
+      159,
+      -26,
+      129
+     ]
+    }
+   ],
+   "ms": 2567,
+   "pass": true
+  },
+  {
+   "ask": "get me 3 coal",
+   "ended": "done:goal_met",
+   "known": [
+    {
+     "pos": [
+      129,
+      6,
+      108
+     ],
+     "dist": 29,
+     "how": "walk",
+     "arrived": true
+    }
+   ],
+   "coal": 3,
+   "s": 36,
+   "pass": true
+  },
+  {
+   "ask": "Faraway dies 300 blocks away (mind)",
+   "news": [
+    "Faraway died (generic kill) at 455 55 125, 329 m from you"
+   ],
+   "decision": {
+    "wakeMs": 4983,
+    "outcome": "nothing",
+    "said": "{\"reply\":null,\"lines\":[],\"actions\":[],\"goal\":\"get a steady food supply\"}"
+   },
+   "pass": true
+  },
+  {
+   "ask": "Faraway breaks blocks at Tester's base (mind)",
+   "news": [
+    "Faraway broke 4 blocks (oak_planks x4) at Tester's \"base\" at 192 72 111, 99 m from you"
+   ],
+   "decision": {
+    "wakeMs": 2965,
+    "outcome": "said",
+    "said": "{\"reply\":\"Tester, Faraway just broke some planks at your base\",\"lines\":[],\"actions\":[],\"goal\":\"get a steady food supply\"}"
+   },
+   "pass": true
+  }
+ ],
+ "passed": 8,
+ "of": 8,
+ "usd": 0.146
+}
