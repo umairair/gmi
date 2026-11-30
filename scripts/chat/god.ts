@@ -51,8 +51,8 @@ await Promise.all([spawned(tester), spawned(far)]);
 const p = agent.entity.position;
 const base = { x: Math.round(p.x), z: Math.round(p.z) };
 // players log in where they last were (the tester in a harness arena 3000 blocks off): put them by the
-// agent on the ground (spreadplayers left them where they were); the mod says where the ground is
-const ground = async (x: number, z: number) => { for (let y = 200; y > -60; y--) { const b = await mod.block({ x, y, z }); if (b.block && !/air|leaves|water|lava|_grass$|fern|flower|bush|snow$/.test(b.block)) return y + 1; } return 100; };
+// agent on the ground (spreadplayers left them where they were); the mod says where the ground is (on water, not its bed)
+const ground = async (x: number, z: number) => { for (let y = 200; y > -60; y--) { const b = await mod.block({ x, y, z }); if (b.block && !/air|leaves|_grass$|fern|flower|bush|snow$/.test(b.block)) return y + 1 + (/water|lava/.test(b.block) ? 1 : 0); } return 100; };
 console.log(await cmd(`tp ${TESTER} ${base.x + 2} ${await ground(base.x + 2, base.z)} ${base.z}`));
 // the far player in creative, dropped from the sky 300 blocks east
 for (const n of [AGENT, TESTER]) await cmd(`gamemode survival ${n}`);
@@ -106,7 +106,8 @@ await sleep(2000);
 const minded = createAgent({
   host: '127.0.0.1', port: PORT, username: AGENT, version: VERSION, sight: false, mind: true,
   chatProvider: conf.provider, chatSecrets: conf.secrets, chatBudgetUsd: 0.5,
-  stateDir: `artifacts/god-chat/agent-${new Date(t0).toISOString().replace(/[:.]/g, '-')}`,
+  // its own state: it would otherwise resume the errand above as a player's task (and leave news to it)
+  stateDir: `artifacts/god-chat/mind-${new Date(t0).toISOString().replace(/[:.]/g, '-')}`,
   log: (event, data) => { events.push({ t: Date.now(), event, ...data }); if (/^(world_news|mind_wake|mind_decision|say)$/.test(event)) console.log(JSON.stringify({ event, ...data }).slice(0, 300)); },
 });
 await spawned(minded);
@@ -130,6 +131,8 @@ const baseAt = tester.entity.position.floored();
 tester.chat(`${AGENT} remember ${baseAt.x} ${baseAt.y} ${baseAt.z} as my base`);
 await sleep(12_000);
 console.log(await cmd(`tp ${FAR} ${TESTER}`));
+// the owner walks off (40 blocks): it's their base broken while they're away
+console.log(await cmd(`tp ${TESTER} ${bx + 40} ${await ground(bx + 40, bz)} ${bz}`));
 await sleep(3000);
 await far.waitForChunksToLoad().catch(() => {});
 const griefAt = Date.now();

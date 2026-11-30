@@ -1,0 +1,93 @@
+{
+ "commit": "3b55d58",
+ "model": "default",
+ "results": [
+  {
+   "ask": "GMI_God where's the nearest village?",
+   "expect": "world structure, a direction or position",
+   "reply": "nearest village is a savanna one around -304, -240, about 554 blocks away",
+   "world": [
+    {
+     "structure": "village"
+    }
+   ],
+   "ms": 2719,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God where is Faraway?",
+   "expect": "world player, ~300 blocks",
+   "reply": "Faraway is at 442, 52, 93, about 300 blocks east of here",
+   "world": [
+    {
+     "player": "Faraway"
+    }
+   ],
+   "ms": 2718,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God are there diamonds anywhere near here?",
+   "expect": "world find, a position",
+   "reply": "yeah, there's a buried cluster about 23 blocks away around 128, 1, 101, and two exposed ones straight below us at 140, -10, 94",
+   "world": [
+    {
+     "find": "diamond_ore,deepslate_diamond_ore"
+    }
+   ],
+   "ms": 2837,
+   "pass": true
+  },
+  {
+   "ask": "GMI_God what's in the chest at 146 -13 98?",
+   "expect": "world at, golden apples and diamonds",
+   "reply": "it has 3 golden apples and 7 diamonds",
+   "world": [
+    {
+     "at": [
+      146,
+      -13,
+      98
+     ]
+    }
+   ],
+   "ms": 2527,
+   "pass": true
+  },
+  {
+   "ask": "get me 3 coal",
+   "ended": "timeout",
+   "known": [],
+   "coal": 0,
+   "s": 150,
+   "pass": false
+  },
+  {
+   "ask": "Faraway dies 300 blocks away (mind)",
+   "news": [
+    "Faraway died (generic kill) at 442 52 93, 316 m from you"
+   ],
+   "decision": {
+    "wakeMs": 1777,
+    "outcome": "nothing",
+    "said": "{\"reply\":null,\"lines\":[],\"actions\":[],\"goal\":null}"
+   },
+   "pass": true
+  },
+  {
+   "ask": "Faraway breaks blocks at Tester's base (mind)",
+   "news": [
+    "Faraway broke 4 blocks (sand x4) at Tester's \"base\" at 189 59 82, 70 m from you"
+   ],
+   "decision": {
+    "wakeMs": 2450,
+    "outcome": "nothing",
+    "said": "{\"reply\":null,\"lines\":[],\"actions\":[],\"goal\":null}"
+   },
+   "pass": false
+  }
+ ],
+ "passed": 5,
+ "of": 7,
+ "usd": 0.1146
+}
