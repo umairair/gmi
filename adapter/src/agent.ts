@@ -222,7 +222,7 @@ export function createAgent(opts: AgentOptions): AgentBot {
   const kind = opts.locomotion ?? (process.env.LOCO === 'baseline' ? 'baseline' : 'ours');
 
   bot.once('spawn', () => {
-    void attachGod(bot, log); // god mode when the server runs the GMI world mod (act/god.ts)
+    void attachGod(bot, log, opts); // god mode when the server runs the GMI world mod (act/god.ts)
     bot.senses = new Senses(bot, { onNotable: (n) => bot.mind?.notice(n.what, /died/.test(n.what)), onPlayer: (name, what) => memory.dealt(name, what) });
     const remember = setInterval(() => { try { memory.update(bot); } catch (err) { log('error', { where: 'memory', message: (err as Error).message.slice(0, 120) }); } }, 1000);
     bot.once('end', () => { clearInterval(remember); bot.senses?.stop(); memory.save(); });

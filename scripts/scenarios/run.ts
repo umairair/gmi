@@ -2037,7 +2037,7 @@ async function runOne(c: Ctx, sc: Scenario, rep: number, outDir: string) {
   await c.cmd(`effect give ${c.agent.username} minecraft:saturation 1 20 true`);
   await c.cmd(`effect give ${c.agent.username} minecraft:instant_health 1 5 true`);
   // GMI_GOD=0 runs a god scenario without the mod, for comparison
-  if (sc.god && process.env.GMI_GOD !== '0' && !(await attachGod(c.agent, (event, data) => console.log(JSON.stringify({ event, ...data }))))) throw new Error('god scenario: the world mod does not answer (is the server running Fabric with the mod?)');
+  if (sc.god && process.env.GMI_GOD !== '0' && !(await attachGod(c.agent, (event, data) => console.log(JSON.stringify({ event, ...data })), { host: '127.0.0.1', port: PORT }))) throw new Error('god scenario: the world mod does not answer (is the server running Fabric with the mod?)');
   await sc.setup(c, a);
   c.events.length = 0;
   c.loco_.length = 0; c.work.length = 0; c.attacks.length = 0; c.friendlyHits.length = 0; c.explosions.length = 0; c.deaths.length = 0;

@@ -24,17 +24,25 @@ export interface WorldInfo { mod: string; version: string; minecraft: string; di
 export interface Located { pos?: Pos; structure?: string; biome?: string; dist?: number; found?: null }
 export interface Volume { from: Pos; size: Pos; palette: string[]; data: number[] }
 export interface BlockInfo { pos: Pos; loaded: boolean; known?: boolean; block?: string; state?: string; block_entity?: string }
+type GameServer = { host: string; port: number };
 
 export class WorldMod {
   constructor(readonly url: string, private token: string, private timeoutMs = 15_000) {}
 
-  /** the mod for the server this process points at, if configured (doesn't check that it answers) */
-  static fromEnv(env: NodeJS.ProcessEnv = process.env): WorldMod | null {
+  /** Use the disposable server's config only for agents connecting to that server. */
+  static fromEnv(env: NodeJS.ProcessEnv = process.env, server?: GameServer): WorldMod | null {
     if (env.GMI_GOD === '0') return null;
     if (env.GMI_WORLD_URL && env.GMI_WORLD_TOKEN) return new WorldMod(env.GMI_WORLD_URL.replace(/\/$/, ''), env.GMI_WORLD_TOKEN);
-    const file = join(env.MC_SERVER_DIR ?? '.local/server', 'gmi-world.json');
+    if (server && !['127.0.0.1', 'localhost'].includes(server.host.toLowerCase())) return null;
+    const dir = env.MC_SERVER_DIR ?? '.local/server';
+    const file = join(dir, 'gmi-world.json');
     if (!existsSync(file)) return null;
     try {
+      if (server) {
+        const properties = readFileSync(join(dir, 'server.properties'), 'utf8');
+        const gamePort = /^server-port=(\d+)\s*$/m.exec(properties)?.[1];
+        if (Number(gamePort) !== server.port) return null;
+      }
       const c = JSON.parse(readFileSync(file, 'utf8')) as { port?: number; token?: string };
       return c.port && c.token ? new WorldMod(`http://127.0.0.1:${c.port}`, c.token) : null;
     } catch { return null; }
@@ -74,7 +82,8 @@ export function godFor(bot: Bot): WorldMod | null { return mods.get(bot) ?? null
 export function setGod(bot: Bot, mod: WorldMod | null): void { if (mod) mods.set(bot, mod); else mods.delete(bot); }
 
 /** connect an agent to the mod if one answers; returns it (or null) and logs either way */
-export async function attachGod(bot: Bot, log: (event: string, data: Record<string, unknown>) => void, mod = WorldMod.fromEnv()): Promise<WorldMod | null> {
+export async function attachGod(bot: Bot, log: (event: string, data: Record<string, unknown>) => void, server: GameServer): Promise<WorldMod | null> {
+  const mod = WorldMod.fromEnv(process.env, server);
   if (!mod) return null;
   try {
     const info = await mod.info();
@@ -180,12 +189,14 @@ export function worldNews(events: WorldEvent[], o: { self: string; me: { x: numb
       const by = killer ? `, killed by ${killer.name ?? `a ${String(killer.type).replace(/_/g, ' ')}`}` : '';
       out.push({ text: `${player ? ent.name : `${ent.name} (a ${String(ent.type).replace(/_/g, ' ')})`} died (${String(e.cause).replace(/([A-Z])/g, ' $1').toLowerCase()}${by})${away(e.dim, e.pos)}`, urgent: player, silent: false });
     } else if ((e.type === 'block_break' || e.type === 'block_place') && who && Array.isArray(e.pos)) {
-      const verb = e.type === 'block_break' ? 'broke' : 'placed', key = `${who}|${verb}|${e.dim}`;
-      const g = blocks.get(key) ?? { player: who, verb, dim: e.dim, kinds: new Map<string, number>(), last: e.pos as Pos };
+      const verb = e.type === 'block_break' ? 'broke' : 'placed';
+      const pos = e.pos as Pos;
+      const pl = nearPlace(e.dim, pos);
+      const key = JSON.stringify([who, verb, e.dim, pl?.name, pl?.pos, pl?.whose]);
+      const place = pl ? `${!pl.whose || pl.whose === 'you' ? 'your' : pl.whose === who ? 'their own' : `${pl.whose}'s`} "${pl.name}"` : undefined;
+      const g = blocks.get(key) ?? { player: who, verb, dim: e.dim, kinds: new Map<string, number>(), last: pos, place };
       g.kinds.set(String(e.block), (g.kinds.get(String(e.block)) ?? 0) + 1);
-      g.last = e.pos as Pos;
-      const pl = nearPlace(e.dim, e.pos as Pos);
-      g.place ??= pl ? `${!pl.whose || pl.whose === 'you' ? 'your' : pl.whose === who ? 'their own' : `${pl.whose}'s`} "${pl.name}"` : undefined;
+      g.last = pos;
       blocks.set(key, g);
     }
   }

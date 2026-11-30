@@ -1,0 +1,169 @@
+{
+ "at": {
+  "x": 116.5,
+  "y": 75.62,
+  "z": 106.5
+ },
+ "commit": "65dbefe",
+ "find_stone_open": {
+  "ms": 12,
+  "n": 16,
+  "nearest": {
+   "block": "stone",
+   "pos": [
+    119,
+    62,
+    110
+   ],
+   "dist": 14.04,
+   "exposed": true,
+   "loaded": true
+  },
+  "chunks": {
+   "loaded": 25,
+   "saved": 0,
+   "unknown": 0
+  },
+  "searched": 48
+ },
+ "find_diamond_512": {
+  "ms": 28,
+  "n": 16,
+  "nearest": {
+   "block": "deepslate_diamond_ore",
+   "pos": [
+    128,
+    1,
+    101
+   ],
+   "dist": 75.25,
+   "exposed": false,
+   "loaded": true
+  },
+  "chunks": {
+   "loaded": 169,
+   "saved": 0,
+   "unknown": 0
+  },
+  "searched": 112
+ },
+ "find_ancient_debris_512": {
+  "ms": 195,
+  "n": 0,
+  "chunks": {
+   "loaded": 441,
+   "saved": 634,
+   "unknown": 2272
+  },
+  "searched": 512
+ },
+ "find_ores_1000_512": {
+  "ms": 10,
+  "n": 1000,
+  "farthest": 39.83,
+  "chunks": {
+   "loaded": 49,
+   "saved": 0,
+   "unknown": 0
+  },
+  "searched": 64
+ },
+ "ticks_during_finds": {
+  "max_ms": 1.3,
+  "avg_ms": 1.05,
+  "count": 5,
+  "max_gap_ms": 51.83
+ },
+ "players": {
+  "ms": 0,
+  "n": 1,
+  "names": [
+   "GMI_GodProbe"
+  ],
+  "inventoryOf": 0
+ },
+ "entities": {
+  "ms": 1,
+  "n": 58,
+  "types": [
+   "player",
+   "bat",
+   "dolphin",
+   "tropical_fish",
+   "cod",
+   "squid",
+   "turtle",
+   "experience_orb",
+   "item",
+   "nautilus"
+  ]
+ },
+ "find_for_block": {
+  "ms": 10,
+  "pos": [
+   113,
+   62,
+   108
+  ]
+ },
+ "block": {
+  "ms": 0,
+  "pos": [
+   113,
+   62,
+   108
+  ],
+  "loaded": true,
+  "block": "stone",
+  "state": "stone"
+ },
+ "volume_16": {
+  "ms": 3,
+  "size": [
+   16,
+   16,
+   16
+  ],
+  "palette": 33,
+  "unknown": 0
+ },
+ "volume_64": {
+  "ms": 49,
+  "size": [
+   64,
+   64,
+   64
+  ],
+  "cells": 262144,
+  "palette": 119,
+  "unknown": 0
+ },
+ "locate_village": {
+  "ms": 3,
+  "pos": [
+   -304,
+   0,
+   -240
+  ],
+  "structure": "village_savanna",
+  "dist": 544.17
+ },
+ "locate_forest": {
+  "ms": 6,
+  "pos": [
+   148,
+   75,
+   138
+  ],
+  "biome": "birch_forest",
+  "dist": 45.25
+ },
+ "events": {
+  "ms": 3,
+  "n": 1,
+  "types": [
+   "chat"
+  ]
+ },
+ "pass": true
+}
